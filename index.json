@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-11-28T07:28:20+00:00",
-  "count": 26,
-  "project_count": 125,
+  "updated_at": "2026-11-28T19:53:36+00:00",
+  "count": 25,
+  "project_count": 123,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -754,36 +754,6 @@
       ]
     },
     {
-      "repo": "your98k/Stash-Panel",
-      "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 21,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Stash 网络诊断雷达",
-          "version": "1.0.5",
-          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "dot.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 面板",
-          "version": "1.1.6",
-          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
-          "entry": "index.tsx",
-          "files": 21,
-          "icon": "gauge.with.dots.needle.67percent",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Nanako718/Scripting",
       "url": "https://github.com/Nanako718/Scripting",
       "stars": 13,
@@ -1163,7 +1133,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.25",
+          "version": "1.8.26",
           "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
@@ -1313,11 +1283,11 @@
       "projects": [
         {
           "name": "NBA赛程",
-          "version": "0.6.2",
+          "version": "0.6.4",
           "description": "NBA 赛程、赛果、东西部排行、球员资料与虎扑评分，支持桌面组件。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_NBA-Glass",
           "entry": "index.tsx",
-          "files": 17,
+          "files": 18,
           "icon": "basketball.fill",
           "source": "tree"
         },
@@ -1423,7 +1393,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "1.66",
+          "version": "1.72",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1503,11 +1473,11 @@
       "projects": [
         {
           "name": "阿里云 CDT 监控",
-          "version": "1.7.0",
-          "description": "阿里云 CDT 流量、ECS 状态、每日用量趋势与 BSS 账单看板（VPS 托管纯只读版）。",
+          "version": "1.8.0",
+          "description": "阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。",
           "dir": "scripts-store/ZTTYBB/scripting-aliyun-cdt/projects/scripting-aliyun-cdt",
           "entry": "index.tsx",
-          "files": 12,
+          "files": 13,
           "icon": "cloud.fill",
           "source": "tree"
         }

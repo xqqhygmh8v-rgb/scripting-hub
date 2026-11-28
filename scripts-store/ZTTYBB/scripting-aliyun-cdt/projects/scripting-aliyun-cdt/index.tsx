@@ -42,10 +42,22 @@ import {
 import { normalizeConfig, saveConfig, validateConfig } from "./config"
 import { configScope, type DailyUsagePoint } from "./traffic_history"
 import { fetchCoreSnapshot, fetchFinancialSnapshot, loadCachedSnapshot, type DashboardSnapshot, type MonitorSnapshot } from "./monitor"
+import {
+  activateAccount,
+  accountDisplayName,
+  accountStorageId,
+  loadAccountProfiles,
+  newAccountId,
+  removeAccountProfile,
+  saveAccountProfiles,
+  siteLabel,
+  upsertAccountProfile,
+  type AccountConfig
+} from "./account_profiles"
 
 // ==================== 1. 本地存储配置管理 ====================
 
-const APP_VERSION = "1.7.0"
+const APP_VERSION = "1.8.0"
 
 interface AppConfig {
   accessKeyId: string
@@ -55,6 +67,9 @@ interface AppConfig {
   trafficThresholdGB: number
   vpsCutoffReferenceGB: number
   resetDayOfMonth: number
+  id?: string
+  name?: string
+  site?: "cn" | "intl"
 }
 
 const STORAGE_KEY = "aliyun_cdt_monitor_config"
@@ -70,28 +85,21 @@ const DEFAULT_CONFIG: AppConfig = {
 }
 
 function loadSavedConfig(): AppConfig {
-  try {
-    if (typeof Storage !== "undefined" && Storage?.get) {
-      const saved = Storage.get(STORAGE_KEY)
-      if (saved) {
-        const parsed = typeof saved === "string" ? JSON.parse(saved) : saved
-        return { ...DEFAULT_CONFIG, ...parsed }
-      }
-    }
-  } catch (e) {
-    console.error("加载配置失败:", e)
-  }
-  return { ...DEFAULT_CONFIG }
+  return normalizeConfig(Storage.get<AppConfig | string>(STORAGE_KEY))
 }
 
 function saveConfigToStorage(cfg: AppConfig): void {
-  try {
-    if (typeof Storage !== "undefined" && Storage?.set) {
-      Storage.set(STORAGE_KEY, JSON.stringify(cfg))
-    }
-  } catch (e) {
-    console.error("保存配置失败:", e)
-  }
+  saveConfig(cfg)
+}
+
+function loadActiveProfileConfig(): AppConfig {
+  const stored = normalizeConfig(loadSavedConfig())
+  const profiles = loadAccountProfiles(DEFAULT_CONFIG)
+  const match = profiles.find(profile => profile.id === stored.id)
+    ?? profiles.find(profile => accountStorageId(profile) === accountStorageId(stored))
+  if (match) return { ...match, ...stored, id: match.id, name: stored.name || match.name || "", site: match.site }
+  if (profiles.length > 0) return profiles[0]
+  return { ...stored, id: stored.id || "default", name: stored.name || "", site: stored.site === "intl" ? "intl" : "cn" }
 }
 
 function isConfigReady(cfg: AppConfig): boolean {
@@ -929,7 +937,7 @@ function SettingsView({
   }
 
   return (
-    <ScrollView background="systemGray6" showsIndicators={false}>
+    <ScrollView background="systemGroupedBackground" showsIndicators={false}>
       <VStack
         alignment="leading"
         spacing={12}
@@ -1014,7 +1022,8 @@ function SettingsView({
           </Text>
         </HStack>
         <VStack
-          background="systemBackground"
+          background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
           clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
           shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
           spacing={0}
@@ -1062,7 +1071,8 @@ function SettingsView({
           </Text>
         </HStack>
         <VStack
-          background="systemBackground"
+          background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
           clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
           shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
           spacing={0}
@@ -1132,7 +1142,8 @@ function SettingsView({
           </Text>
         </HStack>
         <VStack
-          background="systemBackground"
+          background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
           clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
           shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
           spacing={0}
@@ -1200,7 +1211,8 @@ function SettingsView({
           </Text>
         </HStack>
         <VStack
-          background="systemBackground"
+          background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
           clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
           shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
           spacing={0}
@@ -1632,7 +1644,7 @@ function ConsoleView() {
   return (
     <NavigationStack>
       <ScrollView
-        background="systemGray6"
+        background="systemGroupedBackground"
         showsIndicators={false}
         safeAreaPadding={{ bottom: true }}
       >
@@ -1749,7 +1761,8 @@ function ConsoleView() {
 
           {/* 内容容器：纯白不透明（HIG 分层法则，卡片严禁玻璃叠玻璃） */}
           <VStack
-            background="systemBackground"
+            background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
             clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
             shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
             spacing={0}
@@ -2036,7 +2049,8 @@ function ConsoleView() {
               </HStack>
 
               <VStack
-                background="systemBackground"
+                background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
                 clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
                 shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
                 spacing={0}
@@ -2210,7 +2224,8 @@ function ConsoleView() {
 
           {/* 内容容器：纯白不透明 */}
           <VStack
-            background="systemBackground"
+            background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
             clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
             shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
             spacing={0}
@@ -2387,7 +2402,8 @@ function ConsoleView() {
 
           {/* 日志容器：少量内容收缩，超过五行才使用固定视口滚动 */}
           <VStack
-            background="systemBackground"
+            background="secondarySystemGroupedBackground"
+            border={{ style: "separator", width: 0.75 }}
             clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}
             shadow={{ color: "rgba(0, 0, 0, 0.04)", radius: 12, x: 0, y: 3 }}
             spacing={0}
@@ -2445,11 +2461,15 @@ function ConsoleView() {
 function NativeSettingsView({
   currentConfig,
   onSave,
-  onCancel
+  onCancel,
+  onDelete,
+  onAdd
 }: {
   currentConfig: AppConfig
   onSave: (next: AppConfig) => void
   onCancel: () => void
+  onDelete?: (id: string) => void
+  onAdd?: () => void
 }) {
   const [ak, setAk] = useState(currentConfig.accessKeyId)
   const [sk, setSk] = useState(currentConfig.accessKeySecret)
@@ -2461,6 +2481,12 @@ function NativeSettingsView({
   const [testing, setTesting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<string | null>(null)
+  const [accountId, setAccountId] = useState(currentConfig.id || "")
+  const [accountName, setAccountName] = useState(currentConfig.name || "")
+  const [site, setSite] = useState<"cn" | "intl">(currentConfig.site === "intl" ? "intl" : "cn")
+  const [siteDrafts, setSiteDrafts] = useState<Record<string, {
+    ak: string; sk: string; region: string; instanceId: string; quota: string; cutoff: string; accountId: string; accountName: string
+  }>>({})
 
   const buildConfig = (): AppConfig => ({
     accessKeyId: ak.trim(),
@@ -2469,7 +2495,10 @@ function NativeSettingsView({
     ecsInstanceId: instanceId.trim(),
     trafficThresholdGB: Number(quota),
     vpsCutoffReferenceGB: Number(cutoff),
-    resetDayOfMonth: 1
+    resetDayOfMonth: 1,
+    id: accountId || newAccountId(),
+    name: accountName.trim(),
+    site
   })
 
   const save = () => {
@@ -2532,8 +2561,63 @@ function NativeSettingsView({
     }
   }
 
+  const selectSite = async () => {
+    const selected = typeof Dialog !== "undefined" && Dialog.actionSheet
+      ? await Dialog.actionSheet({
+          title: "账号所属站点",
+          message: "国际站余额和账单通过新加坡 BSS endpoint 查询。",
+          cancelButton: true,
+          actions: [
+            { label: `中国站 aliyun.com${site === "cn" ? " ✓" : ""}` },
+            { label: `国际站 alibabacloud.com${site === "intl" ? " ✓" : ""}` }
+          ]
+        })
+      : site === "cn" ? 1 : 0
+    if (selected !== 0 && selected !== 1) return
+    const nextSite: "cn" | "intl" = selected === 0 ? "cn" : "intl"
+    if (nextSite === site) return
+
+    const drafts = { ...siteDrafts, [site]: { ak, sk, region, instanceId, quota, cutoff, accountId, accountName } }
+    setSiteDrafts(drafts)
+    const saved = loadAccountProfiles(DEFAULT_CONFIG).find(profile => profile.site === nextSite)
+    const target = drafts[nextSite] ?? (saved ? {
+      ak: saved.accessKeyId, sk: saved.accessKeySecret, region: saved.regionId,
+      instanceId: saved.ecsInstanceId, quota: String(saved.trafficThresholdGB),
+      cutoff: String(saved.vpsCutoffReferenceGB), accountId: saved.id || "", accountName: saved.name || ""
+    } : {
+      ak: "", sk: "", region: DEFAULT_CONFIG.regionId, instanceId: "",
+      quota: String(DEFAULT_CONFIG.trafficThresholdGB), cutoff: String(DEFAULT_CONFIG.vpsCutoffReferenceGB),
+      accountId: "", accountName: ""
+    })
+    setAk(target.ak)
+    setSk(target.sk)
+    setRegion(target.region)
+    setInstanceId(target.instanceId)
+    setQuota(target.quota)
+    setCutoff(target.cutoff)
+    setAccountId(target.accountId)
+    setAccountName(target.accountName)
+    setSite(nextSite)
+    setMessage(null)
+    setTestResult(null)
+  }
+
+  const deleteCurrentAccount = async () => {
+    if (!onDelete || !accountId) return
+    let confirmed = true
+    if (typeof Dialog !== "undefined" && Dialog.confirm) {
+      confirmed = await Dialog.confirm({
+        title: `删除账号「${accountName || siteLabel(site)}」？`,
+        message: "只删除本机保存的账号配置，不影响阿里云资源。",
+        cancelLabel: "取消",
+        confirmLabel: "删除"
+      })
+    }
+    if (confirmed) onDelete(accountId)
+  }
+
   return (
-    <ScrollView background="systemGray6" showsIndicators={false} safeAreaPadding={{ bottom: true }}>
+    <ScrollView background="systemGroupedBackground" showsIndicators={false} safeAreaPadding={{ bottom: true }}>
       <VStack alignment="leading" spacing={14} padding={{ horizontal: 16, top: 12, bottom: 30 }}>
         <HStack alignment="center">
           <Button title="返回" systemImage="chevron.left" action={onCancel} />
@@ -2545,19 +2629,34 @@ function NativeSettingsView({
         <Text font="caption1" foregroundStyle="secondaryLabel">凭据保存在 Scripting 本地存储中。手机端只读，不会执行 ECS 开关机。</Text>
         <Button title="从剪贴板识别" systemImage="doc.on.clipboard" action={() => void smartPaste()} />
 
-        <VStack alignment="leading" spacing={12} padding={16} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+        <VStack alignment="leading" spacing={12} padding={16} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+          <Text font="headline" bold>账号</Text>
+          <TextField title="账号名称" value={accountName} onChanged={setAccountName} prompt={site === "intl" ? "国外" : "国内"} />
+          <HStack alignment="center">
+            <VStack alignment="leading" spacing={3}>
+              <Text font="subheadline" bold>站点</Text>
+              <Text font="caption1" foregroundStyle="secondaryLabel">{siteLabel(site)} · {site === "intl" ? "新加坡账单接口" : "中国站账单接口"}</Text>
+            </VStack>
+            <Spacer />
+            <Button title="切换站点" systemImage="arrow.left.arrow.right" action={() => void selectSite()} />
+          </HStack>
+          {onDelete && accountId && loadAccountProfiles(DEFAULT_CONFIG).some(profile => profile.id === accountId) && <Button title="删除此账号" systemImage="trash" action={() => void deleteCurrentAccount()} />}
+          {onAdd && <Button title="添加另一个账号" systemImage="person.crop.circle.badge.plus" action={onAdd} />}
+        </VStack>
+
+        <VStack alignment="leading" spacing={12} padding={16} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
           <Text font="headline" bold>阿里云访问凭据</Text>
           <TextField title="AccessKey ID" value={ak} onChanged={setAk} prompt="输入 AccessKey ID" />
           <SecureField title="AccessKey Secret" value={sk} onChanged={setSk} prompt="输入 AccessKey Secret" />
         </VStack>
 
-        <VStack alignment="leading" spacing={12} padding={16} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+        <VStack alignment="leading" spacing={12} padding={16} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
           <Text font="headline" bold>目标实例</Text>
           <TextField title="Region ID" value={region} onChanged={setRegion} prompt="cn-hongkong" />
           <TextField title="ECS 实例 ID" value={instanceId} onChanged={setInstanceId} prompt="i-xxxxxxxx" />
         </VStack>
 
-        <VStack alignment="leading" spacing={12} padding={16} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+        <VStack alignment="leading" spacing={12} padding={16} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
           <Text font="headline" bold>用量参考</Text>
           <TextField title="月流量额度 / GB" value={quota} onChanged={setQuota} prompt="200" />
           <TextField title="VPS 参考线 / GB" value={cutoff} onChanged={setCutoff} prompt="195" />
@@ -2638,7 +2737,9 @@ function formatCurrency(value: string | number, currency: string, hidden = false
 
 function AppDashboard() {
   const selection = useObservable<number>(0)
-  const [config, setConfig] = useState<AppConfig>(() => normalizeConfig(loadSavedConfig()))
+  const [accounts, setAccounts] = useState<AccountConfig[]>(() => loadAccountProfiles(DEFAULT_CONFIG))
+  const [config, setConfig] = useState<AppConfig>(() => loadActiveProfileConfig())
+  const [editingConfig, setEditingConfig] = useState<AccountConfig | null>(null)
   const [snapshot, setSnapshot] = useState<MonitorSnapshot | null>(() => loadCachedSnapshot(config, true))
   const [snapshotStale, setSnapshotStale] = useState<boolean>(() => Boolean(snapshot))
   const [finance, setFinance] = useState<DashboardSnapshot | null>(null)
@@ -2652,7 +2753,93 @@ function AppDashboard() {
   })
   const [lastUpdated, setLastUpdated] = useState<string | null>(() => snapshot?.updatedAt ?? null)
 
-  const isActiveConfig = (candidate: AppConfig) => configScope(candidate) === configScope(normalizeConfig(loadSavedConfig()))
+  useEffect(() => {
+    if (!isConfigReady(config)) {
+      setAccounts(loadAccountProfiles(DEFAULT_CONFIG))
+      return
+    }
+    const active: AccountConfig = { ...normalizeConfig(config), id: config.id || "default", name: config.name || "", site: config.site === "intl" ? "intl" : "cn" }
+    const next = upsertAccountProfile(loadAccountProfiles(DEFAULT_CONFIG), active)
+    saveAccountProfiles(next)
+    activateAccount(active)
+    saveConfig(active)
+    setAccounts(next)
+  }, [])
+
+  const isActiveConfig = (candidate: AppConfig) => {
+    const active = loadActiveProfileConfig()
+    return configScope(candidate) === configScope(active)
+      && (candidate.id || "default") === (active.id || "default")
+      && (candidate.site || "cn") === (active.site || "cn")
+  }
+
+  const switchAccount = (next: AccountConfig) => {
+    activateAccount(next)
+    saveConfig(next)
+    setConfig(next)
+    setEditingConfig(null)
+    setSnapshot(loadCachedSnapshot(next, true))
+    setSnapshotStale(true)
+    setFinance(null)
+    setFinanceError(null)
+    setFinanceLoaded(false)
+    setLastUpdated(loadCachedSnapshot(next, true)?.updatedAt ?? null)
+    setError(null)
+    selection.setValue(0)
+  }
+
+  const startAddAccount = () => {
+    const hasCn = accounts.some(item => item.site !== "intl")
+    const hasIntl = accounts.some(item => item.site === "intl")
+    const nextSite: "cn" | "intl" = !hasCn ? "cn" : !hasIntl ? "intl" : config.site === "intl" ? "cn" : "intl"
+    setEditingConfig({ ...DEFAULT_CONFIG, id: newAccountId(), name: "", site: nextSite })
+    selection.setValue(2)
+  }
+
+  const deleteAccount = (id: string) => {
+    const remaining = removeAccountProfile(loadAccountProfiles(DEFAULT_CONFIG), id)
+    saveAccountProfiles(remaining)
+    setAccounts(remaining)
+    if (id !== config.id) return
+    if (remaining.length > 0) {
+      switchAccount(remaining[0])
+      return
+    }
+    const empty = { ...DEFAULT_CONFIG, id: "default", site: "cn" as const }
+    activateAccount(empty)
+    saveConfig(empty)
+    setConfig(empty)
+    setEditingConfig(null)
+    setSnapshot(null)
+    setSnapshotStale(false)
+    setFinance(null)
+    setFinanceLoaded(false)
+    setLastUpdated(null)
+    selection.setValue(2)
+  }
+
+  const handleSwitchAccount = async () => {
+    const list = loadAccountProfiles(DEFAULT_CONFIG)
+    setAccounts(list)
+    const actions = list.map((profile, index) => ({
+      label: `${accountDisplayName(profile, index)} · ${siteLabel(profile.site)}${profile.id === config.id ? " ✓" : ""}`
+    }))
+    actions.push({ label: "添加账号…" })
+    const index = await Dialog.actionSheet({
+      title: "切换阿里云账号",
+      message: "也可在小组件 Parameter 填账号名称，或填「全部」显示账号汇总。",
+      cancelButton: true,
+      actions
+    })
+    if (index === null || index === undefined || index < 0) return
+    if (index === list.length) {
+      startAddAccount()
+      return
+    }
+    const next = list[index]
+    if (next && next.id !== config.id) switchAccount(next)
+  }
+
 
   const loadCore = useCallback(async (cfg: AppConfig = config) => {
     if (!cfg.accessKeyId || !cfg.accessKeySecret || !cfg.ecsInstanceId) return
@@ -2712,11 +2899,11 @@ function AppDashboard() {
       }
     }
     selection.subscribe(onSelectionChanged)
-    if (selection.value === 1 && snapshot && !finance && !financeLoading) {
+    if (selection.value === 1 && snapshot && !finance && !financeLoading && !financeLoaded) {
       void loadFinance(config, snapshot)
     }
     return () => selection.unsubscribe(onSelectionChanged)
-  }, [selection, snapshot, finance, financeLoading, config, loadFinance])
+  }, [selection, snapshot, finance, financeLoading, financeLoaded, config, loadFinance])
 
   const togglePrivacy = () => {
     const next = !privacy
@@ -2745,46 +2932,69 @@ function AppDashboard() {
     : snapshot.cutoffRemainingGB <= 0 ? "systemRed"
       : snapshot.cutoffRemainingGB <= 15 ? "systemOrange" : "systemGreen"
   const formattedUpdate = lastUpdated ? new Date(lastUpdated).toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "尚未同步"
+  const knownDailyUsage = snapshot?.dailyUsage.filter(point => point.valueGB !== null) ?? []
+  const sampledSevenDayGB = knownDailyUsage.reduce((sum, point) => sum + (point.valueGB ?? 0), 0)
+  const todayUsageGB = snapshot?.dailyUsage[snapshot.dailyUsage.length - 1]?.valueGB ?? null
 
   return (
     <TabView selection={selection}>
       <Tab title="概览" systemImage="square.grid.2x2.fill" value={0}>
-        <ScrollView background="systemGray6" showsIndicators={false} safeAreaPadding={{ bottom: true }}>
-          <VStack alignment="leading" spacing={12} padding={{ horizontal: 16, top: 12, bottom: 28 }}>
-            <HStack alignment="center">
-              <VStack alignment="leading" spacing={2}>
+        <ScrollView background="systemGroupedBackground" showsIndicators={false} safeAreaPadding={{ bottom: true }}>
+          <VStack alignment="leading" spacing={10} padding={{ horizontal: 16, top: 12, bottom: 22 }}>
+            <VStack alignment="leading" spacing={6}>
+              <HStack alignment="center" spacing={8}>
                 <Text font="largeTitle" bold>概览</Text>
-                <Text font="caption1" foregroundStyle="secondaryLabel">{snapshotStale ? "缓存 · " : ""}{formattedUpdate}{loading ? " · 正在同步" : snapshot ? " · 只读监控" : " · 等待数据"}</Text>
-              </VStack>
-              <Spacer />
-              <Button title={loading ? "同步中" : "刷新"} systemImage="arrow.clockwise" disabled={loading || !isConfigReady(config)} action={() => void loadCore(config)} />
-            </HStack>
+                <Spacer />
+                <Button action={() => void handleSwitchAccount()} buttonStyle="plain" accessibilityLabel="切换阿里云账号">
+                  <HStack spacing={5} padding={{ horizontal: 10, vertical: 7 }} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "capsule" }} alignment="center">
+                    <Image systemName={accounts.length > 1 ? "person.2.fill" : "person.crop.circle.fill"} font={12} foregroundStyle="systemBlue" />
+                    <Text font="caption1" bold foregroundStyle="label" lineLimit={1} minScaleFactor={0.75} frame={{ maxWidth: 82 }}>{accountDisplayName(config, Math.max(0, accounts.findIndex(item => item.id === config.id)))}</Text>
+                    <Image systemName="chevron.down" font={8} foregroundStyle="secondaryLabel" />
+                  </HStack>
+                </Button>
+                <Button title="刷新" systemImage="arrow.clockwise" disabled={loading || !isConfigReady(config)} action={() => void loadCore(config)} />
+              </HStack>
+              <Text font="caption1" foregroundStyle="secondaryLabel" lineLimit={1} minScaleFactor={0.8}>
+                {snapshotStale ? "缓存 · " : ""}{formattedUpdate} · {siteLabel(config.site)}{loading ? " · 正在同步" : snapshot ? " · 只读监控" : " · 等待数据"}
+              </Text>
+            </VStack>
 
             {error && <Text font="caption1" foregroundStyle="systemRed">{error}</Text>}
 
-            <VStack alignment="leading" spacing={12} padding={18} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 22, style: "continuous" }}>
-              <HStack alignment="center">
-                <Text font="subheadline" foregroundStyle="secondaryLabel">{snapshot?.cutoffRemainingGB !== undefined && snapshot.cutoffRemainingGB < 0 ? "已超出 VPS 参考线" : "距 VPS 参考线剩余"}</Text>
+            <VStack alignment="leading" spacing={14} padding={{ horizontal: 20, vertical: 18 }} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }} shadow={{ color: "rgba(0, 0, 0, 0.05)", radius: 10, x: 0, y: 3 }}>
+              <HStack alignment="center" spacing={8}>
+                <Text font="subheadline" foregroundStyle="secondaryLabel">{snapshot?.cutoffRemainingGB !== undefined && snapshot.cutoffRemainingGB < 0 ? "已超出参考线" : "距参考线剩余"}</Text>
                 <Spacer />
-                <Text font="caption1" bold foregroundStyle={trafficColor}>{trafficStatus}</Text>
+                <HStack spacing={5} padding={{ horizontal: 9, vertical: 5 }} background={trafficColor === "systemGreen" ? "rgba(52, 199, 89, 0.12)" : trafficColor === "systemOrange" ? "rgba(255, 159, 10, 0.14)" : "rgba(255, 59, 48, 0.12)"} clipShape={{ type: "capsule" }} alignment="center">
+                  <Circle fill={trafficColor} frame={{ width: 6, height: 6 }} />
+                  <Text font="caption1" bold foregroundStyle={trafficColor}>{trafficStatus}</Text>
+                </HStack>
               </HStack>
               <HStack alignment="lastTextBaseline" spacing={6}>
-                <Text font={46} bold monospacedDigit foregroundStyle={trafficColor}>{snapshot ? Math.abs(snapshot.cutoffRemainingGB).toFixed(1) : "--"}</Text>
+                <Text font={56} bold monospacedDigit foregroundStyle={trafficColor}>{snapshot ? Math.abs(snapshot.cutoffRemainingGB).toFixed(1) : "--"}</Text>
                 <Text font="title3" bold foregroundStyle="label">GB</Text>
               </HStack>
-              <Text font="caption1" foregroundStyle="secondaryLabel">
-                本月已用 <Text font="caption1" bold foregroundStyle="label">{snapshot?.totalGB.toFixed(1) ?? "--"} GB</Text> / {config.trafficThresholdGB} GB
-              </Text>
+              <HStack alignment="center" spacing={3}>
+                <Text font="caption1" foregroundStyle="secondaryLabel">本月已用</Text>
+                <Text font="caption1" bold foregroundStyle="label">{snapshot?.totalGB.toFixed(1) ?? "--"} GB</Text>
+                <Text font="caption1" foregroundStyle="secondaryLabel">/ {config.trafficThresholdGB} GB</Text>
+              </HStack>
               <ProgressView progressViewStyle="linear" value={Math.min(1, Math.max(0, (snapshot?.totalGB ?? 0) / config.trafficThresholdGB))} total={1} tint={trafficColor} frame={{ maxWidth: Infinity, height: 8 }} clipShape={{ type: "capsule" }} />
               <HStack alignment="center">
-                <VStack alignment="leading" spacing={3}>
-                  <Text font="caption2" foregroundStyle="secondaryLabel">VPS 参考线</Text>
-                  <Text font="headline" bold>{config.vpsCutoffReferenceGB} GB</Text>
-                </VStack>
+                <Text font="caption2" foregroundStyle="secondaryLabel">已用 {snapshot?.percentage.toFixed(1) ?? "--"}%</Text>
                 <Spacer />
-                <VStack alignment="trailing" spacing={3}>
+                <Text font="caption2" foregroundStyle="secondaryLabel">额度 {config.trafficThresholdGB} GB</Text>
+              </HStack>
+              <Divider />
+              <HStack alignment="center" spacing={0}>
+                <VStack alignment="leading" spacing={4} frame={{ maxWidth: Infinity }}>
+                  <Text font="caption2" foregroundStyle="secondaryLabel">VPS 参考线</Text>
+                  <Text font="title3" bold monospacedDigit>{config.vpsCutoffReferenceGB} GB</Text>
+                </VStack>
+                <Divider frame={{ height: 32 }} />
+                <VStack alignment="trailing" spacing={4} frame={{ maxWidth: Infinity }}>
                   <Text font="caption2" foregroundStyle="secondaryLabel">安全日均 · 余 {snapshot?.daysRemaining ?? "--"} 天</Text>
-                  <Text font="headline" bold foregroundStyle={trafficColor}>{snapshot?.dailyBudgetGB.toFixed(2) ?? "--"} GB/天</Text>
+                  <Text font="title3" bold monospacedDigit foregroundStyle={trafficColor}>{snapshot?.dailyBudgetGB.toFixed(2) ?? "--"} GB/天</Text>
                 </VStack>
               </HStack>
             </VStack>
@@ -2794,25 +3004,62 @@ function AppDashboard() {
               <Spacer />
               <Text font="caption1" foregroundStyle="secondaryLabel">{config.regionId}</Text>
             </HStack>
-            <VStack spacing={0} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
-              <HStack padding={14} spacing={12} alignment="center">
-                <Image systemName="server.rack" font={20} foregroundStyle="systemBlue" />
-                <VStack alignment="leading" spacing={3}>
-                  <Text font="subheadline" bold>{config.ecsInstanceId || "未配置实例"}</Text>
-                  <Text font="caption1" foregroundStyle={statusColor}>{statusText}{snapshot?.ecs.stoppedMode ? ` · ${snapshot.ecs.stoppedMode}` : ""}</Text>
+            <VStack spacing={0} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+              <HStack padding={{ horizontal: 14, vertical: 11 }} spacing={10} alignment="center">
+                <Image systemName="server.rack" font={19} foregroundStyle="systemBlue" />
+                <VStack alignment="leading" spacing={3} frame={{ maxWidth: Infinity }}>
+                  <Text font="caption1" bold foregroundStyle="label">ECS 实例</Text>
+                  <Text font="caption1" monospacedDigit foregroundStyle="secondaryLabel" lineLimit={1} minScaleFactor={0.65} frame={{ maxWidth: Infinity }}>{config.ecsInstanceId || "未配置实例"}</Text>
                 </VStack>
-                <Spacer />
-                <Text font="caption1" foregroundStyle="secondaryLabel">{snapshot?.ecs.publicIp ?? "无公网 IP"}</Text>
+                <HStack spacing={5} padding={{ horizontal: 9, vertical: 6 }} background="secondarySystemGroupedBackground" clipShape={{ type: "capsule" }} alignment="center">
+                  <Circle fill={statusColor} frame={{ width: 6, height: 6 }} />
+                  <Text font="caption1" bold foregroundStyle={statusColor} lineLimit={1}>{statusText}</Text>
+                </HStack>
+              </HStack>
+              <Divider padding={{ leading: 52 }} />
+              <HStack padding={{ horizontal: 14, vertical: 8 }} spacing={10} alignment="center">
+                <Image systemName="network" font={16} foregroundStyle="secondaryLabel" />
+                <VStack alignment="leading" spacing={2} frame={{ maxWidth: Infinity }}>
+                  <Text font="caption2" foregroundStyle="secondaryLabel">公网 IP</Text>
+                  <Text font="subheadline" monospacedDigit foregroundStyle="label" lineLimit={1} minScaleFactor={0.6} frame={{ maxWidth: Infinity }}>{snapshot?.ecs.publicIp ?? "未绑定"}</Text>
+                </VStack>
                 {snapshot?.ecs.publicIp && <Button title="复制" systemImage="doc.on.doc" action={() => void copyIp()} />}
               </HStack>
             </VStack>
+
+            <Button action={() => selection.setValue(1)} buttonStyle="plain" accessibilityLabel="查看账户费用与账单" frame={{ maxWidth: Infinity }}>
+              <HStack alignment="center" spacing={0} padding={{ horizontal: 16, vertical: 14 }} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+                <VStack alignment="leading" spacing={4} frame={{ maxWidth: Infinity }}>
+                  <Text font="caption2" foregroundStyle="secondaryLabel">本月应付</Text>
+                  <Text font="title2" bold monospacedDigit>{finance?.bill ? formatCurrency(finance.bill.paymentAmount, finance.bill.currency, privacy) : financeLoading ? "读取中…" : "查看账单"}</Text>
+                </VStack>
+                <Divider frame={{ height: 38 }} />
+                <VStack alignment="leading" spacing={4} padding={{ leading: 16 }} frame={{ maxWidth: Infinity }}>
+                  <Text font="caption2" foregroundStyle="secondaryLabel">可用现金</Text>
+                  <Text font="title2" bold monospacedDigit>{finance?.balance ? formatCurrency(finance.balance.availableCashAmount, finance.balance.currency, privacy) : "账户余额"}</Text>
+                </VStack>
+                <Image systemName="chevron.right" font={11} foregroundStyle="tertiaryLabel" />
+              </HStack>
+            </Button>
 
             <HStack alignment="center" padding={{ leading: 4, trailing: 4, top: 2, bottom: 1 }}>
               <Text font="headline" bold>每日流量</Text>
               <Spacer />
               <Text font="caption2" foregroundStyle="secondaryLabel">快照估算</Text>
             </HStack>
-            <VStack alignment="leading" spacing={10} padding={16} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+            <VStack alignment="leading" spacing={10} padding={16} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+              <HStack alignment="center" spacing={0}>
+                <VStack alignment="leading" spacing={3} frame={{ maxWidth: Infinity }}>
+                  <Text font="caption2" foregroundStyle="secondaryLabel">今日估算</Text>
+                  <Text font="title3" bold monospacedDigit foregroundStyle={todayUsageGB === null ? "secondaryLabel" : "label"}>{todayUsageGB?.toFixed(1) ?? "--"} GB</Text>
+                </VStack>
+                <Divider frame={{ height: 32 }} />
+                <VStack alignment="trailing" spacing={3} frame={{ maxWidth: Infinity }}>
+                  <Text font="caption2" foregroundStyle="secondaryLabel">近 7 日 · 已采样 {knownDailyUsage.length}/7 天</Text>
+                  <Text font="title3" bold monospacedDigit foregroundStyle="label">{sampledSevenDayGB.toFixed(1)} GB</Text>
+                </VStack>
+              </HStack>
+              <Divider />
               {snapshot ? <DailyTrafficChart points={snapshot.dailyUsage} /> : <Text font="caption1" foregroundStyle="secondaryLabel">同步后显示近 7 日流量。</Text>}
             </VStack>
             <Text font="caption2" foregroundStyle="secondaryLabel">手机端只读监控。VPS 熔断由远端脚本负责；未知日期不按零流量绘制。</Text>
@@ -2821,8 +3068,8 @@ function AppDashboard() {
       </Tab>
 
       <Tab title="费用" systemImage="creditcard.fill" value={1}>
-        <ScrollView background="systemGray6" showsIndicators={false} safeAreaPadding={{ bottom: true }}>
-          <VStack alignment="leading" spacing={12} padding={{ horizontal: 16, top: 12, bottom: 28 }}>
+        <ScrollView background="systemGroupedBackground" showsIndicators={false} safeAreaPadding={{ bottom: true }}>
+          <VStack alignment="leading" spacing={10} padding={{ horizontal: 16, top: 12, bottom: 22 }}>
             <HStack alignment="center">
               <VStack alignment="leading" spacing={2}>
                 <Text font="largeTitle" bold>费用</Text>
@@ -2833,7 +3080,7 @@ function AppDashboard() {
             </HStack>
             {financeError && <Text font="caption1" foregroundStyle="systemOrange">{financeError}</Text>}
             {finance?.balance && (
-              <VStack alignment="leading" spacing={8} padding={18} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}>
+              <VStack alignment="leading" spacing={8} padding={18} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}>
                 <Text font="caption1" foregroundStyle="secondaryLabel">可用现金余额</Text>
                 <Text font="largeTitle" bold>{formatCurrency(finance.balance.availableCashAmount, finance.balance.currency, privacy)}</Text>
                 <Text font="caption1" foregroundStyle={finance.balance.status === "arrears" ? "systemRed" : finance.balance.status === "low" ? "systemOrange" : "systemGreen"}>
@@ -2842,7 +3089,7 @@ function AppDashboard() {
               </VStack>
             )}
             {finance?.bill ? (
-              <VStack alignment="leading" spacing={12} padding={18} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}>
+              <VStack alignment="leading" spacing={12} padding={18} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}>
                 <HStack alignment="center"><VStack alignment="leading" spacing={3}><Text font="caption1" foregroundStyle="secondaryLabel">当月应付 · 查询结果</Text><Text font="largeTitle" bold>{formatCurrency(finance.bill.paymentAmount, finance.bill.currency, privacy)}</Text></VStack><Spacer /><Button title={privacy ? "显示金额" : "隐藏金额"} systemImage={privacy ? "eye" : "eye.slash"} action={togglePrivacy} /></HStack>
                 <Divider />
                 <HStack><Text font="subheadline">ECS</Text><Spacer /><Text font="subheadline" bold>{formatCurrency(finance.bill.ecsAmount, finance.bill.currency, privacy)}</Text></HStack>
@@ -2851,19 +3098,19 @@ function AppDashboard() {
                 <Text font="caption2" foregroundStyle="secondaryLabel">当前月账单可能延迟，作为参考，不代表最终结算金额。</Text>
               </VStack>
             ) : (
-              <VStack alignment="leading" spacing={8} padding={18} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}>
+              <VStack alignment="leading" spacing={8} padding={18} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 20, style: "continuous" }}>
                 <Text font="headline" bold>{financeLoading ? "正在读取账单" : "账单暂不可用"}</Text>
                 <Text font="caption1" foregroundStyle="secondaryLabel">{financeLoading ? "流量和实例状态已先行更新。" : "账单读取失败或权限未开放。此状态不会显示为零费用。"}</Text>
               </VStack>
             )}
             {finance?.bill?.ecsDailyList && (
-              <VStack alignment="leading" spacing={10} padding={16} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+              <VStack alignment="leading" spacing={10} padding={16} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
                 <Text font="headline" bold>最近 7 日 ECS</Text>
                 {finance.bill.ecsDailyList.map(item => <HStack key={item.date} alignment="center"><Text font="subheadline">{item.date}{item.isToday ? " · 今天" : ""}</Text><Spacer /><Text font="subheadline" foregroundStyle={item.available === false ? "systemOrange" : "secondaryLabel"}>{item.available === false ? "暂不可用" : item.settled ? `${finance.bill?.currency} ${privacy ? "••••" : item.amount}` : item.isToday ? "待出账" : "无费用"}</Text></HStack>)}
               </VStack>
             )}
             {finance?.bill?.eipDailyList && (
-              <VStack alignment="leading" spacing={10} padding={16} background="systemBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
+              <VStack alignment="leading" spacing={10} padding={16} background="secondarySystemGroupedBackground" border={{ style: "separator", width: 0.75 }} clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
                 <Text font="headline" bold>最近 7 日 EIP</Text>
                 {finance.bill.eipDailyList.map(item => <HStack key={item.date} alignment="center"><Text font="subheadline">{item.date}{item.isToday ? " · 今天" : ""}</Text><Spacer /><Text font="subheadline" foregroundStyle={item.available === false ? "systemOrange" : "secondaryLabel"}>{item.available === false ? "暂不可用" : item.settled ? `${finance.bill?.currency} ${privacy ? "••••" : item.amount}` : item.isToday ? "待出账" : "无费用"}</Text></HStack>)}
               </VStack>
@@ -2874,19 +3121,42 @@ function AppDashboard() {
       </Tab>
  <Tab title="设置" systemImage="gearshape.fill" value={2}>
         <NativeSettingsView
-          currentConfig={config}
+          key={editingConfig?.id || config.id || "default"}
+          currentConfig={editingConfig || config}
           onSave={next => {
-            setConfig(next)
-            setSnapshot(null)
-            setSnapshotStale(false)
+            const profile: AccountConfig = {
+              ...normalizeConfig(next),
+              id: next.id || newAccountId(),
+              name: next.name?.trim() || "",
+              site: next.site === "intl" ? "intl" : "cn"
+            }
+            const nextAccounts = upsertAccountProfile(loadAccountProfiles(DEFAULT_CONFIG), profile)
+            saveAccountProfiles(nextAccounts)
+            activateAccount(profile)
+            saveConfig(profile)
+            setAccounts(nextAccounts)
+            setEditingConfig(null)
+            setConfig(profile)
+            const cached = loadCachedSnapshot(profile, true)
+            setSnapshot(cached)
+            setSnapshotStale(Boolean(cached))
             setFinance(null)
             setFinanceLoaded(false)
-            setLastUpdated(null)
+            setLastUpdated(cached?.updatedAt ?? null)
             setError(null)
             setFinanceError(null)
             selection.setValue(0)
           }}
-          onCancel={() => selection.setValue(0)}
+          onDelete={deleteAccount}
+          onAdd={startAddAccount}
+          onCancel={() => {
+            if (editingConfig) {
+              setEditingConfig(null)
+              selection.setValue(isConfigReady(config) ? 0 : 2)
+            } else {
+              selection.setValue(0)
+            }
+          }}
         />
       </Tab>
     </TabView>

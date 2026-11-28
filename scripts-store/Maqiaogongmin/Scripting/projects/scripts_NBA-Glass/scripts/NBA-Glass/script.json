@@ -2,6 +2,6 @@
   "name": "NBA赛程",
   "icon": "basketball.fill",
   "color": "#245AA6",
-  "version": "0.6.2",
+  "version": "0.6.4",
   "description": "NBA 赛程、赛果、东西部排行、球员资料与虎扑评分，支持桌面组件。"
 }
