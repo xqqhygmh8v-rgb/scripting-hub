@@ -1,8 +1,8 @@
 # 脚本中心目录
 
-最近同步时间：2026-11-28T19:53:36+00:00
+最近同步时间：2026-11-29T06:59:56+00:00
 
-收录 25 个仓库 / 123 个可导入的 Scripting 项目。
+收录 26 个仓库 / 125 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
@@ -10,10 +10,10 @@
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
-| NBA赛程 | 0.6.4 | NBA 赛程、赛果、东西部排行、球员资料与虎扑评分，支持桌面组件。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
+| NBA赛程 | 0.6.8 | NBA 赛程、赛果、东西部排行、球员资料与虎扑评分，支持桌面组件。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
 | 豆瓣书影音 | 0.3.5 | 查豆瓣影视、图书和音乐，浏览评论，把喜欢的海报或封面放上主屏幕。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
 
-### 小组件（121）
+### 小组件（123）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -88,6 +88,8 @@
 | 视频解析下载 | 1.2.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
 | 负一屏低栏 | 1.0.0 | 负一屏底部小组件，显示天气与每日一句。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
 | 镜花水月 | 3.9 | 镜花水月 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 21 | tree |
+| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 21 | tree |
 | BigMe.Pro | 1.0.2 | BigMe.Pro 机场流量小组件，支持两种UI样式，可显示订阅信息、流量使用情况和有效期 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | EdgeOne | 1.0.0 | 腾讯云 EdgeOne：总流量、总请求、带宽峰值、命中率。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | HomeKit 演示 | 1.0.0 | HomeKit 演示脚本：浏览家、配件、服务、特征值与场景，并在脚本里读写控制。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
@@ -143,5 +145,4 @@
 
 | 时间 | 类型 | 对象 | 原因 |
 |---|---|---|---|
-| 2026-11-28T19:53:36+00:00 | file | scripts-store/Maqiaogongmin/Scripting/releases/nba-glass-v0.6.2/NBA-Glass.zip | 已不在任何有效项目中 |
-| 2026-11-28T19:53:36+00:00 | repo | your98k/Stash-Panel | 仓库已删除（404） |
+| 2026-11-29T06:59:56+00:00 | file | scripts-store/Maqiaogongmin/Scripting/releases/nba-glass-v0.6.4/NBA-Glass.zip | 已不在任何有效项目中 |

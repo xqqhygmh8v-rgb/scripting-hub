@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-11-28T19:53:36+00:00",
-  "count": 25,
-  "project_count": 123,
+  "updated_at": "2026-11-29T06:59:56+00:00",
+  "count": 26,
+  "project_count": 125,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -754,6 +754,36 @@
       ]
     },
     {
+      "repo": "your98k/Stash-Panel",
+      "url": "https://github.com/your98k/Stash-Panel",
+      "stars": 21,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Stash 网络诊断雷达",
+          "version": "1.0.5",
+          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
+          "entry": "index.tsx",
+          "files": 15,
+          "icon": "dot.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 面板",
+          "version": "1.1.7",
+          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
+          "entry": "index.tsx",
+          "files": 21,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Nanako718/Scripting",
       "url": "https://github.com/Nanako718/Scripting",
       "stars": 13,
@@ -1283,7 +1313,7 @@
       "projects": [
         {
           "name": "NBA赛程",
-          "version": "0.6.4",
+          "version": "0.6.8",
           "description": "NBA 赛程、赛果、东西部排行、球员资料与虎扑评分，支持桌面组件。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_NBA-Glass",
           "entry": "index.tsx",

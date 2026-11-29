@@ -91,23 +91,27 @@ function Detail({ game, onUpdated }: { game: Game; onUpdated?: (game: Game) => v
   }
   useEffect(() => { void load() }, [game.id])
   const players = board?.players.filter(p => p.teamId === team).sort((a, b) => b.raters - a.raters) ?? []
-  return <VStack spacing={8} navigationTitle="比赛详情" navigationBarTitleDisplayMode="inline" navigationContainerBackground={c.background} toolbar={{ primaryAction: <Button title="刷新" action={load} disabled={busy || statsBusy} /> }}>
-    <Picker title="内容" value={mode} onChanged={(value: string) => { setMode(value); if (value === "技术统计" && !box) void loadStats(current) }} pickerStyle="segmented" padding={{ horizontal: 20 }}><Text tag="评分">评分</Text><Text tag="技术统计">技术统计</Text></Picker>
-    <Picker title="球队" value={team} onChanged={setTeam} pickerStyle="segmented" padding={{ horizontal: 20 }}>{current.teams.map(t => <Text key={t.id} tag={t.id}>{t.name}</Text>)}</Picker>
-    <List listStyle="plain" scrollContentBackground="hidden" navigationDestination={{
+  const matchHeader = <Surface><Text font="caption" foregroundStyle={c.secondary}>{current.date}</Text><MatchRow game={current} /></Surface>
+  return <VStack spacing={8} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} navigationTitle="比赛详情" navigationBarTitleDisplayMode="inline" navigationContainerBackground={c.background} toolbar={{ primaryAction: <Button title="刷新" action={load} disabled={busy || statsBusy} /> }} navigationDestination={{
       isPresented: destination !== null,
       onChanged: visible => { if (!visible) setDestination(null) },
       content: destination?.kind === "profile" ? <PlayerProfile player={destination.player} />
-        : destination?.kind === "comments" ? <PlayerComments player={destination.player} /> : <Text>球员资料</Text>,
+        : destination?.kind === "comments" ? <PlayerComments key={`${destination.player.key.outBizType}:${destination.player.key.outBizNo}`} player={destination.player} /> : <Text>球员资料</Text>,
     }}>
-      <Surface><Text font="caption" foregroundStyle={c.secondary}>{current.date}</Text><MatchRow game={current} /></Surface>
-      {busy ? <ProgressView /> : null}
-      {error ? <Text font="caption" foregroundStyle={c.secondary}>{error}</Text> : null}
-      {mode === "技术统计" ? <VStack spacing={8}>
+    <Picker title="内容" value={mode} onChanged={(value: string) => { setMode(value); if (value === "技术统计" && !box) void loadStats(current) }} pickerStyle="segmented" padding={{ horizontal: 20 }}><Text tag="评分">评分</Text><Text tag="技术统计">技术统计</Text></Picker>
+    <Picker title="球队" value={team} onChanged={setTeam} pickerStyle="segmented" padding={{ horizontal: 20 }}>{current.teams.map(t => <Text key={t.id} tag={t.id}>{t.name}</Text>)}</Picker>
+    {mode === "技术统计" ? <StatsTable box={box} teamId={team} onPlayer={openPlayer} header={<VStack alignment="leading" spacing={12}>
+        {matchHeader}
+        {busy ? <ProgressView /> : null}
+        {error ? <Text font="caption" foregroundStyle={c.secondary}>{error}</Text> : null}
         {statsBusy ? <ProgressView /> : null}
         {statsError ? <VStack><Text font="caption" foregroundStyle={c.secondary}>{statsError}</Text><Button title="重试统计" buttonStyle="bordered" action={() => loadStats(current)} /></VStack> : null}
-        {box ? <StatsTable box={box} teamId={team} onPlayer={openPlayer} /> : !statsBusy && !statsError ? <Text foregroundStyle={c.secondary}>暂无技术统计</Text> : null}
-      </VStack> : <Section>
+        {!box && !statsBusy && !statsError ? <Text foregroundStyle={c.secondary}>暂无技术统计</Text> : null}
+    </VStack>} /> : <List listStyle="plain" scrollContentBackground="hidden">
+      {matchHeader}
+      {busy ? <ProgressView /> : null}
+      {error ? <Text font="caption" foregroundStyle={c.secondary}>{error}</Text> : null}
+      <Section>
         {!busy && !board && !error ? <Text foregroundStyle={c.secondary}>暂无评分</Text> : null}
         {players.map(player => <Surface key={player.key.outBizNo}>
           <HStack spacing={12} frame={{ maxWidth: "infinity" }}>
@@ -120,8 +124,8 @@ function Detail({ game, onUpdated }: { game: Game; onUpdated?: (game: Game) => v
           <Button action={() => setDestination({ kind: "comments", player })} buttonStyle="plain"><Text foregroundStyle={c.accent}>{`最新评论（${player.commentCount.toLocaleString()}）`}</Text></Button>
         </Surface>)}
         {board && !busy && !players.length ? <Text>暂无球员评分</Text> : null}
-      </Section>}
-    </List>
+      </Section>
+    </List>}
   </VStack>
 }
 

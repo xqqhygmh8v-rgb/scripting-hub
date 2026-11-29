@@ -3,23 +3,33 @@ import { beijingTime, type Game, type Team } from "./runtime/hupu"
 import { widgetLayout } from "./runtime/widget-layout"
 import { widgetData } from "./runtime/service"
 
-// NBA identity colors decorate the matchup; no extra requests or schedule fields.
-const teamColors: Record<string, Color> = {
-  "老鹰": "#C8102E", "篮网": "#343C48", "凯尔特人": "#007A33", "黄蜂": "#00788C", "公牛": "#CE1141",
-  "骑士": "#860038", "活塞": "#C8102E", "步行者": "#002D62", "热火": "#98002E", "雄鹿": "#00471B",
-  "尼克斯": "#006BB6", "魔术": "#0077C0", "76人": "#006BB6", "猛龙": "#CE1141", "奇才": "#002B5C",
-  "独行侠": "#00538C", "掘金": "#0E2240", "勇士": "#1D428A", "火箭": "#CE1141", "快船": "#1D428A",
-  "湖人": "#552583", "灰熊": "#5D76A9", "森林狼": "#0C2340", "鹈鹕": "#0C2340", "雷霆": "#007AC1",
-  "太阳": "#E56020", "开拓者": "#E03A3E", "马刺": "#535B62", "国王": "#5A2D81", "爵士": "#3D5374",
+const teamColors = new Map<string, Color>()
+const teamColor = (team: Team) => teamColors.get(team.logo) ?? "#314E76"
+
+function logoColor(image: UIImage): Color {
+  const color = image.dominantColors(6).find(({ color: c }) => {
+    const max = Math.max(c.red, c.green, c.blue)
+    return c.alpha >= 0.5 && max >= 0.2 && max - Math.min(c.red, c.green, c.blue) >= 0.16
+  })?.color
+  if (!color) return "#314E76"
+  // Standard sRGB luminance: darken bright colors while keeping white labels readable.
+  const rgb = [color.red, color.green, color.blue].map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  const luminance = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+  const scale = Math.min(1, 0.16 / luminance)
+  return ("#" + rgb.map(v => {
+    const x = v * scale
+    return Math.round((x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055) * 255).toString(16).padStart(2, "0")
+  }).join("")) as Color
 }
-const teamColor = (team: Team) => teamColors[team.name] ?? "#314E76"
 const result = (game: Game) => game.status !== "NOTSTARTED" && game.teams.every(t => t.score != null)
   ? `${game.teams[0].score} : ${game.teams[1].score}` : beijingTime(game.time)
 const runURL = (params: Record<string, string> = {}) => Script.createRunURLScheme(Script.name, params)
+const logos = new Map<string, UIImage>()
 
 function Logo({ team, size }: { team: Team; size: number }) {
-  return team.logo ? <Image imageUrl={team.logo} resizable scaleToFit renderingMode="original" widgetAccentedRenderingMode="desaturated" frame={{ width: size, height: size }} accessibilityLabel={team.name} />
-    : <Text font="caption2" fontWeight="bold" foregroundStyle="white" frame={{ width: size, height: size }}>{team.name.slice(0, 2)}</Text>
+  const image = logos.get(team.logo)
+  return image ? <Image image={image} resizable scaleToFit renderingMode="original" widgetAccentedRenderingMode="desaturated" frame={{ width: size, height: size }} accessibilityLabel={team.name} />
+    : <Text font="caption2" fontWeight="bold" foregroundStyle="white" lineLimit={1} minScaleFactor={0.6} frame={{ width: size, height: size }}>{team.name}</Text>
 }
 
 function DuelBackdrop({ game, fullColor, diagonal = false, animated = false }: { game: Game; fullColor: boolean; diagonal?: boolean; animated?: boolean }) {
@@ -58,6 +68,18 @@ function DuelTile({ game, fullColor, hero = false }: { game: Game; fullColor: bo
 async function main() {
   const data = await widgetData()
   const layout = widgetLayout(data.games, Widget.family, Widget.displaySize)
+  // Embed finished images in the timeline; iPhone snapshots cannot wait for imageUrl views.
+  const urls = Widget.family === "accessoryInline" ? [] : [...new Set(layout.days.flatMap(day => day.games.flatMap(game => game.teams.map(team => team.logo))).filter(Boolean))]
+  await Promise.all(urls.map(async url => {
+    try {
+      const image = await UIImage.fromURL(url)
+      if (image) {
+        const thumbnail = image.preparingThumbnail({ width: 156, height: 156 }) ?? image
+        logos.set(url, thumbnail)
+        teamColors.set(url, logoColor(thumbnail))
+      }
+    } catch { /* An unavailable crest is represented by its team name. */ }
+  }))
   function View({ mode }: { mode: WidgetRenderingMode }) {
     const fullColor = mode === "fullColor"
     const first = layout.days[0]
