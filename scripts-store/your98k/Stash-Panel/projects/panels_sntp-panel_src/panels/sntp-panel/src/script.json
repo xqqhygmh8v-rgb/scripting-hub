@@ -1,0 +1,27 @@
+{
+  "name": "SNTP Panel",
+  "entry": "index.tsx",
+  "icon": "chart.pie.fill",
+  "color": "rgba(91, 106, 240, 1)",
+  "version": "1.0.0",
+  "runInApp": true,
+  "description": "Display SNTP subscription plan, remaining traffic, expiry date, and account status on iOS home and lock screen widgets. Panel links are stored only in Keychain.",
+  "localizedNames": {
+    "zh": "SNTP 订阅面板",
+    "en": "SNTP Panel"
+  },
+  "localizedDescriptions": {
+    "zh": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
+    "en": "Display SNTP subscription plan, traffic usage, expiry, and status on home and lock screen widgets. Links are stored in Keychain only."
+  },
+  "author": {
+    "name": "your98k",
+    "email": "",
+    "homepage": "https://github.com/your98k/Stash-Panel"
+  },
+  "contributors": [],
+  "remoteResource": null,
+  "remoteDefinitionId": null,
+  "permissions": null,
+  "intentInputTypes": []
+}

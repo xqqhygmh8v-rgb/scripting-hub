@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-11-29T06:59:56+00:00",
+  "updated_at": "2026-11-29T20:21:21+00:00",
   "count": 26,
-  "project_count": 125,
+  "project_count": 126,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -123,11 +123,11 @@
         },
         {
           "name": "FileStore",
-          "version": "3.0.4",
+          "version": "3.1.0",
           "description": "File Store, 文件挂载、预览各种文件类型",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/FileStore",
           "entry": "index.tsx",
-          "files": 54,
+          "files": 59,
           "icon": "folder.fill",
           "source": "tree"
         },
@@ -743,11 +743,11 @@
         },
         {
           "name": "镜花水月",
-          "version": "3.9",
+          "version": "3.13.11",
           "description": "镜花水月",
           "dir": "scripts-store/7452323/Scripting/projects/Scripting_镜花水月",
           "entry": "index.tsx",
-          "files": 7,
+          "files": 8,
           "icon": "livephoto",
           "source": "tree"
         }
@@ -756,11 +756,21 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 21,
+      "stars": 25,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
+        {
+          "name": "SNTP 订阅面板",
+          "version": "1.0.0",
+          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "chart.pie.fill",
+          "source": "tree"
+        },
         {
           "name": "Stash 网络诊断雷达",
           "version": "1.0.5",
@@ -1043,8 +1053,8 @@
       "projects": [
         {
           "name": "LocalDNS",
-          "version": "1.15.34",
-          "description": "本地 DNS 与安全服务系统，v1.15.34 解决播放 403 Forbidden 终局问题：1) 抓包实证 01:29:19 videoplayback 失败根因：auto-hd 强行改写媒体流 itag 参数，导致 Google Video 的 HMAC 签名 (sig) 失效，服务端直接拒流返回 HTTP 403 Forbidden（readyState=0 零字节无法播放）；2) 彻底排除破坏签名的 auto-hd 与 init，保留真正负责去广告的 respons…",
+          "version": "1.15.37",
+          "description": "本地 DNS 与安全服务系统，v1.15.37 彻底解决后台运行假活挂起与 Surge 节点引导死锁：1) ProcessGuardian 校验 HttpServer/HTTPS 9443 真实运行态并接入 /health 环回探活，连续失败自动清理定时器并原地重建端口；2) SurgeService.refreshProxyBootstrapHosts 支持从 [Proxy Group] policy-path 外部订阅自动提取全部代理节点域名写入 proxy_bootst…",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/LocalDNS",
           "entry": "index.tsx",
           "files": 127,
@@ -1163,7 +1173,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.26",
+          "version": "1.8.29",
           "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
@@ -1423,7 +1433,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "1.72",
+          "version": "1.73",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",

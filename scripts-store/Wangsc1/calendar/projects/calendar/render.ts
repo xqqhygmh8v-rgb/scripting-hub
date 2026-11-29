@@ -74,7 +74,7 @@ export function renderCalendarSVG(today: CivilDate, holidays: HolidayResult[], m
       out.push(text(w / 2, 3 - f.today * .12 + 17 * .88, title, fit(17, title, w - 8), '#dddde1', 600))
     }
     weekOrder(settings.weekStart).forEach((day, index) => {
-      out.push(text(col * (index + .5), headerY, `周${WEEKDAY_NAMES[day]}`, Math.min(f.weekday, (col - 4) / 2), isWeekend(day) ? '#94949a' : '#f3f3f5'))
+      out.push(text(col * (index + .5), headerY, `周${WEEKDAY_NAMES[day]}`, Math.min(f.weekday, (col - 4) / 2), isWeekend(day) ? '#94949a' : '#f3f3f5', 500))
     })
     const todayKey = dateKey(today)
     days.forEach((d, index) => {
@@ -97,7 +97,7 @@ export function renderCalendarSVG(today: CivilDate, holidays: HolidayResult[], m
         const tagWidth = col - CALENDAR_SHIFT_INSET * 2, tagTop = rowTop + tagTopOffset
         const tagFont = shiftLabelFont(shift.name, 8, tagWidth, tagHeight)
         const dark = shiftPaint(shift, 'dark'), light = shiftPaint(shift, 'light')
-        out.push(`<g data-role="shift" data-date="${info.key}" data-light-background="${light.background}" data-light-foreground="${light.foreground}"><rect x="${x - tagWidth / 2}" y="${tagTop}" width="${tagWidth}" height="${tagHeight}" rx="2" fill="${dark.background}"/>`)
+        out.push(`<g data-role="shift" data-date="${info.key}" data-light-background="${light.background}" data-light-foreground="${light.foreground}"><rect x="${x - tagWidth / 2}" y="${tagTop}" width="${tagWidth}" height="${tagHeight}" rx="3" fill="${dark.background}"/>`)
         out.push(text(x, tagTop + tagHeight / 2 + tagFont * .38, shift.name, tagFont, dark.foreground, 600), '</g>')
       }
       // 休/班保持在日期右上角；所有日期统一使用今日红底外缘作为休/班定位基准，非今天不绘制红底。
@@ -108,7 +108,7 @@ export function renderCalendarSVG(today: CivilDate, holidays: HolidayResult[], m
     })
     if (!month) {
       const i = dayInfo(today), footer = `${today.year}年${today.month}月${today.day}日  ${i.footer}`
-      out.push(text(w / 2, h - 3, footer, fit(f.today, footer, w - 8), '#dddde1'))
+      out.push(text(w / 2, h - 3, footer, fit(f.today, footer, w - 8), '#dddde1', 500))
     }
   }
   out.push('</g></svg>')
