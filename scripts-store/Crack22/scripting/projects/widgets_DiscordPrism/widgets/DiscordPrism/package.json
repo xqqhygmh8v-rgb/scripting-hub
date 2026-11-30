@@ -1,0 +1,10 @@
+{
+  "name": "discord-prism-scripting",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline checks for the Discord Prism Scripting widget; native testing still required.",
+  "scripts": {
+    "test": "tsc --target ES2020 --module commonjs --strict --outDir tests/build core.ts && node tests/syntax.cjs && node --test tests/test.cjs tests/native-test.cjs"
+  },
+  "devDependencies": { "typescript": "5.9.3" }
+}

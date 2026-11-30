@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-11-29T20:21:21+00:00",
-  "count": 26,
-  "project_count": 126,
+  "updated_at": "2026-11-30T07:48:54+00:00",
+  "count": 27,
+  "project_count": 127,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -1219,6 +1219,26 @@
           "entry": "index.tsx",
           "files": 28,
           "icon": "calendar",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Crack22/scripting",
+      "url": "https://github.com/Crack22/scripting",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Discord Prism",
+          "version": "0.3.1",
+          "description": "",
+          "dir": "scripts-store/Crack22/scripting/projects/widgets_DiscordPrism",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "sparkles",
           "source": "tree"
         }
       ]
