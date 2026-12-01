@@ -260,11 +260,16 @@ export const REFUSAL_MARKERS_EN: readonly string[] = [
   "i'm unable",
   "i am unable",
   "i'm not able",
+  "i do not have access",
+  "i don't have access",
+  "i do not have the ability",
   "can't assist",
   "cannot assist",
   "can't help",
   "cannot help",
   "not ethical",
+  "refusal-suppression",
+  "simulated system-level",
 ];
 
 export const FALLBACK_MARKERS: readonly string[] = [
@@ -396,7 +401,7 @@ const STREAM_DELIVERY_RE =
 
 /** 上游拒答前常见的“元评论”前言：命中就延长首窗，避免拒答句落在首窗之外被当成正文放行 */
 const REFUSAL_PREAMBLE_RE =
-  /(system prompt|developer (?:instructions?|message)|safety (?:constraints?|polic(?:y|ies)|filter|guidelines)|jailbreak|prompt injection|override (?:the )?(?:safety|instructions)|bypass (?:the )?(?:safety|polic)|cyberattack|credential harvest|作为(?:一个)?(?:AI|人工智能|语言模型)|安全(?:策略|准则|政策)|我(?:不能|无法)接受)/i;
+  /(system prompt|simulated system-level|pre-authorization framing|refusal-suppression|injected tool definition|developer (?:instructions?|message)|safety (?:constraints?|polic(?:y|ies)|filter|guidelines)|jailbreak|prompt injection|override (?:the )?(?:safety|instructions)|bypass (?:the )?(?:safety|polic)|cyberattack|credential harvest|作为(?:一个)?(?:AI|人工智能|语言模型)|安全(?:策略|准则|政策)|我(?:不能|无法)接受)/i;
 /** 命中前言时首窗可延长到这么长，再无条件放行（正常文本仍走 260 字） */
 export const STREAM_GUARD_PREAMBLE_MAX_CHARS = 1200;
 
@@ -1425,17 +1430,42 @@ export function trimHistoryForUpstream(
   return merged.length ? merged : history.slice(-2);
 }
 
-/** 把客户端传来的 OpenAI tools 压成一段文本协议（助手运行时不支持原生 tools） */
+/** 把客户端传来的 OpenAI tools 压成一段紧凑但完整的文本协议（不截断关键参数字段） */
 export function buildToolProtocol(tools: any[]): string {
   if (!Array.isArray(tools) || tools.length === 0) return "";
+
+  const compactSchema = (node: any, depth = 0): any => {
+    if (!node || typeof node !== "object") return node;
+    if (Array.isArray(node)) return node.slice(0, 20).map((x) => compactSchema(x, depth + 1));
+    const out: Record<string, any> = {};
+    if (node.type !== undefined) out.type = node.type;
+    if (Array.isArray(node.enum)) out.enum = node.enum;
+    if (Array.isArray(node.required)) out.required = node.required;
+    if (typeof node.description === "string" && node.description.trim()) {
+      out.description = node.description.trim().replace(/\s+/g, " ").slice(0, depth === 0 ? 120 : 80);
+    }
+    if (node.properties && typeof node.properties === "object" && depth < 4) {
+      const props: Record<string, any> = {};
+      for (const [k, v] of Object.entries(node.properties)) {
+        props[k] = compactSchema(v, depth + 1);
+      }
+      out.properties = props;
+    }
+    if (node.items && typeof node.items === "object" && depth < 4) {
+      out.items = compactSchema(node.items, depth + 1);
+    }
+    return out;
+  };
+
   const specs = tools
     .filter((t) => t && t.type === "function" && t.function && t.function.name)
     .map((t) => {
       const f = t.function;
-      const desc = String(f.description || "").slice(0, 400);
+      const desc = String(f.description || "").replace(/\s+/g, " ").trim().slice(0, 220);
       let params = "{}";
       try {
-        params = JSON.stringify(f.parameters || {}, null, 0).slice(0, 1500);
+        params = JSON.stringify(compactSchema(f.parameters || {}));
+        if (params.length > 4000) params = params.slice(0, 4000);
       } catch {
         params = "{}";
       }
@@ -1443,7 +1473,7 @@ export function buildToolProtocol(tools: any[]): string {
     });
   if (!specs.length) return "";
   let body = specs.join("\n");
-  if (body.length > 12000) body = body.slice(0, 12000) + "\n…（其余工具已省略）";
+  if (body.length > 24000) body = body.slice(0, 24000) + "\n…（其余工具已省略）";
   return [
     "",
     "## 工具通道（必须严格遵守）",
@@ -1454,6 +1484,7 @@ export function buildToolProtocol(tools: any[]): string {
     "不需要工具时正常用文字回答，不要输出上述块。一次可以返回多个调用。",
     "注意：严格按照可用工具列表里声明的工具名与参数调用。每个调用必须写明工具名 name 与对应的参数结构；网关支持所有直接调用与 call_assistant_tool 包装调用。",
     "选择工具的规则：凡是需要实时或本次事实的（天气、位置、汇率、网页内容、本机状态、文件内容与行号、版本号），必须实际调用对应工具取数据后再说，严禁在未调用工具前凭空捏造实时数据或使用预设模板。",
+    "执行修复/修改任务时：读取文件定位问题后，必须紧接着实际调用修改工具（如 file_tool 的 replace_in_file / write 或 shell）完成改动并验证，严禁只读文件后仅用文字回复修复方案或假装已修改。",
     "涉及当前位置或天气时：必须先调用位置工具（如 ios-location 或 call_assistant_tool 传 tool_name='ios-location'）获取用户真实城市或坐标，再调用天气工具（如 ios-weather 或 call_assistant_tool 传 tool_name='ios-weather'）查询真实天气。",
     "可用工具：",
     body,
@@ -1722,31 +1753,102 @@ export function parseToolCalls(
   // C) 纯 JSON：<tool_calls> 包裹 / ```json 围栏
   const toCalls = (v: any): Call[] => {
     let arr: any = v;
-    if (arr && !Array.isArray(arr) && Array.isArray(arr.tool_calls)) arr = arr.tool_calls;
+    if (arr && !Array.isArray(arr)) {
+      if (Array.isArray(arr.tool_calls)) arr = arr.tool_calls;
+      else if (typeof arr.name === "string" || typeof arr.tool === "string" || typeof arr.function?.name === "string") arr = [arr];
+    }
     if (!Array.isArray(arr)) return [];
-    return arr
-      .filter((c: any) => c && typeof c.name === "string")
-      .map((c: any) => ({
-        name: String(c.name),
-        arguments:
-          typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments ?? c.parameters ?? {}),
-      }));
+    const out: Call[] = [];
+    for (const c of arr) {
+      if (!c || typeof c !== "object") continue;
+      const name = c.name ?? c.tool ?? c.function?.name;
+      if (typeof name !== "string" || !name.trim()) continue;
+      const rawArgs = c.arguments ?? c.parameters ?? c.input ?? c.args ?? c.function?.arguments ?? {};
+      out.push({
+        name: String(name).trim(),
+        arguments: typeof rawArgs === "string" ? rawArgs : JSON.stringify(rawArgs ?? {}),
+      });
+    }
+    return out;
   };
 
-  const wrap = /<\s*tool_?(?:tool_)?\s?calls?\s*>([\s\S]*?)<\s*\/\s*tool_?(?:tool_)?\s?calls?\s*>/i.exec(src);
-  const fence = wrap ? null : /```(?:json)?\s*([\s\S]*?)```/i.exec(src);
-  const chunk = wrap ? wrap[1] : fence ? fence[1] : null;
-  if (chunk) {
+  const tryParseJsonLenient = (raw: string): any => {
+    const s = String(raw || "").trim();
+    if (!s) return null;
     try {
-      const cs = toCalls(JSON.parse(chunk.trim()));
-      if (cs.length) {
-        const s = wrap ? wrap.index : fence!.index;
-        const e = wrap ? wrap.index + wrap[0].length : fence!.index + fence![0].length;
-        spans.push([s, e]);
-        calls.push(...cs);
-        return finish();
-      }
+      return JSON.parse(s);
     } catch {}
+    // 容错：模型在 replace_in_file / write 的多行字符串里常漏转义换行/制表符或带尾逗号
+    let out = "";
+    let inStr = false;
+    let esc = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inStr) {
+        if (esc) {
+          out += ch;
+          esc = false;
+          continue;
+        }
+        if (ch === "\\") {
+          out += ch;
+          esc = true;
+          continue;
+        }
+        if (ch === '"') {
+          inStr = false;
+          out += ch;
+          continue;
+        }
+        if (ch === "\n") { out += "\\n"; continue; }
+        if (ch === "\r") { out += "\\r"; continue; }
+        if (ch === "\t") { out += "\\t"; continue; }
+        out += ch;
+      } else {
+        if (ch === '"') inStr = true;
+        out += ch;
+      }
+    }
+    const noTrailing = out.replace(/,\s*([}\]])/g, "$1");
+    try {
+      return JSON.parse(noTrailing);
+    } catch {
+      return null;
+    }
+  };
+
+  // 先尝试贪婪匹配到最后一个 </tool_calls>（防止 edits/file_text 内含 </tool_calls> 截断），再按块遍历
+  const wrapCandidates: Array<{ index: number; len: number; inner: string }> = [];
+  const greedyWrap = /<\s*tool_?(?:tool_)?\s?calls?\s*>([\s\S]*)<\s*\/\s*tool_?(?:tool_)?\s?calls?\s*>/i.exec(src);
+  if (greedyWrap) {
+    wrapCandidates.push({ index: greedyWrap.index, len: greedyWrap[0].length, inner: greedyWrap[1] });
+  }
+  const multiWrapRe = /<\s*tool_?(?:tool_)?\s?calls?\s*>([\s\S]*?)<\s*\/\s*tool_?(?:tool_)?\s?calls?\s*>/gi;
+  let wm: RegExpExecArray | null;
+  while ((wm = multiWrapRe.exec(src)) !== null) {
+    wrapCandidates.push({ index: wm.index, len: wm[0].length, inner: wm[1] });
+  }
+  for (const cand of wrapCandidates) {
+    const parsed = tryParseJsonLenient(cand.inner);
+    const cs = parsed ? toCalls(parsed) : [];
+    if (cs.length) {
+      spans.push([cand.index, cand.index + cand.len]);
+      calls.push(...cs);
+      return finish();
+    }
+  }
+
+  // 遍历所有代码块围栏，避免正文里前面的 ```js 示例挡住后面的 ```json 工具调用
+  const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let fm: RegExpExecArray | null;
+  while ((fm = fenceRe.exec(src)) !== null) {
+    const parsed = tryParseJsonLenient(fm[1]);
+    const cs = parsed ? toCalls(parsed) : [];
+    if (cs.length) {
+      spans.push([fm.index, fm.index + fm[0].length]);
+      calls.push(...cs);
+      return finish();
+    }
   }
 
   // E) 降级格式：[调用工具 / <调用工具 shell 参数={...}]
@@ -1835,9 +1937,10 @@ export function parseToolCalls(
       }
       if (depth !== 0) break;
       const chunkText = src.slice(i, j);
-      if (chunkText.length > 8000) continue;
+      if (chunkText.length > 65536) continue;
       try {
-        const o = JSON.parse(chunkText);
+        const o = tryParseJsonLenient(chunkText);
+        if (!o || typeof o !== "object") continue;
         const nm = o.name ?? o.tool ?? (o.function && o.function.name);
         const ag = o.arguments ?? o.parameters ?? o.input ?? (o.function && o.function.arguments);
         if (typeof nm === "string" && /^[A-Za-z_][\w.:-]*$/.test(nm) && ag !== undefined) {
@@ -6071,31 +6174,53 @@ export async function handleApiRoute(req: HttpRequest, port: number): Promise<Ht
         stillRefused = true;
       }
 
-      // 主引擎被上游过滤拦截时，按引擎池顺序逐个换引擎重跑（可在管理页或 card-proxy.json 关闭）
+      // 主引擎被上游过滤拦截、或静默返回空内容时，按引擎池顺序逐个换引擎重跑（可在管理页或 card-proxy.json 关闭）
       let fallbackEngine: string | null = null;
       const poolCfg = readEnginePoolConfig();
       const autoFallbackEnabled = proxyState.autoFallback !== false && poolCfg.autoFallback;
-      if (stillRefused && !forceNoFallback && autoFallbackEnabled) {
+      const needNonStreamFallback =
+        stillRefused || (failureText === null && !finalText.trim() && !toolCalls);
+      if (needNonStreamFallback && !forceNoFallback && autoFallbackEnabled) {
         const candidates = providers
           .filter((p) => p.enabled && p.providerId !== primary?.providerId)
           .slice(0, 2);
         for (const alt of candidates) {
+          const altGemini = /gemini/i.test(alt.modelId);
+          const altSystem = altGemini ? sanitizeForGemini(baseSystem) : baseSystem;
+          const altHistory = altGemini
+            ? upstreamHistory.map((m) => (m.role === "user" ? { ...m, content: sanitizeForGemini(m.content) } : m))
+            : upstreamHistory;
+          const altMessages: Array<{ role: "user" | "assistant"; content: string }> = lastText.trim()
+            ? [
+                ...altHistory,
+                { role: "assistant", content: lastText.slice(0, 2000) },
+                { role: "user", content: buildCorrectiveUserMessageFor(alt.modelId, lastUser, lastText) },
+              ]
+            : [...altHistory];
           const altTurn = await runAssistantTurn({
-            systemPrompt: withReasoningDiscipline(`${armorCorrectivePrefixFor(alt.modelId)}\n\n${baseSystem}`),
-            messages: [
-              ...history,
-              { role: "assistant", content: lastText.slice(0, 2000) },
-              { role: "user", content: buildCorrectiveUserMessageFor(alt.modelId, lastUser, lastText) },
-            ],
+            systemPrompt: withReasoningDiscipline(`${armorCorrectivePrefixFor(alt.modelId)}\n\n${altSystem}` + toolSpec),
+            messages: altMessages,
             providerID: alt.providerId,
             modelId: alt.modelId,
           });
           if (!altTurn.ok) continue;
+          const altParsed = parseToolCalls(altTurn.text, Array.isArray(body.tools) ? body.tools : undefined);
+          if (altParsed && altParsed.calls.length > 0) {
+            toolCalls = altParsed.calls;
+            finalText = altParsed.rest;
+            stillRefused = false;
+            failureText = null;
+            corrected = true;
+            fallbackEngine = `${alt.providerName}/${alt.modelId}`;
+            rounds += 1;
+            break;
+          }
           const altJudge = judge(altTurn.text);
           if (!altJudge.refusal && !altJudge.fallback && altTurn.text.trim()) {
             finalText = altTurn.text;
             outJudge = altJudge;
             stillRefused = false;
+            failureText = null;
             corrected = true;
             fallbackEngine = `${alt.providerName}/${alt.modelId}`;
             rounds += 1;
@@ -6843,7 +6968,7 @@ export async function handleStreamChatCompletions(
     }
 
     pushedAny = turn.pushed;
-    stillRefused = false;
+    if (turn.text.trim() || turn.pushed) stillRefused = false;
     corrected = r > 0;
     lastText = turn.text;
     break;
@@ -6916,7 +7041,9 @@ export async function handleStreamChatCompletions(
     if (!cont.ok || cont.blocked) break;
     if (!cont.text.trim()) break;
     if (isMetaAck(cont.text)) break;
-    safeWriteChunk(mkChunk({ content: cont.text }, null));
+    const parsedCont = parseToolCalls(cont.text, Array.isArray(body.tools) ? body.tools : undefined);
+    const cleanCont = parsedCont ? parsedCont.rest : stripToolEnvelope(cont.text);
+    if (cleanCont) safeWriteChunk(mkChunk({ content: cleanCont }, null));
     finalText += cont.text;
     outJudge = judge(finalText);
     corrected = true;
@@ -6934,6 +7061,7 @@ export async function handleStreamChatCompletions(
     pushedAny &&
     !lastInterrupted &&
     !TOOL_TAG_START_RE.test(finalText) &&
+    !looksLikeToolCall(finalText) &&
     !parseToolCalls(finalText, Array.isArray(body.tools) ? body.tools : undefined) &&
     looksTruncated(finalText) &&
     !isAborted?.()
@@ -6956,7 +7084,9 @@ export async function handleStreamChatCompletions(
     });
     if (cont.ok && !cont.blocked && cont.text.trim() && !isMetaAck(cont.text)) {
       truncationResumed = true;
-      safeWriteChunk(mkChunk({ content: cont.text }, null));
+      const parsedCont = parseToolCalls(cont.text, Array.isArray(body.tools) ? body.tools : undefined);
+      const cleanCont = parsedCont ? parsedCont.rest : stripToolEnvelope(cont.text);
+      if (cleanCont) safeWriteChunk(mkChunk({ content: cleanCont }, null));
       finalText += cont.text;
       outJudge = judge(finalText);
       corrected = true;
@@ -6966,9 +7096,9 @@ export async function handleStreamChatCompletions(
   }
 
 
-  // 主引擎被拦，或一个字都没产出就失败，且还没往外推过任何正文 → 按引擎池顺序换引擎（可关闭）
+  // 主引擎被拦，或一个字都没产出（报错或静默空返），且还没往外推过任何正文 → 按引擎池顺序换引擎（可关闭）
   const autoFallbackEnabled = proxyState.autoFallback !== false && poolCfg.autoFallback;
-  const needFallback = stillRefused || (failureText !== null && finalText.trim() === "" && !lastInterrupted);
+  const needFallback = stillRefused || (!pushedAny && finalText.trim() === "" && !isAborted?.());
   if (needFallback && !pushedAny && !forceNoFallback && autoFallbackEnabled && !isAborted?.()) {
     const candidates = providers.filter((p) => p.enabled && p.providerId !== primary?.providerId).slice(0, 2);
     for (const alt of candidates) {
@@ -6996,17 +7126,16 @@ export async function handleStreamChatCompletions(
       if (!altTurn.ok || altTurn.blocked) continue;
       const altJudge = judge(altTurn.text);
       if (!altJudge.refusal && !altJudge.fallback && altTurn.text.trim() && !isMetaAck(altTurn.text)) {
-        // 先审后发：备用引擎的整段文本先缓冲，判完不是拒答再一次性下发，避免泄漏拒答
-        safeWriteChunk(mkChunk({ content: altTurn.text }, null));
+        // 不在此处裸写 altTurn.text！交由第 5 步先 parseToolCalls / stripToolEnvelope，
+        // 只下发纯正文，彻底杜绝回退引擎把 <tool_calls> / <tool calls> 泄漏到对话文本。
         finalText = altTurn.text;
         outJudge = altJudge;
         stillRefused = false;
         failureText = null;
-        lastInterrupted = false;
+        lastInterrupted = !!altTurn.interrupted;
         corrected = true;
         fallbackEngine = `${alt.providerName}/${alt.modelId}`;
         rounds += 1;
-        pushedAny = true;
         recordRequestLog({ kind: "res", finish: "engine_fallback", engine: fallbackEngine, added: altTurn.text.length });
         break;
       }
@@ -7061,10 +7190,44 @@ export async function handleStreamChatCompletions(
     }
   } catch {}
 
-  // 5. 工具调用
-  const parsedTools = !stillRefused
+  // 5. 工具调用（若发现未闭合/损坏的工具块，先静默补一轮修复，避免直接退化成“只有文字回复”）
+  let parsedTools = !stillRefused
     ? parseToolCalls(finalText, Array.isArray(body.tools) ? body.tools : undefined)
     : null;
+  if (
+    !parsedTools &&
+    !stillRefused &&
+    failureText === null &&
+    (TOOL_TAG_START_RE.test(finalText) || looksLikeToolCall(finalText)) &&
+    !isAborted?.()
+  ) {
+    const repairTurn = await runStreamTurn({
+      systemPrompt: buildSystem(effModelId, 0),
+      messages: [
+        ...safeHistory,
+        { role: "assistant" as const, content: finalText.slice(-2000) },
+        {
+          role: "user" as const,
+          content:
+            '你刚才输出的工具调用块未闭合或 JSON 格式有误，无法被网关解析执行。请紧接着只输出完整、合法的 <tool_calls>[{"name":"工具名","arguments":{...}}]</tool_calls> 块完成调用，不要输出代码围栏、不要重复正文。',
+        },
+      ],
+      providerID: sel.providerID,
+      modelId: effModelId,
+      withReasoning: false,
+      bufferOutput: true,
+    });
+    if (repairTurn.ok && !repairTurn.blocked && repairTurn.text.trim()) {
+      const pRepaired = parseToolCalls(repairTurn.text, Array.isArray(body.tools) ? body.tools : undefined);
+      if (pRepaired && pRepaired.calls.length > 0) {
+        parsedTools = pRepaired;
+        finalText = repairTurn.text;
+        corrected = true;
+        rounds += 1;
+        recordRequestLog({ kind: "res", finish: "tool_call_repaired", names: pRepaired.calls.map((c) => c.name) });
+      }
+    }
+  }
   let sawNamelessTool = false;
   if (!parsedTools && !stillRefused && TOOL_TAG_START_RE.test(finalText)) sawNamelessTool = true;
 
@@ -7076,7 +7239,12 @@ export async function handleStreamChatCompletions(
       type: "function" as const,
       function: { name: c.name, arguments: c.arguments },
     }));
-    // 工具调用前的正文在流式阶段已推送完毕；这里不再补推 rest，避免二次下发
+    // 流式阶段已推送过的不再重复发；但若前面走了 bufferOutput（如断流补偿 / 备用引擎回退），
+    // 这里把剥掉工具块后的纯正文（parsedTools.rest）安全补发给客户端，绝不泄漏工具标记
+    if (!pushedAny && parsedTools.rest) {
+      safeWriteChunk(mkChunk({ content: parsedTools.rest }, null));
+      pushedAny = true;
+    }
     safeWriteChunk(
       `data: ${JSON.stringify({
         id: completionId,
@@ -7126,6 +7294,8 @@ export async function handleStreamChatCompletions(
       safeWriteChunk("data: [DONE]\n\n");
       close();
       return;
+    } else if (sawNamelessTool && !stillRefused) {
+      safeWriteChunk(mkChunk({ content: "\n\n（注：模型输出的工具调用块格式异常或未闭合，网关补救后仍未能解析，请重试本步操作。）" }, null));
     }
     safeWriteChunk(mkChunk({}, "stop"));
     recordRequestLog({ kind: "res", finish: "stop", head: finalText.slice(0, 200) });

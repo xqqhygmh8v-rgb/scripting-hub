@@ -1,8 +1,8 @@
 # 脚本中心目录
 
-最近同步时间：2026-11-30T07:48:54+00:00
+最近同步时间：2026-12-01T01:44:27+00:00
 
-收录 27 个仓库 / 127 个可导入的 Scripting 项目。
+收录 28 个仓库 / 129 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
@@ -13,7 +13,7 @@
 | NBA赛程 | 0.6.8 | NBA 赛程、赛果、东西部排行、球员资料与虎扑评分，支持桌面组件。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
 | 豆瓣书影音 | 0.3.5 | 查豆瓣影视、图书和音乐，浏览评论，把喜欢的海报或封面放上主屏幕。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
 
-### 小组件（125）
+### 小组件（126）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@
 | API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
 | BiliFavor | 3.0.0 | 登录哔哩哔哩并查看关注 UP 主的视频动态 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
 | CAIS | 3.2.9 | Clipboard all in Scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
-| Calendar Pomodoro | 3.0.3 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
+| Calendar Pomodoro | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
 | FileStore | 3.1.0 | File Store, 文件挂载、预览各种文件类型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
 | Fonts Installer | 3.0.1 | 批量导入、验证、预览并通过 iOS 配置描述文件逐个安装 TrueType 与 OpenType 字体。支持私有字体历史，以及从快捷指令或分享表单直接传入单个字体文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
 | PDFHelper | 3.0.5 | 图片转PDF、PDF按页选择合并 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 55 | tree |
@@ -54,6 +54,9 @@
 | 喝水记录 | 2.0.0 | 记录饮水和饮品摄入量，支持交互小组件与前台饮水健康同步 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 国家电网 | 1.0.2 | 国家电网电费中号小组件，展示年度/月度电费电量与近日用电。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 网上电网 | 1.2.1 | 网上国网电费中号小组件，全面复刻三栏显示内容自由定制功能，可展示年度/月度电费电量与近日用电/账户余额。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
+| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 26 | tree |
+| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 26 | tree |
+| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 26 | tree |
 | 115获取Cookie | 1.6.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
 | AI 角色扮演 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
 | App Store限免 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
@@ -88,9 +91,6 @@
 | 视频解析下载 | 1.2.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
 | 负一屏低栏 | 1.0.0 | 负一屏底部小组件，显示天气与每日一句。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
 | 镜花水月 | 3.13.11 | 镜花水月 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 25 | tree |
-| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 25 | tree |
-| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 25 | tree |
 | BigMe.Pro | 1.0.2 | BigMe.Pro 机场流量小组件，支持两种UI样式，可显示订阅信息、流量使用情况和有效期 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | EdgeOne | 1.0.0 | 腾讯云 EdgeOne：总流量、总请求、带宽峰值、命中率。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | HomeKit 演示 | 1.0.0 | HomeKit 演示脚本：浏览家、配件、服务、特征值与场景，并在脚本里读写控制。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
@@ -117,7 +117,8 @@
 | LocalDNS | 1.15.37 | 本地 DNS 与安全服务系统，v1.15.37 彻底解决后台运行假活挂起与 Surge 节点引导死锁：1) ProcessGuardian 校验 HttpServer/HTTPS 9443 真实运行态并接入 /health 环回探活，连续失败自动清理定时器并原地重建端口；2) SurgeService.refreshProxyBootstrapHosts 支持从 [Proxy Group] policy-path 外部订阅自动提取全部代理节点域名写入 proxy_bootst… | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | ZakoProxy（AI 代理中转） | 1.4.3 | 基于 ckldy/ZakoProxyCLI 深度移植的自托管 AI API 中转代理。原生运行于 Scripting，具备 LocalDNS 风格的流光毛玻璃 Web 控制台（支持全屏 WebViewController/Safari/局域网）、OpenAI / Claude / Responses 多协议、36 款针对性提示词预设与 Astra 通用执行策略、多账号优先级故障转移与熔断、AES-256 本地加密存储及原生 iOS 控制台。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 台风路径 | 2.3.1 | 实时台风路径与多机构预报路径地图（数据源: 四创科技）；大号小组件地图需高德 Web服务 Key，可在小组件参数或主程序「更多」中填写 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
-| 寒霜注入工具 | 1.2.10 | 本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
+| 寒霜注入工具 | 1.2.12 | 本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
+| 小果影视 | 1.0.0 | 支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 网络收音机 | 1.0.1 | 基于 net-redio 的网络收音机：收录全球上千家公开流媒体电台，支持黑胶唱片旋转、电平示波器、主题调色板与后台锁屏播控。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 音乐大合集 | 1.2.0 | 多源聚合音乐播放器，支持在线/离线播放与下载管理 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 黃豆短劇 | 1.2.0 | 浏览、搜索与收藏黃豆短劇内容，支持播放历史和剧集播放。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
@@ -126,7 +127,7 @@
 | 日历 | 1.8.29 | 农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | WLinker | 0.1.0 | Wuling vehicle status widget built on the official SGMW open API. | [zy5120/WLinker](https://github.com/zy5120/WLinker) | 1 | tree |
 | 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
-| Discord Prism | 0.3.1 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 0 | tree |
+| Discord Prism | 0.3.4 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 0 | tree |
 | 小组件奥捷智行 | 3.0.2 | 小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | 小组件奥智联 | 3.0.2 | 小组件奥智联 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | 小组件车联 | 3.10.10 | 自动识别奥智联与奥捷智行 Token，统一车辆小组件与控车功能 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
@@ -142,6 +143,12 @@
 | DeepSeek 用量 | 1.3.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
 | AWS EC2 流量监控 | 1.1.2 | 仅查询 AWS EC2 的 CloudWatch NetworkOut 月度用量；不启动、停止、重启或修改任何 AWS 资源。 | [ZTTYBB/AWSEC2Monitor](https://github.com/ZTTYBB/AWSEC2Monitor) | 0 | tree |
 | 阿里云 CDT 监控 | 1.8.0 | 阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。 | [ZTTYBB/scripting-aliyun-cdt](https://github.com/ZTTYBB/scripting-aliyun-cdt) | 0 | tree |
+
+### 效率工具（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| scriptgit | 2.47 | 面向 iPhone Scripting 的纯远端 GitHub 客户端：支持仓库/人员/组织搜索、PR 创建与代码审查、分支与标签管理、单文件历史、在线编辑与 Diff、多色语言占比与流量统计、贡献热力图/置顶/动态、Issues/Discussions/Releases/Actions/Gist/消息通知及 iOS 分享直达。 | [Wangsc1/scriptgit](https://github.com/Wangsc1/scriptgit) | 0 | tree |
 
 ## 清理记录
 

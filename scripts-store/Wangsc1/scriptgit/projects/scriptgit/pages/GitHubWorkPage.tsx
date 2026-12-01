@@ -1,0 +1,548 @@
+import {
+  Button,
+  HStack,
+  Image,
+  List,
+  Picker,
+  ProgressView,
+  Section,
+  Spacer,
+  Text,
+  Toggle,
+  VStack,
+  useEffect,
+  useRef,
+  useState,
+} from "scripting"
+import type {
+  GitHubBranchCompare,
+  GitHubIssueFilter,
+  GitHubIssueItem,
+  GitHubLabel,
+} from "../types/github"
+import {
+  compareRepoBranches,
+  createIssue,
+  createPullRequest,
+  listIssuesOrPulls,
+  listRepoBranches,
+  listRepoLabels,
+} from "../api/githubApi"
+import { hasToken } from "../services/authStore"
+import { getRepoSnapshot } from "../services/detailCache"
+import { CreateIssueSheet } from "../components/CreateIssueSheet"
+import { FormRow } from "../components/FormRow"
+import { FormSheet } from "../components/FormSheet"
+import { AvatarView } from "../components/AvatarView"
+import { GitHubLabelPills } from "../components/LanguageBadge"
+import { toastContent } from "../components/Toast"
+import { useToast } from "../hooks/useToast"
+import { GitHubItemDetailPage } from "./GitHubItemDetailPage"
+import { relativeTime } from "../utils/format"
+import {
+  COLOR_ACCENT,
+  COLOR_GREEN,
+  COLOR_LABEL,
+  COLOR_ORANGE,
+  COLOR_PURPLE,
+  COLOR_SECONDARY_LABEL,
+} from "../constants/colors"
+
+type ItemKind = 0 | 1 | 2
+
+type FilterTab = 0 | 1 | 2
+const FILTER_VALUES: Record<FilterTab, GitHubIssueFilter> = {
+  0: "open",
+  1: "closed",
+  2: "all",
+}
+const PAGE_SIZE = 30
+
+function GitHubItemRow({
+  item,
+  onSelect,
+}: {
+  item: GitHubIssueItem
+  onSelect: () => void
+}) {
+  const statusColor = item.merged
+    ? COLOR_PURPLE
+    : item.state === "open"
+      ? item.draft
+        ? COLOR_SECONDARY_LABEL
+        : COLOR_GREEN
+      : COLOR_SECONDARY_LABEL
+  const statusIcon = item.merged
+    ? "arrow.triangle.merge"
+    : item.state === "open"
+      ? item.isPullRequest
+        ? "arrow.triangle.merge"
+        : "circle.circle"
+      : "checkmark.circle.fill"
+
+  return (
+    <Button
+      action={onSelect}
+      buttonStyle="plain"
+      frame={{ maxWidth: "infinity", alignment: "leading" }}
+    >
+      <HStack alignment="center" spacing={10} frame={{ maxWidth: "infinity" }}>
+        <Image systemName={statusIcon} font={16} foregroundStyle={statusColor} />
+        <VStack
+          alignment="leading"
+          spacing={3}
+          frame={{ maxWidth: "infinity", alignment: "leading" }}
+        >
+          <Text font={15} foregroundStyle={COLOR_LABEL} lineLimit={2}>
+            {item.draft ? `[草稿] ${item.title}` : item.title}
+          </Text>
+          <HStack alignment="center" spacing={6}>
+            <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+              #{item.number} ·
+            </Text>
+            <AvatarView url={item.author.avatarUrl} size={16} />
+            <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+              {item.author.login} · {relativeTime(item.updatedAt)}
+            </Text>
+            {item.comments > 0 ? (
+              <HStack spacing={2}>
+                <Image systemName="bubble.left" font={11} foregroundStyle={COLOR_SECONDARY_LABEL} />
+                <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>{item.comments}</Text>
+              </HStack>
+            ) : null}
+          </HStack>
+          {item.labels.length > 0 ? (
+            <GitHubLabelPills labels={item.labels} maxVisible={4} compact />
+          ) : null}
+        </VStack>
+        <Image systemName="chevron.right" font={12} foregroundStyle={COLOR_SECONDARY_LABEL} />
+      </HStack>
+    </Button>
+  )
+}
+
+export function GitHubWorkPage({
+  fullName,
+  initialKind = 0,
+  canWrite = true,
+}: {
+  fullName: string
+  initialKind?: number
+  canWrite?: boolean
+}) {
+  const [kind] = useState<ItemKind>(initialKind as ItemKind)
+  const [filter, setFilter] = useState<FilterTab>(0)
+  const [selectedLabel, setSelectedLabel] = useState<string>("")
+  const [repoLabels, setRepoLabels] = useState<GitHubLabel[]>([])
+  const [items, setItems] = useState<GitHubIssueItem[]>([])
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [showCreate, setShowCreate] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [selectedNumber, setSelectedNumber] = useState<number | null>(null)
+
+  // 新建 Pull Request 表单状态
+  const [showCreatePr, setShowCreatePr] = useState(false)
+  const [prBranches, setPrBranches] = useState<string[]>([])
+  const [prBase, setPrBase] = useState("")
+  const [prHead, setPrHead] = useState("")
+  const [prTitle, setPrTitle] = useState("")
+  const [prBody, setPrBody] = useState("")
+  const [prDraft, setPrDraft] = useState(false)
+  const [prCompare, setPrCompare] = useState<GitHubBranchCompare | null>(null)
+  const [prComparing, setPrComparing] = useState(false)
+  const [prBranchesLoading, setPrBranchesLoading] = useState(false)
+  const [prCreateError, setPrCreateError] = useState<string | null>(null)
+
+  const { toastState, showToast, handleToastChanged, toastPresented } = useToast()
+  const requestRef = useRef(0)
+  const pendingCreatedRef = useRef<GitHubIssueItem[]>([])
+
+  function mergePending(list: GitHubIssueItem[], targetKind: ItemKind, targetFilter: FilterTab): GitHubIssueItem[] {
+    if (pendingCreatedRef.current.length === 0 || targetFilter === 1 || selectedLabel) {
+      return list
+    }
+    const matchedKind = pendingCreatedRef.current.filter((p) =>
+      targetKind === 1 ? p.isPullRequest : !p.isPullRequest
+    )
+    if (matchedKind.length === 0) return list
+    pendingCreatedRef.current = pendingCreatedRef.current.filter(
+      (p) => !list.some((it) => it.number === p.number)
+    )
+    const extras = pendingCreatedRef.current.filter((p) =>
+      targetKind === 1 ? p.isPullRequest : !p.isPullRequest
+    )
+    return extras.length > 0 ? [...extras, ...list] : list
+  }
+
+  async function load(
+    reset = true,
+    targetFilter: FilterTab = filter,
+    targetKind: ItemKind = kind,
+    targetLabel: string = selectedLabel
+  ) {
+    const request = ++requestRef.current
+    const nextPage = reset ? 1 : page + 1
+    reset ? setLoading(true) : setLoadingMore(true)
+    try {
+      const result = await listIssuesOrPulls(
+        fullName,
+        targetKind === 1 ? "pr" : "issue",
+        FILTER_VALUES[targetFilter],
+        nextPage,
+        PAGE_SIZE,
+        targetLabel || undefined
+      )
+      if (request !== requestRef.current) return
+      setItems((current) =>
+        reset
+          ? mergePending(result.items, targetKind, targetFilter)
+          : [...current, ...result.items]
+      )
+      setPage(nextPage)
+      setHasMore(result.hasMore)
+    } catch (e: any) {
+      if (request === requestRef.current) showToast("加载失败：" + String(e?.message || e), "error")
+    } finally {
+      if (request === requestRef.current) {
+        setLoading(false)
+        setLoadingMore(false)
+      }
+    }
+  }
+
+  useEffect(() => {
+    let alive = true
+    void listRepoLabels(fullName)
+      .then((list) => {
+        if (alive) setRepoLabels(list)
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [fullName])
+
+  useEffect(() => {
+    setItems([])
+    void load(true)
+    return () => {
+      requestRef.current++
+    }
+  }, [fullName, filter, kind, selectedLabel])
+
+  async function openCreatePrSheet() {
+    setPrCreateError(null)
+    setPrTitle("")
+    setPrBody("")
+    setPrDraft(false)
+    setPrCompare(null)
+    setShowCreatePr(true)
+    setPrBranchesLoading(true)
+    try {
+      const names = await listRepoBranches(fullName)
+      setPrBranches(names)
+      const snap = getRepoSnapshot(fullName)
+      const def = snap?.repo?.defaultBranch && names.includes(snap.repo.defaultBranch)
+        ? snap.repo.defaultBranch
+        : names[0] || ""
+      const other = names.find((n) => n !== def) || def
+      setPrBase(def)
+      setPrHead(other)
+    } catch (e: any) {
+      setPrCreateError("读取分支列表失败：" + String(e?.message || e))
+    } finally {
+      setPrBranchesLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!showCreatePr || !prBase || !prHead || prBase === prHead) {
+      setPrCompare(null)
+      return
+    }
+    let alive = true
+    setPrComparing(true)
+    void compareRepoBranches(fullName, prBase, prHead)
+      .then((cmp) => {
+        if (!alive) return
+        setPrCompare(cmp)
+        if (!prTitle.trim() && cmp.commits.length > 0) {
+          const firstLine = (cmp.commits[cmp.commits.length - 1]?.message || "").split("\n")[0].trim()
+          if (firstLine) setPrTitle(firstLine)
+        }
+      })
+      .catch(() => {
+        if (alive) setPrCompare(null)
+      })
+      .finally(() => {
+        if (alive) setPrComparing(false)
+      })
+    return () => { alive = false }
+  }, [showCreatePr, fullName, prBase, prHead])
+
+  async function handleCreate(title: string, body: string) {
+    if (creating) return
+    setCreating(true)
+    setCreateError(null)
+    try {
+      const created = await createIssue(fullName, { title, body })
+      pendingCreatedRef.current = [created, ...pendingCreatedRef.current]
+      setShowCreate(false)
+      if (filter !== 0) {
+        setFilter(0)
+      } else {
+        await load(true, 0, 0, "")
+      }
+      showToast("Issue 已创建：#" + created.number, "success")
+      setSelectedNumber(created.number)
+    } catch (e: any) {
+      setCreateError("创建 Issue 失败：" + String(e?.message || e))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function handleCreatePr() {
+    if (creating) return
+    if (!prTitle.trim()) {
+      setPrCreateError("请输入 Pull Request 标题")
+      return
+    }
+    if (!prBase || !prHead || prBase === prHead) {
+      setPrCreateError("请选择两个不同的分支进行对比合并")
+      return
+    }
+    setCreating(true)
+    setPrCreateError(null)
+    try {
+      const created = await createPullRequest(fullName, {
+        title: prTitle.trim(),
+        body: prBody,
+        base: prBase,
+        head: prHead,
+        draft: prDraft,
+      })
+      pendingCreatedRef.current = [created, ...pendingCreatedRef.current]
+      setShowCreatePr(false)
+      if (filter !== 0) {
+        setFilter(0)
+      } else {
+        await load(true, 0, 1, "")
+      }
+      showToast("Pull Request 已创建：#" + created.number, "success")
+      setSelectedNumber(created.number)
+    } catch (e: any) {
+      setPrCreateError("创建 PR 失败：" + String(e?.message || e))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const visibleItems = items
+  const sectionTitle = kind === 1 ? "Pull Requests" : "Issues"
+  const activeSheet = showCreate ? "issue" : showCreatePr ? "pr" : null
+
+  return (
+    <List
+      navigationTitle={fullName}
+      navigationBarTitleDisplayMode="inline"
+      tabBarVisibility="hidden"
+      refreshable={() => load(true)}
+      toolbar={{
+        topBarTrailing: hasToken() ? (
+          kind === 0 ? (
+            <Button
+              title="新建 Issue"
+              systemImage="plus"
+              action={() => {
+                setCreateError(null)
+                setShowCreate(true)
+              }}
+              disabled={creating}
+            />
+          ) : kind === 1 && canWrite ? (
+            <Button
+              title="新建 PR"
+              systemImage="plus"
+              action={() => void openCreatePrSheet()}
+              disabled={creating}
+            />
+          ) : undefined
+        ) : undefined,
+      }}
+      navigationDestination={{
+        isPresented: selectedNumber != null,
+        onChanged: (presented: boolean) => {
+          if (!presented) setSelectedNumber(null)
+        },
+        content: selectedNumber != null ? (
+          <GitHubItemDetailPage
+            key={`${fullName}-${selectedNumber}`}
+            fullName={fullName}
+            number={selectedNumber}
+            canWrite={canWrite}
+          />
+        ) : <Text>加载中…</Text>,
+      }}
+      sheet={{
+        isPresented: activeSheet !== null,
+        onChanged: (presented: boolean) => {
+          if (!presented && !creating) {
+            setShowCreate(false)
+            setShowCreatePr(false)
+            setCreateError(null)
+            setPrCreateError(null)
+          }
+        },
+        content: activeSheet === "issue" ? (
+          <CreateIssueSheet
+            busy={creating}
+            error={createError}
+            onCancel={() => setShowCreate(false)}
+            onConfirm={handleCreate}
+          />
+        ) : activeSheet === "pr" ? (
+          <FormSheet
+            navigationTitle="新建 Pull Request"
+            confirmTitle={creating ? "创建中…" : "创建 PR"}
+            confirmDisabled={creating || prBranchesLoading || !prTitle.trim() || !prBase || !prHead || prBase === prHead}
+            error={prCreateError}
+            onCancel={() => setShowCreatePr(false)}
+            onConfirm={() => void handleCreatePr()}
+          >
+            <Section header={<Text>分支对比（目标 ← 源分支）</Text>}>
+              {prBranchesLoading ? (
+                <HStack spacing={8}>
+                  <ProgressView />
+                  <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载分支列表…</Text>
+                </HStack>
+              ) : prBranches.length < 2 ? (
+                <Text font={13} foregroundStyle={COLOR_ORANGE}>
+                  仓库当前仅有 {prBranches.length} 个分支，至少需要 2 个不同分支才能创建同仓 PR。
+                </Text>
+              ) : (
+                <>
+                  <Picker title="目标分支（base）" value={prBase} onChanged={setPrBase}>
+                    {prBranches.map((b) => (
+                      <Text key={`base-${b}`} tag={b}>{b}</Text>
+                    ))}
+                  </Picker>
+                  <Picker title="源分支（compare）" value={prHead} onChanged={setPrHead}>
+                    {prBranches.map((b) => (
+                      <Text key={`head-${b}`} tag={b}>{b}</Text>
+                    ))}
+                  </Picker>
+                  {prBase === prHead ? (
+                    <Text font={12} foregroundStyle={COLOR_ORANGE}>源分支与目标分支相同，请选择不同分支</Text>
+                  ) : prComparing ? (
+                    <HStack spacing={6}>
+                      <ProgressView />
+                      <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>正在对比提交差异…</Text>
+                    </HStack>
+                  ) : prCompare ? (
+                    <HStack alignment="center" spacing={6}>
+                      <Image
+                        systemName={prCompare.aheadBy > 0 ? "checkmark.circle.fill" : "minus.circle"}
+                        font={13}
+                        foregroundStyle={prCompare.aheadBy > 0 ? COLOR_GREEN : COLOR_SECONDARY_LABEL}
+                      />
+                      <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>
+                        {prCompare.aheadBy > 0
+                          ? `领先 ${prCompare.aheadBy} 个提交 · 改动 ${prCompare.filesCount} 个文件`
+                          : "两个分支之间没有可合并的新提交"}
+                      </Text>
+                    </HStack>
+                  ) : null}
+                </>
+              )}
+            </Section>
+            <Section header={<Text>PR 信息</Text>}>
+              <FormRow label="标题" value={prTitle} onChanged={setPrTitle} prompt="输入 Pull Request 标题" />
+              <FormRow label="说明" value={prBody} onChanged={setPrBody} prompt="改动内容与测试说明（支持 Markdown）" multiline />
+              <Toggle title="创建为草稿（Draft PR）" value={prDraft} onChanged={setPrDraft} />
+            </Section>
+          </FormSheet>
+        ) : <Text />,
+      }}
+      toast={
+        toastState
+          ? {
+              isPresented: toastPresented,
+              onChanged: handleToastChanged,
+              content: toastContent(toastState.message, toastState.type),
+              duration: toastState.duration,
+              position: "top",
+            }
+          : undefined
+      }
+    >
+      <Section>
+        <Picker
+          title="状态"
+          value={filter}
+          onChanged={(value: number) => setFilter(value as FilterTab)}
+        >
+          <Text tag={0}>开放</Text>
+          <Text tag={1}>已关闭</Text>
+          <Text tag={2}>全部</Text>
+        </Picker>
+        {repoLabels.length > 0 ? (
+          <Picker
+            title="标签筛选"
+            value={selectedLabel}
+            onChanged={(value: string) => setSelectedLabel(value)}
+          >
+            <Text tag="">全部标签</Text>
+            {repoLabels.map((lbl) => (
+              <Text key={lbl.name} tag={lbl.name}>{lbl.name}</Text>
+            ))}
+          </Picker>
+        ) : null}
+      </Section>
+
+      <Section
+        header={
+          <HStack alignment="center">
+            <Text>{sectionTitle}（{visibleItems.length}）</Text>
+            {selectedLabel ? (
+              <>
+                <Spacer />
+                <Button title={`清除「${selectedLabel}」`} action={() => setSelectedLabel("")} />
+              </>
+            ) : null}
+          </HStack>
+        }
+        footer={hasMore ? (
+          <HStack frame={{ maxWidth: "infinity" }}>
+            <Spacer />
+            <Button action={() => void load(false)} disabled={loadingMore}>
+              <HStack spacing={4}>
+                <Image systemName={loadingMore ? "hourglass" : "chevron.down"} font={14} foregroundStyle={COLOR_ACCENT} />
+                <Text font={14} foregroundStyle={COLOR_ACCENT}>{loadingMore ? "加载中…" : "加载更多"}</Text>
+              </HStack>
+            </Button>
+            <Spacer />
+          </HStack>
+        ) : undefined}
+      >
+        {loading ? (
+          <Text foregroundStyle={COLOR_SECONDARY_LABEL}>加载中…</Text>
+        ) : visibleItems.length === 0 ? (
+          <Text foregroundStyle={COLOR_SECONDARY_LABEL}>
+            当前筛选下没有 {sectionTitle}
+          </Text>
+        ) : visibleItems.map((item) => (
+          <GitHubItemRow
+            key={item.number}
+            item={item}
+            onSelect={() => setSelectedNumber(item.number)}
+          />
+        ))}
+      </Section>
+    </List>
+  )
+}
+
+export default GitHubWorkPage

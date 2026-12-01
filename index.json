@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-11-30T07:48:54+00:00",
-  "count": 27,
-  "project_count": 127,
+  "updated_at": "2026-12-01T01:44:27+00:00",
+  "count": 28,
+  "project_count": 129,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -113,11 +113,11 @@
         },
         {
           "name": "Calendar Pomodoro",
-          "version": "3.0.3",
+          "version": "3.0.4",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro",
           "entry": "index.tsx",
-          "files": 22,
+          "files": 24,
           "icon": "calendar.badge.clock",
           "source": "tree"
         },
@@ -399,6 +399,46 @@
           "entry": "index.tsx",
           "files": 10,
           "icon": "bolt.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "your98k/Stash-Panel",
+      "url": "https://github.com/your98k/Stash-Panel",
+      "stars": 26,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "SNTP 订阅面板",
+          "version": "1.0.0",
+          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "chart.pie.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 网络诊断雷达",
+          "version": "1.0.5",
+          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
+          "entry": "index.tsx",
+          "files": 15,
+          "icon": "dot.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 面板",
+          "version": "1.1.7",
+          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
+          "entry": "index.tsx",
+          "files": 21,
+          "icon": "gauge.with.dots.needle.67percent",
           "source": "tree"
         }
       ]
@@ -754,46 +794,6 @@
       ]
     },
     {
-      "repo": "your98k/Stash-Panel",
-      "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 25,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "SNTP 订阅面板",
-          "version": "1.0.0",
-          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
-          "entry": "index.tsx",
-          "files": 9,
-          "icon": "chart.pie.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 网络诊断雷达",
-          "version": "1.0.5",
-          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "dot.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 面板",
-          "version": "1.1.7",
-          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
-          "entry": "index.tsx",
-          "files": 21,
-          "icon": "gauge.with.dots.needle.67percent",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Nanako718/Scripting",
       "url": "https://github.com/Nanako718/Scripting",
       "stars": 13,
@@ -1083,12 +1083,22 @@
         },
         {
           "name": "寒霜注入工具",
-          "version": "1.2.10",
+          "version": "1.2.12",
           "description": "本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/寒霜注入工具 2",
           "entry": "index.tsx",
           "files": 32,
           "icon": "wand.and.stars",
+          "source": "tree"
+        },
+        {
+          "name": "小果影视",
+          "version": "1.0.0",
+          "description": "支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
+          "entry": "index.tsx",
+          "files": 23,
+          "icon": "play.tv.fill",
           "source": "tree"
         },
         {
@@ -1233,11 +1243,11 @@
       "projects": [
         {
           "name": "Discord Prism",
-          "version": "0.3.1",
+          "version": "0.3.4",
           "description": "",
           "dir": "scripts-store/Crack22/scripting/projects/widgets_DiscordPrism",
           "entry": "index.tsx",
-          "files": 8,
+          "files": 29,
           "icon": "sparkles",
           "source": "tree"
         }
@@ -1459,6 +1469,26 @@
           "entry": "index.tsx",
           "files": 12,
           "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Wangsc1/scriptgit",
+      "url": "https://github.com/Wangsc1/scriptgit",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "效率工具",
+      "projects": [
+        {
+          "name": "scriptgit",
+          "version": "2.47",
+          "description": "面向 iPhone Scripting 的纯远端 GitHub 客户端：支持仓库/人员/组织搜索、PR 创建与代码审查、分支与标签管理、单文件历史、在线编辑与 Diff、多色语言占比与流量统计、贡献热力图/置顶/动态、Issues/Discussions/Releases/Actions/Gist/消息通知及 iOS 分享直达。",
+          "dir": "scripts-store/Wangsc1/scriptgit/projects/scriptgit",
+          "entry": "index.tsx",
+          "files": 78,
+          "icon": "point.topleft.down.to.point.bottomright.curvepath",
           "source": "tree"
         }
       ]

@@ -29,24 +29,28 @@ function Header({demo}:{demo:boolean}) {
   </HStack>
 }
 function Rule() { return <Rectangle fill="rgba(255,255,255,0.07)" frame={{height:0.5}}/> }
-function ConnectionRow({connection,compact=false}:{connection:Snapshot['connections'][number];compact?:boolean}) {
+export function BrandIcon({type,icons,size,symbol,tint}:{type:string;icons?:Record<string,UIImage>|null;size:number;symbol:string;tint:string}) {
+  const image = icons?.[type === 'twitter' ? 'x' : type]
+  if (image) return <Image image={image} resizable scaleToFit frame={{width:size,height:size}}/>
+  return <Image systemName={symbol} font={size*0.72} foregroundStyle={tint} frame={{width:size,height:size}}/>
+}
+function ConnectionRow({connection,icons,compact=false}:{connection:Snapshot['connections'][number];icons?:Record<string,UIImage>|null;compact?:boolean}) {
   const [title,symbol,tint] = service(connection.type)
   const age = connectionAge(connection)
-  if (compact) return <VStack alignment="leading" spacing={1} padding={{vertical:2}}>
+  if (compact) return <VStack alignment="leading" spacing={1} padding={{vertical:3}}>
     <HStack spacing={6}>
-      <Image systemName={symbol} font={9} foregroundStyle={tint} frame={{width:14}}/>
-      <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1}>{title}</Text>
-      <Text font={10.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.75}>{connection.name}</Text>
+      <BrandIcon type={connection.type} icons={icons} size={12} symbol={symbol} tint={tint}/>
+      <Text font={13.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.72}>{connection.name}</Text>
       <Spacer minLength={2}/>
-      {connection.visibility !== 1 ? <Image systemName="lock.fill" font={7} foregroundStyle={COLORS.faint}/> : null}
+      {connection.visibility !== 1 ? <Image systemName="lock.fill" font={8} foregroundStyle={COLORS.faint}/> : null}
     </HStack>
-    <HStack spacing={5} padding={{leading:20}}>
-      <Text font={7} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
-      <Text font={7} foregroundStyle={COLORS.faint} lineLimit={1}>· {connection.verified ? '已验证' : '未验证'}</Text>
+    <HStack spacing={5} padding={{leading:18}}>
+      <Text font={8.5} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
+      <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>· {connection.verified ? '已验证' : '未验证'}</Text>
     </HStack>
   </VStack>
   return <HStack spacing={6} padding={{vertical:4}}>
-    <Image systemName={symbol} font={10} foregroundStyle={tint} frame={{width:14}}/>
+    <BrandIcon type={connection.type} icons={icons} size={13} symbol={symbol} tint={tint}/>
     <Text font={9} foregroundStyle={COLORS.sub} lineLimit={1}>{title}</Text>
     <Text font={11.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.7}>{connection.name}</Text>
     <Spacer minLength={2}/>
@@ -63,8 +67,8 @@ function Footer({snapshot,notice,demo}:{snapshot:Snapshot|null;notice:string;dem
     <Text font={9} foregroundStyle={COLORS.faint}>›</Text>
   </HStack>
 }
-export function PrismCard({snapshot,notice='',image=null,family='systemMedium',demo=false,selected=null}:{
-  snapshot:Snapshot|null;notice?:string;image?:UIImage|null;family?:string;demo?:boolean;selected?:string[]|null
+export function PrismCard({snapshot,notice='',image=null,family='systemMedium',demo=false,selected=null,icons=null}:{
+  snapshot:Snapshot|null;notice?:string;image?:UIImage|null;family?:string;demo?:boolean;selected?:string[]|null;icons?:Record<string,UIImage>|null
 }) {
   const small=family==='systemSmall', large=family==='systemLarge'
   const user=snapshot?.user, allConnections=snapshot?.connections || [], connections=chooseConnections(allConnections, selected)
@@ -105,7 +109,7 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
         <Text font={9} foregroundStyle={COLORS.accent}>{connections.length}</Text>
       </HStack>
       {connections.slice(0,limit).map((c,i,list)=><VStack key={`${c.type}:${c.id}`} alignment="leading" spacing={0}>
-        <ConnectionRow connection={c}/>
+        <ConnectionRow connection={c} icons={icons}/>
         {i<list.length-1 ? <Rule/> : null}
       </VStack>)}
       {connections.length===0 ? <Text font={10} foregroundStyle={COLORS.sub} padding={{top:4}}>{allConnections.length ? '未选择展示的应用' : '暂无公开的关联应用'}</Text> : null}
@@ -113,25 +117,25 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
       <Spacer minLength={0}/>
       <Footer snapshot={snapshot} notice={notice} demo={demo}/>
     </VStack> : <VStack alignment="leading" spacing={0}>
-      <HStack alignment="top" spacing={12} padding={{top:8}}>
-        <VStack alignment="leading" spacing={3} frame={{width:104}}>
+      <HStack alignment="center" spacing={12} padding={{top:8}}>
+        <VStack alignment="center" spacing={3} frame={{width:98}}>
           <Avatar name={name} image={image} size={36}/>
-          <Text font={17} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.68} padding={{top:3}}>{name}</Text>
-          <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
-          <Text font={8} foregroundStyle={COLORS.accent} lineLimit={1}>注册 {age}</Text>
+          <Text font={17} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.68} multilineTextAlignment="center" padding={{top:3}}>{name}</Text>
+          <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1} multilineTextAlignment="center">{handle(user)}</Text>
+          <Text font={8} foregroundStyle={COLORS.accent} lineLimit={1} multilineTextAlignment="center">注册 {age}</Text>
         </VStack>
         <VStack alignment="leading" spacing={0} frame={{maxWidth:'infinity'}}>
           <HStack padding={{bottom:1}}>
-            <Text font={8} kerning={0.5} foregroundStyle={COLORS.sub}>关联应用</Text>
+            <Text font={9.5} kerning={0.4} foregroundStyle={COLORS.sub}>关联应用</Text>
             <Spacer/>
-            <Text font={8.5} foregroundStyle={COLORS.accent}>{connections.length}</Text>
+            <Text font={9.5} foregroundStyle={COLORS.accent}>{connections.length}</Text>
           </HStack>
           {connections.slice(0,limit).map((c,i,list)=><VStack key={`${c.type}:${c.id}`} alignment="leading" spacing={0}>
-            <ConnectionRow connection={c} compact/>
+            <ConnectionRow connection={c} icons={icons} compact/>
             {i<list.length-1 ? <Rule/> : null}
           </VStack>)}
           {connections.length===0 ? <Text font={9} foregroundStyle={COLORS.sub} padding={{top:3}}>{allConnections.length ? '未选择展示的应用' : '暂无公开关联应用'}</Text> : null}
-          {connections.length>limit ? <Text font={7.5} foregroundStyle={COLORS.accent} padding={{top:2}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
+          {connections.length>limit ? <Text font={8.5} foregroundStyle={COLORS.accent} padding={{top:2}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
         </VStack>
       </HStack>
       <Spacer minLength={0}/>

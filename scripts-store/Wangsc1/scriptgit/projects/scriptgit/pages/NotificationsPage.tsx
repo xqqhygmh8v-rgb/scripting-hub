@@ -1,0 +1,630 @@
+/**
+ * pages/NotificationsPage.tsx - GitHub 消息通知页（参考官方客户端收件箱）
+ *
+ * - 支持「全部 / 未读 / 参与」原生液态玻璃分段筛选与按仓库筛选
+ * - 展示类型状态图标、未读蓝点、仓库/编号、标题、来源原因与相对时间
+ * - 点击消息自动标为已读并跳转到对应仓库的 Issue / PR（GitHubItemDetailPage）、
+ *   Commit、Release 或仓库主页；左滑支持标记已读或标为完成
+ */
+
+import {
+  Button,
+  Circle,
+  HStack,
+  Image,
+  List,
+  Menu,
+  Navigation,
+  NavigationLink,
+  Picker,
+  ProgressView,
+  RoundedRectangle,
+  Section,
+  Spacer,
+  Text,
+  Toolbar,
+  ToolbarItem,
+  VStack,
+  ZStack,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "scripting"
+import type { GitHubNotification, NotificationActivity } from "../types/github"
+import {
+  fetchNotificationActivities,
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationDone,
+  markNotificationRead,
+  parseNotificationTarget,
+} from "../api/githubApi"
+import { hasToken } from "../services/authStore"
+import {
+  readCachedNotificationActivities,
+  readCachedNotifications,
+  writeCachedNotificationActivities,
+  writeCachedNotifications,
+} from "../services/remoteStore"
+import {
+  isPreloadFresh,
+  isPreloadInFlight,
+  markChannelSynced,
+  subscribeCacheReset,
+  subscribePreload,
+} from "../services/preloader"
+import { AvatarView } from "../components/AvatarView"
+import { BusyOverlay } from "../components/BusyOverlay"
+import { FilledSegmentedControl } from "../components/FilledSegmentedControl"
+import { toastContent } from "../components/Toast"
+import { useToast } from "../hooks/useToast"
+import { GitHubItemDetailPage } from "./GitHubItemDetailPage"
+import { CommitDetailPage } from "./CommitDetailPage"
+import { ReleasesPage } from "./ReleasesPage"
+import { ActionsPage } from "./ActionsPage"
+import { RepoDetailPage } from "./RepoDetailPage"
+import { relativeTime } from "../utils/format"
+import { SOFT_BG } from "../constants/theme"
+import {
+  COLOR_ACCENT,
+  COLOR_GREEN,
+  COLOR_LABEL,
+  COLOR_ORANGE,
+  COLOR_PURPLE,
+  COLOR_RED,
+  COLOR_SECONDARY_LABEL,
+} from "../constants/colors"
+
+type InboxFilter = "all" | "unread" | "participating"
+
+const REASON_LABELS: Record<string, string> = {
+  mention: "提及了你",
+  team_mention: "提及了你的团队",
+  author: "你创建的",
+  comment: "新评论动态",
+  assign: "指派给了你",
+  review_requested: "请求你审查代码",
+  state_change: "状态已变更",
+  subscribed: "关注的仓库更新",
+  ci_activity: "Actions 运行状态",
+  security_alert: "安全告警",
+  approval_requested: "等待部署审批",
+  manual: "手动订阅",
+}
+
+function reasonText(reason: string, type: string): string {
+  if (REASON_LABELS[reason]) return REASON_LABELS[reason]
+  if (type === "Release") return "新版本发布"
+  if (type === "PullRequest") return "Pull Request 动态"
+  if (type === "Issue") return "Issue 动态"
+  return reason || "通知"
+}
+
+function subjectVisual(
+  type: string,
+  state?: NotificationActivity["state"]
+): { icon: string; color: any; bg: { light: string; dark: string } } {
+  switch (type) {
+    case "Issue":
+      if (state === "closed") return { icon: "checkmark.circle", color: COLOR_PURPLE, bg: SOFT_BG.purple }
+      if (state === "closed_not_planned") return { icon: "slash.circle", color: COLOR_SECONDARY_LABEL, bg: SOFT_BG.gray }
+      return { icon: "smallcircle.filled.circle", color: COLOR_GREEN, bg: SOFT_BG.green }
+    case "PullRequest":
+      if (state === "merged") return { icon: "arrow.triangle.merge", color: COLOR_PURPLE, bg: SOFT_BG.purple }
+      if (state === "closed") return { icon: "xmark.circle", color: COLOR_RED, bg: SOFT_BG.red }
+      if (state === "open") return { icon: "arrow.triangle.merge", color: COLOR_GREEN, bg: SOFT_BG.green }
+      return { icon: "arrow.triangle.merge", color: COLOR_PURPLE, bg: SOFT_BG.purple }
+    case "Release":
+      return { icon: "tag.fill", color: COLOR_ACCENT, bg: SOFT_BG.blue }
+    case "Commit":
+      return { icon: "clock.arrow.circlepath", color: COLOR_SECONDARY_LABEL, bg: SOFT_BG.gray }
+    case "CheckSuite":
+      return { icon: "play.circle.fill", color: COLOR_ORANGE, bg: SOFT_BG.orange }
+    case "Discussion":
+      return { icon: "bubble.left.and.bubble.right", color: COLOR_ACCENT, bg: SOFT_BG.blue }
+    default:
+      return { icon: "bell.fill", color: COLOR_SECONDARY_LABEL, bg: SOFT_BG.gray }
+  }
+}
+
+function formatRepoAndNumber(n: GitHubNotification): string {
+  const target = parseNotificationTarget(n)
+  const displayRepo = n.repository.fullName.replace("/", " / ")
+  if (target.kind === "issue_or_pr") {
+    return `${displayRepo} #${target.number}`
+  }
+  return displayRepo
+}
+
+function NotificationDestination({
+  notification,
+  onOpened,
+}: {
+  notification: GitHubNotification
+  onOpened: (n: GitHubNotification) => void
+}) {
+  const target = parseNotificationTarget(notification)
+  useEffect(() => {
+    onOpened(notification)
+  }, [notification.id])
+
+  if (target.kind === "issue_or_pr") {
+    return <GitHubItemDetailPage fullName={target.fullName} number={target.number} />
+  }
+  if (target.kind === "commit") {
+    return <CommitDetailPage fullName={target.fullName} sha={target.sha} />
+  }
+  if (target.kind === "release") {
+    return <ReleasesPage fullName={target.fullName} />
+  }
+  if (target.kind === "actions") {
+    return <ActionsPage fullName={target.fullName} />
+  }
+  return <RepoDetailPage fullName={target.fullName} />
+}
+
+export function NotificationsPage() {
+  const dismiss = Navigation.useDismiss()
+  const { toastState, showToast, handleToastChanged, toastPresented } = useToast()
+  const [items, setItems] = useState<GitHubNotification[]>(() => readCachedNotifications())
+  const [activities, setActivities] = useState<Record<string, NotificationActivity>>(
+    () => readCachedNotificationActivities()
+  )
+  const [filter, setFilter] = useState<InboxFilter>("all")
+  const [repoFilter, setRepoFilter] = useState<string>("__all__")
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [busyMessage, setBusyMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [selectedNotification, setSelectedNotification] = useState<GitHubNotification | null>(null)
+
+  const aliveRef = useRef(true)
+  const seqRef = useRef(0)
+  const inFlightRef = useRef(false)
+  const lastRefreshRef = useRef(0)
+  const lastTokenRef = useRef(hasToken())
+
+  useEffect(() => {
+    aliveRef.current = true
+    const syncFromStore = () => {
+      if (!aliveRef.current) return
+      setItems(readCachedNotifications())
+      setActivities(readCachedNotificationActivities())
+      setError(null)
+    }
+    const unsub = subscribePreload("notifications", () => {
+      syncFromStore()
+      setLoading(false)
+      lastRefreshRef.current = Date.now()
+    })
+    const unsubReset = subscribeCacheReset(() => {
+      syncFromStore()
+      setHasMore(false)
+      lastRefreshRef.current = 0
+    })
+    if (!isPreloadInFlight("notifications") && !isPreloadFresh("notifications")) {
+      void loadPage(1, false, items.length > 0)
+    }
+    return () => {
+      aliveRef.current = false
+      seqRef.current++
+      unsub()
+      unsubReset()
+    }
+  }, [])
+
+  async function loadPage(targetPage: number, append: boolean, silent = false) {
+    if (inFlightRef.current && silent) return
+    const seq = ++seqRef.current
+    const tokenNow = hasToken()
+    lastTokenRef.current = tokenNow
+    if (!tokenNow) {
+      setItems([])
+      setError(null)
+      setHasMore(false)
+      setLoading(false)
+      return
+    }
+    inFlightRef.current = true
+    lastRefreshRef.current = Date.now()
+    if (append) setLoadingMore(true)
+    else if (!silent) setLoading(true)
+    setError(null)
+    try {
+      const res = await listNotifications({
+        all: true,
+        participating: filter === "participating",
+        page: targetPage,
+        perPage: 50,
+      })
+      if (!aliveRef.current || seq !== seqRef.current) return
+      const next = append
+        ? [...items, ...res.notifications.filter((n) => !items.some((e) => e.id === n.id))]
+        : res.notifications
+      setItems(next)
+      setPage(targetPage)
+      setHasMore(res.hasMore)
+      if (!append && filter !== "participating") {
+        try { writeCachedNotifications(next) } catch { /* 忽略缓存错误 */ }
+        markChannelSynced("notifications")
+      }
+      void fetchNotificationActivities(next).then((map) => {
+        if (!aliveRef.current || seq !== seqRef.current) return
+        if (Object.keys(map).length > 0) {
+          setActivities((prev) => {
+            const merged = { ...prev, ...map }
+            try { writeCachedNotificationActivities(merged) } catch { /* 忽略 */ }
+            return merged
+          })
+        }
+      })
+    } catch (e: any) {
+      if (!aliveRef.current || seq !== seqRef.current) return
+      const raw = String(e?.message || e)
+      if (/403|scope|notifications/i.test(raw)) {
+        setError("读取消息需要 GitHub Token 开启 notifications 权限（请在设置页更新 Token）。")
+      } else {
+        setError(raw)
+      }
+    } finally {
+      if (seq === seqRef.current) inFlightRef.current = false
+      if (aliveRef.current && seq === seqRef.current) {
+        setLoading(false)
+        setLoadingMore(false)
+      }
+    }
+  }
+
+  function handleAppear() {
+    const tokenChanged = hasToken() !== lastTokenRef.current
+    if (!tokenChanged && filter !== "participating" && (isPreloadInFlight("notifications") || isPreloadFresh("notifications"))) {
+      setItems(readCachedNotifications())
+      setActivities(readCachedNotificationActivities())
+      return
+    }
+    const stale = Date.now() - lastRefreshRef.current > 3000
+    if (tokenChanged || stale) {
+      void loadPage(1, false, !tokenChanged && items.length > 0)
+    }
+  }
+
+  function handleFilterChange(next: InboxFilter) {
+    const needRefetch =
+      (filter === "participating" && next !== "participating") ||
+      (filter !== "participating" && next === "participating")
+    setFilter(next)
+    if (needRefetch) {
+      setTimeout(() => void loadPage(1, false, false), 0)
+    }
+  }
+
+  async function handleMarkRead(n: GitHubNotification, silent = false) {
+    if (!n.unread) return
+    setItems((prev) => {
+      const next = prev.map((x) => (x.id === n.id ? { ...x, unread: false } : x))
+      try { writeCachedNotifications(next) } catch { /* 忽略 */ }
+      return next
+    })
+    try {
+      await markNotificationRead(n.id)
+      if (!silent && aliveRef.current) showToast("已标为已读", "success")
+    } catch (e: any) {
+      if (!silent && aliveRef.current) showToast("标记失败：" + String(e?.message || e), "error")
+    }
+  }
+
+  async function handleMarkDone(n: GitHubNotification) {
+    setBusyMessage("正在标为完成…")
+    try {
+      await markNotificationDone(n.id)
+      if (!aliveRef.current) return
+      setItems((prev) => {
+        const next = prev.filter((x) => x.id !== n.id)
+        try { writeCachedNotifications(next) } catch { /* 忽略 */ }
+        return next
+      })
+      showToast("已标为完成", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("操作失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleMarkAllRead() {
+    setBusyMessage("正在全部标为已读…")
+    try {
+      await markAllNotificationsRead()
+      if (!aliveRef.current) return
+      setItems((prev) => {
+        const next = prev.map((x) => ({ ...x, unread: false }))
+        try { writeCachedNotifications(next) } catch { /* 忽略 */ }
+        return next
+      })
+      showToast("全部消息已标为已读", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("操作失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  const repoOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const item of items) {
+      if (item.repository.fullName) names.add(item.repository.fullName)
+    }
+    return Array.from(names).sort()
+  }, [items])
+
+  const unreadCount = useMemo(
+    () => items.reduce((acc, n) => acc + (n.unread ? 1 : 0), 0),
+    [items]
+  )
+
+  const visibleItems = useMemo(() => {
+    return items.filter((n) => {
+      if (filter === "unread" && !n.unread) return false
+      if (repoFilter !== "__all__" && n.repository.fullName !== repoFilter) return false
+      return true
+    })
+  }, [items, filter, repoFilter])
+
+  const configured = hasToken()
+
+  return (
+    <List
+      navigationTitle="消息"
+      navigationBarTitleDisplayMode="large"
+      onAppear={handleAppear}
+      refreshable={() => loadPage(1, false, false)}
+      overlay={
+        busyMessage
+          ? { alignment: "center", content: <BusyOverlay title={busyMessage} /> }
+          : undefined
+      }
+      navigationDestination={{
+        isPresented: selectedNotification !== null,
+        onChanged: (presented: boolean) => { if (!presented) setSelectedNotification(null) },
+        content: selectedNotification ? (
+          <NotificationDestination
+            key={selectedNotification.id}
+            notification={selectedNotification}
+            onOpened={(opened) => void handleMarkRead(opened, true)}
+          />
+        ) : <Text />,
+      }}
+      toast={
+        toastState
+          ? {
+              isPresented: toastPresented,
+              onChanged: handleToastChanged,
+              content: toastContent(toastState.message, toastState.type),
+              duration: toastState.duration,
+              position: "top",
+            }
+          : undefined
+      }
+      toolbar={
+        <Toolbar>
+          <ToolbarItem placement="topBarLeading">
+            <Button action={dismiss}>
+              <Image systemName="xmark" fontWeight="semibold" foregroundStyle={COLOR_LABEL} />
+            </Button>
+          </ToolbarItem>
+          {configured ? (
+            <ToolbarItem placement="primaryAction">
+              <Menu title="更多" systemImage="ellipsis.circle">
+                <Button
+                  title="全部标为已读"
+                  systemImage="checkmark.circle"
+                  action={() => void handleMarkAllRead()}
+                  disabled={unreadCount === 0}
+                />
+                <Button
+                  title="刷新消息"
+                  systemImage="arrow.clockwise"
+                  action={() => void loadPage(1, false, false)}
+                />
+              </Menu>
+            </ToolbarItem>
+          ) : null}
+        </Toolbar>
+      }
+    >
+      {configured ? (
+        <Section>
+          <FilledSegmentedControl
+            value={filter}
+            options={[
+              { value: "all" as InboxFilter, title: "全部" },
+              { value: "unread" as InboxFilter, title: unreadCount > 0 ? `未读 (${unreadCount})` : "未读" },
+              { value: "participating" as InboxFilter, title: "重点" },
+            ]}
+            onChanged={handleFilterChange}
+          />
+        </Section>
+      ) : null}
+
+      {configured && repoOptions.length > 1 ? (
+        <Section>
+          <Picker title="按仓库筛选" value={repoFilter} onChanged={setRepoFilter}>
+            <Text key="__all__" tag="__all__">全部仓库</Text>
+            {repoOptions.map((repo) => (
+              <Text key={repo} tag={repo}>{repo}</Text>
+            ))}
+          </Picker>
+        </Section>
+      ) : null}
+
+      {error ? (
+        <Section>
+          <Text font="caption" foregroundStyle={COLOR_RED}>
+            {error}
+          </Text>
+        </Section>
+      ) : null}
+
+      {!configured ? (
+        <Section>
+          <VStack alignment="center" spacing={10} padding={{ vertical: 24, horizontal: 12 }} frame={{ maxWidth: Infinity }}>
+            <ZStack
+              alignment="center"
+              frame={{ width: 52, height: 52 }}
+              background={
+                <RoundedRectangle
+                  cornerRadius={14}
+                  fill={{ light: "rgba(0, 122, 255, 0.11)", dark: "rgba(10, 132, 255, 0.20)" }}
+                />
+              }
+            >
+              <Image systemName="tray.fill" font={22} foregroundStyle={COLOR_ACCENT} />
+            </ZStack>
+            <Text font="headline" fontWeight="semibold" foregroundStyle={COLOR_LABEL}>
+              先配置 GitHub Token
+            </Text>
+            <Text font="subheadline" foregroundStyle={COLOR_SECONDARY_LABEL} multilineTextAlignment="center">
+              在「设置」页配置具备 notifications 权限的 GitHub Token 后，即可接收并查看 Issues、Pull Requests 和仓库消息通知。
+            </Text>
+          </VStack>
+        </Section>
+      ) : (
+        <Section
+          header={
+            <HStack alignment="center">
+              <Text>
+                {filter === "unread" ? "未读消息" : filter === "participating" ? "重点消息" : "消息"}（{visibleItems.length}）
+              </Text>
+              <Spacer />
+              <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>
+                {loading ? "加载中…" : "下拉刷新"}
+              </Text>
+            </HStack>
+          }
+        >
+          {loading && visibleItems.length === 0 ? (
+            <HStack spacing={8}>
+              <ProgressView />
+              <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载消息…</Text>
+            </HStack>
+          ) : visibleItems.length === 0 ? (
+            <VStack alignment="center" spacing={8} padding={{ vertical: 24, horizontal: 12 }} frame={{ maxWidth: Infinity }}>
+              <ZStack
+                alignment="center"
+                frame={{ width: 46, height: 46 }}
+                background={<RoundedRectangle cornerRadius={13} fill={SOFT_BG.green} />}
+              >
+                <Image systemName="checkmark.circle.fill" font={21} foregroundStyle={COLOR_GREEN} />
+              </ZStack>
+              <Text font={15} fontWeight="semibold" foregroundStyle={COLOR_LABEL}>
+                {filter === "unread" ? "全部消息已读" : "暂无消息通知"}
+              </Text>
+              <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>
+                下拉可重新同步 GitHub 收件箱
+              </Text>
+            </VStack>
+          ) : (
+            visibleItems.map((n) => {
+              const activity = activities[n.id]
+              const vis = subjectVisual(n.subject.type, activity?.state)
+              const actorAvatar = activity?.actorAvatarUrl || n.repository.ownerAvatarUrl
+              const summaryLine = activity?.summaryText || reasonText(n.reason, n.subject.type)
+              return (
+                <HStack
+                  key={n.id}
+                  alignment="center"
+                  trailingSwipeActions={{
+                    allowsFullSwipe: false,
+                    actions: [
+                      ...(n.unread
+                        ? [
+                            <Button
+                              title="已读"
+                              tint="systemBlue"
+                              action={() => void handleMarkRead(n, false)}
+                            />,
+                          ]
+                        : []),
+                      <Button
+                        title="完成"
+                        tint="systemGreen"
+                        action={() => void handleMarkDone(n)}
+                      />,
+                    ],
+                  }}
+                >
+                  <Button
+                    buttonStyle="plain"
+                    frame={{ maxWidth: Infinity, alignment: "leading" }}
+                    action={() => setSelectedNotification(n)}
+                  >
+                    <HStack
+                      alignment="top"
+                      spacing={11}
+                      padding={{ vertical: 5 }}
+                      frame={{ maxWidth: Infinity, alignment: "leading" }}
+                      contentShape={{ kind: "interaction", shape: "rect" }}
+                    >
+                      <VStack alignment="center" spacing={6} padding={{ top: 1 }} frame={{ width: 30 }}>
+                        <ZStack
+                          alignment="center"
+                          frame={{ width: 30, height: 30 }}
+                          background={<RoundedRectangle cornerRadius={8} fill={vis.bg} />}
+                          fixedSize
+                        >
+                          <Image systemName={vis.icon} font={14} fontWeight="semibold" foregroundStyle={vis.color} />
+                        </ZStack>
+                        {n.unread ? (
+                          <Circle fill={COLOR_ACCENT} frame={{ width: 7, height: 7 }} />
+                        ) : null}
+                      </VStack>
+
+                      <VStack alignment="leading" spacing={4} frame={{ maxWidth: Infinity, alignment: "leading" }}>
+                        <HStack alignment="center" spacing={6}>
+                          <Text font={13} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                            {formatRepoAndNumber(n)}
+                          </Text>
+                          <Spacer minLength={4} />
+                          <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                            {relativeTime(n.updatedAt)}
+                          </Text>
+                        </HStack>
+
+                        <Text
+                          font={15}
+                          fontWeight={n.unread ? "semibold" : "medium"}
+                          foregroundStyle={COLOR_LABEL}
+                          lineLimit={2}
+                        >
+                          {n.subject.title || "(无标题)"}
+                        </Text>
+
+                        <HStack alignment="center" spacing={6}>
+                          <AvatarView url={actorAvatar} size={15} />
+                          <Text font={13} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                            {summaryLine}
+                          </Text>
+                        </HStack>
+                      </VStack>
+                    </HStack>
+                  </Button>
+                </HStack>
+              )
+            })
+          )}
+
+          {hasMore ? (
+            <Button
+              title={loadingMore ? "加载更多中…" : "加载更多消息"}
+              disabled={loadingMore}
+              action={() => void loadPage(page + 1, true, false)}
+            />
+          ) : null}
+        </Section>
+      )}
+    </List>
+  )
+}

@@ -1,0 +1,1291 @@
+/**
+ * pages/GitHubItemDetailPage.tsx - Issue / Pull Request 完整详情与交互页（v2.0）
+ *
+ * 支持查看正文与评论、发表新评论、关闭/重新打开；
+ * 对 Pull Request 额外支持原生液态玻璃分段切换「讨论 / 文件改动（DiffViewer）」与一键合并 PR（Merge / Squash / Rebase）。
+ */
+
+import {
+  Button,
+  Capsule,
+  Circle,
+  HStack,
+  Image,
+  List,
+  Menu,
+  Picker,
+  ProgressView,
+  Section,
+  Spacer,
+  Text,
+  VStack,
+  ZStack,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "scripting"
+import type {
+  GitHubActor,
+  GitHubComment,
+  GitHubCommitFile,
+  GitHubIssueItem,
+  GitHubLabel,
+  GitHubMilestone,
+  GitHubPullCheckItem,
+  GitHubPullReview,
+  GitHubPullReviewEvent,
+  GitHubReaction,
+  GitHubReactionContent,
+} from "../types/github"
+import {
+  addCommentReaction,
+  addIssueComment,
+  addIssueReaction,
+  createRepoLabel,
+  deleteCommentReaction,
+  deleteIssueReaction,
+  deleteRepoLabel,
+  getIssueOrPull,
+  getRepo,
+  listCommentReactions,
+  listCommitCheckRuns,
+  listIssueComments,
+  listIssueReactions,
+  listPullFiles,
+  listPullReviews,
+  listRepoAssignees,
+  listRepoLabels,
+  listRepoMilestones,
+  lockIssue,
+  markPullReadyForReview,
+  mergePullRequest,
+  submitPullReview,
+  unlockIssue,
+  updateIssueAssignees,
+  updateIssueItem,
+  updateIssueMilestone,
+  updateIssueState,
+} from "../api/githubApi"
+import { FilledSegmentedControl } from "../components/FilledSegmentedControl"
+import { DiffViewer } from "../components/DiffViewer"
+import { FormRow } from "../components/FormRow"
+import { FormSheet } from "../components/FormSheet"
+import { GitHubMarkdown } from "../components/GitHubMarkdown"
+import { ImageViewer } from "../components/ImageViewer"
+import { AvatarView } from "../components/AvatarView"
+import { BusyOverlay } from "../components/BusyOverlay"
+import { GitHubLabelPills } from "../components/LanguageBadge"
+import { toastContent } from "../components/Toast"
+import { useToast } from "../hooks/useToast"
+import { getVerifiedUser, hasToken } from "../services/authStore"
+import { getRepoSnapshot } from "../services/detailCache"
+import { canWriteRepo } from "../utils/github"
+import { parseUnifiedPatchToFileDiff } from "../utils/patchDiff"
+import { relativeTime } from "../utils/format"
+import { CARD_BORDER, SOFT_BG } from "../constants/theme"
+import {
+  COLOR_ACCENT,
+  COLOR_GREEN,
+  COLOR_LABEL,
+  COLOR_ORANGE,
+  COLOR_PURPLE,
+  COLOR_RED,
+  COLOR_SECONDARY_LABEL,
+} from "../constants/colors"
+
+const REACTION_OPTIONS: Array<{ content: GitHubReactionContent; emoji: string; label: string }> = [
+  { content: "+1", emoji: "👍", label: "赞同" },
+  { content: "heart", emoji: "❤️", label: "喜欢" },
+  { content: "hooray", emoji: "🎉", label: "庆祝" },
+  { content: "rocket", emoji: "🚀", label: "起飞" },
+  { content: "laugh", emoji: "😄", label: "大笑" },
+  { content: "eyes", emoji: "👀", label: "关注" },
+  { content: "-1", emoji: "👎", label: "反对" },
+  { content: "confused", emoji: "😕", label: "困惑" },
+]
+
+function emojiForReaction(content: GitHubReactionContent): string {
+  return REACTION_OPTIONS.find((o) => o.content === content)?.emoji || "👍"
+}
+
+function ReactionBar({
+  reactions,
+  currentLogin,
+  canReact,
+  onToggle,
+}: {
+  reactions: GitHubReaction[]
+  currentLogin: string
+  canReact: boolean
+  onToggle: (content: GitHubReactionContent) => void
+}) {
+  const me = currentLogin.toLowerCase()
+  const grouped = new Map<GitHubReactionContent, { count: number; mine: boolean }>()
+  for (const r of reactions) {
+    const prev = grouped.get(r.content) || { count: 0, mine: false }
+    prev.count++
+    if (me && r.userLogin.toLowerCase() === me) prev.mine = true
+    grouped.set(r.content, prev)
+  }
+  const entries = Array.from(grouped.entries())
+  if (entries.length === 0 && !canReact) return null
+
+  return (
+    <HStack alignment="center" spacing={6} padding={{ top: 2 }}>
+      {entries.map(([content, info]) => (
+        <Button
+          key={content}
+          buttonStyle="plain"
+          disabled={!canReact}
+          action={() => onToggle(content)}
+        >
+          <HStack
+            alignment="center"
+            spacing={3}
+            padding={{ horizontal: 8, vertical: 3 }}
+            background={<Capsule fill={info.mine ? SOFT_BG.blue : SOFT_BG.pillIdle} />}
+            overlay={
+              <Capsule
+                stroke={{
+                  shapeStyle: info.mine
+                    ? { light: "rgba(0, 122, 255, 0.45)", dark: "rgba(10, 132, 255, 0.58)" }
+                    : CARD_BORDER.subtle,
+                  strokeStyle: { lineWidth: 0.9 },
+                }}
+              />
+            }
+            fixedSize
+          >
+            <Text font={12}>{emojiForReaction(content)}</Text>
+            <Text
+              font={11}
+              fontWeight="semibold"
+              foregroundStyle={info.mine ? COLOR_ACCENT : COLOR_SECONDARY_LABEL}
+            >
+              {String(info.count)}
+            </Text>
+          </HStack>
+        </Button>
+      ))}
+      {canReact ? (
+        <Menu
+          label={
+            <ZStack
+              alignment="center"
+              background={<Capsule fill={SOFT_BG.pillIdle} />}
+              overlay={<Capsule stroke={{ shapeStyle: CARD_BORDER.subtle, strokeStyle: { lineWidth: 0.8 } }} />}
+              fixedSize
+            >
+              <Image
+                systemName="face.smiling"
+                font={12}
+                foregroundStyle={COLOR_SECONDARY_LABEL}
+                padding={{ horizontal: 8, vertical: 4 }}
+              />
+            </ZStack>
+          }
+        >
+          {REACTION_OPTIONS.map((opt) => (
+            <Button
+              key={opt.content}
+              title={`${opt.emoji} ${opt.label}`}
+              action={() => onToggle(opt.content)}
+            />
+          ))}
+        </Menu>
+      ) : null}
+    </HStack>
+  )
+}
+
+export function GitHubItemDetailPage({
+  fullName,
+  number,
+  canWrite,
+  onClose,
+}: {
+  fullName: string
+  number: number
+  canWrite?: boolean
+  onClose?: () => void
+}) {
+  const { toastState, showToast, handleToastChanged, toastPresented } = useToast()
+  const [item, setItem] = useState<GitHubIssueItem | null>(null)
+  const [comments, setComments] = useState<GitHubComment[]>([])
+  const [prFiles, setPrFiles] = useState<GitHubCommitFile[]>([])
+  const [prFilesLoaded, setPrFilesLoaded] = useState(false)
+  const [prTab, setPrTab] = useState<"discussion" | "files">("discussion")
+  const [error, setError] = useState<string | null>(null)
+  const [busyMessage, setBusyMessage] = useState<string | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [issueReactions, setIssueReactions] = useState<GitHubReaction[]>([])
+  const [commentReactions, setCommentReactions] = useState<Record<number, GitHubReaction[]>>({})
+  const [prReviews, setPrReviews] = useState<GitHubPullReview[]>([])
+  const [prChecks, setPrChecks] = useState<GitHubPullCheckItem[]>([])
+
+  // 多功能弹窗：编辑标题正文 / 管理标签（含新建与删标签）/ 管理指派人 / 设置里程碑 / 提交 PR 代码审查
+  const [sheetMode, setSheetMode] = useState<"edit" | "labels" | "assignees" | "milestone" | "review" | null>(null)
+  const [editTitle, setEditTitle] = useState("")
+  const [editBody, setEditBody] = useState("")
+  const [repoLabels, setRepoLabels] = useState<GitHubLabel[]>([])
+  const [selectedLabels, setSelectedLabels] = useState<string[]>([])
+  const [newLabelName, setNewLabelName] = useState("")
+  const [newLabelColor, setNewLabelColor] = useState("0969da")
+  const [repoAssignees, setRepoAssignees] = useState<GitHubActor[]>([])
+  const [selectedAssignees, setSelectedAssignees] = useState<string[]>([])
+  const [repoMilestones, setRepoMilestones] = useState<GitHubMilestone[]>([])
+  const [selectedMilestone, setSelectedMilestone] = useState<number | null>(null)
+  const [reviewEvent, setReviewEvent] = useState<GitHubPullReviewEvent>("APPROVE")
+  const [reviewBody, setReviewBody] = useState("")
+  const [sheetLoading, setSheetLoading] = useState(false)
+  const [sheetSaving, setSheetSaving] = useState(false)
+  const [sheetError, setSheetError] = useState<string | null>(null)
+
+  const [resolvedCanWrite, setResolvedCanWrite] = useState<boolean | undefined>(() => {
+    if (canWrite !== undefined) return canWrite
+    const snap = getRepoSnapshot(fullName)
+    if (snap) return canWriteRepo(snap.repo, fullName, getVerifiedUser()?.login || "")
+    return undefined
+  })
+  const aliveRef = useRef(true)
+  const pendingReactionsRef = useRef<Set<string>>(new Set())
+
+  async function load() {
+    setError(null)
+    try {
+      const [nextItem, nextComments, nextIssueReactions] = await Promise.all([
+        getIssueOrPull(fullName, number),
+        listIssueComments(fullName, number),
+        listIssueReactions(fullName, number).catch(() => [] as GitHubReaction[]),
+      ])
+      if (!aliveRef.current) return
+      setItem(nextItem)
+      setComments(nextComments)
+      setIssueReactions(nextIssueReactions)
+
+      const targets = nextComments.slice(0, 8)
+      if (targets.length > 0) {
+        void Promise.allSettled(
+          targets.map(async (c) => [c.id, await listCommentReactions(fullName, c.id)] as const)
+        ).then((settled) => {
+          if (!aliveRef.current) return
+          const map: Record<number, GitHubReaction[]> = {}
+          for (const res of settled) {
+            if (res.status === "fulfilled") map[res.value[0]] = res.value[1]
+          }
+          setCommentReactions(map)
+        })
+      }
+
+      if (canWrite === undefined && resolvedCanWrite === undefined && hasToken()) {
+        void getRepo(fullName)
+          .then((repo) => {
+            if (aliveRef.current) {
+              setResolvedCanWrite(canWriteRepo(repo, fullName, getVerifiedUser()?.login || ""))
+            }
+          })
+          .catch(() => {})
+      }
+      if (nextItem.isPullRequest) {
+        void Promise.all([
+          listPullReviews(fullName, number).catch(() => [] as GitHubPullReview[]),
+          nextItem.headSha
+            ? listCommitCheckRuns(fullName, nextItem.headSha).catch(() => [] as GitHubPullCheckItem[])
+            : Promise.resolve([] as GitHubPullCheckItem[]),
+        ]).then(([reviews, checks]) => {
+          if (!aliveRef.current) return
+          setPrReviews(reviews)
+          setPrChecks(checks)
+        })
+      }
+
+      if (nextItem.isPullRequest && prTab === "files") {
+        const files = await listPullFiles(fullName, number)
+        if (aliveRef.current) {
+          setPrFiles(files)
+          setPrFilesLoaded(true)
+        }
+      }
+    } catch (e: any) {
+      if (aliveRef.current) setError(String(e?.message || e))
+    }
+  }
+
+  useEffect(() => {
+    aliveRef.current = true
+    void load()
+    return () => { aliveRef.current = false }
+  }, [fullName, number])
+
+  async function handlePrTabChange(next: "discussion" | "files") {
+    setPrTab(next)
+    if (next === "files" && !prFilesLoaded) {
+      try {
+        const files = await listPullFiles(fullName, number)
+        if (aliveRef.current) {
+          setPrFiles(files)
+          setPrFilesLoaded(true)
+        }
+      } catch (e: any) {
+        if (aliveRef.current) showToast("加载 PR 文件改动失败：" + String(e?.message || e), "error")
+      }
+    }
+  }
+
+  async function handleComment() {
+    const body = await Dialog.prompt({
+      title: `评论 #${number}`,
+      placeholder: "输入 Markdown 评论内容",
+      confirmLabel: "发送",
+      cancelLabel: "取消",
+    })
+    if (!body?.trim()) return
+    setBusyMessage("正在发送评论…")
+    try {
+      const created = await addIssueComment(fullName, number, body)
+      if (!aliveRef.current) return
+      setComments((prev) => [...prev, created])
+      showToast("评论已发送", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("评论失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleToggleState() {
+    if (!item) return
+    const target: "open" | "closed" = item.state === "open" ? "closed" : "open"
+    setBusyMessage(target === "closed" ? "正在关闭…" : "正在重新打开…")
+    try {
+      const updated = await updateIssueState(fullName, number, target)
+      if (!aliveRef.current) return
+      setItem(updated)
+      showToast(target === "closed" ? "已关闭" : "已重新打开", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("操作失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleMergePr(method: "merge" | "squash" | "rebase") {
+    if (!item || !item.isPullRequest) return
+    const label = method === "squash" ? "Squash and merge" : method === "rebase" ? "Rebase and merge" : "Create a merge commit"
+    const ok = await Dialog.confirm({
+      title: `合并 Pull Request #${number}？`,
+      message: `方式：${label}\n标题：${item.title}`,
+      confirmLabel: "确认合并",
+    })
+    if (ok !== true) return
+    setBusyMessage("正在合并 Pull Request…")
+    try {
+      await mergePullRequest(fullName, number, method)
+      if (!aliveRef.current) return
+      showToast("PR 已合并", "success")
+      await load()
+    } catch (e: any) {
+      if (aliveRef.current) showToast("合并失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleToggleIssueReaction(content: GitHubReactionContent) {
+    if (!hasToken()) {
+      showToast("请先在设置页配置 GitHub Token", "warning")
+      return
+    }
+    const lockKey = `issue:${number}:${content}`
+    if (pendingReactionsRef.current.has(lockKey)) return
+    pendingReactionsRef.current.add(lockKey)
+    const me = (getVerifiedUser()?.login || "").toLowerCase()
+    const existing = issueReactions.find(
+      (r) => r.content === content && me && r.userLogin.toLowerCase() === me
+    )
+    try {
+      if (existing) {
+        await deleteIssueReaction(fullName, number, existing.id)
+        if (!aliveRef.current) return
+        setIssueReactions((prev) => prev.filter((r) => r.id !== existing.id))
+      } else {
+        const created = await addIssueReaction(fullName, number, content)
+        if (!aliveRef.current) return
+        setIssueReactions((prev) =>
+          prev.some((r) => r.id === created.id) ? prev : [...prev, created]
+        )
+      }
+    } catch (e: any) {
+      if (aliveRef.current) showToast("回应失败：" + String(e?.message || e), "error")
+    } finally {
+      pendingReactionsRef.current.delete(lockKey)
+    }
+  }
+
+  async function handleToggleCommentReaction(commentId: number, content: GitHubReactionContent) {
+    if (!hasToken()) {
+      showToast("请先在设置页配置 GitHub Token", "warning")
+      return
+    }
+    const lockKey = `comment:${commentId}:${content}`
+    if (pendingReactionsRef.current.has(lockKey)) return
+    pendingReactionsRef.current.add(lockKey)
+    const me = (getVerifiedUser()?.login || "").toLowerCase()
+    const list = commentReactions[commentId] || []
+    const existing = list.find(
+      (r) => r.content === content && me && r.userLogin.toLowerCase() === me
+    )
+    try {
+      if (existing) {
+        await deleteCommentReaction(fullName, commentId, existing.id)
+        if (!aliveRef.current) return
+        setCommentReactions((prev) => ({
+          ...prev,
+          [commentId]: (prev[commentId] || []).filter((r) => r.id !== existing.id),
+        }))
+      } else {
+        const created = await addCommentReaction(fullName, commentId, content)
+        if (!aliveRef.current) return
+        setCommentReactions((prev) => {
+          const cur = prev[commentId] || []
+          return {
+            ...prev,
+            [commentId]: cur.some((r) => r.id === created.id) ? cur : [...cur, created],
+          }
+        })
+      }
+    } catch (e: any) {
+      if (aliveRef.current) showToast("回应失败：" + String(e?.message || e), "error")
+    } finally {
+      pendingReactionsRef.current.delete(lockKey)
+    }
+  }
+
+  function openEditSheet() {
+    if (!item) return
+    setEditTitle(item.title)
+    setEditBody(item.body)
+    setSheetError(null)
+    setSheetMode("edit")
+  }
+
+  async function openLabelsSheet() {
+    if (!item) return
+    setSelectedLabels(item.labels.map((l) => l.name))
+    setNewLabelName("")
+    setNewLabelColor("0969da")
+    setSheetError(null)
+    setSheetMode("labels")
+    setSheetLoading(true)
+    try {
+      const list = await listRepoLabels(fullName)
+      if (!aliveRef.current) return
+      const seen = new Set(list.map((l) => l.name))
+      const merged = [
+        ...list,
+        ...item.labels.filter((l) => !seen.has(l.name)),
+      ]
+      setRepoLabels(merged)
+    } catch (e: any) {
+      if (aliveRef.current) setSheetError("读取仓库标签失败：" + String(e?.message || e))
+    } finally {
+      if (aliveRef.current) setSheetLoading(false)
+    }
+  }
+
+  async function openAssigneesSheet() {
+    if (!item) return
+    setSelectedAssignees((item.assignees || []).map((a) => a.login))
+    setSheetError(null)
+    setSheetMode("assignees")
+    setSheetLoading(true)
+    try {
+      const list = await listRepoAssignees(fullName)
+      if (!aliveRef.current) return
+      const seen = new Set(list.map((a) => a.login.toLowerCase()))
+      const extras = (item.assignees || []).filter((a) => !seen.has(a.login.toLowerCase()))
+      setRepoAssignees([...list, ...extras])
+    } catch (e: any) {
+      if (aliveRef.current) setSheetError("读取可指派成员失败：" + String(e?.message || e))
+    } finally {
+      if (aliveRef.current) setSheetLoading(false)
+    }
+  }
+
+  async function openMilestoneSheet() {
+    if (!item) return
+    setSelectedMilestone(item.milestone?.number ?? null)
+    setSheetError(null)
+    setSheetMode("milestone")
+    setSheetLoading(true)
+    try {
+      const list = await listRepoMilestones(fullName, "open")
+      if (!aliveRef.current) return
+      const currentMs = item.milestone
+      const merged =
+        currentMs && !list.some((m) => m.number === currentMs.number)
+          ? [currentMs, ...list]
+          : list
+      setRepoMilestones(merged)
+    } catch (e: any) {
+      if (aliveRef.current) setSheetError("读取里程碑失败：" + String(e?.message || e))
+    } finally {
+      if (aliveRef.current) setSheetLoading(false)
+    }
+  }
+
+  function openReviewSheet() {
+    const me = (getVerifiedUser()?.login || "").toLowerCase()
+    const isSelfPr = Boolean(me && item && item.author.login.toLowerCase() === me)
+    setReviewEvent(isSelfPr ? "COMMENT" : "APPROVE")
+    setReviewBody("")
+    setSheetError(null)
+    setSheetMode("review")
+  }
+
+  async function handleCreateRepoLabel() {
+    const clean = newLabelName.trim()
+    if (!clean || sheetSaving) return
+    setSheetSaving(true)
+    setSheetError(null)
+    try {
+      const created = await createRepoLabel(fullName, { name: clean, color: newLabelColor })
+      if (!aliveRef.current) return
+      setRepoLabels((prev) => [created, ...prev.filter((l) => l.name !== created.name)])
+      setSelectedLabels((prev) => (prev.includes(created.name) ? prev : [...prev, created.name]))
+      setNewLabelName("")
+      showToast(`已创建标签「${created.name}」`, "success")
+    } catch (e: any) {
+      if (aliveRef.current) setSheetError("新建标签失败：" + String(e?.message || e))
+    } finally {
+      if (aliveRef.current) setSheetSaving(false)
+    }
+  }
+
+  async function handleDeleteRepoLabel(labelName: string) {
+    const ok = await Dialog.confirm({
+      title: `删除仓库标签「${labelName}」？`,
+      message: "将从整个仓库移除此标签，所有已挂载该标签的 Issue/PR 都会取消它。",
+      confirmLabel: "确认删除",
+    })
+    if (ok !== true) return
+    try {
+      await deleteRepoLabel(fullName, labelName)
+      if (!aliveRef.current) return
+      setRepoLabels((prev) => prev.filter((l) => l.name !== labelName))
+      setSelectedLabels((prev) => prev.filter((n) => n !== labelName))
+      showToast(`已删除标签「${labelName}」`, "success")
+    } catch (e: any) {
+      if (aliveRef.current) setSheetError("删除标签失败：" + String(e?.message || e))
+    }
+  }
+
+  async function handleToggleLock() {
+    if (!item) return
+    const nextLocked = !item.locked
+    setBusyMessage(nextLocked ? "正在锁定讨论…" : "正在解锁讨论…")
+    try {
+      if (nextLocked) await lockIssue(fullName, number)
+      else await unlockIssue(fullName, number)
+      if (!aliveRef.current) return
+      setItem((prev) => (prev ? { ...prev, locked: nextLocked } : prev))
+      showToast(nextLocked ? "已锁定讨论" : "已解锁讨论", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("操作失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleMarkReadyForReview() {
+    if (!item || !item.isPullRequest || !item.draft) return
+    if (!item.nodeId) {
+      showToast("缺少 PR 节点 ID，请下拉刷新后重试", "warning")
+      return
+    }
+    setBusyMessage("正在转为正式 PR…")
+    try {
+      await markPullReadyForReview(item.nodeId)
+      if (!aliveRef.current) return
+      setItem((prev) => (prev ? { ...prev, draft: false } : prev))
+      showToast("已标记为正式 PR（Ready for review）", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("转换失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleSaveSheet() {
+    if (!item || sheetSaving) return
+    setSheetSaving(true)
+    setSheetError(null)
+    try {
+      if (sheetMode === "review") {
+        const created = await submitPullReview(fullName, number, {
+          event: reviewEvent,
+          body: reviewBody,
+        })
+        if (!aliveRef.current) return
+        setPrReviews((prev) => [...prev, created])
+        setSheetMode(null)
+        showToast("代码审查意见已提交", "success")
+        return
+      }
+      const updated =
+        sheetMode === "edit"
+          ? await updateIssueItem(fullName, number, { title: editTitle, body: editBody })
+          : sheetMode === "labels"
+            ? await updateIssueItem(fullName, number, { labels: selectedLabels })
+            : sheetMode === "assignees"
+              ? await updateIssueAssignees(fullName, number, selectedAssignees)
+              : await updateIssueMilestone(fullName, number, selectedMilestone)
+      if (!aliveRef.current) return
+      setItem((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...updated,
+              isPullRequest: prev.isPullRequest,
+              merged: prev.merged,
+              headRef: prev.headRef,
+              headSha: prev.headSha,
+              baseRef: prev.baseRef,
+            }
+          : updated
+      )
+      setSheetMode(null)
+      const msgMap = {
+        edit: "已更新内容",
+        labels: "标签已更新",
+        assignees: "指派人已更新",
+        milestone: "里程碑已更新",
+      } as const
+      showToast(sheetMode ? msgMap[sheetMode] : "已保存", "success")
+    } catch (e: any) {
+      if (aliveRef.current) setSheetError("保存失败：" + String(e?.message || e))
+    } finally {
+      if (aliveRef.current) setSheetSaving(false)
+    }
+  }
+
+  const parsedPrFiles = useMemo(
+    () => prFiles.map((f) => ({ file: f, diff: parseUnifiedPatchToFileDiff(f) })),
+    [prFiles]
+  )
+
+  const kind = item?.isPullRequest ? "Pull Request" : "Issue"
+  const status = item?.merged
+    ? "已合并"
+    : item?.state === "closed"
+      ? "已关闭"
+      : item?.draft
+        ? "草稿"
+        : "开放"
+  const statusColor = item?.merged
+    ? COLOR_PURPLE
+    : item?.state === "open"
+      ? COLOR_GREEN
+      : item?.isPullRequest
+        ? COLOR_RED
+        : COLOR_PURPLE
+  const statusBg = item?.merged
+    ? SOFT_BG.purple
+    : item?.state === "open"
+      ? SOFT_BG.green
+      : item?.isPullRequest
+        ? SOFT_BG.red
+        : SOFT_BG.purple
+  const statusIcon = item?.merged
+    ? "arrow.triangle.merge"
+    : item?.state === "open"
+      ? item?.isPullRequest
+        ? "arrow.triangle.merge"
+        : "smallcircle.filled.circle"
+      : item?.isPullRequest
+        ? "xmark.circle"
+        : "checkmark.circle.fill"
+
+  return (
+    <List
+      navigationTitle={item ? `#${item.number} ${kind}` : "加载中…"}
+      navigationBarTitleDisplayMode="inline"
+      tabBarVisibility="hidden"
+      refreshable={load}
+      overlay={busyMessage ? { alignment: "center", content: <BusyOverlay title={busyMessage} /> } : undefined}
+      toast={
+        toastState
+          ? {
+              isPresented: toastPresented,
+              onChanged: handleToastChanged,
+              content: toastContent(toastState.message, toastState.type),
+              duration: toastState.duration,
+              position: "top",
+            }
+          : undefined
+      }
+      fullScreenCover={{
+        isPresented: previewUrl !== null,
+        onChanged: (isPresented: boolean) => { if (!isPresented) setPreviewUrl(null) },
+        content: previewUrl ? (
+          <ImageViewer key={previewUrl} url={previewUrl} onClose={() => setPreviewUrl(null)} />
+        ) : <></>,
+      }}
+      sheet={{
+        isPresented: sheetMode !== null,
+        onChanged: (presented: boolean) => {
+          if (!presented && !sheetSaving) {
+            setSheetMode(null)
+            setSheetError(null)
+          }
+        },
+        content: sheetMode === "edit" ? (
+          <FormSheet
+            navigationTitle={`编辑 ${kind}`}
+            confirmTitle={sheetSaving ? "保存中…" : "保存"}
+            confirmDisabled={sheetSaving || !editTitle.trim()}
+            error={sheetError}
+            onCancel={() => { setSheetMode(null); setSheetError(null) }}
+            onConfirm={() => void handleSaveSheet()}
+          >
+            <Section>
+              <FormRow label="标题" value={editTitle} onChanged={setEditTitle} prompt="输入标题" />
+              <FormRow label="正文" value={editBody} onChanged={setEditBody} prompt="支持 Markdown" multiline />
+            </Section>
+          </FormSheet>
+        ) : sheetMode === "labels" ? (
+          <FormSheet
+            navigationTitle="管理标签"
+            confirmTitle={sheetSaving ? "保存中…" : "保存"}
+            confirmDisabled={sheetSaving || sheetLoading}
+            error={sheetError}
+            onCancel={() => { setSheetMode(null); setSheetError(null) }}
+            onConfirm={() => void handleSaveSheet()}
+          >
+            <Section header={<Text>点击选择或取消标签（已选 {selectedLabels.length} 个）</Text>}>
+              {sheetLoading ? (
+                <HStack spacing={8}>
+                  <ProgressView />
+                  <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载仓库标签…</Text>
+                </HStack>
+              ) : repoLabels.length === 0 ? (
+                <Text foregroundStyle={COLOR_SECONDARY_LABEL}>该仓库暂无可用标签</Text>
+              ) : (
+                repoLabels.map((lbl) => {
+                  const active = selectedLabels.includes(lbl.name)
+                  const hex = /^[0-9a-fA-F]{6}$/.test(lbl.color) ? `#${lbl.color}` : "#6e7781"
+                  return (
+                    <HStack key={lbl.name} alignment="center" spacing={10} padding={{ vertical: 2 }}>
+                      <Button
+                        buttonStyle="plain"
+                        frame={{ maxWidth: "infinity", alignment: "leading" }}
+                        action={() => {
+                          setSelectedLabels((prev) =>
+                            prev.includes(lbl.name)
+                              ? prev.filter((n) => n !== lbl.name)
+                              : [...prev, lbl.name]
+                          )
+                        }}
+                      >
+                        <HStack alignment="center" spacing={10}>
+                          <Circle fill={hex as any} frame={{ width: 12, height: 12 }} />
+                          <Text font={15} foregroundStyle={COLOR_LABEL} lineLimit={1}>{lbl.name}</Text>
+                          <Spacer />
+                          {active ? (
+                            <Image systemName="checkmark.circle.fill" font={17} foregroundStyle={COLOR_ACCENT} />
+                          ) : (
+                            <Image systemName="circle" font={17} foregroundStyle={COLOR_SECONDARY_LABEL} />
+                          )}
+                        </HStack>
+                      </Button>
+                      <Button
+                        buttonStyle="plain"
+                        action={() => void handleDeleteRepoLabel(lbl.name)}
+                      >
+                        <Image systemName="trash" font={13} foregroundStyle={COLOR_RED} />
+                      </Button>
+                    </HStack>
+                  )
+                })
+              )}
+            </Section>
+            <Section header={<Text>新建仓库标签</Text>}>
+              <FormRow label="名称" value={newLabelName} onChanged={setNewLabelName} prompt="如 enhancement" />
+              <FormRow label="颜色" value={newLabelColor} onChanged={setNewLabelColor} prompt="6 位 HEX，如 0969da" />
+              <Button
+                title="添加到仓库标签"
+                action={() => void handleCreateRepoLabel()}
+                disabled={sheetSaving || !newLabelName.trim()}
+              />
+            </Section>
+          </FormSheet>
+        ) : sheetMode === "assignees" ? (
+          <FormSheet
+            navigationTitle="管理指派人"
+            confirmTitle={sheetSaving ? "保存中…" : "保存"}
+            confirmDisabled={sheetSaving || sheetLoading}
+            error={sheetError}
+            onCancel={() => { setSheetMode(null); setSheetError(null) }}
+            onConfirm={() => void handleSaveSheet()}
+          >
+            <Section header={<Text>选择负责人（已选 {selectedAssignees.length} 人）</Text>}>
+              {sheetLoading ? (
+                <HStack spacing={8}>
+                  <ProgressView />
+                  <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载协作者…</Text>
+                </HStack>
+              ) : repoAssignees.length === 0 ? (
+                <Text foregroundStyle={COLOR_SECONDARY_LABEL}>暂无可指派成员</Text>
+              ) : (
+                repoAssignees.map((member) => {
+                  const active = selectedAssignees.includes(member.login)
+                  return (
+                    <Button
+                      key={member.login}
+                      buttonStyle="plain"
+                      action={() => {
+                        setSelectedAssignees((prev) =>
+                          prev.includes(member.login)
+                            ? prev.filter((n) => n !== member.login)
+                            : [...prev, member.login]
+                        )
+                      }}
+                    >
+                      <HStack alignment="center" spacing={10} padding={{ vertical: 2 }}>
+                        <AvatarView url={member.avatarUrl} size={22} />
+                        <Text font={15} foregroundStyle={COLOR_LABEL}>{member.login}</Text>
+                        <Spacer />
+                        <Image
+                          systemName={active ? "checkmark.circle.fill" : "circle"}
+                          font={17}
+                          foregroundStyle={active ? COLOR_ACCENT : COLOR_SECONDARY_LABEL}
+                        />
+                      </HStack>
+                    </Button>
+                  )
+                })
+              )}
+            </Section>
+          </FormSheet>
+        ) : sheetMode === "milestone" ? (
+          <FormSheet
+            navigationTitle="设置里程碑"
+            confirmTitle={sheetSaving ? "保存中…" : "保存"}
+            confirmDisabled={sheetSaving || sheetLoading}
+            error={sheetError}
+            onCancel={() => { setSheetMode(null); setSheetError(null) }}
+            onConfirm={() => void handleSaveSheet()}
+          >
+            <Section header={<Text>选择所属里程碑</Text>}>
+              <Button buttonStyle="plain" action={() => setSelectedMilestone(null)}>
+                <HStack alignment="center" spacing={10}>
+                  <Text font={15} foregroundStyle={COLOR_SECONDARY_LABEL}>无里程碑</Text>
+                  <Spacer />
+                  <Image
+                    systemName={selectedMilestone === null ? "checkmark.circle.fill" : "circle"}
+                    font={17}
+                    foregroundStyle={selectedMilestone === null ? COLOR_ACCENT : COLOR_SECONDARY_LABEL}
+                  />
+                </HStack>
+              </Button>
+              {sheetLoading ? (
+                <HStack spacing={8}>
+                  <ProgressView />
+                  <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载里程碑…</Text>
+                </HStack>
+              ) : (
+                repoMilestones.map((ms) => {
+                  const active = selectedMilestone === ms.number
+                  return (
+                    <Button key={ms.number} buttonStyle="plain" action={() => setSelectedMilestone(ms.number)}>
+                      <HStack alignment="center" spacing={10} padding={{ vertical: 2 }}>
+                        <VStack alignment="leading" spacing={2}>
+                          <Text font={15} foregroundStyle={COLOR_LABEL}>
+                            {ms.state === "closed" ? `${ms.title}（已关闭）` : ms.title}
+                          </Text>
+                          <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>
+                            开放 {ms.openIssues} · 已关闭 {ms.closedIssues}
+                          </Text>
+                        </VStack>
+                        <Spacer />
+                        <Image
+                          systemName={active ? "checkmark.circle.fill" : "circle"}
+                          font={17}
+                          foregroundStyle={active ? COLOR_ACCENT : COLOR_SECONDARY_LABEL}
+                        />
+                      </HStack>
+                    </Button>
+                  )
+                })
+              )}
+            </Section>
+          </FormSheet>
+        ) : sheetMode === "review" ? (
+          <FormSheet
+            navigationTitle="提交代码审查"
+            confirmTitle={sheetSaving ? "提交中…" : "提交审查"}
+            confirmDisabled={
+              sheetSaving ||
+              ((reviewEvent === "REQUEST_CHANGES" || reviewEvent === "COMMENT") && !reviewBody.trim())
+            }
+            error={sheetError}
+            onCancel={() => { setSheetMode(null); setSheetError(null) }}
+            onConfirm={() => void handleSaveSheet()}
+          >
+            <Section header={<Text>审查决定</Text>}>
+              {(() => {
+                const me = (getVerifiedUser()?.login || "").toLowerCase()
+                const isSelfPr = Boolean(me && item && item.author.login.toLowerCase() === me)
+                return isSelfPr ? (
+                  <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>
+                    GitHub 不支持批准或请求修改本人发起的 PR，可发表审查评论（Comment）。
+                  </Text>
+                ) : (
+                  <Picker title="操作" value={reviewEvent} onChanged={(v: string) => setReviewEvent(v as GitHubPullReviewEvent)}>
+                    <Text tag="APPROVE">批准（Approve）</Text>
+                    <Text tag="REQUEST_CHANGES">请求修改（Request changes）</Text>
+                    <Text tag="COMMENT">仅发表审查评论（Comment）</Text>
+                  </Picker>
+                )
+              })()}
+              <FormRow
+                label="意见"
+                value={reviewBody}
+                onChanged={setReviewBody}
+                prompt={reviewEvent === "APPROVE" ? "可选：补充审查评语" : "必填：说明具体意见或修改建议"}
+                multiline
+              />
+            </Section>
+          </FormSheet>
+        ) : <Text />,
+      }}
+      toolbar={{
+        topBarLeading: onClose ? (
+          <Button action={onClose}>
+            <Image systemName="xmark" fontWeight="semibold" foregroundStyle={COLOR_LABEL} />
+          </Button>
+        ) : undefined,
+        topBarTrailing: item ? (
+          <Menu title="操作" systemImage="ellipsis.circle">
+            {hasToken() ? (
+              <Button title="发表评论" systemImage="bubble.left" action={() => void handleComment()} />
+            ) : null}
+            {(() => {
+              if (!hasToken()) return null
+              const me = (getVerifiedUser()?.login || "").toLowerCase()
+              const owner = (fullName.split("/")[0] || "").toLowerCase()
+              const allowRepoWrite =
+                canWrite !== undefined
+                  ? canWrite
+                  : resolvedCanWrite !== undefined
+                    ? resolvedCanWrite
+                    : Boolean(me && me === owner)
+              const isAuthor = Boolean(me && item.author.login.toLowerCase() === me)
+              return (
+                <>
+                  {item.isPullRequest && item.state === "open" && !item.merged ? (
+                    <Button title="提交代码审查（Review）" systemImage="checkmark.shield" action={openReviewSheet} />
+                  ) : null}
+                  {item.isPullRequest && item.draft && item.state === "open" && (allowRepoWrite || isAuthor) ? (
+                    <Button
+                      title="标记为正式 PR"
+                      systemImage="paperplane"
+                      action={() => void handleMarkReadyForReview()}
+                    />
+                  ) : null}
+                  {allowRepoWrite ? (
+                    <>
+                      <Button title="管理标签" systemImage="tag" action={() => void openLabelsSheet()} />
+                      <Button title="管理指派人" systemImage="person.badge.plus" action={() => void openAssigneesSheet()} />
+                      <Button title="设置里程碑" systemImage="flag" action={() => void openMilestoneSheet()} />
+                      <Button
+                        title={item.locked ? "解锁讨论" : "锁定讨论"}
+                        systemImage={item.locked ? "lock.open" : "lock"}
+                        action={() => void handleToggleLock()}
+                      />
+                    </>
+                  ) : null}
+                  {allowRepoWrite || isAuthor ? (
+                    <Button title="编辑标题与正文" systemImage="pencil" action={openEditSheet} />
+                  ) : null}
+                  {allowRepoWrite && item.isPullRequest && item.state === "open" && !item.merged ? (
+                    <>
+                      <Button title="合并 PR（Merge）" systemImage="arrow.triangle.merge" action={() => void handleMergePr("merge")} />
+                      <Button title="压缩合并（Squash）" systemImage="arrow.triangle.merge" action={() => void handleMergePr("squash")} />
+                      <Button title="变基合并（Rebase）" systemImage="arrow.triangle.merge" action={() => void handleMergePr("rebase")} />
+                    </>
+                  ) : null}
+                  {!item.merged && (allowRepoWrite || isAuthor) ? (
+                    <Button
+                      title={item.state === "open" ? `关闭 ${kind}` : `重新打开 ${kind}`}
+                      systemImage={item.state === "open" ? "xmark.circle" : "arrow.uturn.left.circle"}
+                      role={item.state === "open" ? "destructive" : undefined}
+                      action={() => void handleToggleState()}
+                    />
+                  ) : null}
+                </>
+              )
+            })()}
+            {item.htmlUrl ? (
+              <Button
+                title="在浏览器打开"
+                systemImage="safari"
+                action={() => {
+                  if (typeof Safari !== "undefined" && typeof Safari.openURL === "function") {
+                    void Safari.openURL(item.htmlUrl)
+                  }
+                }}
+              />
+            ) : null}
+          </Menu>
+        ) : undefined,
+      }}
+    >
+      {error ? (
+        <Section>
+          <Text foregroundStyle={COLOR_RED}>加载失败：{error}</Text>
+        </Section>
+      ) : !item ? (
+        <Section>
+          <HStack spacing={8}>
+            <ProgressView />
+            <Text foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载…</Text>
+          </HStack>
+        </Section>
+      ) : (
+        <>
+          <Section header={<Text>{kind}</Text>}>
+            <VStack alignment="leading" spacing={9} padding={{ vertical: 4 }}>
+              <Text font="headline" foregroundStyle={COLOR_LABEL}>
+                {item.title}
+              </Text>
+              <HStack alignment="center" spacing={7}>
+                <ZStack alignment="center" background={<Capsule fill={statusBg} />} fixedSize>
+                  <HStack alignment="center" spacing={4} padding={{ horizontal: 8, vertical: 3 }}>
+                    <Image systemName={statusIcon} font={10} fontWeight="semibold" foregroundStyle={statusColor} />
+                    <Text font={11} fontWeight="semibold" foregroundStyle={statusColor} lineLimit={1}>
+                      {status}
+                    </Text>
+                  </HStack>
+                </ZStack>
+                <AvatarView url={item.author.avatarUrl} size={17} />
+                <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                  {item.author.login} · {relativeTime(item.createdAt)}
+                </Text>
+              </HStack>
+              {item.isPullRequest && item.baseRef && item.headRef ? (
+                <HStack alignment="center" spacing={5}>
+                  <Image systemName="arrow.triangle.branch" font={11} foregroundStyle={COLOR_ACCENT} />
+                  <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                    {item.baseRef} ← {item.headRef}
+                  </Text>
+                </HStack>
+              ) : null}
+              {item.locked || (item.assignees && item.assignees.length > 0) || item.milestone ? (
+                <HStack alignment="center" spacing={8}>
+                  {item.locked ? (
+                    <HStack alignment="center" spacing={3}>
+                      <Image systemName="lock.fill" font={11} foregroundStyle={COLOR_ORANGE} />
+                      <Text font={12} foregroundStyle={COLOR_ORANGE}>已锁定</Text>
+                    </HStack>
+                  ) : null}
+                  {item.assignees && item.assignees.length > 0 ? (
+                    <HStack alignment="center" spacing={4}>
+                      <Image systemName="person.fill" font={11} foregroundStyle={COLOR_SECONDARY_LABEL} />
+                      <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                        {item.assignees.map((a) => a.login).join("、")}
+                      </Text>
+                    </HStack>
+                  ) : null}
+                  {item.milestone ? (
+                    <HStack alignment="center" spacing={3}>
+                      <Image systemName="flag.fill" font={11} foregroundStyle={COLOR_ACCENT} />
+                      <Text font={12} foregroundStyle={COLOR_ACCENT} lineLimit={1}>
+                        {item.milestone.title}
+                      </Text>
+                    </HStack>
+                  ) : null}
+                </HStack>
+              ) : null}
+              {item.labels.length > 0 ? (
+                <GitHubLabelPills labels={item.labels} />
+              ) : null}
+            </VStack>
+          </Section>
+
+          {item.isPullRequest && prChecks.length > 0 ? (
+            <Section header={<Text>CI 检查（{prChecks.length}）</Text>}>
+              {prChecks.slice(0, 12).map((chk) => {
+                const ok = chk.status === "completed" && (chk.conclusion === "success" || chk.conclusion === "skipped" || chk.conclusion === "neutral")
+                const fail = chk.status === "completed" && !ok
+                return (
+                  <Button
+                    key={chk.id}
+                    buttonStyle="plain"
+                    action={() => {
+                      if (chk.htmlUrl && typeof Safari !== "undefined" && typeof Safari.openURL === "function") {
+                        void Safari.openURL(chk.htmlUrl)
+                      }
+                    }}
+                  >
+                    <HStack alignment="center" spacing={8} padding={{ vertical: 1 }}>
+                      <Image
+                        systemName={ok ? "checkmark.circle.fill" : fail ? "xmark.circle.fill" : "clock.fill"}
+                        font={13}
+                        foregroundStyle={ok ? COLOR_GREEN : fail ? COLOR_RED : COLOR_ORANGE}
+                      />
+                      <Text font={13} foregroundStyle={COLOR_LABEL} lineLimit={1}>{chk.name}</Text>
+                      <Spacer />
+                      <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>
+                        {chk.conclusion || chk.status}
+                      </Text>
+                    </HStack>
+                  </Button>
+                )
+              })}
+            </Section>
+          ) : null}
+
+          {item.isPullRequest && prReviews.length > 0 ? (
+            <Section header={<Text>代码审查记录（{prReviews.length}）</Text>}>
+              {prReviews.map((rev) => {
+                const approved = rev.state === "APPROVED"
+                const changes = rev.state === "CHANGES_REQUESTED"
+                const stateLabel = approved ? "已批准" : changes ? "请求修改" : rev.state === "DISMISSED" ? "已驳回" : "审查评论"
+                return (
+                  <VStack key={rev.id} alignment="leading" spacing={4} padding={{ vertical: 2 }}>
+                    <HStack alignment="center" spacing={6}>
+                      <AvatarView url={rev.author.avatarUrl} size={18} />
+                      <Text font={13} fontWeight="semibold" foregroundStyle={COLOR_LABEL}>{rev.author.login}</Text>
+                      <Text
+                        font={11}
+                        fontWeight="semibold"
+                        foregroundStyle={approved ? COLOR_GREEN : changes ? COLOR_RED : COLOR_SECONDARY_LABEL}
+                      >
+                        {stateLabel}
+                      </Text>
+                      <Spacer />
+                      {rev.submittedAt ? (
+                        <Text font={11} foregroundStyle={COLOR_SECONDARY_LABEL}>
+                          {relativeTime(rev.submittedAt)}
+                        </Text>
+                      ) : null}
+                    </HStack>
+                    {rev.body.trim() ? (
+                      <Text font={13} foregroundStyle={COLOR_SECONDARY_LABEL}>{rev.body.trim()}</Text>
+                    ) : null}
+                  </VStack>
+                )
+              })}
+            </Section>
+          ) : null}
+
+          {item.isPullRequest ? (
+            <Section>
+              <FilledSegmentedControl
+                value={prTab}
+                options={[
+                  { value: "discussion" as const, title: `讨论（${comments.length}）` },
+                  { value: "files" as const, title: "文件改动" },
+                ]}
+                onChanged={(v) => void handlePrTabChange(v)}
+              />
+            </Section>
+          ) : null}
+
+          {item.isPullRequest && prTab === "files" ? (
+            !prFilesLoaded ? (
+              <Section>
+                <HStack spacing={8}>
+                  <ProgressView />
+                  <Text foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载 PR 文件改动…</Text>
+                </HStack>
+              </Section>
+            ) : parsedPrFiles.length === 0 ? (
+              <Section>
+                <Text foregroundStyle={COLOR_SECONDARY_LABEL}>没有文件改动</Text>
+              </Section>
+            ) : (
+              parsedPrFiles.map(({ file, diff }) => (
+                <Section
+                  key={file.filename}
+                  header={
+                    <HStack alignment="center" spacing={6}>
+                      <Text font="caption" foregroundStyle={COLOR_LABEL} lineLimit={1}>{file.filename}</Text>
+                      <Spacer />
+                      {file.additions > 0 ? <Text font="caption" foregroundStyle={COLOR_GREEN}>+{file.additions}</Text> : null}
+                      {file.deletions > 0 ? <Text font="caption" foregroundStyle={COLOR_RED}>-{file.deletions}</Text> : null}
+                    </HStack>
+                  }
+                >
+                  {diff.binary ? (
+                    <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>二进制文件变更</Text>
+                  ) : diff.lines.length === 0 ? (
+                    <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>改动过大或无文本行差异</Text>
+                  ) : (
+                    <DiffViewer diff={diff} compact />
+                  )}
+                </Section>
+              ))
+            )
+          ) : (
+            <>
+              <Section header={<Text>正文</Text>}>
+                <VStack alignment="leading" spacing={8}>
+                  {item.body.trim() ? (
+                    <GitHubMarkdown content={item.body} fullName={fullName} onImageTap={setPreviewUrl} />
+                  ) : (
+                    <Text foregroundStyle={COLOR_SECONDARY_LABEL}>无正文说明</Text>
+                  )}
+                  <ReactionBar
+                    reactions={issueReactions}
+                    currentLogin={getVerifiedUser()?.login || ""}
+                    canReact={hasToken()}
+                    onToggle={(c) => void handleToggleIssueReaction(c)}
+                  />
+                </VStack>
+              </Section>
+
+              <Section
+                header={
+                  <HStack alignment="center">
+                    <Text>评论（{comments.length}）</Text>
+                    <Spacer />
+                    {hasToken() ? <Button title="回复" action={() => void handleComment()} /> : null}
+                  </HStack>
+                }
+              >
+                {comments.length === 0 ? (
+                  <Text foregroundStyle={COLOR_SECONDARY_LABEL}>暂无评论</Text>
+                ) : (
+                  comments.map((comment) => (
+                    <VStack key={comment.id} alignment="leading" spacing={6} padding={{ vertical: 4 }}>
+                      <HStack alignment="center" spacing={6}>
+                        <AvatarView url={comment.author.avatarUrl} size={18} />
+                        <Text font="caption" fontWeight="semibold" foregroundStyle={COLOR_LABEL}>
+                          {comment.author.login}
+                        </Text>
+                        <Spacer />
+                        <Text font="caption2" foregroundStyle={COLOR_SECONDARY_LABEL}>
+                          {relativeTime(comment.createdAt)}
+                        </Text>
+                      </HStack>
+                      <GitHubMarkdown content={comment.body} fullName={fullName} onImageTap={setPreviewUrl} />
+                      <ReactionBar
+                        reactions={commentReactions[comment.id] || []}
+                        currentLogin={getVerifiedUser()?.login || ""}
+                        canReact={hasToken()}
+                        onToggle={(c) => void handleToggleCommentReaction(comment.id, c)}
+                      />
+                    </VStack>
+                  ))
+                )}
+              </Section>
+            </>
+          )}
+        </>
+      )}
+    </List>
+  )
+}

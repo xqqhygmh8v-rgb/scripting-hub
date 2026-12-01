@@ -1,6 +1,23 @@
 // Scripting adapter. Credentials and profile cache live only in this script's Keychain.
 import { Script, Widget } from 'scripting'
 import { Config, Connection, DiscordClient, IO, KEYS, Model, SafeError, Session, Snapshot, avatarURL, parse, parseSteamSince, validClientId } from './core'
+let iconCache: Record<string, UIImage> | null = null
+const ICON_TYPES = ['steam','github','spotify','xbox','playstation','twitch','youtube','x','reddit','epicgames','bluesky','tiktok','facebook','instagram','paypal','amazonmusic','bungie','crunchyroll','ebay','mastodon','roblox','skype']
+export function loadIcons(): Record<string, UIImage> {
+  if (iconCache) return iconCache
+  const result: Record<string, UIImage> = {}
+  for (const type of ICON_TYPES) {
+    try {
+      const image = UIImage.fromFile(`${Script.directory}/assets/icons/${type}.png`)
+      if (image) result[type] = image
+    } catch {}
+  }
+  iconCache = result
+  return result
+}
+export function brandIcon(icons: Record<string, UIImage>, type: string): UIImage | null {
+  return icons[type === 'twitter' ? 'x' : type] || null
+}
 const CONFIG_KEY = 'discord-prism.config.v1'
 const AVATAR_KEY = 'discord-prism.avatar.v1'
 const AVATAR_ID_KEY = 'discord-prism.avatar-id.v1'

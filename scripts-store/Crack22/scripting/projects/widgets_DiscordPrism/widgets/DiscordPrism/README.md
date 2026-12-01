@@ -2,9 +2,9 @@
 
 用于 **Scripting** 的 Discord 个人身份卡，支持 iOS 主屏幕小／中／大组件。深色极简、细线边框、头像细环，显示昵称、账号名、注册时长与关联应用。
 
-> 当前为 **0.3.1 测试版**。离线业务测试不等于 Scripting 真机验证；OAuth 回调、原生 UI 和主屏幕显示仍需在你的设备验收。
+> 当前为 **0.3.4 测试版**。离线业务测试不等于 Scripting 真机验证；OAuth 回调、原生 UI 和主屏幕显示仍需在你的设备验收。
 
-[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-0.3.1.zip%22%5D)
+[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-0.3.4.zip%22%5D)
 
 ## 使用
 
@@ -16,8 +16,8 @@
 
 ## 显示与刷新
 
-- 小组件：头像、昵称、账号名、关联数量；中／大组件逐项显示平台公开的账号注册时长。
-- 中组件：个人名片＋前 3 个关联应用；大组件最多前 7 个。脚本内可勾选展示哪些应用，中组件取选择顺序的前 3 个。
+- 小组件：头像、昵称、账号名、关联数量；中／大组件逐项显示平台公开的账号注册时长；使用离线打包的官方品牌图标（透明背景）。
+- 中组件：个人名片＋前 3 个关联应用；大组件最多前 7 个。脚本内「关联应用」列表可直接勾选展示哪些应用，中组件取选择顺序的前 3 个；连接设置改为独立弹层。
 - 注册时长只使用平台公开数据：GitHub、Reddit、Steam 查询公开资料，X 由账号 ID 推算；Spotify、YouTube 等不公开注册时间，显示「未公开」，不会编造。
 - 默认隐藏 Discord 中“仅自己可见”的关联账号；你可显式开启显示。主屏幕会被旁人看到，请留意隐私。
 - 计划约 30 分钟申请刷新，实际由 iOS 决定，**不是实时更新**。网络失败保留上次资料。令牌临近过期时请打开脚本续期，避免多个组件并发轮换刷新令牌。

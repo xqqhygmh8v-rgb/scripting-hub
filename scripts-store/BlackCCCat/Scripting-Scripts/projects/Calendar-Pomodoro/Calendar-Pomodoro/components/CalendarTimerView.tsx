@@ -4,6 +4,7 @@
 // - 系统能力（LiveActivity/Notification/Script）
 import {
   Button,
+  Capsule,
   Circle,
   Device,
   DragGesture,
@@ -23,6 +24,7 @@ import {
   VStack,
   ZStack,
   useEffect,
+  useColorScheme,
   useMemo,
   useRef,
   useState,
@@ -64,8 +66,6 @@ import {
   saveSettings,
   type AppSettings,
 } from "../utils/settings";
-// 时间格式化工具
-import { formatDuration } from "../utils/time";
 import {
   ACTIVITY_NAME,
   activityState,
@@ -89,6 +89,7 @@ import {
 import { TaskEditView } from "./TaskEditView";
 // 任务统计页面
 import { TaskStatsView, loadCalendarEventsByChunks } from "./TaskStatsView";
+import { FocusHistoryChart } from "./FocusHistoryChart";
 // 总体报告页
 import { OverallReportView } from "./OverallReportView";
 // 设置页
@@ -158,13 +159,11 @@ function NoteCodeEditorPage(props: { title: string; content: string }) {
   }, [controller]);
 
   return (
-    <NavigationStack>
+    <NavigationStack presentationDetents={["large"]} presentationDragIndicator="visible">
       <VStack
         navigationTitle={props.title}
         navigationBarTitleDisplayMode="inline"
         frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-        presentationDetents={["large"]}
-        presentationDragIndicator="visible"
         toolbar={{
           topBarLeading: (
             <Button title="取消" role="cancel" action={() => dismiss(null)} />
@@ -501,44 +500,51 @@ function FocusActionButton(props: {
   disabled?: boolean;
   action: () => void;
 }) {
+  const useGlass = Number.parseInt(Device.systemVersion, 10) >= 26;
   return (
     <Button
       buttonStyle="plain"
       disabled={props.disabled}
       action={props.action}
-      tint={props.tint as any}
-      glassEffect={{ type: "rect", cornerRadius: 24 } as any}
-      frame={{ width: 92, height: 78 }}
+      frame={{ width: 84, height: 100 }}
+      contentShape="rect"
     >
-      <VStack spacing={8} frame={{ width: 92, height: 78, alignment: "center" as any }}>
-        <Image systemName={props.systemImage} foregroundStyle={props.tint as any} imageScale="large" />
-        <Text foregroundStyle="secondaryLabel">{props.title}</Text>
+      <VStack spacing={9} frame={{ width: 84, height: 100, alignment: "center" }}>
+        <ZStack
+          frame={{ width: 64, height: 64 }}
+          glassEffect={useGlass ? "circle" : undefined}
+          background={useGlass ? undefined : { style: "secondarySystemBackground", shape: "circle" }}
+        >
+          <Image systemName={props.systemImage} foregroundStyle={props.tint as any} imageScale="large" />
+        </ZStack>
+        <Text font="subheadline" foregroundStyle="secondaryLabel">{props.title}</Text>
       </VStack>
     </Button>
   );
 }
 
 function FocusStopButton(props: {
+  tint: string;
   disabled?: boolean;
   action: () => void;
 }) {
+  const useGlass = Number.parseInt(Device.systemVersion, 10) >= 26;
   return (
     <Button
-      buttonStyle="plain"
+      buttonStyle={useGlass ? "glassProminent" : "borderedProminent"}
       disabled={props.disabled}
       action={props.action}
-      tint="systemRed"
+      tint={props.tint as any}
       frame={{ maxWidth: "infinity", minHeight: 62 }}
     >
       <HStack
         spacing={10}
-        frame={{ maxWidth: "infinity", minHeight: 62, alignment: "center" as any }}
+        frame={{ maxWidth: "infinity", minHeight: 62, alignment: "center" }}
         background="rgba(0,0,0,0.001)"
         contentShape="rect"
-        glassEffect={{ type: "rect", cornerRadius: 30 } as any}
       >
-        <Image systemName="stop.fill" foregroundStyle="systemRed" imageScale="large" />
-        <Text font="headline" fontWeight="bold" foregroundStyle="systemRed">
+        <Image systemName="stop.fill" imageScale="large" />
+        <Text font="headline" fontWeight="bold">
           停止并保存
         </Text>
       </HStack>
@@ -546,14 +552,146 @@ function FocusStopButton(props: {
   );
 }
 
+function FocusProgressLine(props: {
+  elapsedMs: number;
+  countdownTotalMs: number;
+  tint: string;
+}) {
+  const hourMs = 60 * 60 * 1000;
+  const countsDown = props.countdownTotalMs > 0;
+  const elapsed = Math.max(0, props.elapsedMs);
+  const progress = countsDown
+    ? Math.min(1, elapsed / props.countdownTotalMs)
+    : (elapsed % hourMs) / hourMs;
+  const width = Math.max(12, Device.screen.width - 44);
+  const filledWidth = width * progress;
+  const leftLabel = countsDown
+    ? `已进行 ${formatCompactDuration(Math.min(elapsed, props.countdownTotalMs))}`
+    : `本小时 ${Math.floor((elapsed % hourMs) / 60000)} / 60 分钟`;
+  const rightLabel = countsDown
+    ? `计划 ${formatCompactDuration(props.countdownTotalMs)}`
+    : `已完成 ${Math.floor(elapsed / hourMs)} 小时`;
+
+  return (
+    <VStack spacing={10} frame={{ maxWidth: "infinity" }}>
+      <ZStack frame={{ width, height: 12 }}>
+        <Capsule fill="separator" frame={{ width, height: 3 }} position={{ x: width / 2, y: 6 }} />
+        {filledWidth > 0 ? (
+          <Capsule fill={props.tint as any} frame={{ width: filledWidth, height: 3 }} position={{ x: filledWidth / 2, y: 6 }} />
+        ) : null}
+        <Circle
+          fill={props.tint as any}
+          frame={{ width: 10, height: 10 }}
+          position={{ x: Math.max(5, Math.min(width - 5, filledWidth)), y: 6 }}
+        />
+      </ZStack>
+      <HStack frame={{ maxWidth: "infinity" }}>
+        <Text font="caption" foregroundStyle="secondaryLabel" monospacedDigit>{leftLabel}</Text>
+        <Spacer />
+        <Text font="caption" foregroundStyle="secondaryLabel" monospacedDigit>{rightLabel}</Text>
+      </HStack>
+    </VStack>
+  );
+}
+
+function FocusMilestones(props: { elapsedMs: number; tint: string; paused: boolean }) {
+  const completed = Math.floor(Math.max(0, props.elapsedMs) / (25 * 60 * 1000));
+  const previousCount = useRef(completed);
+  const [pulsing, setPulsing] = useState(false);
+
+  useEffect(() => {
+    if (completed <= previousCount.current || props.paused) {
+      previousCount.current = completed;
+      setPulsing(false);
+      return;
+    }
+    previousCount.current = completed;
+    setPulsing(true);
+    const timer = setTimeout(() => setPulsing(false), 650);
+    return () => clearTimeout(timer);
+  }, [completed, props.paused]);
+
+  return (
+    <VStack spacing={10} frame={{ maxWidth: "infinity" }}>
+      <HStack spacing={18} frame={{ maxWidth: "infinity", alignment: "center" }}>
+        {[0, 1, 2, 3].map((index) => {
+          const lit = index < completed;
+          const newest = index === Math.min(completed, 4) - 1;
+          return (
+            <Circle
+              key={index}
+              fill={lit ? (props.tint as any) : "separator"}
+              frame={{ width: 11, height: 11 }}
+              scaleEffect={pulsing && newest ? 1.4 : 1}
+              shadow={pulsing && newest ? { color: colorWithAlpha(props.tint, 0.55) as any, radius: 12 } : undefined}
+              animation={{ animation: Animation.spring({ duration: 0.55, bounce: 0.15 }), value: pulsing && newest }}
+            />
+          );
+        })}
+      </HStack>
+      <Text font="caption" foregroundStyle="secondaryLabel" monospacedDigit>
+        {completed > 0 ? `已完成 ${completed} 个 25 分钟里程碑` : "每专注 25 分钟点亮一格"}
+      </Text>
+    </VStack>
+  );
+}
+
+function FocusNotePreview(props: {
+  content: string;
+  tint: string;
+  compact: boolean;
+  minHeight: number;
+  disabled: boolean;
+  onEdit: () => void;
+}) {
+  const note = useMemo(() => props.content.trim().slice(0, 480), [props.content]);
+  return (
+    <Button
+      buttonStyle="plain"
+      disabled={props.disabled}
+      action={props.onEdit}
+      frame={{ maxWidth: "infinity" }}
+      contentShape="rect"
+    >
+      <VStack
+        spacing={7}
+        padding={{ top: props.compact ? 4 : 8, bottom: props.compact ? 4 : 8 }}
+        frame={{ maxWidth: "infinity", minHeight: props.minHeight, alignment: "topLeading" }}
+        background="rgba(0,0,0,0.001)"
+        contentShape="rect"
+      >
+        <HStack spacing={7} frame={{ maxWidth: "infinity" }}>
+          <Image systemName="note.text" foregroundStyle={props.tint as any} />
+          <Text font="caption" fontWeight="semibold" foregroundStyle="secondaryLabel">本次笔记</Text>
+          <Spacer />
+          <Image systemName="chevron.right" foregroundStyle="secondaryLabel" />
+        </HStack>
+        {note ? (
+          <Text
+            attributedString={note}
+            font="subheadline"
+            lineLimit={props.compact ? 1 : 2}
+            multilineTextAlignment="leading"
+            frame={{ maxWidth: "infinity", alignment: "leading" }}
+          />
+        ) : (
+          <Text font="subheadline" foregroundStyle="secondaryLabel">轻点添加本次笔记</Text>
+        )}
+      </VStack>
+    </Button>
+  );
+}
+
 function FocusTimerPage(props: {
   task: Task;
-  calendarTitle: string;
-  timerText: string;
+  noteDraft: string;
   timerFrom: Date;
   timerTo: Date;
   timerPauseTime?: Date;
   timerCountsDown: boolean;
+  elapsedMs: number;
+  countdownTotalMs: number;
+  themeColor: string;
   modeText: string;
   statusText: string;
   paused: boolean;
@@ -566,85 +704,148 @@ function FocusTimerPage(props: {
   onStop: () => void;
   onNote: () => void;
 }) {
+  const colorScheme = useColorScheme();
+  const [entered, setEntered] = useState(false);
+  const modeTint = props.timerCountsDown ? "systemBlue" : props.themeColor;
+  const badgeTint = props.timerCountsDown ? "#0A84FF" : props.themeColor;
+  const glowOpacity = entered ? (props.paused ? 0.42 : 1) : 0;
+  const shortScreen = Device.screen.height < 820;
+  const compactLayout = props.embeddedInNavigation || shortScreen;
+  const noteMinHeight = props.embeddedInNavigation ? 84 : shortScreen ? 108 : 136;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setEntered(true), 40);
+    return () => clearTimeout(timer);
+  }, []);
+
   const content = (
-      <VStack
-        navigationTransition={props.navigationTransition}
-        navigationTitle="专注中"
-        navigationBarTitleDisplayMode="inline"
-        toolbar={{
-          topBarTrailing: props.embeddedInNavigation ? undefined : (
-            <Button
-              title=""
-              systemImage="house"
-              action={props.onHome}
-            />
-          ),
-        }}
-        spacing={28}
-        padding={{ top: 28, bottom: 28, leading: 22, trailing: 22 }}
-        frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "top" as any }}
-      >
-        <VStack spacing={8} frame={{ maxWidth: "infinity", alignment: "center" as any }}>
-          <Text font="title" fontWeight="bold" lineLimit={2}>
-            {props.task.name}
-          </Text>
-          <Text foregroundStyle="secondaryLabel" lineLimit={1}>
-            {props.calendarTitle}
-          </Text>
-          <Text foregroundStyle={props.modeText === "倒计时" ? "systemBlue" : "systemGreen"} font="headline">
-            {props.modeText} · {props.statusText}
-          </Text>
+    <ZStack
+      ignoresSafeArea={{ regions: "keyboard", edges: "bottom" }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      navigationTransition={props.navigationTransition}
+      navigationTitle="专注中"
+      navigationBarTitleDisplayMode="inline"
+      toolbar={{
+        topBarTrailing: props.embeddedInNavigation ? undefined : (
+          <Button title="" systemImage="house" action={props.onHome} />
+        ),
+      }}
+    >
+        <Rectangle fill="systemBackground" ignoresSafeArea allowsHitTesting={false} />
+        <Circle
+          fill={colorWithAlpha(props.themeColor, colorScheme === "dark" ? 0.34 : 0.18) as any}
+          frame={{ width: 270, height: 270 }}
+          blur={70}
+          opacity={glowOpacity}
+          allowsHitTesting={false}
+          animation={{ animation: Animation.easeOut(0.55), value: glowOpacity }}
+        />
+        <VStack
+          spacing={0}
+          padding={{ bottom: compactLayout ? 14 : 26, leading: 22, trailing: 22 }}
+          frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "top" }}
+        >
+          {/* 只用原生滚动容器隔离正文的高度分配，不开放滚动。 */}
+          <ScrollView
+            scrollDisabled
+            scrollIndicator="hidden"
+            defaultScrollAnchor="top"
+            frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+          >
+            <VStack
+              spacing={0}
+              padding={{ top: compactLayout ? 10 : 20 }}
+              frame={{ maxWidth: "infinity" }}
+            >
+              <VStack
+                spacing={9}
+                frame={{ maxWidth: "infinity", alignment: "leading" }}
+                opacity={entered ? 1 : 0}
+                offset={{ x: 0, y: entered ? 0 : 12 }}
+                animation={{ animation: Animation.easeOut(0.42).delay(0.05), value: entered }}
+              >
+                <Text font="title2" fontWeight="bold" lineLimit={2}>{props.task.name}</Text>
+                <HStack spacing={5} frame={{ maxWidth: "infinity" }}>
+                  <Image systemName="calendar" foregroundStyle="secondaryLabel" />
+                  <Text font="subheadline" foregroundStyle="secondaryLabel" lineLimit={1}>
+                    {props.task.calendarTitle}
+                  </Text>
+                  <Spacer />
+                  <Text
+                    font="caption"
+                    fontWeight="semibold"
+                    foregroundStyle={modeTint as any}
+                    padding={{ horizontal: 11, vertical: 6 }}
+                    background={colorWithAlpha(badgeTint, colorScheme === "dark" ? 0.22 : 0.12) as any}
+                    clipShape="capsule"
+                  >
+                    {props.modeText} · {props.statusText}
+                  </Text>
+                </HStack>
+              </VStack>
+
+              <VStack
+                spacing={compactLayout ? 12 : 18}
+                padding={{ top: compactLayout ? 16 : 24, bottom: compactLayout ? 16 : 24 }}
+                frame={{ maxWidth: "infinity" }}
+                opacity={entered ? 1 : 0}
+                scaleEffect={entered ? 1 : 0.96}
+                animation={{ animation: Animation.easeOut(0.5).delay(0.12), value: entered }}
+              >
+                <TimerIntervalLabel
+                  from={props.timerFrom}
+                  to={props.timerTo}
+                  pauseTime={props.timerPauseTime}
+                  countsDown={props.timerCountsDown}
+                  font={Math.min(64, Math.max(48, (Device.screen.width - 44) / 5.6))}
+                  monospacedDigit
+                  fontWeight="heavy"
+                  foregroundStyle={modeTint as any}
+                />
+                <FocusProgressLine
+                  elapsedMs={props.elapsedMs}
+                  countdownTotalMs={props.countdownTotalMs}
+                  tint={modeTint}
+                />
+                <FocusNotePreview
+                  content={props.noteDraft}
+                  tint={props.themeColor}
+                  compact={shortScreen}
+                  minHeight={noteMinHeight}
+                  disabled={props.saving}
+                  onEdit={props.onNote}
+                />
+                <FocusMilestones elapsedMs={props.elapsedMs} tint={props.themeColor} paused={props.paused} />
+                <FocusHistoryChart task={props.task} tint={props.themeColor} compact={shortScreen} />
+              </VStack>
+            </VStack>
+          </ScrollView>
+          <VStack
+            spacing={16}
+            frame={{ maxWidth: "infinity" }}
+            layoutPriority={1}
+            opacity={entered ? 1 : 0}
+            offset={{ x: 0, y: entered ? 0 : 14 }}
+            animation={{ animation: Animation.easeOut(0.42).delay(0.22), value: entered }}
+          >
+            <FocusStopButton tint={props.themeColor} disabled={props.saving} action={props.onStop} />
+            <HStack spacing={8} frame={{ maxWidth: "infinity", alignment: "center" }}>
+              <FocusActionButton title="取消" systemImage="xmark" tint="secondaryLabel" disabled={props.saving} action={props.onCancel} />
+              <FocusActionButton
+                title={props.paused ? "继续" : "暂停"}
+                systemImage={props.paused ? "play.fill" : "pause.fill"}
+                tint={props.themeColor}
+                disabled={props.saving}
+                action={props.onPause}
+              />
+              <FocusActionButton title="笔记" systemImage="square.and.pencil" tint="systemBlue" disabled={props.saving} action={props.onNote} />
+            </HStack>
+          </VStack>
         </VStack>
-
-        <Spacer />
-
-        <VStack spacing={12} frame={{ maxWidth: "infinity", alignment: "center" as any }}>
-          <TimerIntervalLabel
-            from={props.timerFrom}
-            to={props.timerTo}
-            pauseTime={props.timerPauseTime}
-            countsDown={props.timerCountsDown}
-            font={54}
-            monospacedDigit
-            fontWeight="heavy"
-            foregroundStyle={props.timerCountsDown ? "systemBlue" : "systemGreen"}
-          />
-        </VStack>
-
-        <Spacer />
-
-        <FocusStopButton disabled={props.saving} action={props.onStop} />
-
-        <HStack spacing={12} frame={{ maxWidth: "infinity", alignment: "center" as any }}>
-          <FocusActionButton
-            title="取消"
-            systemImage="xmark"
-            tint="secondaryLabel"
-            disabled={props.saving}
-            action={props.onCancel}
-          />
-          <FocusActionButton
-            title={props.paused ? "继续" : "暂停"}
-            systemImage={props.paused ? "play.fill" : "pause.fill"}
-            tint="systemOrange"
-            disabled={props.saving}
-            action={props.onPause}
-          />
-          <FocusActionButton
-            title="笔记"
-            systemImage="square.and.pencil"
-            tint="systemBlue"
-            disabled={props.saving}
-            action={props.onNote}
-          />
-        </HStack>
-      </VStack>
+    </ZStack>
   );
 
-  if (props.embeddedInNavigation) {
-    return content;
-  }
-
+  if (props.embeddedInNavigation) return content;
   return <NavigationStack>{content}</NavigationStack>;
 }
 
@@ -682,7 +883,7 @@ export function CalendarTimerView(props: { homeScreenMode?: boolean; zoomNamespa
   const [taskDurations, setTaskDurations] = useState<TaskDurationMap>({});
   const [taskDurationsLoading, setTaskDurationsLoading] = useState(false);
   const [themeColor, setThemeColor] = useState(DEFAULT_THEME_COLOR);
-  const [uiTick, setUiTick] = useState(Date.now());
+  const [, setUiTick] = useState(Date.now());
   const activeReorderTask = useObservable<Task | null>(null);
   const [runtimeCountdownSeconds, setRuntimeCountdownSeconds] = useState<
     number | null
@@ -792,14 +993,13 @@ export function CalendarTimerView(props: { homeScreenMode?: boolean; zoomNamespa
   }, [timelineTouched]);
 
   useEffect(() => {
-    // 全屏计时页使用独立 UI tick，避免父级 elapsedMs 未触发渲染时页面读秒停住。
+    // 保留独立的 UI 刷新信号；显示时间由渲染时的 Date.now() 计算。
     if (!running && !paused && !showFocusPage) return;
     const update = () => setUiTick(Date.now());
     update();
     const id = setRepeatingTimer(update, 1000);
     return () => clearRepeatingTimer(id);
   }, [running, paused, showFocusPage]);
-
 
   useEffect(() => {
     // 任务加载完成后尝试恢复计时会话
@@ -853,15 +1053,6 @@ export function CalendarTimerView(props: { homeScreenMode?: boolean; zoomNamespa
   const countdownTotalMs = isCountdown
     ? effectiveCountdownSeconds * 1000
     : 0;
-  const liveElapsedMs =
-    running && segmentStartAt
-      ? accumulatedMs + Math.max(0, uiTick - segmentStartAt.getTime())
-      : elapsedMs;
-  // 倒计时显示剩余；正计时显示已过
-  const displayMs = isCountdown
-    ? Math.max(0, countdownTotalMs - liveElapsedMs)
-    : liveElapsedMs;
-  const timerText = useMemo(() => formatDuration(displayMs), [displayMs]);
   const focusTimerNowMs = Date.now();
   const focusLiveElapsedMs =
     running && segmentStartAt
@@ -1198,7 +1389,6 @@ export function CalendarTimerView(props: { homeScreenMode?: boolean; zoomNamespa
         return;
       }
 
-      if (!session) return;
       const task = tasks.find((t) => t.id === session.taskId);
       if (!task) {
         await clearSession();
@@ -2014,8 +2204,8 @@ export function CalendarTimerView(props: { homeScreenMode?: boolean; zoomNamespa
     catch (error) { console.warn("实时活动状态同步失败", error); }
   };
 
-  async function editNote(content: string, title = "笔记"): Promise<string> {
-    let useEditorForNotes = true;
+  async function editNote(content: string, title: string): Promise<string> {
+    let useEditorForNotes: boolean;
     try {
       const settings = await loadSettings();
       useEditorForNotes = settings.useEditorForNotes;
@@ -2237,12 +2427,14 @@ export function CalendarTimerView(props: { homeScreenMode?: boolean; zoomNamespa
   const focusPage = activeTask ? (
     <FocusTimerPage
       task={activeTask}
-      calendarTitle={activeTask.calendarTitle}
-      timerText={timerText}
+      noteDraft={noteDraft}
       timerFrom={focusTimerFrom}
       timerTo={focusTimerTo}
       timerPauseTime={focusTimerPauseTime}
       timerCountsDown={isCountdown}
+      elapsedMs={focusLiveElapsedMs}
+      countdownTotalMs={countdownTotalMs}
+      themeColor={themeColor}
       modeText={focusModeText}
       statusText={running ? "计时中" : paused ? "已暂停" : "已停止"}
       paused={paused}
