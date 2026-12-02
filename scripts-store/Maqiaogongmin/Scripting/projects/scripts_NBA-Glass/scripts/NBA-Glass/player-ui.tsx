@@ -5,6 +5,7 @@ import { expectedYear } from "./runtime/service"
 import { careerPlayerSeasons, playerBio, playerNumbers, type PlayerMetric, type PlayerProfileData, type PlayerSeason } from "./runtime/player"
 import { Avatar, colors, Surface } from "./ui"
 import { ShootingMap } from "./shooting-ui"
+import { NewsPanel } from "./news-ui"
 
 export type PlayerIdentity = { id: string; name: string; avatar: string }
 
@@ -153,7 +154,8 @@ export function PlayerProfile({ player }: { player: PlayerIdentity }) {
           {[bio.birthday ? `生日 ${bio.birthday}` : "", bio.country ? `国籍 ${bio.country}` : "", bio.school ? `学校 ${bio.school}` : ""].filter(Boolean).map(text => <Text key={text} font="caption" foregroundStyle={c.secondary} fixedSize={{ horizontal: false, vertical: true }}>{text}</Text>)}
         </VStack> : null}
       </VStack></Surface>
-      <Picker title="统计范围" value={mode} onChanged={setMode} pickerStyle="segmented"><Text tag="本赛季">本赛季</Text><Text tag="生涯">生涯</Text></Picker>
+      <Picker title="球员内容" value={mode} onChanged={setMode} pickerStyle="segmented"><Text tag="本赛季">本赛季</Text><Text tag="生涯">生涯</Text><Text tag="资讯">资讯</Text></Picker>
+      {mode === "资讯" ? (bio ? <NewsPanel key={player.id} target={{ kind: "player", id: player.id, bio }} heading="相关新闻" /> : busy ? <ProgressView /> : <Text foregroundStyle={c.secondary}>{error || "暂无球员资料"}</Text>) : <VStack spacing={16} frame={{ maxWidth: "infinity" }}>
       {busy ? <ProgressView /> : null}
       {error ? <Text font="caption" foregroundStyle={c.secondary}>{error}</Text> : null}
       {headline.length ? <Surface><VStack alignment="leading" spacing={16} fixedSize={{ horizontal: false, vertical: true }}>
@@ -166,6 +168,7 @@ export function PlayerProfile({ player }: { player: PlayerIdentity }) {
       <StatList title={career ? "生涯单场最高 · 常规赛" : "进阶数据 · 常规赛"} metrics={extra} career={career} />
       {!busy && !base.length && !data.history?.length && !error ? <Text foregroundStyle={c.secondary}>暂无统计</Text> : null}
       <Text font="caption2" foregroundStyle={c.secondary}>虎扑</Text>
+      </VStack>}
     </VStack>
   </ScrollView>
 }

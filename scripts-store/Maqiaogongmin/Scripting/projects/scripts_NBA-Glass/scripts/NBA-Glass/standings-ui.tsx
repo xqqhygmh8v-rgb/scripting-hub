@@ -1,9 +1,10 @@
-import { Button, fetch, HStack, List, Picker, ProgressView, Section, Text, VStack, useEffect, useRef, useState, type VirtualNode } from "scripting"
+import { Button, fetch, HStack, List, NavigationLink, Picker, ProgressView, Section, Text, VStack, useEffect, useRef, useState, type VirtualNode } from "scripting"
 import { readCache, saveCache, type Snapshot } from "./runtime/cache"
 import { beijingDate, beijingTime } from "./runtime/hupu"
 import { expectedYear } from "./runtime/service"
 import { parseStandings, type Conference, type Standings } from "./runtime/standings"
 import { TeamLogo, colors } from "./ui"
+import { NewsPage } from "./news-ui"
 
 export function StandingsPage({ active, switcher, close }: { active: boolean; switcher: VirtualNode; close: () => void }) {
   const c = colors()
@@ -62,7 +63,7 @@ export function StandingsPage({ active, switcher, close }: { active: boolean; sw
           {cell("胜", 22, true)}{cell("负", 22, true)}{cell("胜率", 52, true)}{cell("胜场差", 46, true)}
         </HStack>
       </VStack>}>
-        {snapshot.value[conference].map(team => <HStack key={team.id} spacing={6} frame={{ minHeight: 36 }}>
+        {snapshot.value[conference].map(team => <NavigationLink key={team.id} destination={<NewsPage title={`${team.name} · 资讯`} target={{ kind: "team", id: team.id }} />} buttonStyle="plain"><HStack spacing={6} frame={{ minHeight: 36 }}>
           {cell(String(team.rank), 26)}
           <HStack spacing={5} frame={{ maxWidth: "infinity", alignment: "leading" }}>
             <TeamLogo url={team.logo} name={team.name} size={28} />
@@ -70,7 +71,7 @@ export function StandingsPage({ active, switcher, close }: { active: boolean; sw
           </HStack>
           {cell(String(team.wins), 22)}{cell(String(team.losses), 22)}
           {cell(`${(100 * team.winPercent).toFixed(1)}%`, 52)}{cell(team.gamesBehind ? String(team.gamesBehind) : "—", 46)}
-        </HStack>)}
+        </HStack></NavigationLink>)}
       </Section> : null}
     </List>
   </VStack>

@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-01T01:44:27+00:00",
+  "updated_at": "2026-12-02T01:59:06+00:00",
   "count": 28,
-  "project_count": 129,
+  "project_count": 130,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
       "url": "https://github.com/StarYunLee/Scripting",
-      "stars": 92,
+      "stars": 93,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -66,7 +66,7 @@
     {
       "repo": "BlackCCCat/Scripting-Scripts",
       "url": "https://github.com/BlackCCCat/Scripting-Scripts",
-      "stars": 55,
+      "stars": 56,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -293,21 +293,21 @@
         },
         {
           "name": "时光纪念",
-          "version": "3.0.0",
+          "version": "3.0.1",
           "description": "记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Memory-Days",
           "entry": "index.tsx",
-          "files": 22,
+          "files": 26,
           "icon": "heart.text.square.fill",
           "source": "tree"
         },
         {
           "name": "汉典",
-          "version": "3.0.1",
+          "version": "3.0.2",
           "description": "汉典",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/ZDict",
           "entry": "index.tsx",
-          "files": 7,
+          "files": 9,
           "icon": "book.closed.fill",
           "source": "tree"
         },
@@ -406,7 +406,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 26,
+      "stars": 27,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -1093,11 +1093,11 @@
         },
         {
           "name": "小果影视",
-          "version": "1.0.0",
+          "version": "1.0.3",
           "description": "支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
           "entry": "index.tsx",
-          "files": 23,
+          "files": 26,
           "icon": "play.tv.fill",
           "source": "tree"
         },
@@ -1113,7 +1113,7 @@
         },
         {
           "name": "音乐大合集",
-          "version": "1.2.0",
+          "version": "1.2.3",
           "description": "多源聚合音乐播放器，支持在线/离线播放与下载管理",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/音乐大合集",
           "entry": "index.tsx",
@@ -1129,6 +1129,36 @@
           "entry": "index.tsx",
           "files": 43,
           "icon": "play.rectangle.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Crack22/scripting",
+      "url": "https://github.com/Crack22/scripting",
+      "stars": 1,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Discord Prism",
+          "version": "0.3.4",
+          "description": "",
+          "dir": "scripts-store/Crack22/scripting/projects/widgets_DiscordPrism",
+          "entry": "index.tsx",
+          "files": 29,
+          "icon": "sparkles",
+          "source": "tree"
+        },
+        {
+          "name": "LDStatus",
+          "version": "0.1.4",
+          "description": "",
+          "dir": "scripts-store/Crack22/scripting/projects/widgets_LDStatus",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "shield.lefthalf.filled",
           "source": "tree"
         }
       ]
@@ -1183,7 +1213,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.29",
+          "version": "1.8.34",
           "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
@@ -1229,26 +1259,6 @@
           "entry": "index.tsx",
           "files": 28,
           "icon": "calendar",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "Crack22/scripting",
-      "url": "https://github.com/Crack22/scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Discord Prism",
-          "version": "0.3.4",
-          "description": "",
-          "dir": "scripts-store/Crack22/scripting/projects/widgets_DiscordPrism",
-          "entry": "index.tsx",
-          "files": 29,
-          "icon": "sparkles",
           "source": "tree"
         }
       ]
@@ -1353,11 +1363,11 @@
       "projects": [
         {
           "name": "NBA赛程",
-          "version": "0.6.8",
-          "description": "NBA 赛程、赛果、东西部排行、球员资料与虎扑评分，支持桌面组件。",
+          "version": "0.7.1",
+          "description": "NBA 赛程、赛果、排行、球员资料、英文资讯与虎扑评分，支持桌面组件。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_NBA-Glass",
           "entry": "index.tsx",
-          "files": 18,
+          "files": 20,
           "icon": "basketball.fill",
           "source": "tree"
         },
@@ -1403,11 +1413,11 @@
       "projects": [
         {
           "name": "网上国网用电",
-          "version": "1.5.9",
+          "version": "1.6.1",
           "description": "网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。",
           "dir": "scripts-store/SmallMr/Scripting-SGCC/projects/Scripting-SGCC",
           "entry": "index.tsx",
-          "files": 37,
+          "files": 39,
           "icon": "bolt.fill",
           "source": "tree"
         }
@@ -1463,7 +1473,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "1.73",
+          "version": "1.76",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1474,21 +1484,21 @@
       ]
     },
     {
-      "repo": "Wangsc1/scriptgit",
-      "url": "https://github.com/Wangsc1/scriptgit",
+      "repo": "Wangsc1/chinatelecom",
+      "url": "https://github.com/Wangsc1/chinatelecom",
       "stars": 0,
       "language": "TypeScript",
       "branch": "main",
-      "category": "效率工具",
+      "category": "小组件",
       "projects": [
         {
-          "name": "scriptgit",
-          "version": "2.47",
-          "description": "面向 iPhone Scripting 的纯远端 GitHub 客户端：支持仓库/人员/组织搜索、PR 创建与代码审查、分支与标签管理、单文件历史、在线编辑与 Diff、多色语言占比与流量统计、贡献热力图/置顶/动态、Issues/Discussions/Releases/Actions/Gist/消息通知及 iOS 分享直达。",
-          "dir": "scripts-store/Wangsc1/scriptgit/projects/scriptgit",
+          "name": "中国电信",
+          "version": "1.2.0",
+          "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件与仪表盘，支持日夜外观、透明背景适配、小/中/大号多样式布局与桌面一键刷新。",
+          "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",
-          "files": 78,
-          "icon": "point.topleft.down.to.point.bottomright.curvepath",
+          "files": 14,
+          "icon": "antenna.radiowaves.left.and.right",
           "source": "tree"
         }
       ]

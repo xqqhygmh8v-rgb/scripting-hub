@@ -12,7 +12,7 @@ export type Player = {
   rating: number | null; raters: number; commentCount: number; stats: string
   hotComments: Comment[]
 }
-export type Comment = { id: string; subjectId: string; user: string; text: string; likes: number; date: string }
+export type Comment = { id: string; subjectId: string; user: string; text: string; likes: number; date: string; images?: string[] }
 export type Board = { matchId: string; season: string; title: string; homeTeamId: string; awayTeamId: string; players: Player[] }
 export type Season = { season: string; games: Game[]; teams: Team[]; fetchedAt: number; reciprocal: boolean }
 const SCHEDULE = "https://match-api.hupu.com/1/8.2.10/matchallapi/bff/standard/getScheduleListByTagForH5"
@@ -122,7 +122,10 @@ export function commentText(value: unknown): string {
   return (result + value.slice(offset)).trim()
 }
 function parseComment(raw: Json): Comment {
-  return { id: id(raw.commentId, "commentId"), subjectId: String(raw.subjectId ?? raw.commentKey?.subjectId ?? ""), user: String(raw.commentUserName ?? "虎扑用户"), text: commentText(raw.commentContent), likes: count(raw.lightCount), date: String(raw.commentDate ?? "") }
+  const images = [...(raw.ancillaryContents ?? []), ...(raw.commentContentImages ?? [])]
+    .filter((item: Json) => item.commentContentType === "IMAGE" && typeof item.commentContent === "string")
+    .map((item: Json) => image(item.commentContent)).filter(Boolean)
+  return { id: id(raw.commentId, "commentId"), subjectId: String(raw.subjectId ?? raw.commentKey?.subjectId ?? ""), user: String(raw.commentUserName ?? "虎扑用户"), text: commentText(raw.commentContent), likes: count(raw.lightCount), date: String(raw.commentDate ?? ""), images: [...new Set(images)] }
 }
 
 export class Hupu {

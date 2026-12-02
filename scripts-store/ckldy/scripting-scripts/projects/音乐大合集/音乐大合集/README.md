@@ -1,6 +1,6 @@
 # 音乐大合集 - Scripting 音乐播放器
 
-> **作者 / 维护**：[vcncv](https://github.com/ckldy) ｜ **版本**：v1.1.0 ｜ **运行环境**：iOS Scripting App
+> **作者 / 维护**：[vcncv](https://github.com/ckldy) ｜ **版本**：v1.2.3 ｜ **运行环境**：iOS Scripting App
 
 一款专为 iOS Scripting 环境打造的高品质、多源聚合随身音乐播放器。结合本地静态服务与原生桥接，具备多音源曲库聚合搜索、无损音质自动降级、经典与沉浸双重播放舞台、窗口模式全自适应、纯净无下划线歌词滚动与后台保活播放等丰富特性。
 
@@ -22,6 +22,7 @@
 - **五大平台原生桥接**：深度整合 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、咪咕音乐曲库。
 - **突破 CORS 跨域限制**：通过 Scripting 本地 HttpServer 与推送模式 HTTP 桥，原生直连各平台高保真音频流与歌词服务。
 - **自定义音源扩展**：支持在线导入或从本地导入音源 `.js` 扩展插件，多源自由管理与切源。
+- **内置音源库**：首次启动自动导入 [pdone/lx-music-source](https://github.com/pdone/lx-music-source) 的 20 个洛雪音源（长青 / 非常刀 / fish_music / 野花 / 野草 / HelloWorld / 幻音 / Huibq / HYW / ikun / 杰翔 / 聚合API / 独家 / 全豆要 / 轻量 / 六音 / 溯音 / 星海 / 星澜 / 玉宁熙Pro），外加 [cdyUuu 星海音乐源](https://github.com/cdyUuu/lx-music-xinghai-source) 共 21 个；默认全部启用；脚本按需从 GitHub 拉取并只在内存缓存（不占用本地存储），可在「设置 → 音源管理」逐个开关、测试、删除。
 
 ### 2. 播放舞台与全窗口自适应
 - **经典卡片 / 沉浸海报双样式**：
@@ -47,7 +48,7 @@
 - **智能降级机制**：某源无特定高码率或流媒体加载失败时，自动平滑回退至下一档可用音质，确保连续播放不中断。
 
 ### 6. 原生后台保活与系统媒体联动
-- 结合 `Script.enableMinimize()` 与 iOS 原生音频会话，后台运行及锁屏时持续流畅播放不杀进程。
+- 结合 `Script.enableMinimize(true)` 与 `SharedAudioSession`（`playback` 长音频会话），支持下滑最小化挂起，锁屏或切后台时持续流畅播放（注：iPad 多窗口模式下系统自动忽略最小化特性）。
 - 完整对接系统 `MediaSession`，灵动岛、锁屏控制中心、蓝牙耳机线控均能精准同步歌名、歌手、封面与播放状态。
 
 ---
@@ -69,6 +70,23 @@
 ---
 
 ## 🔄 更新日志
+
+### v1.2.3
+- **QQ 主站搜索与歌单搜索恢复**：`u.y.qq.com/cgi-bin/musicu.fcg` GET 无登录态已返回 `code:2001` 空列表，搜索切换为 `client_search_cp`（`new_json=1`）优先＋`musicu.fcg` POST／原生桥多路兜底；QQ 歌单搜索同步改为 `musicu.fcg` POST 优先；
+- **离线优先播放修复**：补齐缺失的 `getLocalPlayUrl()`，打通原生 `/downloads/` 与 IndexedDB 离线优先播放及真实下载音质展示；启动时双向校对下载记录与物理文件，剔除已失效的幽灵记录；
+- **真正后台播放与保活**：在 `index.tsx` 接入 `SharedAudioSession`（`playback` / `longFormAudio`）和 `Script.enableMinimize(true)`（`onResume` 自动续活音频会话），修正 `README` 与实现脱节问题；
+- **设置页与音源导入重整**：修复 `#page-set`/`#lxStatus` 悬空选择器误抹掉「母带说明」的 Bug，改用专属 `#srcAddHint`；移除 `400KB` 暴力截断和 `localStorage` 双份爆仓，大脚本统一迁入 IndexedDB `"scripts"` 存储；在线拉取优先直连＋原生 HTTP 桥 `__aqHttpPush`，并给「在线导入」按钮追加滑动防误触；
+- **播放队列与资料库增强**：播放列表弹窗新增单曲「✕」移除与顶部「清空」按钮；资料库「最近播放」新增「清空记录」；修复下载进度弹窗与音源平台标签 HTML 转义、补齐 `<audio>` 错误恢复与搜索清除即时响应、同步页面与脚本版本至 `v1.2.3`。
+
+### v1.2.2
+- 音源库新增 `cdyUuu/lx-music-xinghai-source`（星海音乐源 v3.2.12），现共 21 个源；
+- 音源库改为**按条目独立去重**（`aq_lxlib_<id>` 标记）：新增源会自动补入，手动删除过的源不会被自动加回；
+- 中转地址高音质校验：`*.php?q=flac` 这类认不出档位的地址，请求无损/母带前先探 `Content-Type`，实测是 mp3 的直接判失败，避免 320k 冒充无损。
+
+### v1.2.1
+- 内置音源库：自动导入 pdone/lx-music-source 的 20 个洛雪音源，默认启用；播放时按 `jsUrl` 按需下载脚本并缓存内存，不再受 400KB 单脚本上限与 localStorage 配额限制；
+- `jsUrl` 型音源统一走 LX 运行时懒加载，导入后无需立刻下载脚本；
+- 移除 `remoteResource`（本地开发期间本地代码才会生效），版本升至 1.2.1。
 
 ### v1.1.0
 - 设置持久化：设置改为 App Group 文件存储并新增「保存设置 / 恢复默认」，固定本地端口，重启不再丢失主题 / 音质 / 音源 / 收藏等配置；

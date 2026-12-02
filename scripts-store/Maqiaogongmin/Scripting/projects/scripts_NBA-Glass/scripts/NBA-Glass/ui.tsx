@@ -1,4 +1,4 @@
-import { Device, HStack, Image, Text, VStack, ZStack, useColorScheme, type VirtualNode } from "scripting"
+import { Button, Device, HStack, Image, ScrollView, Text, VStack, ZStack, useColorScheme, useState, type VirtualNode } from "scripting"
 import { beijingTime, commentText, type Game, type Team, type Comment } from "./runtime/hupu"
 
 export const palette = {
@@ -44,10 +44,23 @@ export function MatchRow({ game, compact = false }: { game: Game; compact?: bool
     </VStack>
   </HStack>
 }
+export function ImagePreview({ url, width = 120, height = 90 }: { url: string; width?: number; height?: number }) {
+  const [presented, setPresented] = useState(false)
+  const c = colors()
+  return <Button action={() => setPresented(true)} buttonStyle="plain" accessibilityLabel="查看图片"
+    sheet={{ isPresented: presented, onChanged: setPresented, content: <VStack spacing={12} padding={16} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <Button title="关闭" action={() => setPresented(false)} frame={{ maxWidth: "infinity", alignment: "trailing" }} />
+      <Image imageUrl={url} placeholder={<Text foregroundStyle={c.secondary}>图片加载中</Text>} resizable scaleToFit frame={{ maxWidth: "infinity", maxHeight: "infinity" }} />
+    </VStack> }}>
+    <Image imageUrl={url} placeholder={<Text font="caption" foregroundStyle={c.secondary}>图片加载中</Text>} resizable scaleToFill frame={{ width, height }} clipShape={{ type: "rect", cornerRadius: 8 }} />
+  </Button>
+}
+
 export function CommentCard({ comment }: { comment: Comment }) {
   const c = colors()
   return <VStack alignment="leading" spacing={6} padding={{ vertical: 8 }}>
     <HStack><Text font="caption" foregroundStyle={c.secondary}>{comment.user}</Text><Text font="caption2" foregroundStyle={c.secondary}>{` · ${comment.likes} 赞${comment.date ? " · " + comment.date : ""}`}</Text></HStack>
-    <Text font="subheadline" foregroundStyle={c.primary}>{commentText(comment.text) || "图片或附件评论，请打开原文查看"}</Text>
+    {commentText(comment.text) ? <Text font="subheadline" foregroundStyle={c.primary}>{commentText(comment.text)}</Text> : !comment.images?.length ? <Text font="subheadline" foregroundStyle={c.primary}>图片或附件评论，请打开原文查看</Text> : null}
+    {comment.images?.length ? <ScrollView axes="horizontal"><HStack spacing={8}>{comment.images.map(url => <ImagePreview key={url} url={url} />)}</HStack></ScrollView> : null}
   </VStack>
 }

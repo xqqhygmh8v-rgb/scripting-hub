@@ -2,6 +2,7 @@ import * as crypto from "node:crypto"
 import * as zlib from "node:zlib"
 import { Buffer } from "node:buffer"
 import { AbortController, Headers, type RequestInit, fetch } from "scripting"
+import { clearCfSession, getCfSession, isCloudflareChallenge, solveCloudflareChallenge } from "./cfSession"
 import { ecdhP256, ecdhP256KeyPair } from "./p256"
 import { assertModuleAllowedUrl, sanitizeFolderName, validateExternalHttpUrl } from "./security"
 import type { MediaResult, ModuleManifest } from "./types"
@@ -158,10 +159,32 @@ const VOID_HTML_TAGS = new Set([
   "link", "meta", "param", "source", "track", "wbr",
 ])
 
+function decodeHtmlEntities(text: string): string {
+  if (!text || !text.includes("&")) return text
+  const named: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    nbsp: "\u00a0",
+  }
+  return text.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (entity, body: string) => {
+    if (body[0] === "#") {
+      const code = body[1] === "x" || body[1] === "X"
+        ? parseInt(body.slice(2), 16)
+        : parseInt(body.slice(1), 10)
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity
+    }
+    return Object.prototype.hasOwnProperty.call(named, body) ? named[body] : entity
+  })
+}
+
 function parseHtmlTree(html: string): HtmlNode {
   const root: HtmlNode = { tag: "document", children: [] }
   const stack: HtmlNode[] = [root]
-  const tokenRegex = /<!--[\s\S]*?-->|<\/([a-zA-Z0-9:-]+)\s*>|<([a-zA-Z0-9:-]+)((?:\s+[^<>]*?)?)\s*(\/?)>|([^<]+)/g
+  const tokenRegex =
+    /<!--[\s\S]*?-->|<\/([a-zA-Z0-9:-]+)\s*>|<([a-zA-Z0-9:-]+)((?:\s+[^<>]*?)?)\s*(\/?)>|([^<]+)/g
   const attrRegex = /([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 
   let match: RegExpExecArray | null
@@ -183,7 +206,7 @@ function parseHtmlTree(html: string): HtmlNode {
         let am: RegExpExecArray | null
         while ((am = attrRegex.exec(rawAttrs)) !== null) {
           if (am[1]) {
-            attrs[am[1].toLowerCase()] = am[2] ?? am[3] ?? am[4] ?? ""
+            attrs[am[1].toLowerCase()] = decodeHtmlEntities(am[2] ?? am[3] ?? am[4] ?? "")
           }
         }
       }
@@ -192,11 +215,24 @@ function parseHtmlTree(html: string): HtmlNode {
       if (!parent.children) parent.children = []
       parent.children.push(node)
       const selfClosing = match[4] === "/" || VOID_HTML_TAGS.has(tag)
-      if (!selfClosing) {
+      if (!selfClosing && (tag === "script" || tag === "style")) {
+        // 原始文本标签内的 '<' '>' 不作为子标签解析，避免内联脚本比较符破坏 DOM 栈
+        const closeRe = new RegExp(`</${tag}\\s*>`, "i")
+        const rest = html.slice(tokenRegex.lastIndex)
+        const endMatch = closeRe.exec(rest)
+        if (endMatch) {
+          const rawText = rest.slice(0, endMatch.index)
+          if (rawText) node.children!.push({ text: rawText })
+          tokenRegex.lastIndex += endMatch.index + endMatch[0].length
+        } else {
+          if (rest) node.children!.push({ text: rest })
+          tokenRegex.lastIndex = html.length
+        }
+      } else if (!selfClosing) {
         stack.push(node)
       }
     } else if (match[5]) {
-      const text = match[5]
+      const text = decodeHtmlEntities(match[5])
       if (text) {
         const parent = stack[stack.length - 1]
         if (!parent.children) parent.children = []
@@ -208,23 +244,84 @@ function parseHtmlTree(html: string): HtmlNode {
 }
 
 function parseModuleUrl(raw: string) {
-  let u: URL
+  const input = String(raw ?? "")
+  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(input)
+  if (hasScheme) {
+    let u: URL
+    try {
+      u = new URL(input)
+    } catch {
+      throw new Error("地址无效")
+    }
+    return {
+      scheme: u.protocol.replace(/:$/, ""),
+      host: u.host,
+      hostname: u.hostname,
+      port: u.port,
+      path: u.pathname,
+      query: u.search.startsWith("?") ? u.search.slice(1) : "",
+      fragment: u.hash.startsWith("#") ? u.hash.slice(1) : "",
+      userInfo: !!(u.username || u.password),
+      href: u.href,
+    }
+  }
+  if (input.startsWith("//")) {
+    let u: URL
+    try {
+      u = new URL(`http:${input}`)
+    } catch {
+      throw new Error("地址无效")
+    }
+    return {
+      scheme: "",
+      host: u.host,
+      hostname: u.hostname,
+      port: u.port,
+      path: u.pathname,
+      query: u.search.startsWith("?") ? u.search.slice(1) : "",
+      fragment: u.hash.startsWith("#") ? u.hash.slice(1) : "",
+      userInfo: !!(u.username || u.password),
+      href: `//${u.host}${u.pathname}${u.search}${u.hash}`,
+    }
+  }
+  // 相对路径（如 /video1/.../index.m3u8?sign=...）：与 Go url.Parse 对齐，保留 scheme=""
   try {
-    u = new URL(raw)
+    new URL(input, "http://rel.invalid/")
   } catch {
     throw new Error("地址无效")
   }
+  const hashIdx = input.indexOf("#")
+  const beforeHash = hashIdx >= 0 ? input.slice(0, hashIdx) : input
+  const fragment = hashIdx >= 0 ? input.slice(hashIdx + 1) : ""
+  const qIdx = beforeHash.indexOf("?")
+  const path = qIdx >= 0 ? beforeHash.slice(0, qIdx) : beforeHash
+  const query = qIdx >= 0 ? beforeHash.slice(qIdx + 1) : ""
   return {
-    scheme: u.protocol.replace(/:$/, ""),
-    host: u.host,
-    hostname: u.hostname,
-    port: u.port,
-    path: u.pathname,
-    query: u.search.startsWith("?") ? u.search.slice(1) : "",
-    fragment: u.hash.startsWith("#") ? u.hash.slice(1) : "",
-    userInfo: !!(u.username || u.password),
-    href: u.href,
+    scheme: "",
+    host: "",
+    hostname: "",
+    port: "",
+    path,
+    query,
+    fragment,
+    userInfo: false,
+    href: input,
   }
+}
+
+function splitSetCookieLines(values: string[]): string[] {
+  const out: string[] = []
+  for (const raw of values) {
+    const text = String(raw ?? "")
+    if (!text.trim()) continue
+    // 逗号后紧跟 name= 才视为下一条 Set-Cookie；Expires 的逗号后是 " 01 Dec ..."，不会被误拆
+    const parts = text.split(/,(?=\s*[A-Za-z0-9!#$%&'*+.^_`|~-]+=)/)
+    for (const part of parts) {
+      const line = part.trim()
+      if (line) out.push(line)
+    }
+  }
+  return out
 }
 
 function headersToRecord(headers: Headers): Record<string, string[]> {
@@ -234,6 +331,20 @@ function headersToRecord(headers: Headers): Record<string, string[]> {
     if (!out[k]) out[k] = []
     out[k].push(value)
   })
+  // 模块按原样大小写读取 Set-Cookie；Headers 只按小写键聚合且会合并多值，这里补一份原始数组
+  const raw: string[] = []
+  const maybe = headers as unknown as { getSetCookie?: () => string[] }
+  if (typeof maybe.getSetCookie === "function") {
+    try {
+      const list = maybe.getSetCookie()
+      if (Array.isArray(list)) raw.push(...list.map((item) => String(item)))
+    } catch {
+      // 忽略：回退到已聚合的小写键
+    }
+  }
+  if (raw.length === 0) raw.push(...(out["set-cookie"] || []))
+  const lines = splitSetCookieLines(raw)
+  if (lines.length > 0) out["Set-Cookie"] = lines
   return out
 }
 
@@ -280,6 +391,7 @@ export class ModuleHostRuntime {
       limit?: number
       followRedirects?: boolean
       requireModuleAllowlist?: boolean
+      _cfRetried?: boolean
     }
   ): Promise<{ status: number; headers: Record<string, string[]>; body: Uint8Array; finalUrl: string; oversized: boolean }> {
     const limit = Math.min(Math.max(init.limit || DEFAULT_FETCH_LIMIT, 1024), MAX_FETCH_LIMIT)
@@ -292,54 +404,125 @@ export class ModuleHostRuntime {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     let redirectHops = 0
+    let needCfSolve = false
+    let cfTargetUrl = parsed.href
     try {
-      const headers: Record<string, string> = {
+      const baseHeaders: Record<string, string> = {
         "User-Agent": DEFAULT_UA,
         ...(init.headers || {}),
       }
-      const method = (init.method || (init.body != null ? "POST" : "GET")).toUpperCase()
-      const fetchInit: RequestInit = {
-        method,
-        headers,
-        timeout: Math.ceil(timeoutMs / 1000),
-        signal: controller.signal,
-        handleRedirect: async (nextReq) => {
-          redirectHops += 1
+      const applyCfForHost = (hostname: string): Record<string, string> => {
+        const hopHeaders: Record<string, string> = { ...baseHeaders }
+        const cf = getCfSession(hostname)
+        if (cf) {
+          for (const k of Object.keys(hopHeaders)) {
+            if (k.toLowerCase() === "user-agent") delete hopHeaders[k]
+          }
+          hopHeaders["User-Agent"] = cf.userAgent
+          const existingCookieKey = Object.keys(hopHeaders).find((k) => k.toLowerCase() === "cookie")
+          const existingCookie = existingCookieKey ? hopHeaders[existingCookieKey] : ""
+          if (existingCookieKey && existingCookieKey !== "Cookie") delete hopHeaders[existingCookieKey]
+          hopHeaders["Cookie"] = existingCookie ? `${existingCookie}; ${cf.cookie}` : cf.cookie
+        }
+        return hopHeaders
+      }
+
+      let currentUrl = parsed.href
+      let currentHost = parsed.hostname
+      let currentMethod = (init.method || (init.body != null ? "POST" : "GET")).toUpperCase()
+      let currentBody: string | Buffer | undefined =
+        init.body != null && currentMethod !== "GET" && currentMethod !== "HEAD"
+          ? typeof init.body === "string"
+            ? init.body
+            : Buffer.from(init.body)
+          : undefined
+
+      let res: Awaited<ReturnType<typeof fetch>>
+      for (;;) {
+        const fetchInit: RequestInit = {
+          method: currentMethod,
+          headers: applyCfForHost(currentHost),
+          timeout: Math.ceil(timeoutMs / 1000),
+          signal: controller.signal,
+          // Scripting 原生 handleRedirect 返回 nextReq 在 HTTP/2 301/302 跳转时会触发「网络连接已中断。」；
+          // 改为返回 null 拦截自动跳转，手动逐跳校验 allowlist/SSRF 后再请求。
+          handleRedirect: async () => null,
+        }
+        if (currentBody !== undefined) {
+          fetchInit.body = currentBody
+        }
+        res = await fetch(currentUrl, fetchInit)
+        const loc = res.headers.get("location")
+        if (res.status >= 300 && res.status < 400 && loc) {
           if (!init.followRedirects) {
             throw new Error(`${this.manifest.name} 接口重定向异常`)
           }
+          redirectHops += 1
           if (redirectHops > 5) {
             throw new Error(`${this.manifest.name} 重定向次数过多`)
           }
-          // Every redirect hop must pass SSRF & allowlist validation
-          if (init.requireModuleAllowlist !== false) {
-            assertModuleAllowedUrl(nextReq.url, this.manifest.hosts)
-          } else {
-            validateExternalHttpUrl(nextReq.url, false)
+          let nextParsed: URL
+          try {
+            const nextHref = new URL(loc, currentUrl).href
+            nextParsed =
+              init.requireModuleAllowlist !== false
+                ? assertModuleAllowedUrl(nextHref, this.manifest.hosts)
+                : validateExternalHttpUrl(nextHref, false)
+          } catch (err) {
+            if (err instanceof Error && err.message.includes("模块清单未声明")) throw err
+            if (err instanceof Error && err.message.includes("禁止访问")) throw err
+            throw new Error(`${this.manifest.name} 重定向地址无效`)
           }
-          return nextReq
-        },
+          if (res.status === 301 || res.status === 302 || res.status === 303) {
+            if (currentMethod !== "GET" && currentMethod !== "HEAD") {
+              currentMethod = "GET"
+              currentBody = undefined
+            }
+          }
+          currentUrl = nextParsed.href
+          currentHost = nextParsed.hostname
+          continue
+        }
+        break
       }
-      if (init.body != null && method !== "GET" && method !== "HEAD") {
-        fetchInit.body = typeof init.body === "string" ? init.body : Buffer.from(init.body)
-      }
-      const res = await fetch(parsed.href, fetchInit)
       const status = res.status
       const buf = new Uint8Array(await res.arrayBuffer())
-      const finalUrl = res.url || parsed.href
-      if (status >= 200 && status < 300) {
-        this.preferredSiteUrl = `${parsed.protocol}//${parsed.host}`
-      }
-      return {
-        status,
-        headers: headersToRecord(res.headers),
-        body: buf.length > limit ? buf.subarray(0, limit) : buf,
-        finalUrl,
-        oversized: buf.length > limit,
+      const finalUrl = res.url || currentUrl
+      const preview = status >= 400 ? Buffer.from(buf.subarray(0, 8192)).toString("utf8") : ""
+      if (!init._cfRetried && isCloudflareChallenge(status, res.headers, preview)) {
+        cfTargetUrl = currentUrl
+        clearCfSession(currentHost)
+        clearCfSession(parsed.hostname)
+        needCfSolve = true
+      } else {
+        if (status >= 200 && status < 300) {
+          try {
+            const finalParsed = new URL(finalUrl)
+            this.preferredSiteUrl = `${finalParsed.protocol}//${finalParsed.host}`
+          } catch {
+            this.preferredSiteUrl = `${parsed.protocol}//${parsed.host}`
+          }
+        }
+        return {
+          status,
+          headers: headersToRecord(res.headers),
+          body: buf.length > limit ? buf.subarray(0, limit) : buf,
+          finalUrl,
+          oversized: buf.length > limit,
+        }
       }
     } finally {
       clearTimeout(timer)
     }
+
+    if (needCfSolve) {
+      const solved = await solveCloudflareChallenge(cfTargetUrl, this.manifest.name)
+      if (solved) {
+        return await this.safeFetchHop(rawUrl, { ...init, _cfRetried: true })
+      }
+      throw new Error(`${this.manifest.name} 需要完成安全验证后才能访问，请重试并在验证页通过人机校验`)
+    }
+    throw new Error(`${this.manifest.name} 请求失败`)
   }
 
   createHostObject() {

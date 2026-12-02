@@ -54,6 +54,8 @@ export type UsageSummary = {
   balance: string
   monthUsage: number
   yesterdayUsage: number
+  /** 最近一条日数据的标签：昨日 / 前日 / M/D。 */
+  latestLabel: string
   previousCost: string
   previousUsage: number
   yearUsage: number
@@ -71,11 +73,6 @@ const asNumber = (value: unknown) => {
   return Number.isFinite(num) ? num : 0
 }
 
-const currentMonthKey = () => {
-  const now = new Date()
-  return `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`
-}
-
 function dayKey(date: Date) {
   return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(
     2,
@@ -85,6 +82,24 @@ function dayKey(date: Date) {
 
 function shiftDay(date: Date, offset: number) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset)
+}
+
+function monthKeyOf(date: Date) {
+  return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** 最近一条日数据距今几天，用来决定显示“昨日”还是真实日期。 */
+function latestLabelFor(key: string, now: Date) {
+  const year = Number(key.slice(0, 4))
+  const month = Number(key.slice(4, 6))
+  const day = Number(key.slice(6, 8))
+  if (!year || !month || !day) return '昨日'
+  const target = new Date(year, month - 1, day)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const diff = Math.round((today.getTime() - target.getTime()) / 86400000)
+  if (diff === 1) return '昨日'
+  if (diff === 2) return '前日'
+  return `${month}/${day}`
 }
 
 /** 当前月每天的用电情况，按周一开头补齐六周。 */
@@ -199,55 +214,109 @@ export function tierDisplay(
 export function buildUsageSummary(payload: GridAccountPayload): UsageSummary {
   const { eleBill = {}, dayElecQuantity31 = {}, monthElecQuantity = {} } = payload
 
-  const days = (dayElecQuantity31.sevenEleList || [])
-    .filter(
-      ({ dayElePq }) =>
-        dayElePq !== '' &&
-        dayElePq != null &&
-        !Number.isNaN(Number(dayElePq))
-    )
-    .map(({ day, dayElePq }) => ({ day: String(day), value: Number(dayElePq) }))
-    .sort((a, b) => a.day.localeCompare(b.day))
-
-  const months = (monthElecQuantity.mothEleList || [])
-    .map(({ month, monthEleNum, monthEleCost }) => ({
-      month: String(month),
-      pq: asNumber(monthEleNum),
-      cost: asNumber(monthEleCost)
-    }))
-    .sort((a, b) => a.month.localeCompare(b.month))
-
-  const monthKey = currentMonthKey()
-  const now = new Date()
-  const yesterdayKey = dayKey(shiftDay(now, -1))
-  // 最近一个已经结算的月份作为“上期”
-  const settled = months.filter(
-    ({ month, pq, cost }) => month < monthKey && (pq > 0 || cost > 0)
+  /**
+   * 本月 / 上月是两次日数据请求，接口若没按区间过滤会返回重叠日期。
+   * 这里按日期去重，避免上月日合计被算两遍。
+   */
+  const dayMap = new Map<string, number>()
+  for (const { day, dayElePq } of dayElecQuantity31.sevenEleList || []) {
+    if (dayElePq === '' || dayElePq == null) continue
+    const value = Number(dayElePq)
+    if (!Number.isFinite(value)) continue
+    dayMap.set(String(day), value)
+  }
+  const days = Array.from(dayMap, ([day, value]) => ({ day, value })).sort(
+    (a, b) => a.day.localeCompare(b.day)
   )
-  const lastSettled = settled[settled.length - 1]
-  const yearUsage = asNumber(monthElecQuantity.dataInfo?.totalEleNum)
-  // 阶梯电量 = 年度已结算电量 + 本月尚未结算的日用电
-  const pendingUsage = months.some(({ month }) => month === monthKey)
-    ? 0
-    : days
-        .filter(({ day }) => day.startsWith(monthKey))
-        .reduce((sum, { value }) => sum + value, 0)
+
+  const monthMap = new Map<string, { pq: number; cost: number }>()
+  for (const { month, monthEleNum, monthEleCost } of monthElecQuantity
+    .mothEleList || []) {
+    const key = String(month)
+    const pq = asNumber(monthEleNum)
+    const cost = asNumber(monthEleCost)
+    const existing = monthMap.get(key)
+    // 同一月份出现多条时保留已结算的那条（电量或金额更大）。
+    if (!existing || pq > existing.pq || cost > existing.cost) {
+      monthMap.set(key, {
+        pq: existing ? Math.max(existing.pq, pq) : pq,
+        cost: existing ? Math.max(existing.cost, cost) : cost
+      })
+    }
+  }
+  const months = Array.from(monthMap, ([month, item]) => ({
+    month,
+    pq: item.pq,
+    cost: item.cost
+  })).sort((a, b) => a.month.localeCompare(b.month))
+
+  const now = new Date()
+  const monthKey = monthKeyOf(now)
+  const previousMonthKey = monthKeyOf(
+    new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  )
+  const yearKey = String(now.getFullYear())
+  const todayKey = dayKey(now)
+  const yesterdayKey = dayKey(shiftDay(now, -1))
+
+  const sumDays = (prefix: string) =>
+    days
+      .filter(({ day }) => day.startsWith(prefix))
+      .reduce((sum, { value }) => sum + value, 0)
+
   const monthRow = months.find(({ month }) => month === monthKey)
-  const dailyMonthUsage = days
-    .filter(({ day }) => day.startsWith(monthKey))
-    .reduce((sum, { value }) => sum + value, 0)
-  const payloadMonthUsage = asNumber(payload.monthTotal)
+  const previousRow = months.find(({ month }) => month === previousMonthKey)
+  const dailyMonthUsage = sumDays(monthKey)
+  /**
+   * 本月只信“本月日数据 / 本月台账”。接口的 totalPq 可能按最近 31 天统计，
+   * 月初会把上个月的电量算进本月，导致后续和上月重复累加。
+   */
   const monthUsage =
-    payloadMonthUsage > 0
-      ? payloadMonthUsage
+    dailyMonthUsage > 0
+      ? dailyMonthUsage
       : monthRow && monthRow.pq > 0
         ? monthRow.pq
-        : dailyMonthUsage
-  const yesterday =
-    days.find(({ day }) => day === yesterdayKey) ??
-    [...days]
-      .reverse()
-      .find(({ day }) => day < dayKey(now) && day.startsWith(monthKey))
+        : 0
+
+  // 上月优先用日数据求和：月台账在月初常常还没结算完。
+  const previousDailyUsage = sumDays(previousMonthKey)
+  const previousUsage =
+    previousDailyUsage > 0
+      ? previousDailyUsage
+      : previousRow
+        ? previousRow.pq
+        : 0
+  const previousCost = previousRow ? previousRow.cost : 0
+
+  /**
+   * 年度累计不能直接信接口的 yearPq：月初它还没并入上个月的整月电量。
+   * 这里按“上月之前的月台账 + 上月日用电 + 本月日用电”重算，再和接口值取大，
+   * 避免任一来源短暂缺数时把阶梯算小。
+   */
+  const settledMonths = months.filter(
+    ({ month }) => month.startsWith(yearKey) && month < previousMonthKey
+  )
+  const settledUsage = settledMonths.reduce((sum, { pq }) => sum + pq, 0)
+  const settledCost = settledMonths.reduce((sum, { cost }) => sum + cost, 0)
+  const previousInYear = previousMonthKey.startsWith(yearKey)
+  const currentCost = monthRow ? monthRow.cost : 0
+  const computedYearUsage =
+    settledUsage + (previousInYear ? previousUsage : 0) + monthUsage
+  const computedYearCost =
+    settledCost +
+    (previousInYear ? previousCost : 0) +
+    currentCost
+  const apiYearUsage = asNumber(monthElecQuantity.dataInfo?.totalEleNum)
+  const apiYearCost = asNumber(monthElecQuantity.dataInfo?.totalEleCost)
+  const yearUsage =
+    computedYearUsage > 0
+      ? Math.max(computedYearUsage, apiYearUsage)
+      : apiYearUsage
+  const yearCost =
+    computedYearCost > 0 ? Math.max(computedYearCost, apiYearCost) : apiYearCost
+
+  // 最近一条早于今天的日数据：月初还没出当天数据时，也可能落在上个月。
+  const latestDay = [...days].reverse().find(({ day }) => day < todayKey)
 
   const hasArrears = !!payload.arrearsOfFees
   // 后付费用户的 sumMoney 是应缴账单，余额要取 accountBalance
@@ -262,12 +331,13 @@ export function buildUsageSummary(payload: GridAccountPayload): UsageSummary {
     hasArrears,
     balance: asNumber(balance).toFixed(2),
     monthUsage,
-    yesterdayUsage: yesterday ? yesterday.value : 0,
-    previousCost: lastSettled ? lastSettled.cost.toFixed(2) : '0.00',
-    previousUsage: lastSettled ? lastSettled.pq : 0,
+    yesterdayUsage: latestDay ? latestDay.value : 0,
+    latestLabel: latestLabelFor(latestDay ? latestDay.day : yesterdayKey, now),
+    previousCost: previousCost.toFixed(2),
+    previousUsage,
     yearUsage,
-    yearCost: asNumber(monthElecQuantity.dataInfo?.totalEleCost).toFixed(2),
-    tierUsage: Math.round(yearUsage + pendingUsage),
+    yearCost: yearCost.toFixed(2),
+    tierUsage: Math.round(yearUsage),
     days,
     months
   }

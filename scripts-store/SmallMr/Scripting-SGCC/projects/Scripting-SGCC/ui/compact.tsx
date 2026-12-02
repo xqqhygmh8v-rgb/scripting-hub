@@ -216,7 +216,7 @@ export function CompactWidgetView(props: WidgetViewProps) {
           <Gap height={4} />
           <LineRow
             theme={theme}
-            label="昨日"
+            label={summary.latestLabel}
             value={summary.yesterdayUsage}
             height={20}
           />

@@ -14,6 +14,10 @@ const names: Record<string, string> = {
   MIN: "森林狼", NO: "鹈鹕", OKC: "雷霆", PHX: "太阳", POR: "开拓者", SA: "马刺", SAC: "国王", UTAH: "爵士",
 }
 
+export function teamAbbreviation(name: string): string | undefined {
+  return Object.entries(names).find(([, chinese]) => chinese === name)?.[0]
+}
+
 export function parseStandings(payload: Json, seasonEnd: number): Standings {
   if (payload.season?.year !== seasonEnd || !Array.isArray(payload.children)) throw new Error("排行赛季不匹配")
   function conference(side: Conference): Standing[] {

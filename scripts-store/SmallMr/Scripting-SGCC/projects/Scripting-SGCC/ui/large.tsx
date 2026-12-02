@@ -74,7 +74,7 @@ export function LargeWidgetView({
               foregroundStyle={palette.label}
               lineLimit={1}
             >
-              昨日
+              {summary.latestLabel}
             </Text>
             <UsageValue
               value={formatUsage(summary.yesterdayUsage)}
@@ -111,7 +111,7 @@ export function LargeWidgetView({
             theme={theme}
             width={stripWidth}
             height={pt(56)}
-            label="昨日"
+            label={summary.latestLabel}
             value={summary.yesterdayUsage}
             valueSize={17}
             paddingX={6}

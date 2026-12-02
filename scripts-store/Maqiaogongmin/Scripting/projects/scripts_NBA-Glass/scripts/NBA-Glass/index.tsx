@@ -8,6 +8,7 @@ import { parseBoxScore, type BoxScore } from "./runtime/boxscore"
 import { StatsTable } from "./boxscore-ui"
 import { PlayerButton, PlayerProfile, type PlayerIdentity } from "./player-ui"
 import { StandingsPage } from "./standings-ui"
+import { NewsPage } from "./news-ui"
 import { colors, CommentCard, MatchRow, Surface } from "./ui"
 
 function PlayerComments({ player }: { player: Player }) {
@@ -247,6 +248,7 @@ function App() {
         {focus && !focused && !recentBusy && !seasonBusy ? <Text>找不到指定比赛</Text> : null}
       </List>
     </VStack>}</NavigationStack></Tab>
+    <Tab title="资讯" systemImage="newspaper" value={3}><NavigationStack><NewsPage title="NBA 资讯" target={{ kind: "league" }} active={tab.value === 3} close={dismiss} /></NavigationStack></Tab>
     <Tab title="组件" systemImage="square.grid.2x2" value={2}><NavigationStack><VStack alignment="leading" spacing={24} padding={24} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }} navigationTitle="桌面组件" navigationBarTitleDisplayMode="inline" navigationContainerBackground={c.background} toolbar={{ cancellationAction: close }}>
       {([{ title: "小号", family: "systemSmall" }, { title: "中号", family: "systemMedium" }, { title: "大号", family: "systemLarge" }, { title: "超大号", family: "systemExtraLarge" }] as { title: string; family: WidgetFamily }[]).map(size => <Button key={size.family} title={`预览${size.title}组件`} buttonStyle="bordered" frame={{ maxWidth: "infinity", minHeight: 44 }} action={async () => { setPreviewError(""); try { await Widget.preview({ family: size.family }) } catch (e) { setPreviewError(String(e)) } }} />)}
       {previewError ? <Text foregroundStyle={c.secondary}>预览暂时不可用</Text> : null}

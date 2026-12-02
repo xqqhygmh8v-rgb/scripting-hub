@@ -11,10 +11,12 @@ import {
   Text,
   VStack,
   useEffect,
+  useRef,
   useState,
 } from "scripting"
 import { moduleManager } from "../core/moduleManager"
 import { appStore } from "../core/store"
+import { streamProxy } from "../core/streamProxy"
 import {
   coverUrlOf,
   displayTitle,
@@ -35,15 +37,18 @@ export function DetailView({ initialDrama }: { initialDrama: Drama }) {
   const [groupIndex, setGroupIndex] = useState(0)
   const [followed, setFollowed] = useState(() => appStore.isFollowed(initialDrama.id))
   const [lastWatch, setLastWatch] = useState(() => appStore.lastWatchFor(initialDrama.id))
+  const reqSeqRef = useRef(0)
 
   const modId = initialDrama.source || initialDrama.id.split(":")[0]
   const modInfo = moduleManager.getModule(modId)
 
   const loadDetail = async () => {
+    const seq = ++reqSeqRef.current
     setLoading(true)
     setErrorMsg(null)
     try {
       const res = await moduleManager.detail(modId, sourceIdOf(initialDrama))
+      if (seq !== reqSeqRef.current) return
       const merged = { ...initialDrama, ...res.drama }
       setDrama(merged)
       setChapters(res.chapters || [])
@@ -55,9 +60,10 @@ export function DetailView({ initialDrama }: { initialDrama: Drama }) {
       }
       appStore.clearFollowUpdateBadge(merged.id)
     } catch (err) {
+      if (seq !== reqSeqRef.current) return
       setErrorMsg(err instanceof Error ? err.message : String(err))
     } finally {
-      setLoading(false)
+      if (seq === reqSeqRef.current) setLoading(false)
     }
   }
 
@@ -85,7 +91,7 @@ export function DetailView({ initialDrama }: { initialDrama: Drama }) {
     })
   }
 
-  const cover = coverUrlOf(drama)
+  const cover = streamProxy.imageUrlFor(coverUrlOf(drama), modId)
   const title = displayTitle(drama)
   const blurMode = appStore.settings.coverBlurMode
   const blurred = blurMode === "all" || (blurMode === "adult" && !!modInfo?.manifest.adult)
