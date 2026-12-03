@@ -1,5 +1,6 @@
 import { VStack, HStack, ZStack, Text, Image, Spacer, Circle, Rectangle } from 'scripting'
-import { Snapshot, accountAge, chooseConnections, connectionAge, displayName, handle, joined, service } from './core'
+import { Snapshot, accountAge, chooseConnections, clock, connectionAge, displayName, handle, joined, service } from './core'
+import { t } from './i18n'
 export const COLORS = {text:'#F3F1F7',sub:'#918E9F',faint:'#7C7988',accent:'#C0B2FF',ice:'#9BD9E6',amber:'#E4C39B'}
 const bgGradient = {
   gradient:[{color:'#17161F',location:0},{color:'#0D0E13',location:1}],
@@ -21,10 +22,10 @@ export function Avatar({name,image,size}:{name:string; image:UIImage|null; size:
 }
 function Header({demo}:{demo:boolean}) {
   return <HStack spacing={5}>
-    <Text font={9} fontWeight="semibold" kerning={1.1} foregroundStyle={COLORS.text}>数字身份</Text>
+    <Text font={9} fontWeight="semibold" kerning={1.1} foregroundStyle={COLORS.text}>{t('appTitle')}</Text>
     <Text font={7} kerning={1.2} foregroundStyle={COLORS.faint}>DISCORD</Text>
     <Spacer/>
-    {demo ? <Text font={7} fontWeight="medium" kerning={1} foregroundStyle={COLORS.amber}>演示</Text>
+    {demo ? <Text font={7} fontWeight="medium" kerning={1} foregroundStyle={COLORS.amber}>{t('demoBadge')}</Text>
       : <Image systemName="shield.lefthalf.filled" font={8} foregroundStyle={COLORS.faint}/>}
   </HStack>
 }
@@ -45,8 +46,8 @@ function ConnectionRow({connection,icons,compact=false}:{connection:Snapshot['co
       {connection.visibility !== 1 ? <Image systemName="lock.fill" font={8} foregroundStyle={COLORS.faint}/> : null}
     </HStack>
     <HStack spacing={5} padding={{leading:18}}>
-      <Text font={8.5} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
-      <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>· {connection.verified ? '已验证' : '未验证'}</Text>
+      <Text font={8.5} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>{t('registered')} {age || t('notPublic')}</Text>
+      <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>· {connection.verified ? t('verified') : t('unverified')}</Text>
     </HStack>
   </VStack>
   return <HStack spacing={6} padding={{vertical:4}}>
@@ -54,17 +55,16 @@ function ConnectionRow({connection,icons,compact=false}:{connection:Snapshot['co
     <Text font={9} foregroundStyle={COLORS.sub} lineLimit={1}>{title}</Text>
     <Text font={11.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.7}>{connection.name}</Text>
     <Spacer minLength={2}/>
-    <Text font={7.4} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
+    <Text font={7.4} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>{t('registered')} {age || t('notPublic')}</Text>
     {connection.visibility !== 1 ? <Image systemName="lock.fill" font={7} foregroundStyle={COLORS.faint}/> : null}
     {connection.verified ? <Image systemName="checkmark" font={8} foregroundStyle={COLORS.ice}/> : null}
   </HStack>
 }
 function Footer({snapshot,notice,demo}:{snapshot:Snapshot|null;notice:string;demo:boolean}) {
-  const time = snapshot ? new Date(snapshot.updatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}) : ''
+  const time = snapshot ? clock(snapshot.updatedAt) : ''
   return <HStack spacing={3}>
-    <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>{demo ? '演示数据 · 非真实账号' : notice || `资料更新 ${time}`}</Text>
     <Spacer minLength={0}/>
-    <Text font={9} foregroundStyle={COLORS.faint}>›</Text>
+    <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>{demo ? t('demoFooter') : notice || `${t('updatedAt')} ${time}`}</Text>
   </HStack>
 }
 export function PrismCard({snapshot,notice='',image=null,family='systemMedium',demo=false,selected=null,icons=null}:{
@@ -72,7 +72,7 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
 }) {
   const small=family==='systemSmall', large=family==='systemLarge'
   const user=snapshot?.user, allConnections=snapshot?.connections || [], connections=chooseConnections(allConnections, selected)
-  const name=user?displayName(user):'尚未登录'
+  const name=user?displayName(user):t('statusSignedOut')
   const limit=small?0:large?7:3
   const age=user?accountAge(user.id):'—'
   return <VStack alignment="leading" spacing={0} padding={small?12:large?15:13}
@@ -81,15 +81,15 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
     {!user ? <VStack alignment="leading" spacing={7}>
       <Spacer minLength={0}/>
       <Image systemName="person.crop.circle" font={30} foregroundStyle={COLORS.accent}/>
-      <Text font={small?17:21} fontWeight="semibold" foregroundStyle={COLORS.text}>你的数字身份</Text>
-      <Text font={10} foregroundStyle={COLORS.sub}>登录 Discord 后查看资料与关联应用</Text>
+      <Text font={small?17:21} fontWeight="semibold" foregroundStyle={COLORS.text}>{t('yourIdentity')}</Text>
+      <Text font={10} foregroundStyle={COLORS.sub}>{t('loginPrompt')}</Text>
     </VStack> : small ? <VStack alignment="leading" spacing={0}>
       <Spacer minLength={2}/>
       <Avatar name={name} image={image} size={36}/>
       <Text font={16} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.7} padding={{top:6}}>{name}</Text>
       <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1} padding={{top:2}}>{handle(user)}</Text>
       <Spacer minLength={0}/>
-      <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>注册 {age} · {connections.length} 个关联应用</Text>
+      <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>{t('registered')} {age} · {t('appsCount',{n:connections.length})}</Text>
     </VStack> : large ? <VStack alignment="leading" spacing={0}>
       <HStack alignment="center" spacing={12} padding={{top:12}}>
         <Avatar name={name} image={image} size={46}/>
@@ -98,13 +98,13 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
           <Text font={9.5} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
         </VStack>
         <VStack alignment="trailing" spacing={3}>
-          <Text font={7.5} foregroundStyle={COLORS.faint}>注册</Text>
+          <Text font={7.5} foregroundStyle={COLORS.faint}>{t('registered')}</Text>
           <Text font={9.5} foregroundStyle={COLORS.accent} lineLimit={1}>{age}</Text>
         </VStack>
       </HStack>
-      <Text font={8.5} foregroundStyle={COLORS.faint} padding={{top:8}}>{joined(user.id)} 年加入</Text>
+      <Text font={8.5} foregroundStyle={COLORS.faint} padding={{top:8}}>{t('joinedIn',{date:joined(user.id)})}</Text>
       <HStack padding={{top:10,bottom:2}}>
-        <Text font={8.5} kerning={0.6} foregroundStyle={COLORS.sub}>关联应用</Text>
+        <Text font={8.5} kerning={0.6} foregroundStyle={COLORS.sub}>{t('connections')}</Text>
         <Spacer/>
         <Text font={9} foregroundStyle={COLORS.accent}>{connections.length}</Text>
       </HStack>
@@ -112,8 +112,8 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
         <ConnectionRow connection={c} icons={icons}/>
         {i<list.length-1 ? <Rule/> : null}
       </VStack>)}
-      {connections.length===0 ? <Text font={10} foregroundStyle={COLORS.sub} padding={{top:4}}>{allConnections.length ? '未选择展示的应用' : '暂无公开的关联应用'}</Text> : null}
-      {connections.length>limit ? <Text font={8} foregroundStyle={COLORS.accent} padding={{top:3}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
+      {connections.length===0 ? <Text font={10} foregroundStyle={COLORS.sub} padding={{top:4}}>{allConnections.length ? t('noPublicHint') : t('noConnections')}</Text> : null}
+      {connections.length>limit ? <Text font={8} foregroundStyle={COLORS.accent} padding={{top:3}}>{t('remaining',{n:connections.length-limit})}</Text> : null}
       <Spacer minLength={0}/>
       <Footer snapshot={snapshot} notice={notice} demo={demo}/>
     </VStack> : <VStack alignment="leading" spacing={0}>
@@ -122,11 +122,11 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
           <Avatar name={name} image={image} size={36}/>
           <Text font={17} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.68} multilineTextAlignment="center" padding={{top:3}}>{name}</Text>
           <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1} multilineTextAlignment="center">{handle(user)}</Text>
-          <Text font={8} foregroundStyle={COLORS.accent} lineLimit={1} multilineTextAlignment="center">注册 {age}</Text>
+          <Text font={8} foregroundStyle={COLORS.accent} lineLimit={1} multilineTextAlignment="center">{t('registered')} {age}</Text>
         </VStack>
         <VStack alignment="leading" spacing={0} frame={{maxWidth:'infinity'}}>
           <HStack padding={{bottom:1}}>
-            <Text font={9.5} kerning={0.4} foregroundStyle={COLORS.sub}>关联应用</Text>
+            <Text font={9.5} kerning={0.4} foregroundStyle={COLORS.sub}>{t('connections')}</Text>
             <Spacer/>
             <Text font={9.5} foregroundStyle={COLORS.accent}>{connections.length}</Text>
           </HStack>
@@ -134,8 +134,8 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
             <ConnectionRow connection={c} icons={icons} compact/>
             {i<list.length-1 ? <Rule/> : null}
           </VStack>)}
-          {connections.length===0 ? <Text font={9} foregroundStyle={COLORS.sub} padding={{top:3}}>{allConnections.length ? '未选择展示的应用' : '暂无公开关联应用'}</Text> : null}
-          {connections.length>limit ? <Text font={8.5} foregroundStyle={COLORS.accent} padding={{top:2}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
+          {connections.length===0 ? <Text font={9} foregroundStyle={COLORS.sub} padding={{top:3}}>{allConnections.length ? t('noPublicHint') : t('noConnections')}</Text> : null}
+          {connections.length>limit ? <Text font={8.5} foregroundStyle={COLORS.accent} padding={{top:2}}>{t('remaining',{n:connections.length-limit})}</Text> : null}
         </VStack>
       </HStack>
       <Spacer minLength={0}/>

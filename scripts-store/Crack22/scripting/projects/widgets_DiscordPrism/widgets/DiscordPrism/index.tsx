@@ -1,11 +1,15 @@
 import { VStack, HStack, Text, Image, Spacer, Button, TextField, Toggle, ScrollView, NavigationStack, Navigation, Script, Widget, Dialog, Circle, Rectangle, useState } from 'scripting'
-import { Config, Connection, Model, Snapshot, SafeError, safeMessage, validClientId, visibleConnections, service, connectionAge, connectionKey } from './core'
+import { Config, Connection, Model, Snapshot, SafeError, safeMessage, validClientId, visibleConnections, service, connectionAge, connectionKey, clock } from './core'
+import { LangPref, LANG_OPTIONS, resolveLang, setLang, t } from './i18n'
 import { client, config, saveConfig, login, logout, cachedAvatar, updateAvatar, callbackURL, DEMO, enrichConnectionAges, loadIcons } from './native'
 import { PrismCard, BrandIcon } from './views'
 
 const BG = '#0A0B0F', CARD = '#14151C', TEXT = '#F3F1F7', SUB = '#918E9F', FAINT = '#7C7988', ACCENT = '#C0B2FF'
 type Family = 'systemSmall' | 'systemMedium' | 'systemLarge'
-const FAMILIES: [Family,string][] = [['systemSmall','小'],['systemMedium','中'],['systemLarge','大']]
+const FAMILIES: Family[] = ['systemSmall','systemMedium','systemLarge']
+function familyLabel(value: Family): string {
+  return value === 'systemSmall' ? t('sizeSmall') : value === 'systemMedium' ? t('sizeMedium') : t('sizeLarge')
+}
 
 function filtered(snapshot: Snapshot | null, c: Config): Snapshot | null {
   return snapshot ? {...snapshot, connections:visibleConnections(snapshot.connections, c.showPrivate)} : null
@@ -19,7 +23,7 @@ function persistConfig(c: Config) {
   saveConfig(c)
   const stored = config()
   const sameSelected = JSON.stringify(stored.selected ?? null) === JSON.stringify(c.selected ?? null)
-  if (stored.clientId !== c.clientId || stored.showPrivate !== c.showPrivate || !sameSelected) throw new SafeError('storage')
+  if (stored.clientId !== c.clientId || stored.showPrivate !== c.showPrivate || (stored.lang || 'auto') !== (c.lang || 'auto') || !sameSelected) throw new SafeError('storage')
 }
 function TextButton({title, onPress, primary=false, muted=false, disabled=false}:{
   title:string; onPress:()=>void; primary?:boolean; muted?:boolean; disabled?:boolean
@@ -57,12 +61,12 @@ function SettingsView({initial, signedIn, onDone}:{initial:Config; signedIn:bool
     finally { setBusy('') }
   }
   function save(authorize: boolean) {
-    void run(authorize ? '等待 Discord 授权…' : '正在保存…', async () => {
+    void run(authorize ? t('waitingAuth') : t('saving'), async () => {
       const next = {...initial, clientId:id.trim(), showPrivate}
       if (!validClientId(next.clientId)) throw new SafeError('config')
       const session = client(initial).session()
       if (session && next.clientId !== session.clientId) {
-        setError('请先退出当前账号，再修改 Application ID。')
+        setError(t('errorModifyId'))
         return
       }
       if (authorize) {
@@ -90,46 +94,46 @@ function SettingsView({initial, signedIn, onDone}:{initial:Config; signedIn:bool
         <HStack alignment="top">
           <VStack alignment="leading" spacing={5}>
             <Text font={9} kerning={2.2} foregroundStyle={FAINT}>DISCORD</Text>
-            <Text font={27} fontWeight="semibold">连接设置</Text>
+            <Text font={27} fontWeight="semibold">{t('settingsTitle')}</Text>
           </VStack>
           <Spacer/>
-          <TextButton title="关闭" muted disabled={!!busy} onPress={() => { if (!busy) dismiss() }}/>
+          <TextButton title={t('close')} muted disabled={!!busy} onPress={() => { if (!busy) dismiss() }}/>
         </HStack>
-        <Text font={11.5} foregroundStyle={SUB} padding={{top:8}}>只需要 Application ID。不要粘贴用户 Token、Bot Token 或 Client Secret。</Text>
+        <Text font={11.5} foregroundStyle={SUB} padding={{top:8}}>{t('settingsIntro')}</Text>
 
-        <SectionTitle title="应用"/>
-        <TextField title="Application ID" value={id} onChanged={setId} prompt="16–22 位数字" keyboardType="numberPad" disabled={!!busy || signedIn}/>
-        {signedIn ? <Text font={9.5} foregroundStyle={FAINT} padding={{top:6}}>修改 Application ID 前请先退出。</Text> : null}
+        <SectionTitle title={t('appSection')}/>
+        <TextField title={t('applicationId')} value={id} onChanged={setId} prompt={t('applicationIdHint')} keyboardType="numberPad" disabled={!!busy || signedIn}/>
+        {signedIn ? <Text font={9.5} foregroundStyle={FAINT} padding={{top:6}}>{t('appIdLocked')}</Text> : null}
         <HStack padding={{top:10}}>
-          <TextButton title="打开开发者门户" disabled={!!busy} onPress={() => { void run('正在打开…', async () => {
+          <TextButton title={t('openPortal')} disabled={!!busy} onPress={() => { void run(t('opening'), async () => {
             const opened = await Safari.openURL('https://discord.com/developers/applications')
-            if (!opened) { setError('无法打开浏览器，请稍后重试。'); return }
-            setInfo('复制 General Information 中的 Application ID。')
+            if (!opened) { setError(t('errorOpenBrowser')); return }
+            setInfo(t('portalInfo'))
           }) }}/>
         </HStack>
 
-        <SectionTitle title="回调地址"/>
+        <SectionTitle title={t('callbackSection')}/>
         <HStack spacing={8} padding={11} background={CARD} clipShape={{type:'rect',cornerRadius:10,style:'continuous'}}>
           <Text font={10} fontDesign="monospaced" foregroundStyle={SUB} frame={{maxWidth:'infinity'}}>{redirect}</Text>
-          <TextButton title="复制" disabled={!!busy} onPress={() => { void run('正在复制…', async () => {
-            await Pasteboard.setString(redirect); setInfo('回调地址已复制。')
+          <TextButton title={t('copy')} disabled={!!busy} onPress={() => { void run(t('copying'), async () => {
+            await Pasteboard.setString(redirect); setInfo(t('callbackCopied'))
           }) }}/>
         </HStack>
-        <Text font={9} foregroundStyle={FAINT} padding={{top:8}}>需逐字一致；脚本改名后要重新配置。</Text>
+        <Text font={9} foregroundStyle={FAINT} padding={{top:8}}>{t('callbackHint')}</Text>
 
-        <SectionTitle title="隐私"/>
-        <Toggle title="显示非公开关联账号" value={showPrivate} onChanged={setShowPrivate} disabled={!!busy}/>
-        <Text font={9} foregroundStyle={FAINT} padding={{top:6}}>开启后这些账号会出现在小组件上。关闭会清理本地隐私缓存，但不会修改 Discord 的隐私设置。</Text>
+        <SectionTitle title={t('privacySection')}/>
+        <Toggle title={t('showPrivate')} value={showPrivate} onChanged={setShowPrivate} disabled={!!busy}/>
+        <Text font={9} foregroundStyle={FAINT} padding={{top:6}}>{t('privateHint')}</Text>
 
         <HStack spacing={8} padding={{top:22}}>
-          <TextButton title="保存" disabled={!!busy} onPress={() => save(false)}/>
-          <TextButton title="保存并授权" primary disabled={!!busy} onPress={() => save(true)}/>
-          {signedIn ? <TextButton title="重新授权" muted disabled={!!busy} onPress={() => save(true)}/> : null}
+          <TextButton title={t('save')} disabled={!!busy} onPress={() => save(false)}/>
+          <TextButton title={t('saveAuthorize')} primary disabled={!!busy} onPress={() => save(true)}/>
+          {signedIn ? <TextButton title={t('reauthorize')} muted disabled={!!busy} onPress={() => save(true)}/> : null}
         </HStack>
         {busy ? <Text font={10} foregroundStyle={ACCENT} padding={{top:10}}>{busy}</Text> : null}
         {error ? <Text font={10} foregroundStyle="#E7A7A7" padding={{top:10}}>{error}</Text> : null}
         {info ? <Text font={10} foregroundStyle={SUB} padding={{top:10}}>{info}</Text> : null}
-        <Text font={9} foregroundStyle={FAINT} padding={{top:24}}>只读授权 · 不读取消息与邮箱 · 凭据保存在本机钥匙串</Text>
+        <Text font={9} foregroundStyle={FAINT} padding={{top:24}}>{t('readonlyFooter')}</Text>
       </VStack>
     </ScrollView>
   </NavigationStack>
@@ -151,8 +155,8 @@ function ConnectionListRow({connection, icons, selected, onToggle}:{
     </VStack>
     <Spacer minLength={6}/>
     <VStack alignment="trailing" spacing={2}>
-      <Text font={10} foregroundStyle={age?ACCENT:FAINT} lineLimit={1}>{age || '未公开'}</Text>
-      <Text font={8} foregroundStyle={FAINT}>{connection.verified ? '已验证' : '未验证'}</Text>
+      <Text font={10} foregroundStyle={age?ACCENT:FAINT} lineLimit={1}>{age || t('notPublic')}</Text>
+      <Text font={8} foregroundStyle={FAINT}>{connection.verified ? t('verified') : t('unverified')}</Text>
     </VStack>
     <Button buttonStyle="plain" action={onToggle}>
       <Image systemName={selected?'checkmark.circle.fill':'circle'} font={19} foregroundStyle={selected?ACCENT:FAINT}/>
@@ -205,7 +209,7 @@ function App({initial}:{initial:Config}) {
   function start() {
     if (gate.started) return
     gate.started = true
-    void run('正在读取资料…', async () => {
+    void run(t('loadingProfile'), async () => {
       recover()
       if (!gate.c.showPrivate) client(gate.c).trimPrivate()
       await refresh(gate.c, false)
@@ -223,7 +227,7 @@ function App({initial}:{initial:Config}) {
   }
   function quickLogin() {
     if (!validClientId(c.clientId)) { openSettings(); return }
-    void run('等待 Discord 授权…', async () => {
+    void run(t('waitingAuth'), async () => {
       const m = await login(gate.c)
       gate.c = config(); setC(gate.c)
       publish(m, gate.c)
@@ -231,13 +235,13 @@ function App({initial}:{initial:Config}) {
     })
   }
   function signOut() {
-    void run('等待退出确认…', async () => {
-      const confirmed = await Dialog.confirm({title:'退出 Discord？', message:'将清除本机授权、资料缓存和头像。不会解除 Discord 服务器端授权；可在 Discord「用户设置 → 已授权的应用」撤销。', confirmLabel:'退出并清除', cancelLabel:'取消'})
+    void run(t('waitingExitConfirm'), async () => {
+      const confirmed = await Dialog.confirm({title:t('signOutConfirmTitle'), message:t('signOutConfirmMessage'), confirmLabel:t('signOutConfirm'), cancelLabel:t('cancel')})
       if (!confirmed) return
-      setBusy('正在退出并清理…')
+      setBusy(t('signingOut'))
       await logout()
       publish(localModel(gate.c), gate.c)
-      setInfo('已退出并清除本机资料。')
+      setInfo(t('signedOut'))
     })
   }
   function toggleSelected(connection: Connection) {
@@ -250,6 +254,14 @@ function App({initial}:{initial:Config}) {
     const cfg = {...c, selected: next.length === keys.length ? null : next}
     persistConfig(cfg)
     gate.c = cfg; setC(cfg)
+    Widget.reloadAll()
+  }
+  function changeLanguage(value: LangPref) {
+    if (gate.locked) return
+    const cfg = {...c, lang:value}
+    try { persistConfig(cfg) } catch (e) { setError(safeMessage(e)); return }
+    gate.c = cfg; setC(cfg)
+    setLang(resolveLang(value))
     Widget.reloadAll()
   }
   function selectAll(value: boolean) {
@@ -265,37 +277,50 @@ function App({initial}:{initial:Config}) {
   const connections = snapshot?.connections || []
   const selectedCount = c.selected == null ? connections.length : connections.filter(x => c.selected!.includes(connectionKey(x))).length
   const height = family === 'systemLarge' ? 360 : family === 'systemSmall' ? 180 : 190
-  const status = demo ? '演示模式 · 不是你的账号' : model.signedIn ? '已连接 Discord' : '未登录'
+  const status = demo ? t('statusDemo') : model.signedIn ? t('statusConnected') : t('statusSignedOut')
   return <NavigationStack preferredColorScheme="dark">
     <ScrollView background={BG} scrollDismissesKeyboard="interactively" onAppear={start}>
       <VStack alignment="leading" spacing={0} padding={20} foregroundStyle={TEXT}>
         <HStack alignment="top">
           <VStack alignment="leading" spacing={5}>
             <Text font={9} kerning={2.2} foregroundStyle={FAINT}>DISCORD</Text>
-            <Text font={28} fontWeight="semibold">数字身份</Text>
-            <Text font={11.5} foregroundStyle={SUB}>资料、关联应用与注册时长。</Text>
+            <Text font={28} fontWeight="semibold">{t('appTitle')}</Text>
+            <Text font={11.5} foregroundStyle={SUB}>{t('appSubtitle')}</Text>
           </VStack>
           <Spacer/>
-          <TextButton title="关闭" muted disabled={!!busy} onPress={() => { if (!gate.locked) dismiss() }}/>
+          <TextButton title={t('close')} muted disabled={!!busy} onPress={() => { if (!gate.locked) dismiss() }}/>
+        </HStack>
+
+        <HStack spacing={5} padding={{top:10}}>
+          <Image systemName="globe" font={10} foregroundStyle={FAINT}/>
+          <Text font={9} foregroundStyle={FAINT}>{t('language')}</Text>
+          {LANG_OPTIONS.map(({value, labelKey}) => {
+            const active = (c.lang || 'auto') === value
+            return <Button key={value} buttonStyle="plain" disabled={!!busy} action={() => changeLanguage(value)}>
+              <Text font={9.5} fontWeight={active?'semibold':'regular'} foregroundStyle={active?ACCENT:SUB}
+                padding={{vertical:3,horizontal:7}} background={active?'rgba(192,178,255,0.12)':'rgba(0,0,0,0)'}
+                clipShape={{type:'rect',cornerRadius:7,style:'continuous'}}>{t(labelKey)}</Text>
+            </Button>
+          })}
         </HStack>
 
         <HStack spacing={6} padding={{top:14}}>
           <Circle fill={demo ? '#E4C39B' : '#9BD9E6'} frame={{width:5,height:5}}/>
           <Text font={11} foregroundStyle={SUB}>{status}</Text>
-          {model.snapshot && model.signedIn ? <Text font={10} foregroundStyle={FAINT}>· 资料更新 {new Date(model.snapshot.updatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</Text> : null}
+          {model.snapshot && model.signedIn ? <Text font={10} foregroundStyle={FAINT}>· {t('updatedAt')} {clock(model.snapshot.updatedAt)}</Text> : null}
         </HStack>
         {busy ? <Text font={10} foregroundStyle={ACCENT} padding={{top:8}}>{busy}</Text> : null}
         {error ? <Text font={10} foregroundStyle="#E7A7A7" padding={{top:8}}>{error}</Text> : null}
         {info ? <Text font={10} foregroundStyle={SUB} padding={{top:8}}>{info}</Text> : null}
 
         <HStack spacing={8} padding={{top:18,bottom:8}}>
-          {FAMILIES.map(([value,label]) => <Button key={value} buttonStyle="plain" disabled={!!busy} action={() => setFamily(value)}>
+          {FAMILIES.map((value) => <Button key={value} buttonStyle="plain" disabled={!!busy} action={() => setFamily(value)}>
             <Text font={11.5} fontWeight={family===value?'semibold':'regular'} foregroundStyle={family===value?TEXT:SUB}
               padding={{vertical:7,horizontal:12}} background={family===value?'rgba(192,178,255,0.12)':'rgba(0,0,0,0)'}
-              clipShape={{type:'rect',cornerRadius:8,style:'continuous'}}>{label}</Text>
+              clipShape={{type:'rect',cornerRadius:8,style:'continuous'}}>{familyLabel(value)}</Text>
           </Button>)}
           <Spacer/>
-          <Text font={9.5} foregroundStyle={FAINT}>布局预览</Text>
+          <Text font={9.5} foregroundStyle={FAINT}>{t('layoutPreview')}</Text>
         </HStack>
         <HStack>
           {family==='systemSmall' ? <Spacer/> : null}
@@ -307,18 +332,18 @@ function App({initial}:{initial:Config}) {
 
         <HStack spacing={8} padding={{top:14}}>
           {model.signedIn
-            ? <TextButton title="刷新" primary disabled={!!busy} onPress={() => { void run('正在刷新…', () => refresh(gate.c, true)) }}/>
-            : <TextButton title="登录 Discord" primary disabled={!!busy} onPress={quickLogin}/>}
-          <TextButton title="连接设置" disabled={!!busy} onPress={openSettings}/>
-          {model.signedIn ? <TextButton title="退出" muted disabled={!!busy} onPress={signOut}/> : null}
+            ? <TextButton title={t('refresh')} primary disabled={!!busy} onPress={() => { void run(t('refreshing'), () => refresh(gate.c, true)) }}/>
+            : <TextButton title={t('loginDiscord')} primary disabled={!!busy} onPress={quickLogin}/>}
+          <TextButton title={t('connectionSettings')} disabled={!!busy} onPress={openSettings}/>
+          {model.signedIn ? <TextButton title={t('signOut')} muted disabled={!!busy} onPress={signOut}/> : null}
           <Spacer/>
         </HStack>
 
-        <SectionTitle title="关联应用" trailing={`组件展示 ${selectedCount}/${connections.length}`}/>
+        <SectionTitle title={t('connections')} trailing={`${t('widgetDisplay')} ${selectedCount}/${connections.length}`}/>
         <HStack alignment="top" spacing={8}>
-          <Text font={9.5} foregroundStyle={FAINT} frame={{maxWidth:'infinity'}}>勾选会出现在小组件；中组件前 3 个，大组件最多 7 个。</Text>
-          <TextButton title="全部" disabled={!!busy} onPress={() => selectAll(true)}/>
-          <TextButton title="清空" disabled={!!busy} onPress={() => selectAll(false)}/>
+          <Text font={9.5} foregroundStyle={FAINT} frame={{maxWidth:'infinity'}}>{t('connectionsHint')}</Text>
+          <TextButton title={t('all')} disabled={!!busy} onPress={() => selectAll(true)}/>
+          <TextButton title={t('clear')} disabled={!!busy} onPress={() => selectAll(false)}/>
         </HStack>
         <VStack alignment="leading" spacing={0} padding={{top:8}}>
           <VStack alignment="leading" spacing={0} background={CARD} clipShape={{type:'rect',cornerRadius:14,style:'continuous'}} frame={{maxWidth:'infinity'}}>
@@ -329,11 +354,11 @@ function App({initial}:{initial:Config}) {
                 {index < connections.length - 1 ? <Rule/> : null}
               </VStack>
             })}
-            {!connections.length ? <Text font={11} foregroundStyle={SUB} padding={16}>{model.snapshot ? (c.showPrivate ? '暂无可显示的关联应用。' : '暂无公开的关联应用；可以在 Discord 中管理 Connections。') : '资料尚未获取成功，请稍后刷新。'}</Text> : null}
+            {!connections.length ? <Text font={11} foregroundStyle={SUB} padding={16}>{model.snapshot ? (c.showPrivate ? t('noPublicHint') : t('noPublicConnections')) : t('profileNotLoaded')}</Text> : null}
           </VStack>
         </VStack>
 
-        <Text font={9} foregroundStyle={FAINT} padding={{top:20}}>只读授权 · 不读取消息与邮箱 · 凭据保存在本机钥匙串</Text>
+        <Text font={9} foregroundStyle={FAINT} padding={{top:20}}>{t('readonlyFooter')}</Text>
       </VStack>
     </ScrollView>
   </NavigationStack>
@@ -341,7 +366,9 @@ function App({initial}:{initial:Config}) {
 
 async function main() {
   try {
-    await Navigation.present({element:<App initial={config()}/>})
+    const initial = config()
+    setLang(resolveLang(initial.lang))
+    await Navigation.present({element:<App initial={initial}/>})
   } catch (e) {
     await Dialog.alert({title:'Discord Prism', message:safeMessage(e)})
   } finally { Script.exit() }

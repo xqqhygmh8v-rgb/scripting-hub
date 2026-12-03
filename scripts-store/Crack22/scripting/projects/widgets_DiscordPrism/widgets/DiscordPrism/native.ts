@@ -24,7 +24,7 @@ const AVATAR_ID_KEY = 'discord-prism.avatar-id.v1'
 const secureOptions = {synchronizable:false, accessibility:'first_unlock_this_device' as const}
 export function config(): Config {
   const c = Storage.get<Config>(CONFIG_KEY)
-  return {clientId:c?.clientId || '', showPrivate:c?.showPrivate === true, selected:Array.isArray(c?.selected) ? c.selected : null}
+  return {clientId:c?.clientId || '', showPrivate:c?.showPrivate === true, selected:Array.isArray(c?.selected) ? c.selected : null, lang:c?.lang || 'auto'}
 }
 export function saveConfig(c: Config): void { Storage.set(CONFIG_KEY, c) }
 const io: IO = {

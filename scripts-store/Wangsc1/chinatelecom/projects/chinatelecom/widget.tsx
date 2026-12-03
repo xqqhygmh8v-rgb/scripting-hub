@@ -1,38 +1,86 @@
-// widget.tsx — 中国电信桌面小组件入口
+// widget.tsx — 中国电信桌面与锁屏小组件入口（支持多账号参数与 8s 超时预算保护）
 
 import { Widget } from "scripting"
-import { loadChinaTelecomSettings, pickUiSettings, resolveRefreshInterval } from "./settings"
+import {
+  loadChinaTelecomSettings,
+  loadTelecomAccounts,
+  pickUiSettings,
+  resolveAccountForWidget,
+  resolveRefreshInterval,
+} from "./settings"
 import { errToString } from "./storage"
-import { loadCarrierData } from "./telecomApi"
+import { loadAccountCarrierData, readFallbackCachedData, type LoadCarrierResult } from "./telecomApi"
 import { WidgetRoot, WidgetStatusCard } from "./widgets/root"
+
+const WIDGET_LOAD_BUDGET_MS = 8000
 
 async function render() {
   const settings = loadChinaTelecomSettings()
   const ui = pickUiSettings(settings)
   const refreshMinutes = resolveRefreshInterval(settings.refreshInterval, 180)
-  const reloadPolicy = {
+  const nextReloadPolicy = () => ({
     policy: "after" as const,
     date: new Date(Date.now() + refreshMinutes * 60 * 1000),
-  }
+  })
 
   try {
-    const result = await loadCarrierData()
-    if (result.data) {
-      Widget.present(<WidgetRoot data={result.data} ui={ui} />, { reloadPolicy })
+    const accounts = loadTelecomAccounts()
+    const rawParam = String(Widget.parameter ?? "")
+    const resolved = resolveAccountForWidget(accounts, rawParam)
+
+    if (resolved.reason === "empty" || !resolved.account) {
+      const isEmpty = resolved.reason === "empty"
+      Widget.present(
+        <WidgetStatusCard
+          title={isEmpty ? "尚未配置账号" : "未匹配到对应账号"}
+          message={
+            isEmpty
+              ? "请打开脚本添加中国电信手机号与服务密码"
+              : `请检查小组件参数（可填序号 1～${accounts.length}、手机号或备注名）`
+          }
+          isError={!isEmpty}
+        />,
+        { reloadPolicy: nextReloadPolicy() },
+      )
       return
     }
+
+    const account = resolved.account
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let result: LoadCarrierResult | null = null
+    let timedOut = false
+
+    try {
+      const deadline = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), WIDGET_LOAD_BUDGET_MS)
+      })
+      result = await Promise.race([loadAccountCarrierData(account), deadline])
+      if (result == null) timedOut = true
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
+
+    if (timedOut || !result) {
+      result = readFallbackCachedData(account)
+    }
+
+    if (result.data) {
+      Widget.present(<WidgetRoot data={result.data} ui={ui} />, { reloadPolicy: nextReloadPolicy() })
+      return
+    }
+
     Widget.present(
       <WidgetStatusCard
         title={result.unconfigured ? "尚未配置账号" : "数据暂不可用"}
-        message={result.error || "请打开脚本完成中国电信账号配置后刷新"}
+        message={result.error || "请打开脚本检查中国电信账号配置后刷新"}
         isError={!result.unconfigured}
       />,
-      { reloadPolicy },
+      { reloadPolicy: nextReloadPolicy() },
     )
   } catch (e) {
     Widget.present(
       <WidgetStatusCard title="渲染异常" message={errToString(e)} isError />,
-      { reloadPolicy },
+      { reloadPolicy: nextReloadPolicy() },
     )
   }
 }

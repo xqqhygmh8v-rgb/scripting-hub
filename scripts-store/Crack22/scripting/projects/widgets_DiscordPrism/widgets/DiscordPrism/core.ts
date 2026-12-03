@@ -1,9 +1,10 @@
 // Discord Prism — framework-independent, read-only Discord client.
+import { t, LangPref } from './i18n'
 export const API = 'https://discord.com/api/v10'
 export const TOKEN_URL = 'https://discord.com/api/oauth2/token'
 export const SCOPES = 'identify connections'
 export const INTERVAL = 30 * 60 * 1000
-export interface Config { clientId: string; showPrivate: boolean; selected?: string[] | null }
+export interface Config { clientId: string; showPrivate: boolean; selected?: string[] | null; lang?: LangPref }
 export interface Session {
   accessToken: string; refreshToken: string; expiresAt: number; clientId: string
 }
@@ -51,6 +52,11 @@ export function registeredAt(userId: string): Date | null {
     return Number.isFinite(d.getTime()) ? d : null
   } catch { return null }
 }
+export function clock(timestamp: number): string {
+  const d = new Date(timestamp)
+  if (!Number.isFinite(d.getTime())) return '—'
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+}
 export function joined(userId: string): string {
   const d = registeredAt(userId)
   return d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}` : '—'
@@ -61,10 +67,10 @@ export function ageFrom(timestamp: number, now = Date.now()): string {
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start.getTime() > end.getTime()) return '—'
   let months = (end.getFullYear()-start.getFullYear())*12 + (end.getMonth()-start.getMonth())
   if (end.getDate() < start.getDate()) months--
-  if (months <= 0) return '不足 1 个月'
+  if (months <= 0) return t('ageLessMonth')
   const years = Math.floor(months/12), rest = months%12
-  if (years === 0) return `${rest} 个月`
-  return rest ? `${years} 年 ${rest} 个月` : `${years} 年`
+  if (years === 0) return t('ageMonths', {n:rest})
+  return rest ? t('ageYearsMonths', {y:years, m:rest}) : t('ageYears', {n:years})
 }
 export function accountAge(userId: string, now = Date.now()): string {
   const start = registeredAt(userId)
@@ -131,14 +137,14 @@ export function service(type: string): [string,string,string] {
 export function safeMessage(error: unknown): string {
   if (error instanceof SafeError) {
     const messages: Record<string,string> = {
-      auth:'授权已失效，请重新登录', expired:'打开脚本续期',
-      rate:'Discord 限流，稍后自动重试', denied:'缺少授权，请重新登录',
-      storage:'安全存储不可用，请解锁设备后重试', config:'请先填写正确的 Application ID',
-      response:'Discord 返回资料不完整', network:'连接失败，保留上次资料'
+      auth:t('errorAuth'), expired:t('errorExpired'),
+      rate:t('errorRate'), denied:t('errorDenied'),
+      storage:t('errorStorage'), config:t('errorConfig'),
+      response:t('errorResponse'), network:t('errorNetwork')
     }
     return messages[error.kind] || messages.network
   }
-  return '操作未完成；如取消了授权，可再次登录'
+  return t('errorGeneric')
 }
 export class DiscordClient {
   private inFlight: Promise<Model> | null = null
@@ -197,13 +203,13 @@ export class DiscordClient {
   }
   private async loadOnce(foreground: boolean, force: boolean): Promise<Model> {
     let session = this.session()
-    if (!session || session.clientId !== this.config.clientId) return {snapshot:null, notice:'点击组件登录 Discord', signedIn:false}
+    if (!session || session.clientId !== this.config.clientId) return {snapshot:null, notice:t('widgetLoginNotice'), signedIn:false}
     let snapshot = this.cache()
     const now = this.io.now()
     try {
       if (session.expiresAt <= now+120000) {
         // Widget extensions never rotate refresh tokens. Open the script to renew.
-        if (!foreground) return {snapshot, notice:'打开脚本续期', signedIn:true}
+        if (!foreground) return {snapshot, notice:t('expiredNotice'), signedIn:true}
         session = await this.refresh(session)
       }
       if (!force && snapshot && snapshot.nextFetchAt > now) return {snapshot, notice:'', signedIn:true}

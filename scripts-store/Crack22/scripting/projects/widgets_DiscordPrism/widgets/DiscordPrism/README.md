@@ -2,9 +2,13 @@
 
 用于 **Scripting** 的 Discord 个人身份卡，支持 iOS 主屏幕小／中／大组件。深色极简、细线边框、头像细环，显示昵称、账号名、注册时长与关联应用。
 
-> 当前为 **0.3.6 测试版**。离线业务测试不等于 Scripting 真机验证；OAuth 回调、原生 UI 和主屏幕显示仍需在你的设备验收。
+> 当前为 **0.4.0 测试版**。离线业务测试不等于 Scripting 真机验证；OAuth 回调、原生 UI 和主屏幕显示仍需在你的设备验收。
 
-[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-0.3.6.zip%22%5D)
+[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-latest.zip%22%5D)
+
+## 固定更新
+
+固定入口：`downloads/DiscordPrism-latest.zip`。以后升级只覆盖同一条链接，导入地址不再变化；在 Scripting 脚本设置里把它设为远程来源并开启自动更新即可。
 
 ## 使用
 

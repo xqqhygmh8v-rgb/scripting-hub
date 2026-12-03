@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-02T01:59:06+00:00",
+  "updated_at": "2026-12-03T06:55:28+00:00",
   "count": 28,
-  "project_count": 130,
+  "project_count": 132,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,18 +66,18 @@
     {
       "repo": "BlackCCCat/Scripting-Scripts",
       "url": "https://github.com/BlackCCCat/Scripting-Scripts",
-      "stars": 56,
+      "stars": 57,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "AI 额度看板",
-          "version": "2.3.4",
+          "version": "2.3.5",
           "description": "纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard",
           "entry": "index.tsx",
-          "files": 229,
+          "files": 230,
           "icon": "chart.bar.doc.horizontal.fill",
           "source": "tree"
         },
@@ -123,7 +123,7 @@
         },
         {
           "name": "FileStore",
-          "version": "3.1.0",
+          "version": "3.1.1",
           "description": "File Store, 文件挂载、预览各种文件类型",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/FileStore",
           "entry": "index.tsx",
@@ -173,11 +173,11 @@
         },
         {
           "name": "Reloc in Scripting",
-          "version": "1.3.0",
+          "version": "1.4.0",
           "description": "面向 iOS 的外设级定位模拟工具（iAP2 / MFi-v3 / NMEA），支持本地加载 MFi 凭据、本机配对、画中画指引、GCJ-02 纠偏与协议实测日志",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting",
           "entry": "index.tsx",
-          "files": 49,
+          "files": 59,
           "icon": "mappin.and.ellipse",
           "source": "tree"
         },
@@ -233,11 +233,11 @@
         },
         {
           "name": "WorkBuddy2API",
-          "version": "2.0.1",
+          "version": "2.0.2",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Workbuddy2API",
           "entry": "index.tsx",
-          "files": 29,
+          "files": 33,
           "icon": "slider.horizontal.3",
           "source": "tree"
         },
@@ -406,7 +406,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 27,
+      "stars": 31,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -609,6 +609,16 @@
           "entry": "index.tsx",
           "files": 3,
           "icon": "sparkles.rectangle.stack.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Snapisode",
+          "version": "1.75.0",
+          "description": "多站源短剧 / 短片面板：红果、韩小圈、鬼片、黄豆、野果、黄果、Pornhub 一站切换。全功能播放器（倍速、音轨、字幕、弹幕、画中画、全屏、手势）；自动连播、过半预取、离线下载与边看边缓存；可按国家筛选，收藏 / 历史 / 下载分开管。",
+          "dir": "scripts-store/7452323/Scripting/projects/Scripting_Snapisode",
+          "entry": "index.tsx",
+          "files": 64,
+          "icon": "play.tv.fill",
           "source": "tree"
         },
         {
@@ -992,6 +1002,16 @@
           "source": "tree"
         },
         {
+          "name": "菜鸟驿站",
+          "version": "1.0.0",
+          "description": "淘宝 Cookie 直连菜鸟接口（Loon 自动提取 Cookie）：取件码、驿站分组、桌面小组件与灵动岛实时活动。",
+          "dir": "scripts-store/Nanako718/Scripting/projects/scripts_菜鸟驿站",
+          "entry": "index.tsx",
+          "files": 85,
+          "icon": "square.2.layers.3d.fill",
+          "source": "tree"
+        },
+        {
           "name": "选择选项",
           "version": "1.0.0",
           "description": "用于在 Assistant 工具里让用户进行单选或多选确认。",
@@ -1087,13 +1107,13 @@
           "description": "本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/寒霜注入工具 2",
           "entry": "index.tsx",
-          "files": 32,
+          "files": 38,
           "icon": "wand.and.stars",
           "source": "tree"
         },
         {
           "name": "小果影视",
-          "version": "1.0.3",
+          "version": "1.0.4",
           "description": "支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
           "entry": "index.tsx",
@@ -1143,11 +1163,11 @@
       "projects": [
         {
           "name": "Discord Prism",
-          "version": "0.3.4",
+          "version": "0.4.0",
           "description": "",
           "dir": "scripts-store/Crack22/scripting/projects/widgets_DiscordPrism",
           "entry": "index.tsx",
-          "files": 29,
+          "files": 31,
           "icon": "sparkles",
           "source": "tree"
         },
@@ -1473,7 +1493,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "1.76",
+          "version": "1.83",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1493,11 +1513,11 @@
       "projects": [
         {
           "name": "中国电信",
-          "version": "1.2.0",
-          "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件与仪表盘，支持日夜外观、透明背景适配、小/中/大号多样式布局与桌面一键刷新。",
+          "version": "1.7.0",
+          "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",
-          "files": 14,
+          "files": 15,
           "icon": "antenna.radiowaves.left.and.right",
           "source": "tree"
         }

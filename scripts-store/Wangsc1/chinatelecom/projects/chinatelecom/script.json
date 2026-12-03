@@ -1,11 +1,11 @@
 {
   "name": "中国电信",
   "icon": "antenna.radiowaves.left.and.right",
-  "color": "rgba(0, 85, 166, 1)",
-  "version": "1.2.0",
+  "color": "rgba(28, 140, 255, 1)",
+  "version": "1.7.0",
   "entry": "index.tsx",
   "runInApp": false,
-  "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件与仪表盘，支持日夜外观、透明背景适配、小/中/大号多样式布局与桌面一键刷新。",
+  "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。",
   "localizedNames": {
     "zh": "中国电信",
     "en": "China Telecom",
@@ -18,8 +18,8 @@
     "ru": ""
   },
   "localizedDescriptions": {
-    "zh": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件与仪表盘，支持日夜外观、透明背景适配、小/中/大号多样式布局与桌面一键刷新。",
-    "en": "China Telecom balance, mobile data and voice widget for Scripting with light/dark themes, multiple widget layouts and quick refresh.",
+    "zh": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。",
+    "en": "China Telecom multi-account balance, mobile data and voice widget for Scripting with Keychain storage, light/dark gradient themes and quick refresh.",
     "ja": "",
     "de": "",
     "fr": "",
@@ -38,5 +38,5 @@
     "url": "https://github.com/Wangsc1/chinatelecom",
     "autoUpdateInterval": 86400
   },
-  "iconImage": "https://raw.githubusercontent.com/Wangsc1/chinatelecom/main/assets/icon.png"
+  "iconImage": "https://raw.githubusercontent.com/Wangsc1/chinatelecom/main/assets/icon.png?v=1.2.2"
 }

@@ -1,57 +1,48 @@
-// theme.tsx — 中国电信原生视觉系统、官方矢量标志与通用精简控件
+// theme.tsx — 中国电信一体通透画布视觉系统（无内层套框，极细分隔线 + 官方矢量标志）
 
-import { HStack, Image, RoundedRectangle, SVG, Text, VStack, Widget } from "scripting"
+import { ProgressView, Rectangle, SVG } from "scripting"
 import { clamp01 } from "./telecomApi"
 
 export type DC = { light: string; dark: string }
 export const C = (light: string, dark: string): DC => ({ light, dark })
 
-// 小组件渐变底（浅色冰白→清蓝，深色石墨→深海蓝，柔和通透）
+// 渐变背景：浅色左上近白→右下冰蓝；深色蓝灰→蓝绿
 export const WIDGET_BG = {
   light: {
     gradient: [
       { color: "#FAFDFE", location: 0 },
       { color: "#F2F8FC", location: 0.45 },
-      { color: "#DFEFFB", location: 0.78 },
-      { color: "#BDDCF6", location: 1 },
+      { color: "#DAEDF9", location: 0.75 },
+      { color: "#ADD9F3", location: 1 },
     ],
-    startPoint: { x: 0.25, y: 0 },
-    endPoint: { x: 0.75, y: 1 },
+    startPoint: { x: 0.3, y: 0 },
+    endPoint: { x: 0.7, y: 1 },
   },
   dark: {
     gradient: [
-      { color: "#23262E", location: 0 },
-      { color: "#222732", location: 0.48 },
-      { color: "#253143", location: 0.78 },
-      { color: "#2C4C6B", location: 1 },
+      { color: "#25282F", location: 0 },
+      { color: "#232731", location: 0.45 },
+      { color: "#28303F", location: 0.75 },
+      { color: "#335A76", location: 1 },
     ],
-    startPoint: { x: 0.25, y: 0 },
-    endPoint: { x: 0.75, y: 1 },
+    startPoint: { x: 0.3, y: 0 },
+    endPoint: { x: 0.7, y: 1 },
   },
 } as any
 
-// 极简高对比文字与表面层级
-export const FG = C("#1C1C1E", "#FFFFFF")
-export const SUB = C("#5E6068", "#8E8E93")
-export const DIVIDER = C("rgba(0, 0, 0, 0.08)", "rgba(255, 255, 255, 0.10)")
-export const CARD_BG = C("rgba(255, 255, 255, 0.58)", "rgba(255, 255, 255, 0.08)")
-export const CARD_SOFT_BG = C("rgba(255, 255, 255, 0.42)", "rgba(255, 255, 255, 0.055)")
-export const TRANSPARENT_CARD_BG = C("rgba(255, 255, 255, 0.64)", "rgba(0, 0, 0, 0.44)")
-export const SEG_OFF = C("rgba(0, 0, 0, 0.11)", "rgba(255, 255, 255, 0.14)")
-export const TRANSPARENT_SEG_OFF = C("rgba(0, 0, 0, 0.18)", "rgba(255, 255, 255, 0.22)")
-export const TILE_BG = C("rgba(0, 0, 0, 0.035)", "rgba(255, 255, 255, 0.065)")
-export const PILL_BG = C("rgba(0, 0, 0, 0.06)", "rgba(255, 255, 255, 0.11)")
+// 文字与极细分界线
+export const FG = C("#111827", "#F8FAFC")
+export const SUB = C("#64748B", "#94A3B8")
+export const TERTIARY = C("#94A3B8", "#64748B")
+export const DIVIDER = C("rgba(15, 23, 42, 0.08)", "rgba(255, 255, 255, 0.10)")
+export const PILL_BG = C("rgba(118, 118, 128, 0.12)", "rgba(142, 142, 147, 0.22)")
 
-// 克制的品牌与语义强调色
+// 语义强调色（克制高对比）
 export const BLUE = C("#0055A6", "#4DA8FF")
-export const GREEN = C("#2E9E4F", "#7ED957")
-export const INDIGO = C("#5856D6", "#8E8CFF")
-export const ORANGE = C("#D9770B", "#FF9F0A")
-export const RED = C("#D93025", "#FF453A")
-
-export const BLUE_PILL_BG = C("rgba(0, 85, 166, 0.10)", "rgba(77, 168, 255, 0.18)")
-export const GREEN_PILL_BG = C("rgba(46, 158, 79, 0.12)", "rgba(126, 217, 87, 0.18)")
-export const RED_PILL_BG = C("rgba(217, 48, 37, 0.12)", "rgba(255, 69, 58, 0.20)")
+export const GREEN = C("#16A34A", "#30D158")
+export const INDIGO = C("#6D28D9", "#A78BFA")
+export const ORANGE = C("#EA580C", "#FF9F0A")
+export const RED = C("#DC2626", "#FF453A")
 
 export const metricThemes = {
   fee: { tint: BLUE, icon: "yensign.circle.fill" },
@@ -80,122 +71,24 @@ export const TELECOM_SVG = {
 }
 
 export function TelecomLogo(props: { size?: number }) {
-  const size = props.size ?? 20
+  const size = props.size ?? 16
   return <SVG code={TELECOM_SVG} resizable frame={{ width: size, height: size }} />
 }
 
-export function isTransparentMode(): boolean {
-  try {
-    return !!(Widget.isTransparentMode || Widget.isBlurMode || Widget.isTransparentBackground)
-  } catch {
-    return false
-  }
+export function ThinDivider() {
+  return <Rectangle fill={DIVIDER} frame={{ maxWidth: "infinity", height: 0.5 }} />
 }
 
-export function surfaceCardFill(soft = false): DC {
-  if (isTransparentMode()) return TRANSPARENT_CARD_BG
-  return soft ? CARD_SOFT_BG : CARD_BG
-}
-
-export function segTrackFill(): DC {
-  return isTransparentMode() ? TRANSPARENT_SEG_OFF : SEG_OFF
-}
-
-// 两层磨砂卡：外层承接 RoundedRectangle 背景，内层承接 padding，彻底避免 Scripting 背景裁剪错位
-export function FrostedCard(props: {
-  children: any
-  cornerRadius?: number
-  padding?: { horizontal?: number; vertical?: number; top?: number; bottom?: number; leading?: number; trailing?: number }
-  spacing?: number
-  soft?: boolean
-  alignment?: "leading" | "center" | "trailing"
-  fillHeight?: boolean
-}) {
-  const radius = props.cornerRadius ?? 11
-  const align = props.alignment ?? "leading"
-  const frameAlign = align === "center" ? "center" : align === "trailing" ? "topTrailing" : "topLeading"
-  const pad = props.padding ?? { horizontal: 9, vertical: 7 }
+export function VerticalDivider(props: { height?: number }) {
   return (
-    <VStack
-      frame={
-        props.fillHeight
-          ? { maxWidth: "infinity", maxHeight: "infinity", alignment: frameAlign as any }
-          : { maxWidth: "infinity", alignment: frameAlign as any }
-      }
-      background={<RoundedRectangle cornerRadius={radius} fill={surfaceCardFill(props.soft)} />}
-    >
-      <VStack
-        alignment={align}
-        spacing={props.spacing ?? 4}
-        padding={pad}
-        frame={
-          props.fillHeight
-            ? { maxWidth: "infinity", maxHeight: "infinity", alignment: frameAlign as any }
-            : { maxWidth: "infinity", alignment: frameAlign as any }
-        }
-      >
-        {props.children}
-      </VStack>
-    </VStack>
+    <Rectangle
+      fill={DIVIDER}
+      frame={props.height ? { width: 0.5, height: props.height } : { width: 0.5, maxHeight: "infinity" }}
+    />
   )
 }
 
-// 精密分段进度条：零 GeometryReader，宽度自适应且视觉锐利（与 iOS 仪器风一致）
-export function SegBar(props: {
-  ratio: number
-  accent: DC
-  count?: number
-  height?: number
-  monochromeBody?: boolean
-}) {
-  const count = props.count ?? 12
-  const h = props.height ?? 3.5
+export function LinearBar(props: { ratio: number; tint: DC }) {
   const r = clamp01(props.ratio)
-  const lit = r <= 0 ? 0 : Math.max(1, Math.round(r * count))
-  const off = segTrackFill()
-  const radius = h * 0.35
-  const gap = Math.max(1.5, h * 0.45)
-
-  return (
-    <HStack spacing={gap}>
-      {Array.from({ length: count }, (_, i) => {
-        const fill =
-          i < lit
-            ? props.monochromeBody
-              ? i < lit - 1
-                ? FG
-                : props.accent
-              : props.accent
-            : off
-        return <RoundedRectangle key={String(i)} cornerRadius={radius} fill={fill} frame={{ maxWidth: "infinity", height: h }} />
-      })}
-    </HStack>
-  )
-}
-
-// 极简胶囊标签（外层背景 + 内层文字 padding）
-export function BadgePill(props: { text: string; color?: DC; bg?: DC; font?: number }) {
-  return (
-    <HStack
-      fixedSize={{ horizontal: true, vertical: true }}
-      background={<RoundedRectangle cornerRadius={5} fill={props.bg ?? PILL_BG} />}
-    >
-      <Text
-        font={props.font ?? 10}
-        fontWeight="semibold"
-        monospacedDigit
-        foregroundStyle={props.color ?? SUB}
-        lineLimit={1}
-        fixedSize={{ horizontal: true, vertical: true }}
-        padding={{ horizontal: 6, vertical: 2 }}
-      >
-        {props.text}
-      </Text>
-    </HStack>
-  )
-}
-
-export function MetricDot(props: { color: DC; size?: number }) {
-  const s = props.size ?? 5.5
-  return <RoundedRectangle cornerRadius={s / 2} fill={props.color} frame={{ width: s, height: s }} />
+  return <ProgressView value={r} total={1} progressViewStyle="linear" tint={props.tint} />
 }

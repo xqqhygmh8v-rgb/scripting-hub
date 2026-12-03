@@ -1,6 +1,6 @@
 {
   "name": "discord-prism-scripting",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "private": true,
   "description": "Offline checks for the Discord Prism Scripting widget; native testing still required.",
   "scripts": {

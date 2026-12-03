@@ -1,9 +1,10 @@
-// storage.ts — 本地 Storage 与单文件原子 JSON 缓存工具
+// storage.ts — 跨沙盒安全存储（Storage + Keychain + App Group 原子文件缓存）
 
 declare const Storage: any
+declare const Keychain: any
 declare const FileManager: any
 
-export type BaseDir = "documents" | "library" | "temporary"
+// ==================== Storage 封装 ====================
 
 function hasStorage(): boolean {
   return !!Storage && typeof Storage.get === "function" && typeof Storage.set === "function"
@@ -70,12 +71,76 @@ export function safeSetObject(key: string, value: unknown) {
   }
 }
 
-function getBaseDirPath(baseDir: BaseDir = "documents"): string | null {
+// ==================== Keychain 封装（按脚本沙盒隔离） ====================
+
+const KC_FALLBACK_PREFIX = "china_telecom:kc_fallback:"
+
+function hasKeychain(): boolean {
+  return !!Keychain && typeof Keychain.get === "function" && typeof Keychain.set === "function"
+}
+
+export function safeKeychainGet(key: string): string {
+  try {
+    if (hasKeychain()) {
+      const v = Keychain.get(key)
+      return typeof v === "string" ? v : ""
+    }
+  } catch {}
+  const fb = safeGet(`${KC_FALLBACK_PREFIX}${key}`)
+  return typeof fb === "string" ? fb : ""
+}
+
+export function safeKeychainSet(key: string, value: string): boolean {
+  const str = String(value ?? "")
+  try {
+    if (hasKeychain()) {
+      return !!Keychain.set(key, str)
+    }
+  } catch {}
+  safeSet(`${KC_FALLBACK_PREFIX}${key}`, str)
+  return true
+}
+
+export function safeKeychainRemove(key: string) {
+  try {
+    if (hasKeychain() && typeof Keychain.remove === "function") {
+      Keychain.remove(key)
+    }
+  } catch {}
+  safeRemove(`${KC_FALLBACK_PREFIX}${key}`)
+}
+
+export function safeKeychainGetObject<T>(key: string, fallback: T): T {
+  try {
+    const raw = safeKeychainGet(key).trim()
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw)
+    return parsed == null ? fallback : (parsed as T)
+  } catch {
+    return fallback
+  }
+}
+
+export function safeKeychainSetObject(key: string, value: unknown): boolean {
+  try {
+    return safeKeychainSet(key, JSON.stringify(value ?? null))
+  } catch {
+    return false
+  }
+}
+
+// ==================== App Group 共享文件缓存（App 与 Widget 互通） ====================
+
+function getSharedCacheDirPath(): string | null {
   try {
     if (!FileManager) return null
-    if (baseDir === "documents") return FileManager.documentsDirectory || null
-    if (baseDir === "library") return FileManager.libraryDirectory || FileManager.documentsDirectory || null
-    if (baseDir === "temporary") return FileManager.temporaryDirectory || FileManager.documentsDirectory || null
+    // appGroupDocumentsDirectory 可在主 App、Widget 与 AppIntent 扩展间共享访问；documentsDirectory 在小组件中不可访问
+    if (typeof FileManager.appGroupDocumentsDirectory === "string" && FileManager.appGroupDocumentsDirectory) {
+      return FileManager.appGroupDocumentsDirectory
+    }
+    if (typeof FileManager.documentsDirectory === "string" && FileManager.documentsDirectory) {
+      return FileManager.documentsDirectory
+    }
   } catch {}
   return null
 }
@@ -125,14 +190,10 @@ function removeFileSync(path: string) {
   } catch {}
 }
 
-export function readJsonSingleFile<T>(opts: {
-  fileName: string
-  backupFileName?: string
-  baseDir?: BaseDir
-}): T | null {
-  const dir = getBaseDirPath(opts.baseDir ?? "documents")
+export function readSharedJsonFile<T>(fileName: string, backupFileName?: string): T | null {
+  const dir = getSharedCacheDirPath()
   if (!dir) return null
-  const primary = joinPath(dir, opts.fileName)
+  const primary = joinPath(dir, fileName)
   const rawPrimary = readTextSync(primary)
   if (rawPrimary) {
     try {
@@ -140,9 +201,8 @@ export function readJsonSingleFile<T>(opts: {
       if (parsed != null) return parsed as T
     } catch {}
   }
-  if (opts.backupFileName) {
-    const bak = joinPath(dir, opts.backupFileName)
-    const rawBak = readTextSync(bak)
+  if (backupFileName) {
+    const rawBak = readTextSync(joinPath(dir, backupFileName))
     if (rawBak) {
       try {
         const parsed = JSON.parse(rawBak)
@@ -153,26 +213,21 @@ export function readJsonSingleFile<T>(opts: {
   return null
 }
 
-export function writeJsonSingleFileAtomic(opts: {
-  fileName: string
-  backupFileName?: string
-  baseDir?: BaseDir
-  data: unknown
-}): boolean {
-  const dir = getBaseDirPath(opts.baseDir ?? "documents")
+export function writeSharedJsonFileAtomic(fileName: string, data: unknown, backupFileName?: string): boolean {
+  const dir = getSharedCacheDirPath()
   if (!dir) return false
   let text = ""
   try {
-    text = JSON.stringify(opts.data)
+    text = JSON.stringify(data)
   } catch {
     return false
   }
-  const primary = joinPath(dir, opts.fileName)
-  if (opts.backupFileName && fileExists(primary)) {
+  const primary = joinPath(dir, fileName)
+  if (backupFileName && fileExists(primary)) {
     const existing = readTextSync(primary)
-    if (existing) writeTextSync(joinPath(dir, opts.backupFileName), existing)
+    if (existing) writeTextSync(joinPath(dir, backupFileName), existing)
   }
-  const tmp = joinPath(dir, `${opts.fileName}.tmp`)
+  const tmp = joinPath(dir, `${fileName}.tmp`)
   if (!writeTextSync(tmp, text)) return writeTextSync(primary, text)
   try {
     if (typeof FileManager.moveSync === "function") {
@@ -186,16 +241,12 @@ export function writeJsonSingleFileAtomic(opts: {
   return ok
 }
 
-export function removeSingleFileCache(opts: {
-  fileName: string
-  backupFileName?: string
-  baseDir?: BaseDir
-}) {
-  const dir = getBaseDirPath(opts.baseDir ?? "documents")
+export function removeSharedJsonFile(fileName: string, backupFileName?: string) {
+  const dir = getSharedCacheDirPath()
   if (!dir) return
-  removeFileSync(joinPath(dir, opts.fileName))
-  removeFileSync(joinPath(dir, `${opts.fileName}.tmp`))
-  if (opts.backupFileName) removeFileSync(joinPath(dir, opts.backupFileName))
+  removeFileSync(joinPath(dir, fileName))
+  removeFileSync(joinPath(dir, `${fileName}.tmp`))
+  if (backupFileName) removeFileSync(joinPath(dir, backupFileName))
 }
 
 export function formatDuration(minutes: number): string {
