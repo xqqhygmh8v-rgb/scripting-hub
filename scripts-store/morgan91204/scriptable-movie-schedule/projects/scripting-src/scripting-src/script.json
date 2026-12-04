@@ -1,0 +1,28 @@
+{
+  "name": "電影行程",
+  "icon": "film.stack",
+  "color": "#7B61FF",
+  "version": "1.0.0",
+  "description": "Pick a cinema or a movie, choose a showtime, and add it to iOS Calendar with an alert.",
+  "localizedNames": {
+    "zh": "片刻",
+    "zh-Hant": "片刻",
+    "en": "Movie Schedule"
+  },
+  "localizedDescriptions": {
+    "zh": "選影城或電影、挑場次，一鍵加入 iOS 行事曆並設定提醒。",
+    "zh-Hant": "選影城或電影、挑場次，一鍵加入 iOS 行事曆並設定提醒。"
+  },
+  "author": {
+    "name": "morgan91204",
+    "homepage": "https://github.com/morgan91204/scriptable-movie-schedule",
+    "email": ""
+  },
+  "contributors": [],
+  "runInApp": false,
+  "intentInputTypes": [],
+  "remoteResource": {
+    "url": "https://github.com/morgan91204/scriptable-movie-schedule/tree/main/scripting",
+    "autoUpdateInterval": 3600
+  }
+}

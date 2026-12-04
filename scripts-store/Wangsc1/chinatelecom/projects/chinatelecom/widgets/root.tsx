@@ -55,12 +55,7 @@ export function WidgetStatusCard(props: {
 
 export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
   const { data, ui } = props
-  const {
-    showRemainRatio,
-    mediumUseThreeCard,
-    includeDirectionalInTotal,
-    smallMiniBarUseTotalFlow,
-  } = ui
+  const { showRemainRatio, includeDirectionalInTotal } = ui
 
   // 语音统计
   const voiceStat = buildUsageStat(data.voice.total, data.voice.used, showRemainRatio)
@@ -163,15 +158,11 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
         feeBalance={data.fee.balance}
         isArrear={data.fee.isArrear}
         updateTime={data.updateTime}
-        totalFlowLabel={includeDirectionalInTotal ? "总流量" : "通用流量"}
-        totalFlowValue={includeDirectionalInTotal ? totalFmt.balance : flowFmt.balance}
-        totalFlowUnit={includeDirectionalInTotal ? totalFmt.unit : flowFmt.unit}
-        totalFlowRatio={includeDirectionalInTotal ? totalStat.ratio : flowStat.ratio}
-        flowLabel="通用流量"
+        flowLabel={flowTitle}
         flowValue={flowFmt.balance}
         flowUnit={flowFmt.unit}
         flowRatio={flowStat.ratio}
-        otherFlowLabel={hasOtherFlow ? "定向流量" : undefined}
+        otherFlowLabel={hasOtherFlow ? otherTitle : undefined}
         otherFlowValue={hasOtherFlow ? otherFmt.balance : undefined}
         otherFlowUnit={hasOtherFlow ? otherFmt.unit : undefined}
         otherFlowRatio={hasOtherFlow ? otherStat.ratio : undefined}
@@ -179,12 +170,10 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
         voiceValue={voiceStat.display.toFixed(0)}
         voiceUnit={voiceUnit}
         voiceRatio={voiceStat.ratio}
-        smallMiniBarUseTotalFlow={smallMiniBarUseTotalFlow}
       />
     )
   }
 
-  const useTotalFlow = !!mediumUseThreeCard || !hasOtherFlow
   const sharedProps = {
     accountId: data.accountId,
     showRemainRatio,
@@ -194,14 +183,14 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
     feeUnit: data.fee.unit,
     isArrear: data.fee.isArrear,
     updateTime: data.updateTime,
-    flowTitle: useTotalFlow ? totalFlowTitle : flowTitle,
-    flowValueText: useTotalFlow ? totalFlowValueText : flowValueText,
-    flowTotalText: useTotalFlow ? totalFlowTotalText : flowTotalText,
-    flowRatio: useTotalFlow ? totalStat.ratio : flowStat.ratio,
-    otherTitle: useTotalFlow ? undefined : otherTitle,
-    otherValueText: useTotalFlow ? undefined : otherValueText,
-    otherTotalText: useTotalFlow ? undefined : otherTotalText,
-    otherRatio: useTotalFlow ? undefined : otherStat.ratio,
+    flowTitle,
+    flowValueText,
+    flowTotalText,
+    flowRatio: flowStat.ratio,
+    otherTitle: hasOtherFlow ? otherTitle : undefined,
+    otherValueText: hasOtherFlow ? otherValueText : undefined,
+    otherTotalText: hasOtherFlow ? otherTotalText : undefined,
+    otherRatio: hasOtherFlow ? otherStat.ratio : undefined,
     voiceTitle,
     voiceValueText,
     voiceTotalText,

@@ -22,11 +22,6 @@ export type SmallCardProps = {
   isArrear?: boolean
   updateTime: string
 
-  totalFlowLabel: string
-  totalFlowValue: string
-  totalFlowUnit: string
-  totalFlowRatio: number
-
   flowLabel: string
   flowValue: string
   flowUnit: string
@@ -41,19 +36,15 @@ export type SmallCardProps = {
   voiceValue: string
   voiceUnit: string
   voiceRatio: number
-
-  smallMiniBarUseTotalFlow?: boolean
 }
 
 export function SmallLayout(props: SmallCardProps) {
-  const useTotal = !!props.smallMiniBarUseTotalFlow
-  const hasOther = !!(props.otherFlowLabel && props.otherFlowValue != null)
-  const showOther = !useTotal && hasOther
+  const showOther = !!(props.otherFlowLabel && props.otherFlowValue != null)
   const feeAccent = props.isArrear ? RED : BLUE
 
-  const flowLabel = useTotal ? props.totalFlowLabel : props.flowLabel
-  const flowVal = `${useTotal ? props.totalFlowValue : props.flowValue}${useTotal ? props.totalFlowUnit : props.flowUnit}`
-  const flowRatio = useTotal ? props.totalFlowRatio : props.flowRatio
+  const flowLabel = props.flowLabel
+  const flowVal = `${props.flowValue}${props.flowUnit}`
+  const flowRatio = props.flowRatio
   const otherVal = `${props.otherFlowValue ?? "0"}${props.otherFlowUnit ?? "GB"}`
   const voiceVal = `${props.voiceValue}${props.voiceUnit}`
 
