@@ -35,6 +35,7 @@ import {
   normalizeCacheConfig,
   readFullscreenPref,
   removeTelecomAccount,
+  sanitizeMobile,
   saveChinaTelecomSettings,
   saveFullscreenPref,
   upsertTelecomAccount,
@@ -241,17 +242,28 @@ function AccountEditPage(props: {
 
   async function handleSave() {
     if (saving) return
-    const m = mobile.trim()
+    const m = sanitizeMobile(mobile)
     const p = password.trim()
     const n = name.trim()
     const d = deviceID.trim()
 
+    if (m !== mobile) setMobile(m)
+
     if (!m || !p) {
-      setErr("手机号和服务密码不能为空")
+      setErr("手机号码和服务密码不能为空")
       return
     }
 
-    const dup = loadTelecomAccounts().find((a) => a.mobile === m && a.id !== props.account?.id)
+    if (/^https?:\/\//i.test(d)) {
+      setErr("设备 ID 请填写网页中获取到的短标识，不要直接粘贴网址")
+      return
+    }
+    if (d.length > 48) {
+      setErr("设备 ID 长度超出限制，请核对是否粘贴正确")
+      return
+    }
+
+    const dup = loadTelecomAccounts().find((a) => sanitizeMobile(a.mobile) === m && a.id !== props.account?.id)
     if (dup) {
       setErr("该手机号已存在，请直接编辑原账号")
       return
@@ -787,10 +799,23 @@ function SettingsView() {
                     role="destructive"
                     disabled={busy}
                     action={() => {
-                      clearAccountCache(acc.id, true)
-                      removeTelecomAccount(acc.id)
-                      syncAccounts()
-                      reloadWidgetsSafely()
+                      void (async () => {
+                        try {
+                          if (typeof Dialog?.confirm === "function") {
+                            const ok = await Dialog.confirm({
+                              title: "删除电信账号",
+                              message: `确认删除账号 ${maskMobile(acc.mobile)} 吗？将同时清除该账号在 Keychain 中的密码与本地缓存。`,
+                              confirmLabel: "删除",
+                              cancelLabel: "取消",
+                            })
+                            if (!ok) return
+                          }
+                        } catch {}
+                        clearAccountCache(acc.id, true)
+                        removeTelecomAccount(acc.id)
+                        syncAccounts()
+                        reloadWidgetsSafely()
+                      })()
                     }}
                   />,
                 ],
@@ -889,19 +914,6 @@ function SettingsView() {
               subtitle="开启按剩余展示，关闭按已用展示"
               fgColor={GREEN}
               bgColor={ICON_BG.green}
-            />
-          </Toggle>
-
-          <Toggle
-            value={settings.includeDirectionalInTotal}
-            onChanged={(v: boolean) => patchUi({ includeDirectionalInTotal: v })}
-          >
-            <SettingControlLabel
-              icon="sparkles"
-              title="总流量含定向"
-              subtitle="统计总流量时计入定向流量"
-              fgColor={ORANGE}
-              bgColor={ICON_BG.orange}
             />
           </Toggle>
 

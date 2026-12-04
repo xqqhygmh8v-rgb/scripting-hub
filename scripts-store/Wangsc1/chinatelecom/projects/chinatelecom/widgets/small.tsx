@@ -15,7 +15,7 @@ import {
 } from "../theme"
 import { HeaderRefreshButton } from "./refreshButton"
 
-export type SmallCardProps = {
+type SmallCardProps = {
   accountId?: string
   feeTitle: string
   feeBalance: string

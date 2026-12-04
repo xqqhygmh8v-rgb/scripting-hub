@@ -3,6 +3,13 @@ export type MonthCursor = {
   month: number
 }
 
+export type MonthInfo = {
+  cursor: MonthCursor
+  at: number
+}
+
+export const MONTH_TTL = 60 * 1000
+
 const MONTH_KEY = 'calendar-month-cursor'
 
 function isValidCursor(value: MonthCursor) {
@@ -16,20 +23,38 @@ function isValidCursor(value: MonthCursor) {
   )
 }
 
+export function readMonthInfo(): MonthInfo | null {
+  const raw = Storage.get<unknown>(MONTH_KEY)
+  if (!raw) return null
+
+  if (typeof raw === 'string') {
+    if (!/^\d{4}-\d{2}$/.test(raw)) return null
+    const [year, month] = raw.split('-').map(Number)
+    const value = { year, month }
+    return isValidCursor(value) ? { cursor: value, at: 0 } : null
+  }
+
+  if (typeof raw === 'object') {
+    const value = raw as { year?: unknown; month?: unknown; at?: unknown }
+    const cursor = { year: Number(value.year), month: Number(value.month) }
+    if (!isValidCursor(cursor)) return null
+    return { cursor, at: Number(value.at) || 0 }
+  }
+
+  return null
+}
+
 export function readMonthCursor(): MonthCursor | null {
-  const raw = Storage.get<string>(MONTH_KEY)
-  if (!raw || !/^\d{4}-\d{2}$/.test(raw)) return null
-  const [year, month] = raw.split('-').map(Number)
-  const value = { year, month }
-  return isValidCursor(value) ? value : null
+  return readMonthInfo()?.cursor ?? null
 }
 
 export function writeMonthCursor(cursor: MonthCursor) {
   if (!isValidCursor(cursor)) return
-  Storage.set(
-    MONTH_KEY,
-    `${cursor.year}-${String(cursor.month).padStart(2, '0')}`
-  )
+  Storage.set(MONTH_KEY, {
+    year: cursor.year,
+    month: cursor.month,
+    at: Date.now()
+  })
 }
 
 export function resetMonthCursor() {
@@ -45,4 +70,10 @@ export function shiftMonthCursor(delta: number) {
     year: target.getFullYear(),
     month: target.getMonth() + 1
   })
+}
+
+export function isCurrentMonth(cursor: MonthCursor, now = new Date()) {
+  return (
+    cursor.year === now.getFullYear() && cursor.month === now.getMonth() + 1
+  )
 }

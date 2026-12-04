@@ -7,23 +7,22 @@ import {
   safeKeychainRemove,
   safeKeychainSet,
   safeRemove,
-  safeSet,
   safeSetBoolean,
   safeSetObject,
 } from "./storage"
 
-export const APP_VERSION = "1.7.2"
+export const APP_VERSION = "1.7.3"
 
-export const SETTINGS_KEY = "china_telecom"
-export const ACCOUNTS_KEY = `${SETTINGS_KEY}:accounts`
-export const FULLSCREEN_KEY = `${SETTINGS_KEY}:ui:fullscreenPref`
+const SETTINGS_KEY = "china_telecom"
+const ACCOUNTS_KEY = `${SETTINGS_KEY}:accounts`
+const FULLSCREEN_KEY = `${SETTINGS_KEY}:ui:fullscreenPref`
 
 // 旧版单账号遗留键（仅用于一次性迁移清理）
 export const LEGACY_DATA_CACHE_KEY = `${SETTINGS_KEY}:cache:data`
 export const LEGACY_API_CACHE_KEY = `${SETTINGS_KEY}:cache:apiData`
 export const LEGACY_AUTH_KEY = `${SETTINGS_KEY}:auth`
 
-export function passwordKeyForAccount(id: string): string {
+function passwordKeyForAccount(id: string): string {
   return `${SETTINGS_KEY}:pwd:${id}`
 }
 
@@ -35,9 +34,20 @@ export function dataCacheKeyForAccount(id: string): string {
   return `${SETTINGS_KEY}:cache:data:${id}`
 }
 
+/** 清洗手机号：转换全角数字，剥离空格、短横线、括号、通讯录双向控制符及 +86/0086 前缀 */
+export function sanitizeMobile(raw: unknown): string {
+  let s = String(raw ?? "")
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[\s\-()\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+  if (/^(\+86|0086)1\d{10}$/.test(s)) {
+    s = s.replace(/^(\+86|0086)/, "")
+  }
+  return s
+}
+
 // ==================== 类型定义 ====================
 
-export type TelecomAccountMeta = {
+type TelecomAccountMeta = {
   id: string
   mobile: string
   name: string
@@ -61,7 +71,6 @@ export type CacheConfig = {
 
 export type UiSettings = {
   showRemainRatio: boolean
-  includeDirectionalInTotal: boolean
 }
 
 export type ChinaTelecomSettings = UiSettings & {
@@ -75,9 +84,8 @@ export const REFRESH_OPTIONS: Array<{ label: string; value: number }> = [
   { label: "3 小时", value: 180 },
 ]
 
-export const DEFAULT_UI: UiSettings = {
+const DEFAULT_UI: UiSettings = {
   showRemainRatio: true,
-  includeDirectionalInTotal: true,
 }
 
 export const defaultChinaTelecomSettings: ChinaTelecomSettings = {
@@ -107,10 +115,6 @@ export function pickUiSettings(src?: Partial<UiSettings>): UiSettings {
   const s = src || {}
   return {
     showRemainRatio: typeof s.showRemainRatio === "boolean" ? s.showRemainRatio : DEFAULT_UI.showRemainRatio,
-    includeDirectionalInTotal:
-      typeof s.includeDirectionalInTotal === "boolean"
-        ? s.includeDirectionalInTotal
-        : DEFAULT_UI.includeDirectionalInTotal,
   }
 }
 
@@ -122,13 +126,14 @@ export function computeEffectiveTtlMinutes(cache: CacheConfig, refreshIntervalMi
 
 export function normalizeCacheConfig(cfg: any, refreshIntervalMinutes: number): CacheConfig {
   const d = defaultChinaTelecomSettings.cache
+  const resolvedRefresh = resolveRefreshInterval(refreshIntervalMinutes, defaultChinaTelecomSettings.refreshInterval)
   const enabled = typeof cfg?.enabled === "boolean" ? cfg.enabled : d.enabled
   const modeRaw = String(cfg?.mode ?? d.mode)
   const mode: CacheMode =
     modeRaw === "auto" || modeRaw === "network_only" || modeRaw === "cache_only" ? modeRaw : d.mode
   const ttlPolicy: "auto" | "fixed" = cfg?.ttlPolicy === "fixed" ? "fixed" : "auto"
   const ttlFixed = Math.max(5, Number(cfg?.ttlMinutesFixed ?? d.ttlMinutesFixed) || d.ttlMinutesFixed)
-  const ttlMinutes = Math.max(5, ttlPolicy === "fixed" ? ttlFixed : resolveRefreshInterval(refreshIntervalMinutes, d.ttlMinutesFixed))
+  const ttlMinutes = Math.max(5, ttlPolicy === "fixed" ? ttlFixed : resolvedRefresh)
   const allowStaleOnError =
     typeof cfg?.allowStaleOnError === "boolean" ? cfg.allowStaleOnError : d.allowStaleOnError
   const maxStaleRaw = Math.max(5, Number(cfg?.maxStaleMinutes ?? d.maxStaleMinutes) || d.maxStaleMinutes)
@@ -158,12 +163,13 @@ export function loadChinaTelecomSettings(): ChinaTelecomSettings {
 }
 
 export function saveChinaTelecomSettings(next: ChinaTelecomSettings) {
+  const refreshInterval = resolveRefreshInterval(next.refreshInterval, defaultChinaTelecomSettings.refreshInterval)
   const normalized: ChinaTelecomSettings = {
     ...pickUiSettings(next),
-    refreshInterval: resolveRefreshInterval(next.refreshInterval, defaultChinaTelecomSettings.refreshInterval),
-    cache: normalizeCacheConfig(next.cache, next.refreshInterval),
+    refreshInterval,
+    cache: normalizeCacheConfig(next.cache, refreshInterval),
   }
-  safeSet(SETTINGS_KEY, normalized)
+  safeSetObject(SETTINGS_KEY, normalized)
 }
 
 export function readFullscreenPref(defaultValue = true): boolean {
@@ -187,7 +193,7 @@ function sanitizeAccountMetaList(raw: unknown): TelecomAccountMeta[] {
   for (const item of raw) {
     if (!item || typeof item !== "object") continue
     const id = String((item as any).id ?? "").trim()
-    const mobile = String((item as any).mobile ?? "").trim()
+    const mobile = sanitizeMobile((item as any).mobile)
     if (!id || !mobile || seen.has(id)) continue
     seen.add(id)
     out.push({
@@ -208,7 +214,7 @@ function ensureMigratedAccounts(): TelecomAccountMeta[] {
   }
 
   const rawSettings = safeGetObject<Record<string, any> | null>(SETTINGS_KEY, null)
-  const legacyMobile = String(rawSettings?.mobile ?? "").trim()
+  const legacyMobile = sanitizeMobile(rawSettings?.mobile)
   const legacyPassword = String(rawSettings?.password ?? "").trim()
   const legacyDeviceID = String(rawSettings?.deviceID ?? "").trim()
 
@@ -229,7 +235,13 @@ function ensureMigratedAccounts(): TelecomAccountMeta[] {
   safeSetObject(ACCOUNTS_KEY, migrated)
 
   // 清除旧版 Storage 明文账号字段与未绑定账号的登录态
-  if (rawSettings && ("mobile" in rawSettings || "password" in rawSettings || "deviceID" in rawSettings || "cacheScopeKey" in rawSettings)) {
+  if (
+    rawSettings &&
+    ("mobile" in rawSettings ||
+      "password" in rawSettings ||
+      "deviceID" in rawSettings ||
+      "cacheScopeKey" in rawSettings)
+  ) {
     saveChinaTelecomSettings(loadChinaTelecomSettings())
   }
   safeRemove(LEGACY_AUTH_KEY)
@@ -253,7 +265,7 @@ export function upsertTelecomAccount(input: {
   deviceID?: string
 }): { account: TelecomAccount; credentialChanged: boolean } {
   const list = ensureMigratedAccounts()
-  const mobile = String(input.mobile ?? "").trim()
+  const mobile = sanitizeMobile(input.mobile)
   const password = String(input.password ?? "").trim()
   const name = String(input.name ?? "").trim()
   const deviceID = String(input.deviceID ?? "").trim()
@@ -293,7 +305,7 @@ export function removeTelecomAccount(id: string) {
  * 解析桌面小组件「参数」对应的账号：
  * - 留空：默认第 1 个账号
  * - 阿拉伯数字序号（1 起算，如 "1"、"2"）：返回对应序号账号
- * - 完整手机号 / 后四位尾号 / 账号备注名：返回匹配账号
+ * - 完整手机号（支持带空格/+86）/ 后四位尾号 / 账号备注名：返回匹配账号
  */
 export function resolveAccountForWidget(
   accounts: TelecomAccount[],
@@ -319,9 +331,12 @@ export function resolveAccountForWidget(
     return { account: null, reason: "not_found" }
   }
 
-  // 2) 精确手机号匹配
-  const exactMobile = accounts.find((a) => a.mobile === normalized)
-  if (exactMobile) return { account: exactMobile, reason: "ok" }
+  // 2) 精确手机号匹配（兼容粘贴带空格/短横线/+86 的号码）
+  const cleanedMobile = sanitizeMobile(normalized)
+  if (cleanedMobile.length >= 7) {
+    const exactMobile = accounts.find((a) => sanitizeMobile(a.mobile) === cleanedMobile)
+    if (exactMobile) return { account: exactMobile, reason: "ok" }
+  }
 
   // 3) 备注名匹配（不区分大小写）
   const lower = normalized.toLowerCase()
@@ -329,8 +344,8 @@ export function resolveAccountForWidget(
   if (byName) return { account: byName, reason: "ok" }
 
   // 4) 手机号后 4 位尾号匹配（唯一命中时生效）
-  if (/^\d{4}$/.test(normalized)) {
-    const tailMatches = accounts.filter((a) => a.mobile.endsWith(normalized))
+  if (/^\d{4}$/.test(cleanedMobile)) {
+    const tailMatches = accounts.filter((a) => sanitizeMobile(a.mobile).endsWith(cleanedMobile))
     if (tailMatches.length === 1) return { account: tailMatches[0], reason: "ok" }
   }
 

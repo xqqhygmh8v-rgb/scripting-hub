@@ -28,6 +28,7 @@ import {
 } from '../core/holidays'
 import type { HolidayFetchFailure, HolidayYearData } from '../core/holidays'
 import {
+  DARK_BACKGROUND,
   FONT_SCALE_MAX,
   FONT_SCALE_MIN,
   FONT_SCALE_STEP,
@@ -39,7 +40,7 @@ import {
 } from '../core/settings'
 import type { CalendarSettings, WeekStart } from '../core/settings'
 
-const VERSION = '1.0.0'
+const VERSION = '1.2.1'
 
 const AUTO_REFRESH_INTERVAL = 30 * 24 * 60 * 60 * 1000
 
@@ -47,7 +48,8 @@ const PRESETS = [
   { color: '#F8F8FA', label: '云白' },
   { color: '#FFFFFF', label: '纯白' },
   { color: '#FAF7F1', label: '米白' },
-  { color: '#F1F6F8', label: '雾蓝' }
+  { color: '#F1F6F8', label: '雾蓝' },
+  { color: DARK_BACKGROUND, label: '暗黑' }
 ]
 
 const CUSTOM_TAG = 'custom'
@@ -237,7 +239,7 @@ export function SettingsScreen() {
           header={<Text>{`外观 · v${VERSION}`}</Text>}
           footer={
             <Text>
-              底色作用于整块小组件，不会给每个日期格单独加背景或边框。
+              底色作用于整块小组件，不会给每个日期格单独加背景或边框。开启「跟随系统深色」后，系统深色时自动使用暗黑底色和浅色文字，系统浅色时仍用上面选的颜色。
             </Text>
           }
         >
@@ -261,6 +263,14 @@ export function SettingsScreen() {
             prompt="#F8F8FA"
             value={colorDraft}
             onChanged={changeColor}
+          />
+
+          <Toggle
+            title="跟随系统深色"
+            value={settings.followSystemDark}
+            onChanged={(value: boolean) =>
+              patch({ followSystemDark: value })
+            }
           />
         </Section>
 

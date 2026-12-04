@@ -6,14 +6,18 @@ export type CalendarSettings = {
   fontScale: number
   fontWeightStep: number
   showIntlFestivals: boolean
+  followSystemDark: boolean
 }
+
+export const DARK_BACKGROUND = '#17171A'
 
 export const DEFAULT_SETTINGS: CalendarSettings = {
   background: '#F8F8FA',
   weekStart: 'sunday',
   fontScale: 1,
   fontWeightStep: -1,
-  showIntlFestivals: true
+  showIntlFestivals: true,
+  followSystemDark: true
 }
 
 const SETTINGS_KEY = 'calendar-settings'
@@ -57,7 +61,8 @@ export function readSettings(): CalendarSettings {
     weekStart: saved.weekStart === 'monday' ? 'monday' : 'sunday',
     fontScale: normalizeFontScale(saved.fontScale),
     fontWeightStep: normalizeFontWeightStep(saved.fontWeightStep),
-    showIntlFestivals: saved.showIntlFestivals !== false
+    showIntlFestivals: saved.showIntlFestivals !== false,
+    followSystemDark: saved.followSystemDark !== false
   }
 }
 

@@ -1,4 +1,4 @@
-// widget.tsx — 中国电信桌面与锁屏小组件入口（支持多账号参数与 8s 超时预算保护）
+// widget.tsx — 中国电信桌面与锁屏小组件入口（支持多账号参数、8s 超时保护与异常 15 分钟自愈重试）
 
 import { Widget } from "scripting"
 import {
@@ -13,14 +13,17 @@ import { loadAccountCarrierData, readFallbackCachedData, type LoadCarrierResult 
 import { WidgetRoot, WidgetStatusCard } from "./widgets/root"
 
 const WIDGET_LOAD_BUDGET_MS = 8000
+const RETRY_ON_TRANSIENT_ERROR_MINUTES = 15
 
 async function render() {
   const settings = loadChinaTelecomSettings()
   const ui = pickUiSettings(settings)
   const refreshMinutes = resolveRefreshInterval(settings.refreshInterval, 180)
-  const nextReloadPolicy = () => ({
+  const isCacheOnly = settings.cache?.enabled !== false && settings.cache?.mode === "cache_only"
+
+  const buildReloadPolicy = (minutes = refreshMinutes) => ({
     policy: "after" as const,
-    date: new Date(Date.now() + refreshMinutes * 60 * 1000),
+    date: new Date(Date.now() + minutes * 60 * 1000),
   })
 
   try {
@@ -40,7 +43,7 @@ async function render() {
           }
           isError={!isEmpty}
         />,
-        { reloadPolicy: nextReloadPolicy() },
+        { reloadPolicy: buildReloadPolicy() },
       )
       return
     }
@@ -54,7 +57,10 @@ async function render() {
       const deadline = new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), WIDGET_LOAD_BUDGET_MS)
       })
-      result = await Promise.race([loadAccountCarrierData(account), deadline])
+      result = await Promise.race([
+        loadAccountCarrierData(account, { budgetMs: WIDGET_LOAD_BUDGET_MS - 400 }),
+        deadline,
+      ])
       if (result == null) timedOut = true
     } finally {
       if (timer !== undefined) clearTimeout(timer)
@@ -64,8 +70,17 @@ async function render() {
       result = readFallbackCachedData(account)
     }
 
+    // 非「仅缓存」模式下，若命中过期兜底缓存或网络请求失败，将下次唤醒缩短至 15 分钟以便网络恢复后自愈
+    const shouldQuickRetry =
+      !isCacheOnly && (result.stale || (!result.data && !result.unconfigured))
+    const nextMinutes = shouldQuickRetry
+      ? Math.min(refreshMinutes, RETRY_ON_TRANSIENT_ERROR_MINUTES)
+      : refreshMinutes
+
     if (result.data) {
-      Widget.present(<WidgetRoot data={result.data} ui={ui} />, { reloadPolicy: nextReloadPolicy() })
+      Widget.present(<WidgetRoot data={result.data} ui={ui} />, {
+        reloadPolicy: buildReloadPolicy(nextMinutes),
+      })
       return
     }
 
@@ -75,12 +90,12 @@ async function render() {
         message={result.error || "请打开脚本检查中国电信账号配置后刷新"}
         isError={!result.unconfigured}
       />,
-      { reloadPolicy: nextReloadPolicy() },
+      { reloadPolicy: buildReloadPolicy(nextMinutes) },
     )
   } catch (e) {
     Widget.present(
       <WidgetStatusCard title="渲染异常" message={errToString(e)} isError />,
-      { reloadPolicy: nextReloadPolicy() },
+      { reloadPolicy: buildReloadPolicy(Math.min(refreshMinutes, RETRY_ON_TRANSIENT_ERROR_MINUTES)) },
     )
   }
 }

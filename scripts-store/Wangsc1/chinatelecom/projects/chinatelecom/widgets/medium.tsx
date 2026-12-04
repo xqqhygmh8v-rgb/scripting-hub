@@ -17,7 +17,7 @@ import {
 } from "../theme"
 import { HeaderRefreshButton } from "./refreshButton"
 
-export type MediumAndLargeProps = {
+type MediumAndLargeProps = {
   accountId?: string
   showRemainRatio: boolean
   mobileMasked?: string

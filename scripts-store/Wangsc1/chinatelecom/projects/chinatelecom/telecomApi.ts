@@ -14,6 +14,7 @@ import {
   loadChinaTelecomSettings,
   loadTelecomAccounts,
   resolveRefreshInterval,
+  sanitizeMobile,
   type CacheConfig,
   type CacheMode,
   type TelecomAccount,
@@ -32,7 +33,7 @@ import {
   writeSharedJsonFileAtomic,
 } from "./storage"
 
-export type FlowMetric = {
+type FlowMetric = {
   title: string
   balance: string
   unit: "MB" | "GB"
@@ -40,7 +41,7 @@ export type FlowMetric = {
   total: number
 }
 
-export type VoiceMetric = {
+type VoiceMetric = {
   title: string
   balance: string
   unit: string
@@ -87,8 +88,14 @@ type AccountCacheEnvelope = {
   data?: CarrierData
 }
 
+type PostJsonResult =
+  | { kind: "ok"; data: any }
+  | { kind: "http_error"; status: number }
+  | { kind: "network_error"; error: string }
+
 const EARLY_WAKE_MARGIN_MS = 90 * 1000
 const REQUEST_TIMEOUT_MS = 5000
+const MIN_STEP_BUDGET_MS = 1000
 
 const TELECOM_RSA_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDBkLT15ThVgz6/NOl6s8GNPofd
@@ -96,6 +103,9 @@ WzWbCkWnkaAm7O2LjkM1H7dMvzkiqdxU02jamGRHLX/ZNMCXHnPcW/sDhiFCBN18
 qFvy8g6VYb9QtroI09e176s+ZCtiv7hbin2cCTj99iUpnEloZm19lwHyo69u5UMi
 PMpq0/XKBO8lYhN/gwIDAQAB
 -----END PUBLIC KEY-----`
+
+// 同一运行实例内的同账号请求去重表，防止多尺寸小组件同时唤醒触发并发重复重登
+const inFlightAccountLoads = new Map<string, Promise<LoadCarrierResult>>()
 
 // ==================== 通用工具 ====================
 
@@ -112,7 +122,7 @@ export function formatPercent(ratio: number, decimals = 0): string {
   return pct.toFixed(decimals)
 }
 
-export function nowHHMM(ts?: number): string {
+function nowHHMM(ts?: number): string {
   const d = typeof ts === "number" && Number.isFinite(ts) ? new Date(ts) : new Date()
   const hh = String(d.getHours()).padStart(2, "0")
   const mm = String(d.getMinutes()).padStart(2, "0")
@@ -120,13 +130,13 @@ export function nowHHMM(ts?: number): string {
 }
 
 export function maskMobile(mobile?: string): string {
-  const s = String(mobile ?? "").trim()
+  const s = sanitizeMobile(mobile)
   if (s.length >= 11) return `${s.slice(0, 3)}****${s.slice(-4)}`
   if (s.length >= 7) return `${s.slice(0, 3)}***${s.slice(-2)}`
   return s
 }
 
-export function safeNum(v: unknown, fallback = 0): number {
+function safeNum(v: unknown, fallback = 0): number {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? ""))
   return Number.isFinite(n) ? n : fallback
 }
@@ -193,8 +203,9 @@ function parseCacheEnvelope(raw: any, account: TelecomAccount): { updatedAt: num
   const payload: CarrierData | null = isEnvelope ? raw.data : raw.fee ? (raw as CarrierData) : null
   if (!payload || !payload.fee) return null
 
-  const mobile = isEnvelope ? String(raw.mobile ?? "") : ""
-  if (mobile && mobile !== account.mobile) return null
+  const mobile = isEnvelope ? sanitizeMobile(raw.mobile) : ""
+  const targetMobile = sanitizeMobile(account.mobile)
+  if (mobile && mobile !== targetMobile) return null
 
   const updatedAt = Number(isEnvelope ? raw.updatedAt : payload.updatedAt)
   if (!Number.isFinite(updatedAt) || updatedAt <= 0) return null
@@ -206,7 +217,7 @@ function parseCacheEnvelope(raw: any, account: TelecomAccount): { updatedAt: num
       accountId: account.id,
       updateTime: nowHHMM(updatedAt),
       updatedAt,
-      mobileMasked: maskMobile(account.mobile),
+      mobileMasked: maskMobile(targetMobile),
     },
   }
 }
@@ -225,17 +236,18 @@ function readAccountCache(account: TelecomAccount): { updatedAt: number; data: C
 
 function writeAccountCache(account: TelecomAccount, data: CarrierData): number {
   const now = Date.now()
+  const cleanMobile = sanitizeMobile(account.mobile)
   const { file, bak } = cacheFileNames(account.id)
   const stamped: CarrierData = {
     ...data,
     accountId: account.id,
     updateTime: nowHHMM(now),
     updatedAt: now,
-    mobileMasked: maskMobile(account.mobile),
+    mobileMasked: maskMobile(cleanMobile),
   }
   const env: AccountCacheEnvelope = {
     updatedAt: now,
-    mobile: account.mobile,
+    mobile: cleanMobile,
     data: stamped,
   }
   writeSharedJsonFileAtomic(file, env, bak)
@@ -265,7 +277,7 @@ export function clearAllTelecomCache(includeAuth = false) {
   removeSharedJsonFile("ct_api.json", "ct_api.bak.json")
 }
 
-/** 供小组件总超时预算触发时同步读取本地兜底缓存 */
+/** 供小组件或刷新意图超时预算触发时同步读取本地兜底缓存 */
 export function readFallbackCachedData(account: TelecomAccount): LoadCarrierResult {
   const settings = loadChinaTelecomSettings()
   const cacheCfg = settings.cache ?? defaultChinaTelecomSettings.cache
@@ -279,7 +291,7 @@ export function readFallbackCachedData(account: TelecomAccount): LoadCarrierResu
       data: hit.data,
       fromCache: true,
       stale: true,
-      error: null,
+      error: "请求超时，已回退本地缓存",
       decision: "timeout_stale_fallback",
     }
   }
@@ -308,13 +320,13 @@ class TelecomClient {
 
   constructor(account: TelecomAccount) {
     this.accountId = account.id
-    this.mobile = String(account.mobile ?? "").trim()
+    this.mobile = sanitizeMobile(account.mobile)
     this.password = String(account.password ?? "").trim()
     this.deviceID = String(account.deviceID ?? "").trim()
 
     const auth = safeKeychainGetObject<TelecomAuth | null>(authKeyForAccount(account.id), null)
     // 严格校验 Token 所属手机号一致，避免旧号残留凭证产生无效请求
-    if (auth && auth.mobile === this.mobile && auth.token) {
+    if (auth && sanitizeMobile(auth.mobile) === this.mobile && auth.token) {
       this.token = String(auth.token)
       this.provinceCode = String(auth.provinceCode ?? "")
       this.cityCode = String(auth.cityCode ?? "")
@@ -355,33 +367,55 @@ class TelecomClient {
     return String(encryptor.encrypt(str) || "")
   }
 
-  private async postJson(url: string, body: unknown, tag: string): Promise<any | null> {
+  private async postJson(
+    url: string,
+    body: unknown,
+    tag: string,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<PostJsonResult> {
     try {
-      const resp = await withTimeout(
-        fetch(url, {
-          method: "POST",
-          headers: this.headers,
-          body: JSON.stringify(body),
-        }),
-        REQUEST_TIMEOUT_MS,
+      // 同时包裹响应头与 resp.text() 读取全过程，防止流式响应体半途卡死
+      const rawText = await withTimeout(
+        (async () => {
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: this.headers,
+            body: JSON.stringify(body),
+          })
+          if (!resp || !resp.ok) {
+            const status = Number((resp as any)?.status) || 0
+            const httpErr: any = new Error(`接口响应异常（HTTP ${status || "未知"}）`)
+            httpErr.__httpStatus = status
+            throw httpErr
+          }
+          return await resp.text()
+        })(),
+        timeoutMs,
         tag,
       )
-      if (!resp || !resp.ok) {
-        this.lastError = `接口响应异常（HTTP ${(resp as any)?.status ?? "未知"}）`
-        return null
+      const parsed = JSON.parse(rawText || "{}")
+      return { kind: "ok", data: parsed }
+    } catch (e: any) {
+      if (e && typeof e.__httpStatus === "number") {
+        this.lastError = e.message
+        return { kind: "http_error", status: e.__httpStatus }
       }
-      const text = await resp.text()
-      return JSON.parse(text || "{}")
-    } catch (e) {
       this.lastError = errToString(e)
-      return null
+      return { kind: "network_error", error: this.lastError }
     }
   }
 
-  private async login(): Promise<boolean> {
+  private async login(timeoutMs = REQUEST_TIMEOUT_MS): Promise<boolean> {
     const uuid = String(Math.floor(Math.random() * 9e15 + 1e15))
     const ts = this.getBeijingTimestamp()
     const devicePart = this.deviceID ? this.deviceID : uuid.slice(0, 12)
+    const cipher = this.encrypt(
+      `iPhone 14 15.4.0${devicePart}${this.mobile}${ts}${this.password}0$$$0.`,
+    )
+    if (!cipher) {
+      this.lastError = "登录凭据加密失败，请检查服务密码或设备 ID 长度是否正确"
+      return false
+    }
 
     const loginBody = {
       content: {
@@ -391,9 +425,7 @@ class TelecomClient {
           deviceUid: uuid.slice(0, 16),
           androidId: this.deviceID ? this.transNumber(this.deviceID) : "",
           isChinatelecom: "",
-          loginAuthCipherAsymmertric: this.encrypt(
-            `iPhone 14 15.4.0${devicePart}${this.mobile}${ts}${this.password}0$$$0.`,
-          ),
+          loginAuthCipherAsymmertric: cipher,
           loginType: "4",
           phoneNum: this.transNumber(this.mobile),
           systemVersion: "15.4.0",
@@ -411,11 +443,15 @@ class TelecomClient {
       },
     }
 
-    const data = await this.postJson(
+    const res = await this.postJson(
       "https://appgologin.189.cn:9031/login/client/userLoginNormal",
       loginBody,
       "login",
+      timeoutMs,
     )
+    if (res.kind !== "ok") return false
+
+    const data = res.data
     const code = data?.responseData?.resultCode
     if (code !== "0000") {
       this.lastError = data?.responseData?.resultDesc || this.lastError || "电信账号登录失败"
@@ -435,7 +471,7 @@ class TelecomClient {
     return true
   }
 
-  private async fetchImportantData(): Promise<any | null> {
+  private async fetchImportantData(timeoutMs = REQUEST_TIMEOUT_MS): Promise<PostJsonResult> {
     const ts = this.getBeijingTimestamp()
     const queryBody = {
       content: {
@@ -464,27 +500,62 @@ class TelecomClient {
       "https://appfuwu.189.cn:9021/query/qryImportantData",
       queryBody,
       "qryImportantData",
+      timeoutMs,
     )
   }
 
-  async fetchImportantDataWithRelogin(): Promise<any | null> {
-    if (this.token) {
-      const body1 = await this.fetchImportantData()
-      if (body1?.responseData?.resultCode === "0000" && body1?.responseData?.data) {
-        return body1
-      }
-      safeKeychainRemove(authKeyForAccount(this.accountId))
-      this.token = ""
+  async fetchImportantDataWithRelogin(budgetMs?: number): Promise<any | null> {
+    const deadlineAt = budgetMs && budgetMs > 0 ? Date.now() + budgetMs : 0
+    const nextStepTimeout = (): number | null => {
+      if (!deadlineAt) return REQUEST_TIMEOUT_MS
+      const remain = deadlineAt - Date.now()
+      if (remain < MIN_STEP_BUDGET_MS) return null
+      return Math.min(REQUEST_TIMEOUT_MS, remain)
     }
 
-    const loggedIn = await this.login()
+    if (this.token) {
+      const t1 = nextStepTimeout()
+      if (t1 == null) {
+        this.lastError = "刷新时间预算不足"
+        return null
+      }
+      const res1 = await this.fetchImportantData(t1)
+      if (res1.kind === "ok") {
+        if (res1.data?.responseData?.resultCode === "0000" && res1.data?.responseData?.data) {
+          return res1.data
+        }
+        // 服务端明确返回非 0000 业务码，说明登录态过期或失效，清除旧 Token 后重登
+        safeKeychainRemove(authKeyForAccount(this.accountId))
+        this.token = ""
+      } else if (res1.kind === "http_error" && (res1.status === 401 || res1.status === 403)) {
+        safeKeychainRemove(authKeyForAccount(this.accountId))
+        this.token = ""
+      } else {
+        // 单纯网络超时 / 离线 / 5xx 网关波动：保留 Keychain 中原本有效的 Token，直接返回走缓存兜底
+        return null
+      }
+    }
+
+    const tLogin = nextStepTimeout()
+    if (tLogin == null) {
+      this.lastError = this.lastError || "登录剩余时间预算不足"
+      return null
+    }
+    const loggedIn = await this.login(tLogin)
     if (!loggedIn) return null
 
-    const body2 = await this.fetchImportantData()
-    if (body2?.responseData?.resultCode === "0000" && body2?.responseData?.data) {
-      return body2
+    const tQuery = nextStepTimeout()
+    if (tQuery == null) {
+      this.lastError = "登录后查询剩余时间预算不足"
+      return null
     }
-    this.lastError = body2?.responseData?.resultDesc || this.lastError || "查询套餐余量失败"
+    const res2 = await this.fetchImportantData(tQuery)
+    if (res2.kind === "ok" && res2.data?.responseData?.resultCode === "0000" && res2.data?.responseData?.data) {
+      return res2.data
+    }
+    if (res2.kind === "ok") {
+      this.lastError = res2.data?.responseData?.resultDesc || this.lastError || "查询套餐余量失败"
+    }
     return null
   }
 }
@@ -615,15 +686,16 @@ export function convertToCarrierData(raw: any, mobile?: string, updatedAt = Date
 
 export async function loadAccountCarrierData(
   account: TelecomAccount,
-  options?: { forceRefresh?: boolean },
+  options?: { forceRefresh?: boolean; budgetMs?: number },
 ): Promise<LoadCarrierResult> {
-  if (!account?.mobile || !account?.password) {
+  const cleanMobile = sanitizeMobile(account?.mobile)
+  if (!cleanMobile || !account?.password) {
     return {
       data: null,
       fromCache: false,
       stale: false,
       unconfigured: true,
-      error: "账号缺少手机号或服务密码，请在设置页补全",
+      error: "账号缺少手机号码或服务密码，请在设置页补全",
       decision: "unconfigured",
     }
   }
@@ -674,53 +746,71 @@ export async function loadAccountCarrierData(
     }
   }
 
-  // 3) 网络请求（支持自动重登）
-  const client = new TelecomClient(account)
-  const rawBody = await client.fetchImportantDataWithRelogin()
-  const ok = rawBody?.responseData?.resultCode === "0000" && !!rawBody?.responseData?.data
+  // 3) 网络请求（同账号并发请求复用同一 Promise，避免并发重登互踢 Token）
+  const inflightKey = `${account.id}:${cleanMobile}`
+  const existingTask = inFlightAccountLoads.get(inflightKey)
+  if (existingTask) {
+    return await existingTask
+  }
 
-  if (ok) {
-    const fetchedAt = Date.now()
-    const carrier = convertToCarrierData(rawBody, account.mobile, fetchedAt, account.id)
-    try {
-      writeAccountCache(account, carrier)
-    } catch {}
+  const task = (async (): Promise<LoadCarrierResult> => {
+    const client = new TelecomClient(account)
+    const rawBody = await client.fetchImportantDataWithRelogin(options?.budgetMs)
+    const ok = rawBody?.responseData?.resultCode === "0000" && !!rawBody?.responseData?.data
+
+    if (ok) {
+      const fetchedAt = Date.now()
+      const carrier = convertToCarrierData(rawBody, cleanMobile, fetchedAt, account.id)
+      try {
+        writeAccountCache(account, carrier)
+      } catch {}
+      return {
+        data: carrier,
+        fromCache: false,
+        stale: false,
+        error: null,
+        decision: "network_ok",
+      }
+    }
+
+    // 4) 网络失败兜底旧缓存
+    const fallbackNow = Date.now()
+    const latestHit = cacheEnabled ? readAccountCache(account) ?? hit : null
+    if (cacheEnabled && allowStale && latestHit && isWithin(maxStaleMs, fallbackNow, latestHit.updatedAt)) {
+      return {
+        data: latestHit.data,
+        fromCache: true,
+        stale: true,
+        error: client.lastError || "网络刷新失败，已显示本地缓存",
+        decision: "stale_fallback",
+      }
+    }
+
     return {
-      data: carrier,
+      data: null,
       fromCache: false,
       stale: false,
-      error: null,
-      decision: "network_ok",
+      error: client.lastError || "获取数据失败，请检查账号、密码或网络连接",
+      decision: "network_fail",
     }
-  }
+  })()
 
-  // 4) 网络失败兜底旧缓存
-  if (cacheEnabled && allowStale && hit && isWithin(maxStaleMs, now, hit.updatedAt)) {
-    return {
-      data: hit.data,
-      fromCache: true,
-      stale: true,
-      error: client.lastError || "网络刷新失败，已显示本地缓存",
-      decision: "stale_fallback",
-    }
-  }
-
-  return {
-    data: null,
-    fromCache: false,
-    stale: false,
-    error: client.lastError || "获取数据失败，请检查账号、密码或网络连接",
-    decision: "network_fail",
+  inFlightAccountLoads.set(inflightKey, task)
+  try {
+    return await task
+  } finally {
+    inFlightAccountLoads.delete(inflightKey)
   }
 }
 
-export async function refreshAllAccounts(): Promise<{
+export async function refreshAllAccounts(options?: { perAccountTimeoutMs?: number }): Promise<{
   total: number
   okCount: number
   staleCount: number
   errors: string[]
 }> {
   const accounts = loadTelecomAccounts()
+  const budgetMs = options?.perAccountTimeoutMs
   let okCount = 0
   let staleCount = 0
   const errors: string[] = []
@@ -729,7 +819,11 @@ export async function refreshAllAccounts(): Promise<{
   const settled = await Promise.all(
     accounts.map(async (acc) => {
       try {
-        const res = await loadAccountCarrierData(acc, { forceRefresh: true })
+        const loadPromise = loadAccountCarrierData(acc, { forceRefresh: true, budgetMs })
+        const res =
+          budgetMs && budgetMs > 0
+            ? await withTimeout(loadPromise, budgetMs + 300, "accountRefresh").catch(() => readFallbackCachedData(acc))
+            : await loadPromise
         return { acc, res, err: null as string | null }
       } catch (e) {
         return { acc, res: null as LoadCarrierResult | null, err: errToString(e) }

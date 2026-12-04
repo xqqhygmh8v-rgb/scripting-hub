@@ -8,6 +8,7 @@ export type CalendarPalette = {
   event: string
   eventDot: string
   red: string
+  selected: string
   work: string
   white: string
 }
@@ -42,6 +43,7 @@ const LIGHT_PALETTE: CalendarPalette = {
   event: '#7C9DA9',
   eventDot: '#9BB5BE',
   red: '#E65356',
+  selected: '#4E7291',
   work: '#455B6B',
   white: '#FFFFFF'
 }
@@ -56,6 +58,7 @@ const DARK_PALETTE: CalendarPalette = {
   event: '#A7C6D0',
   eventDot: '#84AAB5',
   red: '#E65356',
+  selected: '#6E93B0',
   work: '#607E90',
   white: '#FFFFFF'
 }

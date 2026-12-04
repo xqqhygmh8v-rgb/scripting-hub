@@ -4,7 +4,7 @@ import { ProgressView, Rectangle, SVG } from "scripting"
 import { clamp01 } from "./telecomApi"
 
 export type DC = { light: string; dark: string }
-export const C = (light: string, dark: string): DC => ({ light, dark })
+const C = (light: string, dark: string): DC => ({ light, dark })
 
 // 渐变背景：浅色左上近白→右下冰蓝；深色蓝灰→蓝绿
 export const WIDGET_BG = {
@@ -34,7 +34,7 @@ export const WIDGET_BG = {
 export const FG = C("#111827", "#F8FAFC")
 export const SUB = C("#64748B", "#94A3B8")
 export const TERTIARY = C("#94A3B8", "#64748B")
-export const DIVIDER = C("rgba(15, 23, 42, 0.08)", "rgba(255, 255, 255, 0.10)")
+const DIVIDER = C("rgba(15, 23, 42, 0.08)", "rgba(255, 255, 255, 0.10)")
 export const PILL_BG = C("rgba(118, 118, 128, 0.12)", "rgba(142, 142, 147, 0.22)")
 
 // 语义强调色（克制高对比）
@@ -65,7 +65,7 @@ function buildOfficialTelecomSvg(color: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-80 -100 1760 1760"><path fill="${color}" d="${TELECOM_PATH_1}"/><path fill="${color}" d="${TELECOM_PATH_2}"/></svg>`
 }
 
-export const TELECOM_SVG = {
+const TELECOM_SVG = {
   light: buildOfficialTelecomSvg("#0055A6"),
   dark: buildOfficialTelecomSvg("#56AEFF"),
 }

@@ -10,7 +10,7 @@ function hasStorage(): boolean {
   return !!Storage && typeof Storage.get === "function" && typeof Storage.set === "function"
 }
 
-export function safeGet(key: string): unknown {
+function safeGet(key: string): unknown {
   try {
     return hasStorage() ? Storage.get(key) : undefined
   } catch {

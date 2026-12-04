@@ -55,7 +55,7 @@ export function WidgetStatusCard(props: {
 
 export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
   const { data, ui } = props
-  const { showRemainRatio, includeDirectionalInTotal } = ui
+  const { showRemainRatio } = ui
 
   // 语音统计
   const voiceStat = buildUsageStat(data.voice.total, data.voice.used, showRemainRatio)
@@ -81,20 +81,6 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
   const otherValueText = `${otherFmt.balance}${otherFmt.unit}`
   const otherTotalText = otherStat.total > 0 ? `/ ${otherTotalFmt.balance}${otherTotalFmt.unit}` : ""
 
-  // 总流量统计（通用 + 可选定向）
-  const totalUsed = flowStat.used + (includeDirectionalInTotal ? otherStat.used : 0)
-  const totalAll = flowStat.total + (includeDirectionalInTotal ? otherStat.total : 0)
-  const totalStat = buildUsageStat(totalAll, totalUsed, showRemainRatio)
-  const totalFmt = formatFlowMB(totalStat.display)
-  const totalAllFmt = formatFlowMB(totalStat.total)
-  const totalFlowTitle = includeDirectionalInTotal
-    ? showRemainRatio
-      ? "总流量"
-      : "已用总流量"
-    : flowTitle
-  const totalFlowValueText = `${totalFmt.balance}${totalFmt.unit}`
-  const totalFlowTotalText = totalStat.total > 0 ? `/ ${totalAllFmt.balance}${totalAllFmt.unit}` : ""
-
   const family = String(Widget.family ?? "")
 
   // 锁屏：圆形
@@ -110,7 +96,7 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
             {`¥${data.fee.balance}`}
           </Text>
           <Text font={8.5} monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}>
-            {totalFlowValueText}
+            {flowValueText}
           </Text>
         </VStack>
       </ZStack>
@@ -121,7 +107,7 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
   if (family === "accessoryInline") {
     return (
       <Text lineLimit={1}>
-        {`电信 ¥${data.fee.balance} · ${totalFlowValueText} · ${voiceValueText}`}
+        {`电信 ¥${data.fee.balance} · ${flowValueText} · ${voiceValueText}`}
       </Text>
     )
   }
@@ -140,7 +126,7 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
           </Text>
         </HStack>
         <Text font={11} monospacedDigit lineLimit={1}>
-          {`${totalFlowTitle} ${totalFlowValueText}`}
+          {`${flowTitle} ${flowValueText}`}
         </Text>
         <Text font={11} monospacedDigit foregroundStyle={SUB} lineLimit={1}>
           {`${voiceTitle} ${voiceValueText} · ${data.updateTime}`}

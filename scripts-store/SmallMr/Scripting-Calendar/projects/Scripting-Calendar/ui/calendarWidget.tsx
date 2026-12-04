@@ -9,7 +9,11 @@ import {
   Widget,
   ZStack
 } from 'scripting'
-import { MoveMonthIntent, ResetMonthIntent } from '../app_intents'
+import {
+  MoveMonthIntent,
+  ResetMonthIntent,
+  SelectDateIntent
+} from '../app_intents'
 import {
   buildMonthGrid,
   getFooterParts,
@@ -19,13 +23,18 @@ import {
 } from '../core/calendar'
 import type { CalendarCell } from '../core/calendar'
 import type { HolidayYearData } from '../core/holidays'
+import { DARK_BACKGROUND } from '../core/settings'
 import type { CalendarSettings } from '../core/settings'
 import type { MonthCursor } from '../core/monthState'
+import { dateFromKey } from '../core/selection'
+import type { DateSelection } from '../core/selection'
 import { paletteFor, shiftWeight } from './theme'
 
 type CalendarWidgetProps = {
   settings: CalendarSettings
   cursor: MonthCursor | null
+  selection: DateSelection | null
+  colorScheme: 'light' | 'dark'
   holidays: HolidayYearData
 }
 
@@ -66,6 +75,7 @@ function DayCell({
   scale,
   fontScale,
   weightStep,
+  isSelected,
   marker,
   palette
 }: {
@@ -75,6 +85,7 @@ function DayCell({
   scale: number
   fontScale: number
   weightStep: number
+  isSelected: boolean
   marker: 'rest' | 'work' | null
   palette: ReturnType<typeof paletteFor>
 }) {
@@ -82,6 +93,7 @@ function DayCell({
   const w = (base: string) => shiftWeight(base, weightStep)
   const lunarLabel = getLunarDayLabel(cell.lunar)
   const eventLabel = cell.isCurrentMonth ? cell.eventLabel : ''
+  const isActive = cell.isToday || isSelected
   const subline = eventLabel || lunarLabel
   const isOutside = !cell.isCurrentMonth
   const numberColor = isOutside
@@ -94,17 +106,18 @@ function DayCell({
     : eventLabel
       ? palette.event
       : palette.faint
-  const hasDot = !!eventLabel && !cell.isToday
+  const hasDot = !!eventLabel && !isActive
+  const capsuleColor = isSelected ? palette.selected : palette.red
   const coreWidth = 42 * scale
   const coreHeight = 44 * scale
   const badgeSize = 11.5 * scale
 
   return (
     <ZStack frame={{ width, height }}>
-      {cell.isToday ? (
+      {isActive ? (
         <ZStack frame={{ width: coreWidth, height: coreHeight }}>
           <RoundedRectangle
-            fill={palette.red}
+            fill={capsuleColor}
             cornerRadius={coreHeight / 2}
             frame={{ width: coreWidth, height: coreHeight }}
           />
@@ -177,12 +190,18 @@ function DayCell({
 export function CalendarWidget({
   settings,
   cursor,
+  selection,
+  colorScheme,
   holidays
 }: CalendarWidgetProps) {
   const now = new Date()
   const year = cursor?.year ?? now.getFullYear()
   const month = cursor?.month ?? now.getMonth() + 1
-  const palette = paletteFor(settings.background)
+  const background =
+    settings.followSystemDark !== false && colorScheme === 'dark'
+      ? DARK_BACKGROUND
+      : settings.background
+  const palette = paletteFor(background)
   const display = Widget.displaySize ?? { width: 338, height: 354 }
   const width = display.width || 338
   const height = display.height || 354
@@ -220,7 +239,9 @@ export function CalendarWidget({
   )
   const restSet = new Set(holidays.rest)
   const workSet = new Set(holidays.work)
-  const footer = getFooterParts(now)
+  const footer = getFooterParts(
+    selection ? dateFromKey(selection.key) : now
+  )
 
   return (
     <VStack
@@ -233,7 +254,7 @@ export function CalendarWidget({
         trailing: paddingX
       }}
       frame={{ maxWidth: 'infinity', maxHeight: 'infinity' }}
-      widgetBackground={settings.background}
+      widgetBackground={background}
     >
       <HStack
         spacing={0}
@@ -361,17 +382,24 @@ export function CalendarWidget({
                     : null
                 : null
               return (
-                <DayCell
+                <Button
                   key={cell.key}
-                  cell={cell}
-                  width={cellWidth}
-                  height={rowHeight}
-                  scale={scale}
-                  fontScale={fontScale}
-                  weightStep={weightStep}
-                  marker={marker}
-                  palette={palette}
-                />
+                  intent={SelectDateIntent({ key: cell.key })}
+                  buttonStyle="plain"
+                  frame={{ width: cellWidth, height: rowHeight }}
+                >
+                  <DayCell
+                    cell={cell}
+                    width={cellWidth}
+                    height={rowHeight}
+                    scale={scale}
+                    fontScale={fontScale}
+                    weightStep={weightStep}
+                    isSelected={selection?.key === cell.key}
+                    marker={marker}
+                    palette={palette}
+                  />
+                </Button>
               )
             })}
           </HStack>

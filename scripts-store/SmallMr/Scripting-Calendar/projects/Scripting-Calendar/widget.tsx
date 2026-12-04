@@ -1,7 +1,18 @@
-import { Text, VStack, Widget } from 'scripting'
+import { EnvironmentValuesReader, Text, VStack, Widget } from 'scripting'
 import { getEffectiveHolidayYear } from './core/holidays'
-import { readMonthCursor } from './core/monthState'
+import {
+  MONTH_TTL,
+  isCurrentMonth,
+  readMonthInfo,
+  resetMonthCursor
+} from './core/monthState'
 import { readSettings } from './core/settings'
+import {
+  SELECTION_TTL,
+  clearSelection,
+  isSelectionActive,
+  readSelection
+} from './core/selection'
 import { CalendarWidget } from './ui/calendarWidget'
 
 function nextMidnight() {
@@ -16,7 +27,7 @@ function nextMidnight() {
   )
 }
 
-const reloadPolicy = {
+const fallbackReload = {
   policy: 'after',
   date: nextMidnight()
 } as const
@@ -25,21 +36,72 @@ const WIDGET_ERROR_KEY = 'calendar-widget-error'
 
 try {
   const settings = readSettings()
-  const cursor = readMonthCursor()
   const now = new Date()
+  const nowTime = now.getTime()
+
+  const monthInfo = readMonthInfo()
+  let cursor = monthInfo?.cursor ?? null
+  const cursorAt = monthInfo?.at ?? 0
+  if (
+    cursor &&
+    !isCurrentMonth(cursor, now) &&
+    nowTime - cursorAt > MONTH_TTL
+  ) {
+    try {
+      resetMonthCursor()
+    } catch (error) {
+      console.error(error)
+    }
+    cursor = null
+  }
+
+  let selection = readSelection()
+  if (selection) {
+    if (!isSelectionActive(selection, nowTime)) {
+      clearSelection()
+      selection = null
+    } else {
+      const [selectedYear, selectedMonth] = selection.key.split('-').map(Number)
+      const inCursor = cursor
+        ? cursor.year === selectedYear && cursor.month === selectedMonth
+        : selectedYear === now.getFullYear() &&
+          selectedMonth === now.getMonth() + 1
+      if (!inCursor) {
+        clearSelection()
+        selection = null
+      }
+    }
+  }
+
   const year = cursor?.year ?? now.getFullYear()
   const holidays = getEffectiveHolidayYear(year)
+
+  const reloadTimes = [nextMidnight().getTime()]
+  if (selection) reloadTimes.push(selection.at + SELECTION_TTL)
+  if (cursor && !isCurrentMonth(cursor, now)) {
+    reloadTimes.push(cursorAt + MONTH_TTL)
+  }
+  const reloadPolicy = {
+    policy: 'after',
+    date: new Date(Math.min.apply(null, reloadTimes) + 1000)
+  } as const
 
   try {
     Storage.remove(WIDGET_ERROR_KEY)
   } catch {}
 
   Widget.present(
-    <CalendarWidget
-      settings={settings}
-      cursor={cursor}
-      holidays={holidays}
-    />,
+    <EnvironmentValuesReader keys={['colorScheme']}>
+      {(values: { colorScheme?: string }) => (
+        <CalendarWidget
+          settings={settings}
+          cursor={cursor}
+          selection={selection}
+          colorScheme={values.colorScheme === 'dark' ? 'dark' : 'light'}
+          holidays={holidays}
+        />
+      )}
+    </EnvironmentValuesReader>,
     reloadPolicy
   )
 } catch (error) {
@@ -69,6 +131,6 @@ try {
         {String(error)}
       </Text>
     </VStack>,
-    reloadPolicy
+    fallbackReload
   )
 }

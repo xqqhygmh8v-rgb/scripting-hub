@@ -78,6 +78,7 @@ declare module 'scripting' {
 
   export const Button: (props: any) => any
   export const Circle: (props: any) => any
+  export const EnvironmentValuesReader: (props: any) => any
   export const ColorPicker: (props: any) => any
   export const HStack: (props: any) => any
   export const Image: (props: any) => any
