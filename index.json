@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-05T07:20:32+00:00",
-  "count": 26,
-  "project_count": 93,
+  "updated_at": "2026-12-05T20:17:34+00:00",
+  "count": 29,
+  "project_count": 96,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -879,6 +879,66 @@
           "entry": "index.tsx",
           "files": 13,
           "icon": "car.side.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "chaoshengscc-ship-it/alalei-ai-usage-widget",
+      "url": "https://github.com/chaoshengscc-ship-it/alalei-ai-usage-widget",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "AI 与翻译",
+      "projects": [
+        {
+          "name": "AI 用量总管",
+          "version": "1.2.2",
+          "description": "一个组件看全 AI 用量：ChatGPT/Codex 限额、DeepSeek 余额、ElevenLabs 字符、Antigravity/Gemini 额度；凭证只存本机、只发往各家官方域名",
+          "dir": "scripts-store/chaoshengscc-ship-it/alalei-ai-usage-widget/projects/src",
+          "entry": "index.tsx",
+          "files": 13,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "chaoshengscc-ship-it/alalei-gpt-usage-widget",
+      "url": "https://github.com/chaoshengscc-ship-it/alalei-gpt-usage-widget",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "GPT 用量小组件",
+          "version": "1.2.0",
+          "description": "Codex 用量：5小时/每周剩余百分比与重置时间、完全重置次数；需粘贴 ChatGPT 登录 token（仅存本机）",
+          "dir": "scripts-store/chaoshengscc-ship-it/alalei-gpt-usage-widget/projects/alalei-gpt-usage-widget",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "chaoshengscc-ship-it/alalei-okx-widget",
+      "url": "https://github.com/chaoshengscc-ship-it/alalei-okx-widget",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "OKX 行情小组件",
+          "version": "1.1.0",
+          "description": "OKX BTC/ETH 现货行情：现价、24h涨跌、24h走势、高低点，公开接口无需Key",
+          "dir": "scripts-store/chaoshengscc-ship-it/alalei-okx-widget/projects/alalei-okx-widget",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "chart.line.uptrend.xyaxis",
           "source": "tree"
         }
       ]

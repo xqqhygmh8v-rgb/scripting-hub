@@ -1,12 +1,18 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-05T07:20:32+00:00
+最近同步时间：2026-12-05T20:17:34+00:00
 
-收录 26 个仓库 / 93 个可导入的 Scripting 项目。
+收录 29 个仓库 / 96 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（93）
+### AI 与翻译（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| AI 用量总管 | 1.2.2 | 一个组件看全 AI 用量：ChatGPT/Codex 限额、DeepSeek 余额、ElevenLabs 字符、Antigravity/Gemini 额度；凭证只存本机、只发往各家官方域名 | [chaoshengscc-ship-it/alalei-ai-usage-widget](https://github.com/chaoshengscc-ship-it/alalei-ai-usage-widget) | 0 | tree |
+
+### 小组件（95）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -86,6 +92,8 @@
 | 中国联通 | 1.1.0 | 通过代理客户端抓取联通凭据，读取 Zayia BoxJS 变量并查询联通余量。 | [Timkeltis/ChinaUnicom-Scripting](https://github.com/Timkeltis/ChinaUnicom-Scripting) | 1 | tree |
 | 日历 | 1.8.35 | 农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | WLinker | 0.1.0 | Wuling vehicle status widget built on the official SGMW open API. | [zy5120/WLinker](https://github.com/zy5120/WLinker) | 1 | tree |
+| GPT 用量小组件 | 1.2.0 | Codex 用量：5小时/每周剩余百分比与重置时间、完全重置次数；需粘贴 ChatGPT 登录 token（仅存本机） | [chaoshengscc-ship-it/alalei-gpt-usage-widget](https://github.com/chaoshengscc-ship-it/alalei-gpt-usage-widget) | 0 | tree |
+| OKX 行情小组件 | 1.1.0 | OKX BTC/ETH 现货行情：现价、24h涨跌、24h走势、高低点，公开接口无需Key | [chaoshengscc-ship-it/alalei-okx-widget](https://github.com/chaoshengscc-ship-it/alalei-okx-widget) | 0 | tree |
 | 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
 | 小组件奥捷智行 | 3.0.2 | 小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | 小组件奥智联 | 3.0.2 | 小组件奥智联 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
