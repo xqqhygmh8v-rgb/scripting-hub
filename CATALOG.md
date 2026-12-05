@@ -1,12 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-04T20:39:32+00:00
+最近同步时间：2026-12-05T07:20:32+00:00
 
-收录 27 个仓库 / 128 个可导入的 Scripting 项目。
+收录 26 个仓库 / 93 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（128）
+### 小组件（93）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -53,44 +53,9 @@
 | 喝水记录 | 2.0.0 | 记录饮水和饮品摄入量，支持交互小组件与前台饮水健康同步 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 国家电网 | 1.0.2 | 国家电网电费中号小组件，展示年度/月度电费电量与近日用电。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 网上电网 | 1.2.1 | 网上国网电费中号小组件，全面复刻三栏显示内容自由定制功能，可展示年度/月度电费电量与近日用电/账户余额。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
-| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 31 | tree |
-| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 31 | tree |
-| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 31 | tree |
-| 115获取Cookie | 1.6.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| AI 角色扮演 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| App Store限免 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| App 搜索 | 1.0.0 | 搜索 App Store 应用，查看详情、复制 Bundle ID | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| CF Workers面板 | 1.2.0 | Cloudflare Workers 与 Pages 调用监控面板。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Gist | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Gist客户端 | 1.0.0 | GitHub Gist 私密仓库管理器 - 列出/创建/编辑/删除 Gist | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Github上传 | 1.2.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Hegre | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Inkling | 0.5.0 | Inkling - 微信读书划线回顾。卡片式重温、封面墙书架、大家都在划、阅读统计，支持跳回微信读书原文。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Logoly | 1.0.0 | Pornhub / OnlyFans 风格 Logo 生成器：实时预览、自定义配色与字号、导出 PNG / SVG。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| MediaHub | 0.12.3 | 统一添加源、Safari 登录 Plex、卡片媒体库与首页 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| MoonTVPlua | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| One 每日一言（旧） | 1.0.0 | ONE 每日一言小组件，支持小/中/大尺寸，暗色遮罩自适应，最新内容与手动指定日期模式。 数据来源：v3.wufazhuce.com 致敬韩寒 🫡 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| PulseNet | 1.0.0 | 网络测速、设备信息、数据监控与抢票时间工具 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| PureBox | 2.8.1 | 安全整理联系人、照片、日程、本地数据与 Safari 扩展。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Snapisode | 1.75.0 | 多站源短剧 / 短片面板：红果、韩小圈、鬼片、黄豆、野果、黄果、Pornhub 一站切换。全功能播放器（倍速、音轨、字幕、弹幕、画中画、全屏、手势）；自动连播、过半预取、离线下载与边看边缓存；可按国家筛选，收藏 / 历史 / 下载分开管。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| Surge_Pro | 1.5.1 | 原生 Scripting 版 Surge Core 状态、流量与策略组监控面板 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| TG订阅管理 | 1.0.0 | 查看频道粉丝数量的小组件 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| TMP.link | 1.0.0 | 安全、快速的临时文件分享服务，支持局域网内高速传输 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| iwara | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| xbookcn 电子书下载器 | 1.0.0 | 从 blog.xbookcn.net 和 book.xbookcn.net 下载成人情色小说，支持分类浏览、选择下载、导出为文本文件。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 亚洲色吧 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 仙女棒 | 1.0.0 | 这漫漫长夜…… 主人的手指终于落在了这不存在的第七档。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 优雅听书 | 1.3.6 | 优雅听书聚合播放器 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 和风天气 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 抖音 Cookie 获取 | 1.1.0 | 登录抖音并提取经过校验的 Cookie | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 日历 | 3.9.0 | 公历、农历、节气与节日同屏的月历，日程读自系统「日历」，待办读自系统「提醒事项」，另有纪念日倒数与周期进度。全屏呈现，左上角关闭。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 每日图文 | 1.1.0 | 每日图文 — 随机背景图片 + 文字句子，支持小号/中号/大号三种尺寸小组件 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 破壳日 | 1.0.0 | 显示生日倒数、农历、年龄、相识纪念日和每日一言 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 磁力资源预览 | 1.1.0 | 磁力、ED2K 与下载链接资源预览工具。基于 whatslink.info 查询接口，展示资源名称、大小、文件数量、类型和截图，并支持收藏、复制链接、保存预览截图。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 红果短剧 | 1.27.0 | 直连红果短剧 App 协议：X-Gorgon 签名取详情与播放地址，CENC 加密流由本机代理边拉边解，原生播放器起播快、可拖动；分集 + 同名跨季自动连播；可整集解密下载到本机离线观看；首页精选橱窗，发现页按频道 / 题材 / 榜单浏览全部内容。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 视频解析下载 | 1.2.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 负一屏低栏 | 1.0.0 | 负一屏底部小组件，显示天气与每日一句。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
-| 镜花水月 | 3.13.11 | 镜花水月 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 30 | tree |
+| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 30 | tree |
+| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 30 | tree |
 | BigMe.Pro | 1.0.2 | BigMe.Pro 机场流量小组件，支持两种UI样式，可显示订阅信息、流量使用情况和有效期 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | EdgeOne | 1.0.0 | 腾讯云 EdgeOne：总流量、总请求、带宽峰值、命中率。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | HomeKit 演示 | 1.0.0 | HomeKit 演示脚本：浏览家、配件、服务、特征值与场景，并在脚本里读写控制。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
@@ -141,6 +106,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-04T20:39:32+00:00 | file | scripts-store/Crack22/scripting/releases/v0.4.0/DiscordPrism-latest.zip | 已不在任何有效项目中 |
+本次没有需要清理的内容。
