@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-06T07:07:16+00:00",
-  "count": 27,
-  "project_count": 101,
+  "updated_at": "2026-12-06T20:18:19+00:00",
+  "count": 26,
+  "project_count": 95,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -233,7 +233,7 @@
         },
         {
           "name": "WorkBuddy2API",
-          "version": "2.0.2",
+          "version": "2.0.3",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Workbuddy2API",
           "entry": "index.tsx",
@@ -339,76 +339,6 @@
           "entry": "index.tsx",
           "files": 24,
           "icon": "clock",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "ios151/Scripting",
-      "url": "https://github.com/ios151/Scripting",
-      "stars": 42,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Emby 播放器",
-          "version": "1.0.0",
-          "description": "Emby 客户端：杜比视界 / 全景声片源直连原生播放，不让服务器转码降级；继续观看、媒体库、搜索、剧集按季、续播、进度同步、字幕音轨切换、下一集。",
-          "dir": "scripts-store/ios151/Scripting/projects/Emby",
-          "entry": "index.tsx",
-          "files": 90,
-          "icon": "play.tv.fill",
-          "source": "tree"
-        },
-        {
-          "name": "JavBus",
-          "version": "1.2.0",
-          "description": "JavBus 客户端（移植自 JSBox 脚本 JavBus 9.2）：有码 / 无码 / 欧美检索、女优与分类浏览、收藏与归档、磁链、样品图与预览视频、推荐、剪贴板与分享表单识别番号",
-          "dir": "scripts-store/ios151/Scripting/projects/JavBus",
-          "entry": "index.tsx",
-          "files": 73,
-          "icon": "film.stack.fill",
-          "source": "tree"
-        },
-        {
-          "name": "WLOC 虚拟定位",
-          "version": "2.7.5",
-          "description": "用苹果官方开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本",
-          "dir": "scripts-store/ios151/Scripting/projects/WLOC 虚拟定位",
-          "entry": "index.tsx",
-          "files": 54,
-          "icon": "location.fill",
-          "source": "tree"
-        },
-        {
-          "name": "天气小组件",
-          "version": "1.4.0",
-          "description": "主屏幕和锁屏的天气小组件：跟着当前定位或固定城市，大号气温、逐小时一排、体感湿度风空气质量、未来几天、天气预警徽章；默认用内置的彩云天气接口（001 提供），也可以换成自己的接口，或者备用的 Open-Meteo",
-          "dir": "scripts-store/ios151/Scripting/projects/天气小组件",
-          "entry": "index.tsx",
-          "files": 46,
-          "icon": "cloud.sun.fill",
-          "source": "tree"
-        },
-        {
-          "name": "快捷指令签名",
-          "version": "0.1.0",
-          "description": "在手机本机给快捷指令签名：不要服务器、不要 Mac、不靠第三方。自己生成根证书，装到手机并信任，再签出可以直接导入的 .shortcut 文件",
-          "dir": "scripts-store/ios151/Scripting/projects/快捷指令签名",
-          "entry": "index.tsx",
-          "files": 30,
-          "icon": "checkmark.seal.fill",
-          "source": "tree"
-        },
-        {
-          "name": "设备工具箱",
-          "version": "2.1.3",
-          "description": "用苹果开发者通道管理本机：设备信息、电池健康、主屏布局、应用管理、配置描述文件、签名检查与到期、实时性能、系统事件、硬件规格、通话录音提示音，以及重启 / 关机",
-          "dir": "scripts-store/ios151/Scripting/projects/设备工具箱",
-          "entry": "index.tsx",
-          "files": 87,
-          "icon": "wrench.and.screwdriver.fill",
           "source": "tree"
         }
       ]

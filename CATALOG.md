@@ -1,12 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-06T07:07:16+00:00
+最近同步时间：2026-12-06T20:18:19+00:00
 
-收录 27 个仓库 / 101 个可导入的 Scripting 项目。
+收录 26 个仓库 / 95 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（101）
+### 小组件（95）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@
 | TG 贴纸键盘 | 3.0.3 | 导入 Telegram 贴纸包，在自定义键盘中按分组使用。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | Vision OCR | — | 图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | WLOC 虚拟定位 | 3.0.0 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
-| WorkBuddy2API | 2.0.2 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
+| WorkBuddy2API | 2.0.3 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 今日油价 | 3.0.3 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 媒体下载 | 3.1.0 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
@@ -42,12 +42,6 @@
 | 睡眠追踪 | 3.0.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 翻译器 | 3.1.6 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
-| Emby 播放器 | 1.0.0 | Emby 客户端：杜比视界 / 全景声片源直连原生播放，不让服务器转码降级；继续观看、媒体库、搜索、剧集按季、续播、进度同步、字幕音轨切换、下一集。 | [ios151/Scripting](https://github.com/ios151/Scripting) | 42 | tree |
-| JavBus | 1.2.0 | JavBus 客户端（移植自 JSBox 脚本 JavBus 9.2）：有码 / 无码 / 欧美检索、女优与分类浏览、收藏与归档、磁链、样品图与预览视频、推荐、剪贴板与分享表单识别番号 | [ios151/Scripting](https://github.com/ios151/Scripting) | 42 | tree |
-| WLOC 虚拟定位 | 2.7.5 | 用苹果官方开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本 | [ios151/Scripting](https://github.com/ios151/Scripting) | 42 | tree |
-| 天气小组件 | 1.4.0 | 主屏幕和锁屏的天气小组件：跟着当前定位或固定城市，大号气温、逐小时一排、体感湿度风空气质量、未来几天、天气预警徽章；默认用内置的彩云天气接口（001 提供），也可以换成自己的接口，或者备用的 Open-Meteo | [ios151/Scripting](https://github.com/ios151/Scripting) | 42 | tree |
-| 快捷指令签名 | 0.1.0 | 在手机本机给快捷指令签名：不要服务器、不要 Mac、不靠第三方。自己生成根证书，装到手机并信任，再签出可以直接导入的 .shortcut 文件 | [ios151/Scripting](https://github.com/ios151/Scripting) | 42 | tree |
-| 设备工具箱 | 2.1.3 | 用苹果开发者通道管理本机：设备信息、电池健康、主屏布局、应用管理、配置描述文件、签名检查与到期、实时性能、系统事件、硬件规格、通话录音提示音，以及重启 / 关机 | [ios151/Scripting](https://github.com/ios151/Scripting) | 42 | tree |
 | DashBoard-Kit | 1.5.0 | 多组件看板套件：同一后台配置管理，支持方案A桌面参数切换多种看板 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 今日油价 | 1.5.0 | 实时全国各省市汽柴油价格监控与调价预测桌面小组件，支持系统定位与自定义省份。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 喝水记录 | 2.0.0 | 记录饮水和饮品摄入量，支持交互小组件与前台饮水健康同步 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
