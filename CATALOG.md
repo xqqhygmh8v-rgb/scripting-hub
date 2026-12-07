@@ -1,12 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-06T20:18:19+00:00
+最近同步时间：2026-12-07T07:43:39+00:00
 
-收录 26 个仓库 / 95 个可导入的 Scripting 项目。
+收录 27 个仓库 / 104 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（95）
+### 小组件（104）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -34,7 +34,7 @@
 | WorkBuddy2API | 2.0.3 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 今日油价 | 3.0.3 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
-| 媒体下载 | 3.1.0 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
+| 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
 | 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 59 | tree |
@@ -47,9 +47,9 @@
 | 喝水记录 | 2.0.0 | 记录饮水和饮品摄入量，支持交互小组件与前台饮水健康同步 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 国家电网 | 1.0.2 | 国家电网电费中号小组件，展示年度/月度电费电量与近日用电。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
 | 网上电网 | 1.2.1 | 网上国网电费中号小组件，全面复刻三栏显示内容自由定制功能，可展示年度/月度电费电量与近日用电/账户余额。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 36 | tree |
-| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 30 | tree |
-| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 30 | tree |
-| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 30 | tree |
+| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 31 | tree |
+| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 31 | tree |
+| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 31 | tree |
 | BigMe.Pro | 1.0.2 | BigMe.Pro 机场流量小组件，支持两种UI样式，可显示订阅信息、流量使用情况和有效期 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | EdgeOne | 1.0.0 | 腾讯云 EdgeOne：总流量、总请求、带宽峰值、命中率。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | HomeKit 演示 | 1.0.0 | HomeKit 演示脚本：浏览家、配件、服务、特征值与场景，并在脚本里读写控制。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
@@ -72,6 +72,15 @@
 | 菜鸟驿站 | 1.0.0 | 淘宝 Cookie 直连菜鸟接口（Loon 自动提取 Cookie）：取件码、驿站分组、桌面小组件与灵动岛实时活动。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 选择选项 | 1.0.0 | 用于在 Assistant 工具里让用户进行单选或多选确认。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 金价收益 | 1.0.0 | — | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
+| 12123 | 1.3.3 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| Github上传 | 2.0.0 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| Homebridge 状态 | 1.1.2 | 显示 Homebridge 运行状态、CPU、内存和更新信息。 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| IP检测 | 1.3.0 | 智能IP检测工具，支持VPN/代理状态、风险评分与城市级地图展示 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| MyBMW Linker | 1.2.5 | My BMW 车辆状态面板与小组件。 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| U60 Pro 状态 | 1.2.0 | 支持 WebSSH 和 OpenWrt 的 U60 Pro 状态中号桌面组件 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| 中国电信 | 1.0.2 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| 中国移动 | 1.0.2 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
+| 网上国网 | 2.3.0 | 查询国家电网电费余额和用电量 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
 | RSS 阅读 | 1.1.0 | 显示 Google Reader 兼容 RSS 平台的未读数与最新文章，支持 FreshRSS；也可从本地或线上 OPML 读取订阅源，并可在 App、主屏组件与 Scripting 主页默认 UI 中阅读文章。 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | 限号 | 1.0.0 | 根据当前位置自动查询所在城市机动车尾号限行信息 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | LocalDNS | 1.15.37 | 本地 DNS 与安全服务系统，v1.15.37 彻底解决后台运行假活挂起与 Surge 节点引导死锁：1) ProcessGuardian 校验 HttpServer/HTTPS 9443 真实运行态并接入 /health 环回探活，连续失败自动清理定时器并原地重建端口；2) SurgeService.refreshProxyBootstrapHosts 支持从 [Proxy Group] policy-path 外部订阅自动提取全部代理节点域名写入 proxy_bootst… | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |

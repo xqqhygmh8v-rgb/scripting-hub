@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-06T20:18:19+00:00",
-  "count": 26,
-  "project_count": 95,
+  "updated_at": "2026-12-07T07:43:39+00:00",
+  "count": 27,
+  "project_count": 104,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -263,11 +263,11 @@
         },
         {
           "name": "媒体下载",
-          "version": "3.1.0",
+          "version": "3.1.1",
           "description": "从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Media-Downloader",
           "entry": "index.tsx",
-          "files": 15,
+          "files": 16,
           "icon": "square.and.arrow.down",
           "source": "tree"
         },
@@ -406,7 +406,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 30,
+      "stars": 31,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -669,6 +669,106 @@
           "entry": "index.tsx",
           "files": 7,
           "icon": "chart.line.uptrend.xyaxis",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Primovist/Scripting",
+      "url": "https://github.com/Primovist/Scripting",
+      "stars": 10,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "12123",
+          "version": "1.3.3",
+          "description": "",
+          "dir": "scripts-store/Primovist/Scripting/projects/12123",
+          "entry": "index.tsx",
+          "files": 5,
+          "icon": "car",
+          "source": "tree"
+        },
+        {
+          "name": "Github上传",
+          "version": "2.0.0",
+          "description": "",
+          "dir": "scripts-store/Primovist/Scripting/projects/Github上传",
+          "entry": "index.tsx",
+          "files": 4,
+          "icon": "level.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Homebridge 状态",
+          "version": "1.1.2",
+          "description": "显示 Homebridge 运行状态、CPU、内存和更新信息。",
+          "dir": "scripts-store/Primovist/Scripting/projects/Homebridge Status",
+          "entry": "index.tsx",
+          "files": 5,
+          "icon": "house.fill",
+          "source": "tree"
+        },
+        {
+          "name": "IP检测",
+          "version": "1.3.0",
+          "description": "智能IP检测工具，支持VPN/代理状态、风险评分与城市级地图展示",
+          "dir": "scripts-store/Primovist/Scripting/projects/IP检测",
+          "entry": "index.tsx",
+          "files": 7,
+          "icon": "antenna.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "MyBMW Linker",
+          "version": "1.2.5",
+          "description": "My BMW 车辆状态面板与小组件。",
+          "dir": "scripts-store/Primovist/Scripting/projects/MyBMW Linker",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "car.fill",
+          "source": "tree"
+        },
+        {
+          "name": "U60 Pro 状态",
+          "version": "1.2.0",
+          "description": "支持 WebSSH 和 OpenWrt 的 U60 Pro 状态中号桌面组件",
+          "dir": "scripts-store/Primovist/Scripting/projects/U60 Pro 状态",
+          "entry": "index.tsx",
+          "files": 10,
+          "icon": "wifi.router.fill",
+          "source": "tree"
+        },
+        {
+          "name": "中国电信",
+          "version": "1.0.2",
+          "description": "",
+          "dir": "scripts-store/Primovist/Scripting/projects/中国电信",
+          "entry": "index.tsx",
+          "files": 30,
+          "icon": "antenna.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "中国移动",
+          "version": "1.0.2",
+          "description": "",
+          "dir": "scripts-store/Primovist/Scripting/projects/中国移动",
+          "entry": "index.tsx",
+          "files": 30,
+          "icon": "antenna.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "网上国网",
+          "version": "2.3.0",
+          "description": "查询国家电网电费余额和用电量",
+          "dir": "scripts-store/Primovist/Scripting/projects/网上国网",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "bolt.shield",
           "source": "tree"
         }
       ]

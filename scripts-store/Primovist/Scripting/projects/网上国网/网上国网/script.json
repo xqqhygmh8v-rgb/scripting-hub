@@ -1,0 +1,49 @@
+{
+  "remoteResource" : {
+    "url" : "https:\/\/github.com\/Primovist\/Scripting\/tree\/main\/网上国网",
+    "hash" : "2e809ecb39bf99d066c7ef30966c5194",
+    "autoUpdateInterval" : null
+  },
+  "icon" : "bolt.shield",
+  "localizedNames" : {
+    "en" : "State Grid",
+    "ru" : "",
+    "it" : "",
+    "fr" : "",
+    "de" : "",
+    "zh" : "网上国网",
+    "ja" : "",
+    "es" : "",
+    "pt" : ""
+  },
+  "runInApp" : false,
+  "version" : "2.3.0",
+  "name" : "网上国网",
+  "permissions" : null,
+  "contributors" : [
+
+  ],
+  "color" : "rgba(0, 112, 107, 1)",
+  "iconImage" : "https:\/\/raw.githubusercontent.com\/Honye\/scriptable-scripts\/master\/static\/sgcc.png",
+  "intentInputTypes" : [
+
+  ],
+  "description" : "国家电网电费查询小组件",
+  "entry" : "index.tsx",
+  "localizedDescriptions" : {
+    "ru" : "",
+    "fr" : "",
+    "en" : "Query State Grid electricity bill and usage",
+    "de" : "",
+    "zh" : "查询国家电网电费余额和用电量",
+    "pt" : "",
+    "es" : "",
+    "it" : "",
+    "ja" : ""
+  },
+  "author" : {
+    "homepage" : "https:\/\/github.com\/Primovist",
+    "name" : "LChen",
+    "email" : "lchen@lchen.ac.cn"
+  }
+}

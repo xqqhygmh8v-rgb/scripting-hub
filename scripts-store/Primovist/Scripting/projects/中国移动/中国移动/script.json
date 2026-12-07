@@ -1,0 +1,49 @@
+{
+  "localizedNames" : {
+    "pt" : "",
+    "ja" : "",
+    "de" : "",
+    "fr" : "",
+    "en" : "",
+    "zh" : "",
+    "it" : "",
+    "es" : "",
+    "ru" : ""
+  },
+  "color" : "rgba(28, 140, 255,1)",
+  "remoteResource" : {
+    "autoUpdateInterval" : null,
+    "url" : "https:\/\/github.com\/Primovist\/Scripting\/tree\/main\/中国移动",
+    "hash" : "B13C908E-CB5E-4659-9874-63231C51CD51"
+  },
+  "runInApp" : false,
+  "author" : {
+    "homepage" : null,
+    "email" : null,
+    "name" : "ByteValley"
+  },
+  "intentInputTypes" : [
+
+  ],
+  "version" : "1.0.2",
+  "icon" : "antenna.radiowaves.left.and.right",
+  "iconImage" : "https:\/\/raw.githubusercontent.com\/anker1209\/icon\/main\/zgyd.png",
+  "entry" : "index.tsx",
+  "contributors" : [
+
+  ],
+  "name" : "中国移动",
+  "description" : "",
+  "localizedDescriptions" : {
+    "fr" : "",
+    "en" : "",
+    "pt" : "",
+    "es" : "",
+    "ja" : "",
+    "ru" : "",
+    "zh" : "",
+    "de" : "",
+    "it" : ""
+  },
+  "permissions" : null
+}

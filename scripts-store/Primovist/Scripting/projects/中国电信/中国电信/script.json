@@ -1,0 +1,53 @@
+{
+  "name" : "中国电信",
+  "runInApp" : false,
+  "remoteResource" : {
+    "url" : "https:\/\/github.com\/Primovist\/Scripting\/tree\/main\/中国电信",
+    "hash" : "79979504bf69bf953e30a448d859d15b",
+    "autoUpdateInterval" : null
+  },
+  "iconImage" : "https:\/\/raw.githubusercontent.com\/anker1209\/icon\/main\/zgdx.png",
+  "permissions" : null,
+  "entry" : "index.tsx",
+  "color" : "rgba(28, 140, 255,1)",
+  "contributors" : [
+    {
+      "name" : "LChen",
+      "email" : "lchen@lchen.ac.cn",
+      "homepage" : "https:\/\/github.com\/Primovist\/Scripting"
+    }
+  ],
+  "description" : "",
+  "intentInputTypes" : [
+
+  ],
+  "version" : "1.0.2",
+  "localizedNames" : {
+    "it" : "",
+    "fr" : "",
+    "ja" : "",
+    "de" : "",
+    "zh" : "中国电信",
+    "ru" : "",
+    "es" : "",
+    "en" : "",
+    "pt" : ""
+  },
+  "localizedDescriptions" : {
+    "es" : "",
+    "en" : "",
+    "de" : "",
+    "ja" : "",
+    "it" : "",
+    "zh" : "",
+    "ru" : "",
+    "fr" : "",
+    "pt" : ""
+  },
+  "icon" : "antenna.radiowaves.left.and.right",
+  "author" : {
+    "email" : null,
+    "name" : "ByteValley",
+    "homepage" : null
+  }
+}

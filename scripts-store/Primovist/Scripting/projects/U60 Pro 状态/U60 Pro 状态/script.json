@@ -1,0 +1,49 @@
+{
+  "runInApp" : false,
+  "contributors" : [
+
+  ],
+  "iconImage" : "https:\/\/encrypted-tbn0.gstatic.com\/images?q=tbn:ANd9GcRUM7ze1FMtc5-e8ZUr0zvLICdZgdqrDeDTYEo3YyN1ZK6PPQBxySTMkwqv&s=10",
+  "author" : {
+    "name" : "LChen",
+    "homepage" : "https:\/\/github.com\/Primovist",
+    "email" : "lchen@lchen.ac.cn"
+  },
+  "localizedDescriptions" : {
+    "it" : "",
+    "pt" : "",
+    "ja" : "",
+    "en" : "",
+    "zh" : "",
+    "es" : "",
+    "fr" : "",
+    "ru" : "",
+    "de" : ""
+  },
+  "permissions" : null,
+  "intentInputTypes" : [
+
+  ],
+  "remoteResource" : {
+    "autoUpdateInterval" : null,
+    "url" : "https:\/\/github.com\/Primovist\/Scripting\/tree\/main\/U60%20Pro%20%E7%8A%B6%E6%80%81",
+    "hash" : "ce763a19eb3f43d842c94b06a1e5d494"
+  },
+  "localizedNames" : {
+    "pt" : "",
+    "zh" : "",
+    "it" : "",
+    "fr" : "",
+    "es" : "",
+    "en" : "",
+    "ru" : "",
+    "ja" : "",
+    "de" : ""
+  },
+  "color" : "rgba(0, 86, 214, 1)",
+  "icon" : "wifi.router.fill",
+  "name" : "U60 Pro 状态",
+  "version" : "1.2.0",
+  "entry" : "index.tsx",
+  "description" : "支持 WebSSH 和 OpenWrt 的 U60 Pro 状态中号桌面组件"
+}
