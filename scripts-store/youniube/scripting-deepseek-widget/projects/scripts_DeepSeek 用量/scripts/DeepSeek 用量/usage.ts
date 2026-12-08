@@ -22,6 +22,7 @@ export interface MonthlyCost {
   month: string
   total: Money
   models: Record<string, Money>
+  today?: { start: number; total: Money }
 }
 
 function invalid(): never {
@@ -67,7 +68,11 @@ export function periodOf(at = Date.now()) {
   const month = `${year}.${String(monthNumber).padStart(2, "0")}`
   const start = Date.UTC(year, monthNumber - 1, 1) / 1000 - TZ
   const end = Date.UTC(year, monthNumber, 1) / 1000 - TZ
-  return { month, start, end, query: `start=${start}&end=${end}&tz=${TZ}`, legacyQuery: `month=${monthNumber}&year=${year}` }
+  const dayStart = Date.UTC(year, monthNumber - 1, local.getUTCDate()) / 1000 - TZ
+  return {
+    month, start, end, day: { start: dayStart, end: dayStart + 24 * 60 * 60 },
+    query: `start=${start}&end=${end}&tz=${TZ}`, legacyQuery: `month=${monthNumber}&year=${year}`,
+  }
 }
 
 type Period = ReturnType<typeof periodOf>
@@ -94,8 +99,7 @@ export function parsePlatformBalance(payload: unknown, at = Date.now()): Snapsho
   return { at, balances, available: balances.some(balance => Number(balance.total) > 0) }
 }
 
-function withinPeriod(bucket: ObjectMap, period: Period): boolean {
-  const time = count(bucket.time)
+function withinPeriod(time: number, period: { start: number; end: number }): boolean {
   return time >= period.start && time < period.end
 }
 
@@ -157,7 +161,7 @@ export function parseMonthlyAmount(payload: unknown, period: Period, legacy = fa
       const model = modelName(series.model)
       for (const entry of list(series.buckets)) {
         const bucket = object(entry)
-        if (withinPeriod(bucket, period)) add(model, parseCount(object(bucket.usage)))
+        if (withinPeriod(count(bucket.time), period)) add(model, parseCount(object(bucket.usage)))
       }
     }
   }
@@ -167,6 +171,7 @@ export function parseMonthlyAmount(payload: unknown, period: Period, legacy = fa
 
 export function parseMonthlyCost(payload: unknown, period: Period, legacy = false): MonthlyCost {
   const total: Money = {}
+  const today: Money = {}
   const models = new Map<string, Money>()
   function add(model: string, code: Currency, value: number) {
     const aggregate = models.get(model) ?? {}
@@ -176,6 +181,7 @@ export function parseMonthlyCost(payload: unknown, period: Period, legacy = fals
   }
 
   if (legacy) {
+    // Legacy daily rows use UTC dates.
     for (const item of list(Array.isArray(payload) ? payload : [payload])) {
       const group = object(item)
       const code = currency(group.currency ?? "CNY")
@@ -193,17 +199,27 @@ export function parseMonthlyCost(payload: unknown, period: Period, legacy = fals
       const group = object(item)
       const code = currency(group.currency)
       total[code] ??= 0
+      today[code] ??= 0
       for (const entry of list(group.series)) {
         const series = object(entry)
         const model = modelName(series.model)
         for (const value of list(series.buckets)) {
           const bucket = object(value)
-          if (withinPeriod(bucket, period)) add(model, code, number(bucket.cost))
+          const time = count(bucket.time)
+          if (!withinPeriod(time, period)) continue
+          const cost = number(bucket.cost)
+          add(model, code, cost)
+          if (withinPeriod(time, period.day)) today[code] = (today[code] ?? 0) + cost
         }
       }
     }
   }
-  return { month: period.month, total, models: Object.fromEntries(models) }
+  return { month: period.month, total, models: Object.fromEntries(models), today: { start: period.day.start, total: today } }
+}
+
+export function todayCost(cost?: MonthlyCost, now = Date.now()): Money | undefined {
+  const today = cost?.today
+  return today?.start === periodOf(now).day.start ? today.total : undefined
 }
 
 export function hitRate(counts?: UsageCount): string {

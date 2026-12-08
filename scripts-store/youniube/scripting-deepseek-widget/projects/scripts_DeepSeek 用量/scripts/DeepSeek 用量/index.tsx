@@ -1,7 +1,7 @@
 import { Button, Dialog, HStack, List, Navigation, NavigationStack, ProgressView, Script, Section, SecureField, Spacer, Text, VStack, Widget, useEffect, useState } from "scripting"
 import { displayedCurrency, mark, stamp, widgetAmount } from "./balance"
 import { PlatformView, currentPlatform, loadPlatform, removePlatformToken, savePlatformToken } from "./platform"
-import { Money, costText, hitRate, modelDetails, periodOf } from "./usage"
+import { Money, costText, hitRate, modelDetails, periodOf, todayCost } from "./usage"
 
 const widgetPreviews = [
   { family: "systemSmall", label: "小号" },
@@ -23,18 +23,20 @@ function Detail({ label, value }: { label: string; value: string }) {
   </HStack>
 }
 
-function formatCosts(value?: Money): string {
+function formatCosts(value?: Money, digits = 4): string {
   return (["CNY", "USD"] as const).filter(code => value?.[code] != null)
-    .map(code => costText(value, code)).join(" / ") || "—"
+    .map(code => costText(value, code, digits)).join(" / ") || "—"
 }
 
 function PlatformDetails({ view }: { view: PlatformView }) {
+  const now = Date.now()
   const counts = view.amount?.total
   const models = modelDetails(view.amount, view.cost)
   return <>
-    <Section header={<Text>本月用量 · {periodOf().month}</Text>}
+    <Section header={<Text>用量 · {periodOf(now).month}</Text>}
       footer={<Text>按北京时间统计。</Text>}>
-      <Detail label="月费用" value={formatCosts(view.cost?.total)} />
+      <Detail label="日费用" value={formatCosts(todayCost(view.cost, now), 2)} />
+      <Detail label="月费用" value={formatCosts(view.cost?.total, 2)} />
       <Detail label="Tokens" value={counts?.tokens.toLocaleString("en-US") ?? "—"} />
       <Detail label="请求" value={counts?.requests.toLocaleString("en-US") ?? "—"} />
       <Detail label="缓存命中率" value={hitRate(counts)} />
@@ -118,7 +120,7 @@ function Main({ initial }: { initial: PlatformView }) {
       </Section>
       {platform.configured ? <PlatformDetails view={platform} /> : null}
       <Section header={<Text>开放平台登录凭据</Text>}
-        footer={<Text>启用后，小组件显示该平台账号的余额与本月用量。userToken 保存在本机 Keychain。</Text>}>
+        footer={<Text>小组件显示该账号的余额、日费用与本月用量。userToken 保存在本机 Keychain。</Text>}>
         <SecureField title="userToken" value={token} onChanged={setToken}
           prompt={platform.configured ? "已配置 · 可粘贴新凭据" : "粘贴开放平台登录 userToken"} />
         <Button title={platform.configured ? "验证并更新" : "验证并保存"}

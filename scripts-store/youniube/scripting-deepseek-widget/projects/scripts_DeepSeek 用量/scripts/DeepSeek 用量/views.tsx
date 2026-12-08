@@ -1,7 +1,7 @@
 import { HStack, Image, RoundedRectangle, Script, Spacer, Text, VStack, ZStack } from "scripting"
 import { Balance, Currency, REFRESH_INTERVAL, displayedCurrency, mark, stamp, widgetAmount } from "./balance"
 import { PlatformView } from "./platform"
-import { compactTokens, costText, hitRate, modelDetails, modelLabel, periodOf } from "./usage"
+import { compactTokens, costText, hitRate, modelDetails, modelLabel, periodOf, todayCost } from "./usage"
 
 function gradient(from: string, to: string) {
   return {
@@ -34,8 +34,8 @@ function Rule({ width }: { width: number }) {
     frame={{ width, height: 1 }} />
 }
 
-function Header({ period, detail, alert = false, compact = false }: {
-  period?: string; detail?: string; alert?: boolean; compact?: boolean
+function Header({ period, updatedTime, status, compact = false }: {
+  period?: string; updatedTime?: string; status?: string; compact?: boolean
 }) {
   const size = compact ? 22 : 27
   return <HStack spacing={8} frame={{ height: size }}>
@@ -47,8 +47,12 @@ function Header({ period, detail, alert = false, compact = false }: {
     <Text font={compact ? 14 : 15} fontWeight="bold" lineLimit={1}
       foregroundStyle={color.primary}>DeepSeek</Text>
     <Spacer />
-    {detail ? <Text font={9} foregroundStyle={alert ? color.warning : color.secondary}
-      lineLimit={1} minScaleFactor={0.8} monospacedDigit>{detail}</Text> : null}
+    {status || updatedTime ? <HStack spacing={4}>
+      {status ? <Text font={9} foregroundStyle={color.warning} lineLimit={1}
+        minScaleFactor={0.8}>{status}</Text> : null}
+      {updatedTime ? <Text font={compact ? 11 : 12} fontWeight="semibold" foregroundStyle={color.primary}
+        monospacedDigit lineLimit={1} fixedSize={{ horizontal: true, vertical: false }}>{updatedTime}</Text> : null}
+    </HStack> : null}
     {period ? <Text font={10} fontWeight="semibold" kerning={0.65} lineLimit={1}
       foregroundStyle={color.accent} padding={{ horizontal: 8, vertical: 3 }} background={surface(color.subtle, 7)}>{period}</Text> : null}
   </HStack>
@@ -59,11 +63,11 @@ function Amount({ balance, label, width }: {
 }) {
   const value = balance ? widgetAmount(balance.total) : "—"
   const valueWidth = width - (balance ? 21 : 0)
-  const font = Math.min(35, Math.max(21, Math.floor(valueWidth / (value.length * 0.61))))
+  const font = label ? 24 : Math.min(35, Math.max(21, Math.floor(valueWidth / (value.length * 0.61))))
   return <VStack alignment="leading" spacing={1} frame={{ width, alignment: "leading" }}>
     {label ? <Text font={12} fontWeight="medium" foregroundStyle={color.secondary} lineLimit={1}
       frame={{ width, height: 16, alignment: "leading" }}>{label}</Text> : null}
-    <HStack alignment="firstTextBaseline" spacing={5} frame={{ width, height: 38, alignment: "leading" }}>
+    <HStack alignment="firstTextBaseline" spacing={5} frame={{ width, height: label ? 28 : 38, alignment: "leading" }}>
       {balance ? <Text font={15} fontWeight="semibold" foregroundStyle={color.accent}
         frame={{ width: 16, alignment: "leading" }}>{mark(balance.currency)}</Text> : null}
       <Text font={font} fontWeight="bold" fontDesign="rounded" monospacedDigit lineLimit={1} minScaleFactor={0.85}
@@ -73,15 +77,31 @@ function Amount({ balance, label, width }: {
   </VStack>
 }
 
-function Metric({ title, value, tone, width, compact = false }: { title: string; value: string; tone: typeof color.accent; width: number; compact?: boolean }) {
-  const inset = compact ? 5 : 7
-  return <VStack alignment="leading" spacing={1} padding={{ horizontal: inset, vertical: compact ? 3 : 6 }}
-    background={surface(color.panel, 9)}>
-    <Text font={compact ? 9 : 10} foregroundStyle={color.secondary} lineLimit={1}
-      frame={{ width: width - inset * 2, height: 11, alignment: "leading" }}>{title}</Text>
-    <Text font={compact ? 12 : 15} fontWeight="bold" monospacedDigit minScaleFactor={0.72} lineLimit={1}
-      foregroundStyle={tone} frame={{ width: width - inset * 2, height: compact ? 14 : 17, alignment: "leading" }}>{value}</Text>
+function CostColumn({ title, value, width, trailing = false }: {
+  title: string; value: string; width: number; trailing?: boolean
+}) {
+  const alignment = trailing ? "trailing" : "leading"
+  return <VStack alignment={alignment} spacing={0} frame={{ width, alignment }}>
+    <Text font={10} foregroundStyle={color.secondary} lineLimit={1} frame={{ height: 12 }}>{title}</Text>
+    <Text font={12} fontWeight="semibold" foregroundStyle={color.accent}
+      monospacedDigit lineLimit={1} minScaleFactor={0.75}
+      frame={{ width, height: 14, alignment }}>{value}</Text>
   </VStack>
+}
+
+type MetricValue = { title: string; value: string; tone: typeof color.accent }
+
+function MetricCard({ title, value, tone, width, compact }: MetricValue & { width: number; compact: boolean }) {
+  const textWidth = width - 8
+  return <ZStack>
+    <RoundedRectangle cornerRadius={9} fill={color.panel} frame={{ width, height: compact ? 32 : 41 }} />
+    <VStack alignment="leading" spacing={1}>
+      <Text font={compact ? 9 : 10} foregroundStyle={color.secondary} minScaleFactor={0.85} lineLimit={1}
+        frame={{ width: textWidth, height: compact ? 11 : 12, alignment: "leading" }}>{title}</Text>
+      <Text font={compact ? 12 : 14} fontWeight="bold" monospacedDigit minScaleFactor={0.72} lineLimit={1}
+        foregroundStyle={tone} frame={{ width: textWidth, height: compact ? 14 : 17, alignment: "leading" }}>{value}</Text>
+    </VStack>
+  </ZStack>
 }
 
 function ModelRow({ rows, currency, width, compact }: {
@@ -116,8 +136,10 @@ export function DeepSeekWidget({ platform, selection, family, width, now }: {
   const amount = platform.amount?.total
   const costs = platform.cost?.total
   const costCurrency = selection ?? (currency && costs?.[currency] != null ? currency : costs?.CNY != null ? "CNY" : "USD")
+  const todayText = costText(todayCost(platform.cost, now), costCurrency, 2)
+  const monthText = costText(costs, costCurrency, 2)
   const used = modelDetails(platform.amount, platform.cost)
-  const sectionSpacing = small ? 2 : large ? (used.length > 2 ? 10 : 15) : 6
+  const sectionSpacing = small ? 2 : large ? (used.length > 2 ? 16 : 20) : 6
   const when = periodOf(now).month
   const managementURL = Script.createRunURLScheme(Script.name)
   const hasData = !!(platform.latest || platform.amount || platform.cost)
@@ -126,37 +148,34 @@ export function DeepSeekWidget({ platform, selection, family, width, now }: {
     : now - (platform.dataAt ?? platform.checkedAt ?? now) > REFRESH_INTERVAL * 2 ? "平台缓存" : undefined
   const updated = platform.dataAt ?? platform.latest?.at
   const hour = updated != null ? stamp(updated, !large || !!status) : ""
-  const headerDetail = [status, hour].filter(Boolean).join(" · ")
   const placeholder = platform.issue?.message ??
     (platform.configured ? "等待开放平台数据" : "请先运行脚本，配置开放平台登录凭据")
-  const tiles = [
-    { title: "月费用", value: costText(costs, costCurrency, 4), tone: color.accent },
+  const tiles: MetricValue[] = [
+    { title: "日费用", value: todayText, tone: color.accent },
+    { title: "月费用", value: monthText, tone: color.accent },
     { title: "Tokens", value: compactTokens(amount?.tokens), tone: color.success },
     { title: "请求", value: amount ? amount.requests.toLocaleString("en-US") : "—", tone: color.warning },
     { title: "缓存命中", value: hitRate(amount), tone: color.violet },
   ]
-  const gap = large ? 9 : 5
-  const columns = large ? 2 : 4
-  const tileWidth = Math.floor((content - (columns - 1) * gap) / columns)
-  const tileRows = large ? [tiles.slice(0, 2), tiles.slice(2)] : [tiles]
+  const gap = 5
+  const tileWidth = Math.floor((content - (tiles.length - 1) * gap) / tiles.length)
   const walletText = balance ? mark(balance.currency) + widgetAmount(balance.total) : "—"
   const walletLabel = !balance && currency ? `暂无 ${currency} 余额` : undefined
   const walletWidth = large ? content - 26 : content
-  const balanceRow = <HStack spacing={5} frame={{ width: walletWidth, height: large ? 50 : 27 }}>
-    <Text font={large ? 34 : 24} fontWeight="bold" fontDesign="rounded" monospacedDigit lineLimit={1} minScaleFactor={0.75}
-      frame={{ width: walletLabel ? Math.floor(walletWidth * 0.62) : walletWidth, alignment: "leading" }}>{walletText}</Text>
-    {walletLabel ? <>
-      <Spacer />
-      <Text font={large ? 11 : 10} foregroundStyle={color.secondary} lineLimit={1}>{walletLabel}</Text>
-    </> : null}
-  </HStack>
+  const costGap = 8
+  const smallCostWidth = Math.floor((content - costGap) / 2)
+  const balanceRow = <VStack frame={{ width: walletWidth, height: large ? 50 : 27, alignment: "leading" }}>
+    {walletLabel ? <Text font={large ? 11 : 10} foregroundStyle={color.secondary} lineLimit={1}>{walletLabel}</Text>
+      : <Text font={large ? 34 : 24} fontWeight="bold" fontDesign="rounded" monospacedDigit lineLimit={1}
+        minScaleFactor={0.75}>{walletText}</Text>}
+  </VStack>
   return <VStack spacing={0} widgetBackground={color.background} foregroundStyle={color.primary}
     widgetURL={managementURL} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
     <VStack alignment="leading" spacing={sectionSpacing}
-      padding={{ horizontal: inset, vertical: small ? 12 : large ? 14 : 8 }}
+      padding={{ horizontal: inset, vertical: small ? 10 : large ? 14 : 8 }}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <Header period={small ? undefined : when} compact={!small && !large}
-        detail={!small && hasData ? headerDetail : undefined} alert={!!status} />
+        status={!small && hasData ? status : undefined} updatedTime={!small && hasData ? hour : undefined} />
       {!hasData ? <>
         <Spacer />
         <Text font={13} foregroundStyle={color.primary} lineLimit={2}>{placeholder}</Text>
@@ -165,22 +184,17 @@ export function DeepSeekWidget({ platform, selection, family, width, now }: {
         <Spacer />
         <Amount balance={balance} label={walletLabel} width={content} />
         <Rule width={content} />
-        <HStack spacing={3} frame={{ width: content, height: 16 }}>
-          <Text font={10} foregroundStyle={color.secondary}>月费用</Text>
-          <Spacer />
-          <Text font={12} fontWeight="semibold" foregroundStyle={color.primary} lineLimit={1} minScaleFactor={0.75}>
-            {costText(costs, costCurrency, 4)}
-          </Text>
+        <HStack spacing={costGap} frame={{ width: content }}>
+          <CostColumn title="日费用" value={todayText} width={smallCostWidth} />
+          <CostColumn title="月费用" value={monthText} width={content - costGap - smallCostWidth} trailing />
         </HStack>
-        <Text font={9} foregroundStyle={status ? color.warning : color.secondary} lineLimit={1}>{status ?? hour}</Text>
+        <Text font={10} fontWeight="semibold" foregroundStyle={status ? color.warning : color.primary}
+          monospacedDigit lineLimit={1}>{status ?? hour}</Text>
       </> : <>
         {large ? <VStack spacing={0} padding={{ horizontal: 13 }} background={surface(color.panel, 13)}>{balanceRow}</VStack> : balanceRow}
-        <VStack alignment="leading" spacing={8}>
-          {tileRows.map((row, rowIndex) => <HStack key={rowIndex} spacing={gap}>
-            {row.map((tile, i) => <Metric key={tile.title} title={tile.title} value={tile.value} tone={tile.tone}
-              width={i === columns - 1 ? content - (tileWidth + gap) * i : tileWidth} compact={!large} />)}
-          </HStack>)}
-        </VStack>
+        <HStack spacing={gap} frame={{ width: content, alignment: "center" }}>
+          {tiles.map(tile => <MetricCard key={tile.title} {...tile} width={tileWidth} compact={!large} />)}
+        </HStack>
         {used.length ? <VStack alignment="leading" spacing={large ? 7 : 0}>
           <ModelRow rows={used.slice(0, 2)} width={content} currency={costCurrency} compact={!large} />
           {large && used.length > 2 ? <ModelRow rows={used.slice(2, 4)} width={content} currency={costCurrency} compact={false} /> : null}

@@ -1,6 +1,6 @@
 import { fetch } from "scripting"
 import { Issue, REFRESH_INTERVAL, Snapshot, USAGE_URL, retryAfter } from "./balance"
-import { MonthlyAmount, MonthlyCost, object, parseMonthlyAmount, parseMonthlyCost, parsePlatformBalance, periodOf } from "./usage"
+import { MonthlyAmount, MonthlyCost, object, parseMonthlyAmount, parseMonthlyCost, parsePlatformBalance, periodOf, todayCost } from "./usage"
 
 const ORIGIN = "https://platform.deepseek.com"
 const KEY = "deepseek-usage.v1.platform-token"
@@ -185,7 +185,7 @@ export async function loadPlatform(force = false): Promise<PlatformView> {
   const now = Date.now()
   const age = now - (data.checkedAt ?? 0)
   if ((data.issue && now < data.issue.retryAt) ||
-      (data.amount && data.cost && !data.issue && age >= 0 && age < (force ? 15_000 : REFRESH_INTERVAL))) {
+      (data.amount && todayCost(data.cost, now) && !data.issue && age >= 0 && age < (force ? 15_000 : REFRESH_INTERVAL))) {
     return { configured: true, ...data }
   }
 
@@ -195,7 +195,8 @@ export async function loadPlatform(force = false): Promise<PlatformView> {
 }
 
 export function nextPlatformRefresh(view: PlatformView, now = Date.now()): Date {
-  const next = view.issue?.retryAt ?? (view.checkedAt ?? now) + REFRESH_INTERVAL
-  const rollover = periodOf(now).end * 1000
+  const needsRefresh = view.configured && !todayCost(view.cost, now)
+  const next = view.issue?.retryAt ?? (needsRefresh ? now : (view.checkedAt ?? now) + REFRESH_INTERVAL)
+  const rollover = periodOf(now).day.end * 1000
   return new Date(Math.max(now + 60_000, Math.min(next, rollover)))
 }
