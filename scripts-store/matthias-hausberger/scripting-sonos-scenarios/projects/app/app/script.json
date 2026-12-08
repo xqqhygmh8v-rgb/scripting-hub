@@ -1,0 +1,8 @@
+{
+  "name": "Sonos Scenarios",
+  "icon": "hifispeaker.2.fill",
+  "color": "#1DB954",
+  "version": "0.1.0",
+  "runInApp": true,
+  "intentInputTypes": ["Text", "URLs", "FileURLs"]
+}

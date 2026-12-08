@@ -16,6 +16,8 @@ https://codeload.github.com/b7f2d/CourseSync/zip/refs/heads/main
 
 如果当前版本的 Scripting 无法识别 ZIP 直链，可用 [GitHub 仓库地址](https://github.com/b7f2d/CourseSync/tree/main) 导入。
 
+如果从 NUFE-Local 或曾使用独立考试日历的早期 CourseSync 版本更新，请按首次同步步骤重新登录和绑定日历。旧日历仍可在 Apple 日历中查看。
+
 同步后，在 Apple 日历里查看课程和带「（考试）」前缀的考试。在 CourseSync 内查看刷新时间。专属课表日历由 CourseSync 管理，请勿手动编辑其中的事件。同步会清空已核验课程和考试的备注。
 
 ## 日常使用

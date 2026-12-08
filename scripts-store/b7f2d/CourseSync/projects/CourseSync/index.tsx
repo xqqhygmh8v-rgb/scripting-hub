@@ -56,7 +56,7 @@ const BACKGROUND_ROTATION_MS=6000, BACKGROUND_EXAM_RESERVE_MS=10000;
 const FOREGROUND_EXAM_RESERVE_MS=60000;
 let calendarReadDeadline=backgroundDeadline;
 const awaitNotification=work=>backgroundDeadline===Infinity?work:bounded(work,1000,'NOTIFICATION_FAILED');
-const config={runsInApp:HostScript.env==='index',runsWithSiri:true};
+const config={runsInApp:HostScript.env==='index'};
 let presentNativeCredentialForm,presentNativeTextForm,presentNativeRefreshForm;
 let presentNativeDashboard,presentNativeCalendarManager,presentNativeDialog;
 // Test-only injections simulate the index host without invoking native modules.
@@ -94,30 +94,21 @@ const FileManager={local:()=>({
   writeString:(p,text)=>HostFiles.writeAsStringSync(p,text),remove:p=>HostFiles.removeSync(p),
   move:(from,to)=>{if(HostFiles.existsSync(to)){const e=new Error('BUSY');e.code='BUSY';throw e;}HostFiles.renameSync(from,to);}
 })};
-const __keyOptions={synchronizable:false,accessibility:'first_unlock_this_device'};
-const Keychain={
- contains:key=>HostKeys.contains(key,{synchronizable:false}),get:key=>HostKeys.get(key,{synchronizable:false}),
- set:(key,value)=>{if(HostKeys.set(key,value,__keyOptions)!==true||HostKeys.get(key,{synchronizable:false})!==value){const e=new Error('CREDENTIALS_UNAVAILABLE');e.code='CREDENTIALS_UNAVAILABLE';throw e;}},
- remove:key=>{if(HostKeys.remove(key,{synchronizable:false})!==true){const e=new Error('CREDENTIALS_UNAVAILABLE');e.code='CREDENTIALS_UNAVAILABLE';throw e;}}
-};
-// Only account/password credentials use iCloud Keychain. Session cookies,
-// person IDs, fingerprints and the original local keys remain device-only.
-const __cloudOptions={synchronizable:true,accessibility:'first_unlock'};
-const CloudKeychain={
-  contains:key=>HostKeys.contains(key,{synchronizable:true}),
-  get:key=>HostKeys.get(key,{synchronizable:true}),
-  set:(key,value)=>{
-    if(HostKeys.set(key,value,__cloudOptions)!==true||
-       HostKeys.get(key,{synchronizable:true})!==value){
-      const e=new Error('CREDENTIALS_UNAVAILABLE');e.code='CREDENTIALS_UNAVAILABLE';throw e;
-    }
-  },
-  remove:key=>{
-    if(HostKeys.remove(key,{synchronizable:true})!==true){
-      const e=new Error('CREDENTIALS_UNAVAILABLE');e.code='CREDENTIALS_UNAVAILABLE';throw e;
-    }
-  }
-};
+function openKeychain(synchronizable){
+  const scope={synchronizable};
+  const options={...scope,accessibility:synchronizable?'first_unlock':'first_unlock_this_device'};
+  const get=key=>HostKeys.get(key,scope);
+  return {
+    contains:key=>HostKeys.contains(key,scope),
+    get,
+    set(key,value){
+      assert(HostKeys.set(key,value,options)===true&&get(key)===value,'CREDENTIALS_UNAVAILABLE');
+    },
+    remove(key){assert(HostKeys.remove(key,scope)===true,'CREDENTIALS_UNAVAILABLE');}
+  };
+}
+// Only the saved login credentials are allowed to synchronize through iCloud.
+const Keychain=openKeychain(false),CloudKeychain=openKeychain(true);
 const UUID=hostAPI('UUID');
 const Timer={schedule:(ms,repeats,callback)=>{const id=repeats?setInterval(callback,ms):setTimeout(callback,ms);return {invalidate:()=>repeats?clearInterval(id):clearTimeout(id)};}};
 const Calendar={forEvents:()=>HostCalendar.forEvents(),create:options=>HostCalendar.create(options)};
@@ -164,22 +155,11 @@ class WebView{
  async loadHTML(html){if(!await this.inner.loadHTML(html))fail('WEBVIEW_LOAD_FAILED');}
  async present(title='NUFE 验证'){await this.inner.present({navigationTitle:title});}
 }
-class Notification{
- constructor(){this.identifier='';this.title='';this.body='';this.sound=null;this.openURL=null;this.triggerDate=null;}
- setTriggerDate(date){this.triggerDate=date;}
- async schedule(){
-   const options={title:this.title,body:this.body,silent:this.sound===null,threadIdentifier:'NUFE-Local-refresh',tapAction:{type:'openURL',url:this.openURL||HostScript.createRunURLScheme(HostScript.name,{mode:'menu'})}};
-   if(this.identifier)options.identifier=this.identifier;
-   if(this.triggerDate){
-     const diff=Math.max(1,Math.round((this.triggerDate.getTime()-Date.now())/1000));
-     const Trigger=hostAPI('TimeIntervalNotificationTrigger');
-     if(Trigger)options.trigger=new Trigger({timeInterval:diff,repeats:false});
-     else options.triggerDate=this.triggerDate;
-   }
-   return awaitNotification(HostNotification.schedule(options));
- }
- static async allPending(){return awaitNotification(HostNotification.getAllPendingsOfCurrentScript());}
- static async removePending(ids){if(ids.length)await awaitNotification(HostNotification.removePendings(ids));}
+function scheduleRefreshNotice(identifier,title,body,silent){
+  return awaitNotification(HostNotification.schedule({identifier,title,body,silent,
+    threadIdentifier:'NUFE-Local-refresh',
+    tapAction:{type:'openURL',url:HostScript.createRunURLScheme(HostScript.name,{mode:'menu'})}
+  }));
 }
 const Data=hostAPI('Data'),Image={fromData:data=>hostAPI('UIImage').fromData(data)};
 const QuickLook={present:image=>hostAPI('QuickLook').previewImage(image)};
@@ -196,110 +176,38 @@ const ENDPOINT_DEFAULTS=Object.freeze({
   semester:JW+'/student/ws/semester/get/{sid}',
   courses:JW+'/student/for-std/course-table/semester/{sid}/print-data'
 });
-let AUTH=ENDPOINT_DEFAULTS.auth;
-let SSO=ENDPOINT_DEFAULTS.sso;
-let TABLE=ENDPOINT_DEFAULTS.table;
-let SEMESTER_ENDPOINT=ENDPOINT_DEFAULTS.semester;
-let COURSE_DATA_ENDPOINT=ENDPOINT_DEFAULTS.courses;
+const AUTH=ENDPOINT_DEFAULTS.auth;
+const SSO=ENDPOINT_DEFAULTS.sso;
+const TABLE=ENDPOINT_DEFAULTS.table;
+const SEMESTER_ENDPOINT=ENDPOINT_DEFAULTS.semester;
+const COURSE_DATA_ENDPOINT=ENDPOINT_DEFAULTS.courses;
 const SCHOOL_KEY='CourseSync.Local.v1.school';
 const SCHOOL_CHOICE_KEY='CourseSync.Local.v1.school-choice';
 const SCHOOL_RESELECT_KEY='CourseSync.Local.v1.school-reselect';
-const activeSchoolId='nufe';
-const NUFE_SCHOOL=Object.freeze({id:'nufe',name:'南京财经大学',endpoints:ENDPOINT_DEFAULTS});
-function schoolKey(key){return key;}
-function schoolById(id){return id===NUFE_SCHOOL.id?NUFE_SCHOOL:null;}
-function loadSelectedSchool(fallback='nufe',strict=false){
-  try{
-    if(Keychain.contains(SCHOOL_CHOICE_KEY)){
-      const choice=Keychain.get(SCHOOL_CHOICE_KEY);
-      if(schoolById(choice))return choice;
-    }
-    if(strict)return fallback;
-    if(!Keychain.contains(SCHOOL_KEY))return fallback;
-    const id=Keychain.get(SCHOOL_KEY);
-    return schoolById(id)?id:fallback;
-  }catch(_){return fallback;}
-}
-function activateSelectedSchool(id){
-  const school=schoolById(id);
-  assert(school,'SCHOOL_UNSUPPORTED');
-  activateEndpointSettings(school.endpoints);
-  return school;
+const NUFE_SCHOOL=Object.freeze({id:'nufe',name:'南京财经大学'});
+function hasSelectedSchool(){
+  try{return Keychain.contains(SCHOOL_CHOICE_KEY)&&Keychain.get(SCHOOL_CHOICE_KEY)===NUFE_SCHOOL.id;}
+  catch(_){return false;}
 }
 const KEY = 'CourseSync.Local.v1.cookies';
 // Scripting Keychain is device/app-level credential storage; never store this key in JSON state.
-const CRED_KEY = 'CourseSync.Local.v1.saved-login'; // Legacy device-only credential key.
-const CLOUD_CRED_KEY = 'CourseSync.v1.icloud-credentials';
-// One-time, readback-verified migration from NUFE-Schedule's Keychain keys.
-// Originals remain available for rollback until the user explicitly logs out.
-const LEGACY_DEVICE_KEYS=Object.freeze([
-  [ENDPOINT_KEY,'NUFE.Local.v1.school-endpoints'],
-  [KEY,'NUFE.Local.v1.cookies'],
-  [CRED_KEY,'NUFE.Local.v1.saved-login'],
-  ['CourseSync.Local.v1.device','NUFE.Local.v1.device'],
-  ['CourseSync.Local.v1.person','NUFE.Local.v1.person'],
-  ['CourseSync.Local.v1.student','NUFE.Local.v1.student']
-]);
-const LEGACY_CLOUD_CRED_KEY='NUFE.Schedule.v1.icloud-credentials';
-const LEGACY_IMPORT_KEY='CourseSync.Local.v1.migrated';
-function migrateLegacyKeychainData(){
-  if(Keychain.contains(LEGACY_IMPORT_KEY))return;
-  try{
-    for(const [current,old] of LEGACY_DEVICE_KEYS){
-      if(Keychain.contains(current)||!Keychain.contains(old))continue;
-      const value=Keychain.get(old);
-      if(typeof value!=='string')fail('CREDENTIALS_INVALID');
-      Keychain.set(current,value);
-      if(Keychain.get(current)!==value)fail('CREDENTIALS_UNAVAILABLE');
-    }
-    if(!CloudKeychain.contains(CLOUD_CRED_KEY)&&CloudKeychain.contains(LEGACY_CLOUD_CRED_KEY)){
-      const value=CloudKeychain.get(LEGACY_CLOUD_CRED_KEY);
-      if(typeof value!=='string')fail('CREDENTIALS_INVALID');
-      CloudKeychain.set(CLOUD_CRED_KEY,value);
-      if(CloudKeychain.get(CLOUD_CRED_KEY)!==value)fail('CREDENTIALS_UNAVAILABLE');
-    }
-    Keychain.set(LEGACY_IMPORT_KEY,'1');
-    if(Keychain.get(LEGACY_IMPORT_KEY)!=='1')fail('CREDENTIALS_UNAVAILABLE');
-  }catch(e){
-    if(e?.code==='CREDENTIALS_INVALID')throw e;
-    fail('CREDENTIALS_UNAVAILABLE');
-  }
-}
-
+const CLOUD_CRED_KEY='CourseSync.v1.icloud-credentials';
 function credentialRecord(raw){
   let saved;try{saved=JSON.parse(raw);}catch(_){fail('CREDENTIALS_INVALID');}
   if(!saved||saved.version!==1||typeof saved.username!=='string'||typeof saved.password!=='string'||
      !/^.{1,100}$/.test(saved.username)||!saved.password||saved.password.length>512)fail('CREDENTIALS_INVALID');
   return saved;
 }
-function localCredentialRaw(){return Keychain.contains(schoolKey(CRED_KEY))?Keychain.get(schoolKey(CRED_KEY)):null;}
-function cloudCredentialRaw(){return CloudKeychain.contains(schoolKey(CLOUD_CRED_KEY))?CloudKeychain.get(schoolKey(CLOUD_CRED_KEY)):null;}
+function cloudCredentialRaw(){return CloudKeychain.contains(CLOUD_CRED_KEY)?CloudKeychain.get(CLOUD_CRED_KEY):null;}
 function hasSavedCredentials(){
   try{
-    if(Keychain.contains(schoolKey(CRED_KEY)))return true; // Retain login during migration/offline sync.
-    return CloudKeychain.contains(schoolKey(CLOUD_CRED_KEY));
+    return CloudKeychain.contains(CLOUD_CRED_KEY);
   }catch(_){fail('CREDENTIALS_UNAVAILABLE');}
 }
 function readSavedCredentials(){
-  // A pre-migration device keeps using its own account if a different Apple ID
-  // credential appears in iCloud. Never silently switch an existing account.
   let raw;
-  try{raw=localCredentialRaw()||cloudCredentialRaw();}catch(_){fail('CREDENTIALS_UNAVAILABLE');}
+  try{raw=cloudCredentialRaw();}catch(_){fail('CREDENTIALS_UNAVAILABLE');}
   return raw===null?null:credentialRecord(raw);
-}
-function migrateSavedCredentials(){
-  // Safe lazy migration: never remove the old local value before a verified
-  // synchronized read-back. A mismatch with an existing cloud account is
-  // reported rather than overwritten by an automatic background run.
-  const local=localCredentialRaw();
-  if(!local)return 'cloud-or-empty';
-  credentialRecord(local);
-  let remote=cloudCredentialRaw();
-  if(remote&&remote!==local)return 'conflict';
-  if(!remote){CloudKeychain.set(schoolKey(CLOUD_CRED_KEY),local);remote=cloudCredentialRaw();}
-  if(remote!==local)fail('CREDENTIALS_UNAVAILABLE');
-  Keychain.remove(schoolKey(CRED_KEY));
-  return 'migrated';
 }
 function saveCredentials(username,password){
   username=String(username||'').trim();
@@ -307,45 +215,18 @@ function saveCredentials(username,password){
   const value=JSON.stringify({version:1,username,password});
   // Store ONLY the selected credentials in iCloud, never the session cookies.
   try{
-    CloudKeychain.set(schoolKey(CLOUD_CRED_KEY),value);
-    if(Keychain.contains(schoolKey(CRED_KEY))){
-      // Avoid a stale local value shadowing the newly saved cloud password.
-      Keychain.set(schoolKey(CRED_KEY),value);
-      Keychain.remove(schoolKey(CRED_KEY));
-    }
+    CloudKeychain.set(CLOUD_CRED_KEY,value);
   }catch(_){fail('CREDENTIALS_UNAVAILABLE');}
 }
 function removeSavedCredentials(){
   try{
     // Deleting a synchronized item also deletes the other devices' copies.
-    if(CloudKeychain.contains(schoolKey(CLOUD_CRED_KEY)))CloudKeychain.remove(schoolKey(CLOUD_CRED_KEY));
-    if(Keychain.contains(schoolKey(CRED_KEY)))Keychain.remove(schoolKey(CRED_KEY));
-    if(CloudKeychain.contains(LEGACY_CLOUD_CRED_KEY))
-      CloudKeychain.remove(LEGACY_CLOUD_CRED_KEY);
-    if(Keychain.contains('NUFE.Local.v1.saved-login'))
-      Keychain.remove('NUFE.Local.v1.saved-login');
+    if(CloudKeychain.contains(CLOUD_CRED_KEY))CloudKeychain.remove(CLOUD_CRED_KEY);
   }catch(_){fail('CREDENTIALS_UNAVAILABLE');}
 }
-// The following is only a local read-back check, not proof that iCloud has
-// already delivered this item to a second device. No secret values are logged.
-function credentialStorageStatus(){
-  let cloud=false,local=false;
-  try {
-    cloud=CloudKeychain.contains(schoolKey(CLOUD_CRED_KEY));
-    local=Keychain.contains(schoolKey(CRED_KEY));
-    if(cloud)credentialRecord(CloudKeychain.get(schoolKey(CLOUD_CRED_KEY)));
-    if(local)credentialRecord(Keychain.get(schoolKey(CRED_KEY)));
-  }catch(_){return '凭据不可读取或数据异常';}
-  if(cloud&&local)return 'iCloud 可同步凭据已保存；检测到旧本机凭据，请检查迁移';
-  if(cloud)return 'iCloud 可同步凭据已保存';
-  if(local)return '仅检测到本机旧凭据，尚未迁移至 iCloud';
-  return '未保存账号密码';
-}
-
 const DAY = 86400000;
 function fail(code) { const e = new Error(code); e.code = code; throw e; }
 function assert(ok, code = 'SCHEMA') { if (!ok) fail(code); }
-function clone(x) { return JSON.parse(JSON.stringify(x)); }
 function uuid() { return UUID.string().toLowerCase(); }
 function enc(x) { return encodeURIComponent(String(x)); }
 function form(o) { return Object.entries(o).map(([k,v]) => enc(k)+'='+enc(v)).join('&'); }
@@ -365,36 +246,6 @@ function resolveURL(base, loc) {
   for(const p of path.split('/')) { if(p==='..') parts.pop(); else if(p!=='.') parts.push(p); }
   const out='https://'+host+parts.join('/'); safeURL(out); return out;
 }
-// Local editable paths only: credentials never go to an untrusted host.
-function validateEndpointSettings(value) {
-  assert(value&&typeof value==='object'&&!Array.isArray(value),'ENDPOINT_CONFIG');
-  const result={};
-  for(const key of Object.keys(ENDPOINT_DEFAULTS)){
-    const raw=value[key];
-    assert(typeof raw==='string'&&raw===raw.trim()&&raw.length<=220,'ENDPOINT_CONFIG');
-    const template=key==='semester'||key==='courses';
-    assert(raw.split('{sid}').length===(template?2:1),'ENDPOINT_CONFIG');
-    const checked=template?raw.replace('{sid}','123'):raw;
-    assert(/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9_./-]+$/.test(checked)&&
-      !checked.slice(8).includes('//')&&
-      !checked.split('/').some(p=>p==='.'||p==='..'),'ENDPOINT_CONFIG');
-    let parsed;
-    const host=checked.slice(8).split('/')[0];
-    parsed={host,path:checked.slice(8+host.length)};
-    if(key==='auth')assert(parsed.host==='authserver.nufe.edu.cn'&&
-      /^\/authserver(?:\/|$)/.test(parsed.path),'ENDPOINT_CONFIG');
-    else assert(parsed.host==='jwxt.nufe.edu.cn'&&
-      /^\/student\//.test(parsed.path),'ENDPOINT_CONFIG');
-    result[key]=raw;
-  }
-  return result;
-}
-function loadEndpointSettings(){return {...ENDPOINT_DEFAULTS};}
-function activateEndpointSettings(value){
-  const valid=validateEndpointSettings(value);
-  AUTH=valid.auth;SSO=valid.sso;TABLE=valid.table;
-  SEMESTER_ENDPOINT=valid.semester;COURSE_DATA_ENDPOINT=valid.courses;
-}
 function termEndpoint(template,sid){
   const id=String(sid);
   assert(/^\d{1,12}$/.test(id),'ENDPOINT_CONFIG');
@@ -403,7 +254,7 @@ function termEndpoint(template,sid){
 }
 async function prepareManualRefresh(state,forceCredentials=false){
   if(!config.runsInApp)fail('AUTH_INTERACTIVE_REQUIRED');
-  const allowReuse=!forceCredentials&&!state?.signedOut&&activeSchoolId===NUFE_SCHOOL.id&&canOfferSignOut(state);
+  const allowReuse=!forceCredentials&&!state?.signedOut&&canOfferSignOut(state);
   let response;
   try{
     response=await presentNativeRefreshForm(NUFE_SCHOOL.id,allowReuse,NUFE_SCHOOL.name+'登录');
@@ -411,7 +262,7 @@ async function prepareManualRefresh(state,forceCredentials=false){
   if(!response)return null;
   assert(response.schoolId===NUFE_SCHOOL.id,'SCHOOL_UNSUPPORTED');
   assert(response.kind==='reuse'||response.kind==='credentials','SCHOOL_UNSUPPORTED');
-  if(response.kind==='reuse')assert(!forceCredentials&&!state?.signedOut&&activeSchoolId===NUFE_SCHOOL.id,'SCHOOL_UNSUPPORTED');
+  if(response.kind==='reuse')assert(!forceCredentials&&!state?.signedOut,'SCHOOL_UNSUPPORTED');
   else assert(typeof response.username==='string'&&typeof response.password==='string'&&
     response.username.trim().length>0&&response.username.length<=100&&
     response.password.length>0&&response.password.length<=512,'CREDENTIALS_INVALID');
@@ -420,7 +271,6 @@ async function prepareManualRefresh(state,forceCredentials=false){
     if(Keychain.contains(ENDPOINT_KEY))fail('ENDPOINT_STORAGE');
     Keychain.set(SCHOOL_CHOICE_KEY,NUFE_SCHOOL.id);
   }catch(_){fail('ENDPOINT_STORAGE');}
-  activateSelectedSchool(NUFE_SCHOOL.id);
   if(response.kind==='reuse')return {kind:'reuse'};
   return {kind:'credentials',username:response.username.trim(),password:response.password};
 }
@@ -454,7 +304,7 @@ function pageInfo(html) {
   return {person,current:sid,semesters};
 }
 function verifyBoundPerson(person,bind=false){
-  const key=schoolKey('CourseSync.Local.v1.person');
+  const key='CourseSync.Local.v1.person';
   if(Keychain.contains(key))assert(Keychain.get(key)===person,'ACCOUNT_CHANGED');
   else if(bind)Keychain.set(key,person);
 }
@@ -552,7 +402,8 @@ function plan(old, incoming, newId) {
     if(matches?.length===1&&!used.has(matches[0]))pair(matches[0],next);
   }
   const oldByName=groupBy(old.filter(e=>!used.has(e)),lessonKey);
-  for(const [key,next] of groupBy(out,lessonKey)){
+  const nextByName=oldByName.size&&paired.size<out.length?groupBy(out,lessonKey):new Map();
+  for(const [key,next] of nextByName){
     let ns=next.filter(e=>!paired.has(e)),os=oldByName.get(key)||[];
     if(!ns.length||!os.length)continue;
     // One unmatched instance in the same teaching week is an explainable inference.
@@ -793,7 +644,7 @@ class HTTP {
   async authJSON(url,opt={}) {const r=await this.get(url,{ajax:true,...opt});try{return JSON.parse(r.text);}catch(_){fail('SCHEMA');}}
 }
 function schoolSession(jar,checkpoint,trace,deadline){
-  const key=schoolKey(KEY),initial=JSON.stringify(jar.cookies);
+  const key=KEY,initial=JSON.stringify(jar.cookies);
   const http=new HTTP(jar,undefined,checkpoint,trace,deadline);
   return {http,commitCookies(){
     checkpoint();
@@ -853,11 +704,6 @@ function examTitle(title,limit=Infinity){
   if(title.endsWith(EXAM_LABEL))title=title.slice(0,-EXAM_LABEL.length);
   return EXAM_LABEL+title.trim().slice(0,limit-EXAM_LABEL.length);
 }
-const isExamEvent=(ev,state)=>String(ev?.notes||'').startsWith(EXAM_MARKER)||
-  String(ev?.title||'').startsWith(EXAM_LABEL)||
-  Object.prototype.hasOwnProperty.call(state?.examIndex||{},ev?.identifier)||
-  (/^同步：\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(ev?.notes||'')&&
-    (String(ev?.title||'').startsWith(LEGACY_EXAM_ICON)||String(ev?.title||'').endsWith(EXAM_LABEL)));
 function examRows(html) {
   const clean=html.replace(/<!--[\s\S]*?-->/g,'');
   const table=[...clean.matchAll(/<table\b([^>]*)>([\s\S]*?)<\/table\s*>/gi)]
@@ -895,127 +741,15 @@ async function fetchExamRows(http) {
   assert(target.path===EXAM_PATH||/^\/student\/for-std\/exam-arrange\/info\/\d+$/.test(target.path),'EXAM_SCHEMA');
   return examRows(response.text);
 }
-function indexedExamWindows(index,prefix){
-  const ranges=[];
-  for(const key of new Set(Object.values(index))){
-    let start;
-    try{start=JSON.parse(key.slice(prefix.length))[2];}catch(_){continue;}
-    if(Number.isFinite(start))ranges.push([start-DAY,start+DAY]);
-  }
-  return ranges;
-}
-async function migrateLegacyExamCalendar(state,store,calendar,windows,progress,checkpoint,examKey){
-  const legacyId=state.examCalendarId;
-  if(!legacyId||legacyId===calendar.identifier){
-    if(legacyId||state.examCalendarTitle){
-      delete state.examCalendarId;
-      delete state.examCalendarTitle;
-      store.write(state);
-    }
-    return;
-  }
-  const legacy=(await visibleCalendars()).find(c=>c.identifier===legacyId);
-  assert(liveCalendar(legacy),'EXAM_CALENDAR_UNAVAILABLE');
-  progress('合并考试日历');
-  const prefix=EXAM_MARKER+state.owner+'] ';
-  const index=Object.assign(Object.create(null),state.examIndex);
-  const keyOf=ev=>examKey(ev,index);
-  const ranges=[...windows,...dedicatedWindows(state),...indexedExamWindows(index,prefix)].sort((a,b)=>a[0]-b[0]);
-  const merged=[];
-  for(const [start,end] of ranges){
-    const last=merged[merged.length-1];
-    if(last&&start<=last[1])last[1]=Math.max(last[1],end);
-    else merged.push([start,end]);
-  }
-  const readOwned=async cal=>{
-    const found=new Map();
-    for(const [start,end] of merged){
-      for(let at=start;at<end;at+=90*DAY){
-        checkpoint();
-        for(const ev of await calendarRows(at,Math.min(at+90*DAY,end),cal)){
-          if(keyOf(ev))found.set(occurrenceKey(ev),ev);
-        }
-      }
-    }
-    return [...found.values()];
-  };
-  const old=await readOwned(legacy);
-  assert(old.every(ev=>isStandaloneEvent(ev)&&!ev.attendees?.length),'MANAGED_SERIES');
-  if(old.length){
-    const existing=new Map((await readOwned(calendar)).map(ev=>[keyOf(ev),ev]));
-    for(const ev of old){
-      const key=keyOf(ev),start=+ev.startDate,end=+ev.endDate;
-      let destination=existing.get(key);
-      if(!destination){
-        checkpoint();
-        const copy=new CalendarEvent();
-        copy.calendar=calendar;copy.title=examTitle(ev.title);copy.location=ev.location||'';
-        copy.startDate=new Date(start);copy.endDate=new Date(end);
-        copy.timeZone=ev.timeZone||'Asia/Shanghai';copy.notes=key;
-        if(ev.url)copy.url=ev.url;
-        for(const alarm of ev.alarms||[])copy.addAlarm(alarm);
-        await copy.save();
-        destination=(await calendarRows(start,end,calendar)).find(item=>
-          keyOf(item)===key&&item.title===copy.title&&+item.startDate===start&&+item.endDate===end&&
-          (item.location||'')===(ev.location||''));
-        assert(destination,'CALENDAR_VERIFY');
-        existing.set(key,destination);
-      }
-      assert(isStandaloneEvent(destination)&&!destination.attendees?.length,'MANAGED_SERIES');
-      index[destination.identifier]=key;
-      state.examIndex=index;
-      store.write(state);
-      checkpoint();
-      await ev.remove();
-      assert(!(await calendarRows(start,end,legacy)).some(item=>occurrenceKey(item)===occurrenceKey(ev)),'CALENDAR_VERIFY');
-      delete index[ev.identifier];
-      store.write(state);
-    }
-  }
-  delete state.examCalendarId;
-  delete state.examCalendarTitle;
-  store.write(state);
-}
-async function upgradeExamTitles(state,store,calendar,index,prefix,windows,checkpoint,examKey){
-  if(state.examTitleFormat==='prefix')return;
-  for(const [start,end] of [...windows,...indexedExamWindows(index,prefix)]){
-    for(let at=start;at<end;at+=90*DAY){
-      checkpoint();
-      for(const ev of await calendarRows(at,Math.min(at+90*DAY,end),calendar)){
-        const previous=String(ev.title||'');
-        if(!previous.startsWith(LEGACY_EXAM_ICON)&&!previous.endsWith(EXAM_LABEL))continue;
-        const title=examTitle(previous);
-        if(title===previous)continue;
-        const key=examKey(ev,index);
-        if(!key)continue;
-        assert(isStandaloneEvent(ev)&&!ev.attendees?.length,'MANAGED_SERIES');
-        checkpoint();
-        const oldId=ev.identifier;
-        ev.title=title;
-        await ev.save();
-        assert((await calendarRows(+ev.startDate,+ev.endDate,calendar)).some(item=>
-          item.identifier===ev.identifier&&item.title===title),'CALENDAR_VERIFY');
-        if(ev.identifier!==oldId){
-          delete index[oldId];
-          index[ev.identifier]=key;
-          state.examIndex=index;
-          store.write(state);
-        }
-      }
-    }
-  }
-  state.examTitleFormat='prefix';
-  store.write(state);
-}
 async function syncExams(http,state,store,calendar,progress,now=Date.now(),checkpoint=()=>store.check()) {
   progress('读取考试日程');
   const end=now+366*DAY;
   const prefix=EXAM_MARKER+state.owner+'] ';
   const courseIndex=storedEventIndex(state);
-  const examKey=(ev,index)=>{
-    const notes=String(ev.notes||'');
-    if(courseIndex.has(ev.identifier)||notes.startsWith('[NUFE_LOCAL_V1 '))return null;
-    const key=notes.startsWith(prefix)?notes:index[ev.identifier];
+  const examKey=(ev,index,notes=ev.notes)=>{
+    const text=String(notes||'');
+    if(courseIndex.has(ev.identifier)||text.startsWith('[NUFE_LOCAL_V1 '))return null;
+    const key=text.startsWith(prefix)?text:index[ev.identifier];
     return typeof key==='string'&&key.startsWith(prefix)?key:null;
   };
   const target=new Map();
@@ -1051,27 +785,31 @@ async function syncExams(http,state,store,calendar,progress,now=Date.now(),check
     .concat(storedStarts,priorStarts).filter(start=>Number.isFinite(start)&&start<now)
     .map(start=>Math.floor(start/windowSize)*windowSize));
   const windows=[[now,end],...[...historical].map(start=>[start,Math.min(start+windowSize,now)])];
-  checkpoint();
-  state.lastStage='考试：合并旧日历';
-  await migrateLegacyExamCalendar(state,store,calendar,windows,progress,checkpoint,examKey);
-  state.lastStage='考试：核对旧标题';
   const index=Object.assign(Object.create(null),state.examIndex);
-  await upgradeExamTitles(state,store,calendar,index,prefix,windows,checkpoint,examKey);
-  const keyOf=ev=>examKey(ev,index);
+  const matches=(ev,exam)=>ev.title===exam.title&&+ev.startDate===exam.start&&
+    +ev.endDate===exam.stop&&(ev.location||'')===exam.location;
   const read=async()=>{
     const owned=new Map();
-    for(const [start,stop] of windows){
+    await readCalendarWindows(windows,async ([start,stop])=>{
       checkpoint();
-      for(const ev of await calendarRows(start,stop,calendar)){
-        const key=keyOf(ev);
+      return calendarRows(start,stop,calendar);
+    },rows=>{
+      for(const ev of rows){
+        const notes=ev.notes||'';
+        const key=examKey(ev,index,notes);
         if(key){
           assert(isStandaloneEvent(ev)&&!ev.attendees?.length,'MANAGED_SERIES');
-          owned.set(occurrenceKey(ev),ev);
+          const exam=target.get(key);
+          owned.set(occurrenceKey(ev),{ev,key,notes,matchesTarget:!!exam&&matches(ev,exam)});
         }
       }
-    }
+    });
     checkpoint();return [...owned.values()];
   };
+  function verify(rows,notesMustBeEmpty=false){
+    assert(rows.length===target.size&&new Set(rows.map(({key})=>key)).size===target.size&&
+      rows.every(row=>row.matchesTarget&&(!notesMustBeEmpty||!row.notes)),'CALENDAR_VERIFY');
+  }
   state.lastStage='考试：读取已有日程';
   const rows=await read();
   if(!rows.length&&!target.size){
@@ -1083,45 +821,43 @@ async function syncExams(http,state,store,calendar,progress,now=Date.now(),check
     return;
   }
   const current=new Map();
-  for(const ev of rows){
-    const key=keyOf(ev);
-    if(!current.has(key))current.set(key,ev);
+  for(const row of rows){
+    const previous=current.get(row.key);
+    if(!previous||(row.matchesTarget&&!previous.matchesTarget))current.set(row.key,row);
   }
-  const matches=(ev,exam)=>ev.title===exam.title&&+ev.startDate===exam.start&&
-    +ev.endDate===exam.stop&&(ev.location||'')===exam.location;
   state.lastStage='考试：保存日程';
   let saved=false;
   for(const [key,exam] of target){
     const existing=current.get(key);
-    if(existing&&matches(existing,exam)&&!hasRetiredCalendarPin(existing))continue;
+    if(existing?.matchesTarget&&!hasRetiredCalendarPin(existing.ev))continue;
     checkpoint();
-    const ev=existing||new CalendarEvent();
+    const ev=existing?.ev||new CalendarEvent();
     ev.calendar=calendar;ev.title=exam.title;ev.notes=key;restoreCalendarRoom(ev,exam.location);
     ev.isAllDay=false;ev.timeZone='Asia/Shanghai';ev.startDate=new Date(exam.start);ev.endDate=new Date(exam.stop);
     await ev.save();
     saved=true;
   }
   const written=saved?await read():rows;
-  const writtenByKey=groupBy(written,keyOf);
-  for(const [key,exam] of target)assert(writtenByKey.get(key)?.some(ev=>matches(ev,exam)),'CALENDAR_VERIFY');
+  const kept=new Set(),obsolete=[];
+  for(const {ev,key,matchesTarget} of written){
+    if(matchesTarget&&!kept.has(key))kept.add(key);
+    else obsolete.push(ev);
+  }
+  // Confirm every target before deleting even the first obsolete copy.
+  assert(kept.size===target.size,'CALENDAR_VERIFY');
   state.lastStage='考试：核对并清理旧日程';
-  const kept=new Set();
-  let removed=false;
-  for(const ev of written){
-    const key=keyOf(ev),exam=target.get(key);
-    if(exam&&matches(ev,exam)&&!kept.has(key)){kept.add(key);continue;}
+  for(const ev of obsolete){
     checkpoint();
     await ev.remove();
-    removed=true;
     delete index[ev.identifier];
   }
+  const removed=obsolete.length>0;
   const final=removed?await read():written;
-  assert(final.length===target.size&&new Set(final.map(keyOf)).size===target.size&&
-    final.every(ev=>target.has(keyOf(ev))&&matches(ev,target.get(keyOf(ev)))),'CALENDAR_VERIFY');
+  if(removed)verify(final);
   // Persist new mappings before clearing recovery markers. A verified no-op
   // can keep the existing on-disk snapshot until the final refresh result.
-  const mappingsChanged=final.some(ev=>storedIndex[ev.identifier]!==keyOf(ev));
-  for(const ev of final)index[ev.identifier]=keyOf(ev);
+  const mappingsChanged=final.some(({ev,key})=>storedIndex[ev.identifier]!==key);
+  for(const {ev,key} of final)index[ev.identifier]=key;
   state.examIndex=index;
   const exams=[...target.values()].map((exam,idx)=>({
     id:'exam-'+exam.start+'-'+idx,
@@ -1135,20 +871,16 @@ async function syncExams(http,state,store,calendar,progress,now=Date.now(),check
   if(saved||removed||mappingsChanged||snapshotChanged)store.write(state);
   state.lastStage='考试：清空备注';
   let notesChanged=false;
-  for(const ev of final){
-    if(!ev.notes)continue;
+  for(const {ev,key,notes} of final){
+    if(!notes)continue;
     notesChanged=true;
     checkpoint();
-    const oldId=ev.identifier,key=keyOf(ev);
+    const oldId=ev.identifier;
     ev.notes='';
     await ev.save();
     if(ev.identifier!==oldId){delete index[oldId];index[ev.identifier]=key;store.write(state);}
   }
-  if(notesChanged){
-    const polished=await read();
-    assert(polished.length===target.size&&new Set(polished.map(keyOf)).size===target.size&&
-      polished.every(ev=>!ev.notes&&target.has(keyOf(ev))&&matches(ev,target.get(keyOf(ev)))),'CALENDAR_VERIFY');
-  }
+  if(notesChanged)verify(await read(),true);
 }
 async function fieldsFrom(html,id) {
   // Limit the HTML parser to a document-sized page, never execute or load its resources.
@@ -1366,42 +1098,9 @@ async function coursePage(http,interactive,onStage=()=>{},manualAuth=null) {
 class Store {
   constructor() {
     this.fm=FileManager.local();
-    this.dir=this.fm.joinPath(this.fm.libraryDirectory(),schoolKey('CourseSync-v2'));
+    this.dir=this.fm.joinPath(this.fm.libraryDirectory(),'CourseSync-v2');
     if(!this.fm.fileExists(this.dir))this.fm.createDirectory(this.dir,true);
     this.token=null;this.generation=0;this.lastHeartbeat=0;
-    this.migrateLegacyState();
-  }
-  migrateLegacyState(){
-    const states=()=>this.fm.listContents(this.dir)
-      .filter(n=>/^state-\d{10}\.json$/.test(n)).sort();
-    if(states().length)return;
-    const legacy=HostFiles.appGroupDocumentsDirectory+
-      '/NUFE-Local-Scripting/NUFE-Local-Scripting-v2';
-    if(!this.fm.fileExists(legacy))return;
-    let oldNames;
-    try{oldNames=this.fm.listContents(legacy)
-      .filter(n=>/^state-\d{10}\.json$/.test(n)).sort();}
-    catch(_){fail('STATE_CORRUPT');}
-    if(!oldNames.length)return;
-    const lock=legacy+'/run-lock.json';
-    if(this.fm.fileExists(lock)){
-      try{
-        const owner=JSON.parse(this.fm.readString(lock));
-        if(Number.isFinite(owner?.at)&&Date.now()-owner.at<20*60000)
-          fail('BUSY');
-      }catch(e){if(e?.code==='BUSY')throw e;fail('LOCK_CORRUPT');}
-    }
-    const last=oldNames[oldNames.length-1];
-    let original;
-    try{
-      original=this.fm.readString(legacy+'/'+last);
-      assert(typeof original==='string'&&original.length<4*1024*1024,'STATE_CORRUPT');
-      validateState(JSON.parse(original));
-    }catch(_){fail('STATE_CORRUPT');}
-    const target=this.path(last);
-    this.fm.writeString(target,original);
-    assert(this.fm.readString(target)===original,'STATE_WRITE');
-    // The original files remain untouched to permit an explicit rollback.
   }
   path(n){return this.fm.joinPath(this.dir,n);}
   read() {const names=this.fm.listContents(this.dir).filter(n=>/^state-\d{10}\.json$/.test(n)).sort();if(!names.length)return {version:1,owner:null,calendarId:null,anchors:{},semesters:{},minutes:10,failures:0};const name=names[names.length-1];this.generation=+name.slice(6,16);try{const s=JSON.parse(this.fm.readString(this.path(name)));validateState(s);return s;}catch(_){fail('STATE_CORRUPT');}}
@@ -1546,7 +1245,7 @@ function validateState(s){
 }
 function readCookieJar(){
   try{
-    const data=Keychain.contains(schoolKey(KEY))?JSON.parse(Keychain.get(schoolKey(KEY))):[];
+    const data=Keychain.contains(KEY)?JSON.parse(Keychain.get(KEY)):[];
     assert(Array.isArray(data)&&data.length<=500,'COOKIE_STORAGE');
     for(const c of data)assert(c&&schoolCookieDomains().includes(c.domain)&&typeof c.name==='string'&&/^[^\x00-\x20\x7f()<>@,;:\\"/\[\]?={}]+$/.test(c.name)&&typeof c.value==='string'&&!/[\x00-\x1f\x7f;]/.test(c.value)&&typeof c.path==='string'&&c.path.startsWith('/')&&typeof c.expires==='number'&&Number.isFinite(c.expires),'COOKIE_STORAGE');
     return new CookieJar(data);
@@ -1560,17 +1259,23 @@ async function calendarRows(start,end,calendar){
     Math.min(20000,remaining),remaining<=20000?'BUDGET':'CALENDAR_TIMEOUT');
   assert(Array.isArray(rows),'CALENDAR_PERMISSION');
   // Defend even if a bridge returns events outside its requested calendar.
-  return rows.filter(e=>e&&e.calendar&&e.calendar.identifier===calendar.identifier);
+  const calendarId=calendar.identifier;
+  return rows.filter(ev=>{
+    const eventCalendar=ev?.calendar;
+    return eventCalendar&&eventCalendar.identifier===calendarId;
+  });
 }
-function assertNonRecurring(rows){
-  const ids=new Map(),logical=new Map();
-  for(const {ev,rec} of rows){
-    const occ=occurrenceKey(ev),known=ids.get(ev.identifier);
-    assert(!known||known===occ,'MANAGED_SERIES');ids.set(ev.identifier,occ);
-    const key=rec.sid+'\0'+rec.id,dates=logical.get(key)||new Set();dates.add(rec.start+'\0'+rec.end);logical.set(key,dates);
-    assert(dates.size===1,'MANAGED_SERIES');
-    assert(!Array.isArray(ev.attendees)||!ev.attendees.length,'MANAGED_INVITATION');
-    assert(!ev.isAllDay&&!ev.hasRecurrenceRules&&!ev.recurrenceRules?.length,'MANAGED_SERIES');
+async function readCalendarWindows(windows,read,collect){
+  const width=3;
+  for(let offset=0;offset<windows.length;offset+=width){
+    const batch=windows.slice(offset,offset+width);
+    // Settle the entire bounded batch before advancing to another sync phase.
+    const results=await Promise.allSettled(batch.map(read));
+    const failed=results.find(result=>result.status==='rejected');
+    if(failed)throw failed.reason;
+    for(const [i,result] of results.entries()){
+      if(result.status==='fulfilled')collect(result.value,batch[i]);
+    }
   }
 }
 function writeVerified(store,name,text){
@@ -1579,22 +1284,12 @@ function writeVerified(store,name,text){
 }
 
 function marker(e,owner) {return '[NUFE_LOCAL_V1 '+owner+' '+e.id+']';}
-function legacyCalendarTitle(e){
-  const names=[...new Set((e.teachers||[]).map(x=>String(x).trim()).filter(Boolean))];
-  return e.title+(names.length?'（'+names.join('、')+'）':'');
-}
-function originalTitleFromCalendar(display,teachers){
-  const names=[...new Set((teachers||[]).map(x=>String(x).trim()).filter(Boolean))];
-  const suffix=names.length?'（'+names.join('、')+'）':'';
-  return suffix&&String(display).endsWith(suffix)?String(display).slice(0,-suffix.length):String(display);
-}
 function notes(e,owner) {
   // The marker is temporary until the verified native event index is committed.
   // Include canonical course title so a killed shortcut can recover a new event.
   return marker(e,owner)+'\n'+JSON.stringify({sid:e.sid,id:e.id,title:e.title,week:e.week,su:e.su,eu:e.eu});
 }
 // The local state retains course metadata after the temporary marker is cleared.
-// Legacy marked events remain recognized during migration and recovery.
 function storedEventIndex(state){
   const map=new Map();
   for(const term of Object.values(state?.semesters||{})){
@@ -1618,54 +1313,70 @@ function eventRecord(ev,owner,byNative=null) {
   }else if(byNative instanceof Map)meta=byNative.get(ev.identifier)||null;
   if(!meta)return null;
   const indexed=byNative instanceof Map?byNative.get(ev.identifier):null;
-  // New markers include the original course name. Legacy markers do not.
-  // The indexed record is authoritative for unmarked events.
-  const canonical=typeof meta.title==='string'&&meta.title?meta.title:
-    typeof indexed?.title==='string'&&indexed.title?indexed.title:
-    originalTitleFromCalendar(ev.title||'',meta.teachers||[]);
-  const actual=String(ev.title||'');
-  const teachers=meta.teachers??indexed?.teachers??[];
-  const expected=legacyCalendarTitle({title:canonical,teachers});
-  // Treat an unexpected manual title edit as a changed course, not a match.
-  const title=actual===canonical||actual===expected?canonical:actual;
-  const rec={...meta,title,teachers,location:ev.location||'',start:ev.startDate.toISOString(),end:ev.endDate.toISOString()};
+  const rec={...meta,title:String(ev.title||''),teachers:meta.teachers??indexed?.teachers??[],
+    location:ev.location||'',start:ev.startDate.toISOString(),end:ev.endDate.toISOString()};
   validateRecords([rec],'MARKER_CORRUPT');return rec;
 }
 function isStandaloneEvent(ev){
   return !ev.isAllDay&&!ev.isDetached&&!ev.hasRecurrenceRules&&!ev.recurrenceRules?.length;
 }
+function courseScanRange(anchor,events){
+  let lo=Date.parse(anchor+'T00:00:00+08:00')-30*DAY,hi=lo+500*DAY;
+  for(const e of events){lo=Math.min(lo,Date.parse(e.start)-DAY);hi=Math.max(hi,Date.parse(e.end)+DAY);}
+  assert(Number.isFinite(lo)&&Number.isFinite(hi)&&hi-lo<4*366*DAY,'SCAN_RANGE');
+  return {lo,hi};
+}
 class CalendarAdapter {
   constructor(calendar,owner,store,budget=()=>store.check(),state=null){
     this.calendar=calendar;this.owner=owner;this.store=store;this.budget=budget;
-    this.byNative=storedEventIndex(state);this.hasMarkerWrites=false;this.verifiedWindows=new Map();
+    this.byNative=storedEventIndex(state);this.verifiedWindows=new Map();
   }
-  async scan(anchor,events=[],{reuseWindows=false,refreshWindows=false}={}) {
+  async scan(anchor,events=[],{reuseWindows=false,refreshWindows=false,semesterId=null}={}) {
     // Chunked bounded queries avoid EventKit's multi-year predicate limit.
-    let lo=Date.parse(anchor+'T00:00:00+08:00')-30*DAY,hi=lo+500*DAY;
-    for(const e of events){lo=Math.min(lo,Date.parse(e.start)-DAY);hi=Math.max(hi,Date.parse(e.end)+DAY);}
-    assert(Number.isFinite(lo)&&Number.isFinite(hi)&&hi-lo<4*366*DAY,'SCAN_RANGE');
+    const {lo,hi}=courseScanRange(anchor,events);
     // Unchanged terms can share aligned reads. Post-write checks refresh them
     // before the next term can reuse them. Transactions always use fresh reads.
     if(!reuseWindows)this.verifiedWindows.clear();
     const aligned=reuseWindows||refreshWindows;
-    const found=new Map(),windowSize=180*DAY;
+    const windowSize=180*DAY;
+    const snapshot=aligned?this.verifiedWindows:new Map();
     const first=aligned?Math.floor(lo/windowSize)*windowSize:lo;
+    const windows=[],queries=[];
     for(let start=first;start<hi;start+=windowSize){
+      const end=aligned?start+windowSize:Math.min(hi,start+windowSize);
+      windows.push(start);
+      if(snapshot.has(start))continue;
+      const previous=queries.at(-1);
+      if(previous?.end===start&&previous.split===null){
+        previous.end=end;
+        previous.split=start;
+      }else queries.push({start,end,split:null});
+    }
+    // Merge adjacent misses while keeping the original window boundaries for reuse.
+    await readCalendarWindows(queries,async ({start,end})=>{
       this.budget();
       this.store.check();
-      let rows=reuseWindows?this.verifiedWindows.get(start):undefined;
-      if(!rows){
-        const end=aligned?start+windowSize:Math.min(hi,start+windowSize);
-        const calendarEvents=await calendarRows(start,end,this.calendar);
-        this.store.check();
-        rows=[];
-        for(const ev of calendarEvents){
-          const rec=eventRecord(ev,this.owner,this.byNative);
-          if(rec)rows.push({ev,rec});
-        }
-        if(aligned)this.verifiedWindows.set(start,rows);
+      const calendarEvents=await calendarRows(start,end,this.calendar);
+      this.store.check();
+      const rows=[];
+      for(const ev of calendarEvents){
+        const rec=eventRecord(ev,this.owner,this.byNative);
+        if(rec)rows.push({ev,rec});
       }
-      for(const row of rows){
+      return rows;
+    },(rows,{start,split})=>{
+      if(split===null){
+        snapshot.set(start,rows);
+      }else{
+        snapshot.set(start,rows.filter(({ev})=>+ev.startDate<split));
+        snapshot.set(split,rows.filter(({ev})=>+ev.endDate>split));
+      }
+    });
+    this.budget();
+    const found=new Map();
+    for(const start of windows){
+      for(const row of snapshot.get(start)){
+        if(semesterId!==null&&row.rec.sid!==semesterId)continue;
         const {ev}=row;
         if(aligned&&(+ev.endDate<=lo||+ev.startDate>=hi))continue;
         found.set(occurrenceKey(ev),row);
@@ -1673,13 +1384,14 @@ class CalendarAdapter {
     }
     return [...found.values()];
   }
-  async save(e,existing){this.store.check();if(existing)assert(existing.calendar&&existing.calendar.identifier===this.calendar.identifier&&eventRecord(existing,this.owner,this.byNative),'FOREIGN_EVENT');const ev=existing||new CalendarEvent();ev.calendar=this.calendar;ev.title=e.title;restoreCalendarRoom(ev,e.location);ev.notes=notes(e,this.owner);ev.isAllDay=false;ev.timeZone='Asia/Shanghai';ev.startDate=new Date(e.start);ev.endDate=new Date(e.end);await ev.save();this.byNative.set(ev.identifier,e);this.hasMarkerWrites=true;return ev.identifier;}
+  async save(e,existing){this.store.check();if(existing)assert(existing.calendar&&existing.calendar.identifier===this.calendar.identifier&&eventRecord(existing,this.owner,this.byNative),'FOREIGN_EVENT');const ev=existing||new CalendarEvent();ev.calendar=this.calendar;ev.title=e.title;restoreCalendarRoom(ev,e.location);ev.notes=notes(e,this.owner);ev.isAllDay=false;ev.timeZone='Asia/Shanghai';ev.startDate=new Date(e.start);ev.endDate=new Date(e.end);await ev.save();this.byNative.set(ev.identifier,e);return ev.identifier;}
   async remove(ev){this.store.check();assert(ev.calendar&&ev.calendar.identifier===this.calendar.identifier&&eventRecord(ev,this.owner,this.byNative),'FOREIGN_EVENT');await ev.remove();this.store.check();}
 }
-async function applyTransaction(tx,adapter,budget=()=>{}) {
+async function applyTransaction(tx,adapter,budget=()=>{},initialRows=null) {
   validateRecords(tx.before);validateRecords(tx.target);
   assert(tx.sid&&[...tx.before,...tx.target].every(e=>e.sid===tx.sid),'STATE_CORRUPT');
-  const live=await adapter.scan(tx.anchor,[...tx.before,...tx.target]),byId=new Map();
+  const scanRecords=[...tx.before,...tx.target];
+  const live=initialRows??await adapter.scan(tx.anchor,scanRecords),byId=new Map();
   for(const x of live){if(x.rec.sid!==tx.sid)continue;const list=byId.get(x.rec.id)||[];list.push(x);byId.set(x.rec.id,list);}
   // In this user's disposable dedicated calendar, old marked series can be
   // replaced too. Create a standalone target first, then remove old occurrences.
@@ -1690,18 +1402,28 @@ async function applyTransaction(tx,adapter,budget=()=>{}) {
     const dates=new Set(list.map(x=>x.rec.start+'\0'+x.rec.end));
     if(dates.size>1||list.some(({ev})=>!isStandaloneEvent(ev))||!list.every(x=>sameCalendarCourse(x.rec,list[0].rec)))replacements.add(id);
   }
-  for(const e of tx.target){budget();const primary=(byId.get(e.id)||[])[0];if(replacements.has(e.id)||!primary||!sameCalendarCourse(primary.rec,e))await adapter.save(e,replacements.has(e.id)?null:primary&&primary.ev);}
+  let needsRescan=false;
+  for(const e of tx.target){
+    budget();
+    const primary=byId.get(e.id)?.[0];
+    if(replacements.has(e.id)||!primary||!sameCalendarCourse(primary.rec,e)){
+      await adapter.save(e,replacements.has(e.id)?null:primary?.ev);
+      needsRescan=true;
+    }
+  }
   const targetIds=new Set(tx.target.map(e=>e.id));
   const removed=new Set([...tx.before.filter(e=>!targetIds.has(e.id)).map(e=>e.id),...[...byId.keys()].filter(id=>!targetIds.has(id))]);
   for(const [id,list] of byId){
     const drops=removed.has(id)||replacements.has(id)?list:targetIds.has(id)?list.slice(1):[];
     for(const item of drops){
+      needsRescan=true;
       budget();const fresh=await calendarRows(+item.ev.startDate-1000,+item.ev.endDate+1000,adapter.calendar);
       const current=fresh.find(e=>e.identifier===item.ev.identifier&&+e.startDate===+item.ev.startDate&&+e.endDate===+item.ev.endDate);
       if(current)await adapter.remove(current); // A previous removal may already remove a series.
     }
   }
-  budget();const after=await adapter.scan(tx.anchor,[...tx.before,...tx.target]),index={};
+  budget();
+  const after=needsRescan?await adapter.scan(tx.anchor,scanRecords):live,index={};
   const verified=new Map();
   for(const row of after){
     if(row.rec.sid!==tx.sid)continue;
@@ -1713,137 +1435,28 @@ async function applyTransaction(tx,adapter,budget=()=>{}) {
     assert(row&&isStandaloneEvent(row.ev)&&!row.ev.attendees?.length&&sameCalendarCourse(row.rec,e),'CALENDAR_VERIFY');
     index[e.id]=row.ev.identifier;
   }
-  return index;
+  return {index,rows:[...verified.values()]};
 }
-
-async function notify(id,body) {const n=new Notification();n.identifier='nufe-local-'+id;n.title='CourseSync';n.body=body;n.sound='default';n.openURL=HostScript.createRunURLScheme(HostScript.name,{mode:'menu'});await n.schedule();}
 
 // Session invalidation is known only after a school's request redirects to auth.
 // Deduplicate the alert for this expired session: each scheduled run must not nag.
 async function notifyAuthExpiredOnce(state,store) {
   if(state.authExpiryNotifiedAt)return false;
-  const n=new Notification();n.identifier='nufe-local-auth-expired-'+state.owner;
   const code=state.lastError;
-  n.title=['LOGIN_SCHEMA','LOGIN_SALT_MISSING','LOGIN_EXECUTION_MISSING','MFA_UNSUPPORTED','WEBVIEW_TIMEOUT','ACCOUNT_CHANGED','CREDENTIALS_INVALID','CREDENTIALS_UNAVAILABLE'].includes(code)?'CourseSync · 登录需要处理':'CourseSync · 登录已失效';
-  n.body=code==='AUTH_INTERACTIVE_REQUIRED'?'Cookie 已失效，学校要求验证码或二次认证。课表已保留，请打开 Scripting 手动验证。':
+  const title=['LOGIN_SCHEMA','LOGIN_SALT_MISSING','LOGIN_EXECUTION_MISSING','MFA_UNSUPPORTED','WEBVIEW_TIMEOUT','ACCOUNT_CHANGED','CREDENTIALS_INVALID','CREDENTIALS_UNAVAILABLE'].includes(code)?'CourseSync · 登录需要处理':'CourseSync · 登录已失效';
+  const body=code==='AUTH_INTERACTIVE_REQUIRED'?'Cookie 已失效，学校要求验证码或二次认证。课表已保留，请打开 Scripting 手动验证。':
     code==='AUTO_LOGIN_REJECTED'?'Cookie 已失效，保存的账号密码未能通过学校认证。课表已保留，请在 Scripting 中更新凭据。':
     code==='CREDENTIALS_INVALID'||code==='CREDENTIALS_UNAVAILABLE'?'自动读取本地登录凭据失败。课表已保留，请在 Scripting 中检查凭据设置。':
     code==='ACCOUNT_CHANGED'?'自动登录使用的账号与原课表绑定账号不一致。程序已停止写入；请在 Scripting 中核对学号。':
     code==='WEBVIEW_TIMEOUT'?'Cookie 失效后本地密码加密组件未能及时响应。课表已保留，请打开 Scripting 前台手动同步。':
     code==='AUTH_REQUIRED'?'学校会话已失效，且未找到可用自动登录凭据。课表已保留，请打开 Scripting 手动登录。':
     '自动登录未能完成。课表已保留，请在 Scripting 中检查登录状态或完成认证。';
-  n.sound='default';n.openURL=HostScript.createRunURLScheme(HostScript.name,{mode:'menu'});
-  await n.schedule();
+  await scheduleRefreshNotice('nufe-local-auth-expired-'+state.owner,title,body,false);
   state.authExpiryNotifiedAt=new Date().toISOString();state.authNoticeError=null;
   store.write(state);return true;
 }
-// Reconcile OLD unmarked ICS imports with the course events that this installation
-// ACTUALLY created, in the SAME selected writable calendar. Never infer from a
-// school lesson alone that an unrelated calendar event should be destroyed.
-function legacyText(value){
-  const text=String(value||'');
-  return (typeof text.normalize==='function'?text.normalize('NFC'):text).replace(/\s+/g,' ').trim();
-}
-function legacyEventKey(e){
-  if(!e||e.isAllDay||!e.title||!e.startDate||!e.endDate)return null;
-  const a=Date.parse(e.startDate),b=Date.parse(e.endDate);
-  if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return null;
-  return legacyText(e.title)+'\u0000'+a+'\u0000'+b;
-}
-function legacyLocationCompatible(a,b){
-  const first=legacyText(a),second=legacyText(b);
-  return !first||!second||first===second;
-}
-function selectLegacyDuplicates(rows,owner,state){
-  const managed=new Map(),duplicates=[], uncertain=[];
-  for(const ev of rows){
-    if(typeof ev.notes!=='string'||!ev.notes.startsWith('[NUFE_LOCAL_V1 '+owner+' '))continue;
-    const rec=eventRecord(ev,owner),key=legacyEventKey(ev);
-    if(!rec||!key)continue;
-    const array=managed.get(key)||[];array.push(ev);managed.set(key,array);
-  }
-  for(const ev of rows){
-    const key=legacyEventKey(ev);if(!key||!managed.has(key))continue;
-    if(isExamEvent(ev,state)||typeof ev.notes==='string'&&ev.notes.startsWith('[NUFE_LOCAL_V1 '))continue;
-    if(Array.isArray(ev.attendees)&&ev.attendees.length)continue;
-    const counterpart=managed.get(key).find(own=>legacyLocationCompatible(own.location,ev.location));
-    if(counterpart)duplicates.push({ev,managed:counterpart,key});
-    else uncertain.push(ev);
-  }
-  return {duplicates,uncertain,managedCount:[...managed.values()].reduce((n,v)=>n+v.length,0)};
-}
-async function scanLegacyDuplicates(calendar,state,progress=()=>{}){
-  const terms=Object.values(state.semesters||{}).flatMap(t=>t.events||[]);
-  if(!terms.length)fail('CLEANUP_NO_BASELINE');
-  let low=Infinity,high=-Infinity;
-  for(const e of terms){const a=Date.parse(e.start),b=Date.parse(e.end);if(Number.isFinite(a)&&Number.isFinite(b)){low=Math.min(low,a);high=Math.max(high,b);}}
-  if(!Number.isFinite(low)||!Number.isFinite(high)||high-low>3*366*DAY)fail('SCAN_RANGE');
-  const rows=new Map();
-  // A recurring series may use one identifier for MANY different occurrences.
-  // Dedupe by identifier AND occurrence time, never by identifier alone.
-  // Otherwise every week except one silently disappears from the cleanup scan.
-  for(let t=low-DAY;t<high+DAY;t+=45*DAY){
-    progress('检查旧课程和考试：'+localDateTime(new Date(t).toISOString()).slice(0,10));
-    const data=await calendarRows(t,Math.min(high+DAY,t+45*DAY),calendar);
-    for(const e of data){
-      if(!e||!e.identifier||!e.startDate||!e.endDate)continue;
-      const start=+e.startDate,end=+e.endDate;
-      if(!Number.isFinite(start)||!Number.isFinite(end))continue;
-      rows.set(e.identifier+'\u0000'+start+'\u0000'+end,e);
-    }
-  }
-  const allRows=[...rows.values()];return {...selectLegacyDuplicates(allRows,state.owner,state),rows:allRows,low:low-DAY,high:high+DAY};
-}
-function backupLegacyICS(events){
-  const safe=events.map((e,i)=>({
-    id:'legacy-backup-'+i+'-'+String(e.identifier||'unknown').replace(/[^\w-]/g,'').slice(0,50),
-    title:e.title||'',start:e.startDate.toISOString(),end:e.endDate.toISOString(),
-    location:e.location||'',description:e.notes||''
-  }));
-  return ics(safe);
-}
-function dedicatedWindows(state){
-  const windows=[];
-  for(const term of Object.values(state.semesters||{})){
-    if(!term.anchor)continue;
-    const start=Date.parse(monday(term.anchor)+'T00:00:00+08:00')-30*DAY;
-    windows.push([start,start+500*DAY]);
-    for(const e of term.events||[])windows.push([Date.parse(e.start)-DAY,Date.parse(e.end)+DAY]);
-  }
-  windows.sort((a,b)=>a[0]-b[0]);const out=[];
-  for(const w of windows){const last=out[out.length-1];if(last&&w[0]<=last[1])last[1]=Math.max(last[1],w[1]);else out.push(w.slice());}
-  assert(out.every(w=>Number.isFinite(w[0])&&Number.isFinite(w[1])),'SCAN_RANGE');return out;
-}
-function recurrenceSnapshot(e){
-  return (e.recurrenceRules||[]).map(r=>({identifier:r.identifier,frequency:r.frequency,interval:r.interval,firstDayOfTheWeek:r.firstDayOfTheWeek,daysOfTheWeek:r.daysOfTheWeek,daysOfTheMonth:r.daysOfTheMonth,daysOfTheYear:r.daysOfTheYear,weeksOfTheYear:r.weeksOfTheYear,monthsOfTheYear:r.monthsOfTheYear,setPositions:r.setPositions}));
-}
-function snapshotFields(e){return {recurrenceRules:recurrenceSnapshot(e),hasRecurrenceRules:!!e.hasRecurrenceRules,occurrenceDate:e.occurrenceDate?new Date(e.occurrenceDate).toISOString():null,isDetached:!!e.isDetached,identifier:e.identifier,title:e.title||'',notes:e.notes||'',location:e.location||'',start:e.startDate.toISOString(),end:e.endDate.toISOString(),allDay:!!e.isAllDay};}
-function snapshotSignature(e){return JSON.stringify(snapshotFields(e));}
-async function clearLegacyReminders(state,store){
-  if(state.notificationMode==='result-only-v2')return;
-  const prefix='nufe-local-class-'+state.owner+'-';
-  try{
-    const pending=await Notification.allPending();
-    await Notification.removePending(pending.map(n=>n.identifier).filter(id=>typeof id==='string'&&id.startsWith(prefix)));
-    state.notificationMode='result-only-v2';
-    state.minutes=0;
-    state.reminderError=null;
-  }catch(_){state.reminderError='NOTIFICATION_FAILED';}
-  store.write(state);
-}
 function localDateTime(iso){return new Date(Date.parse(iso)+8*3600000).toISOString().slice(0,16).replace('T',' ');}
-function ics(events,stamp=new Date().toISOString()) {
-  const esc=s=>String(s).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
-  const date=s=>new Date(s).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
-  let lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//NUFE Local//CN','CALSCALE:GREGORIAN'];
-  for(const e of events){
-    lines.push('BEGIN:VEVENT','UID:'+e.id+'@nufe-local','DTSTAMP:'+date(stamp),'DTSTART:'+date(e.start),'DTEND:'+date(e.end),'SUMMARY:'+esc(e.title),'LOCATION:'+esc(e.location));
-    if(typeof e.description==='string')lines.push('DESCRIPTION:'+esc(e.description));
-    lines.push('END:VEVENT');
-  }
-  lines.push('END:VCALENDAR');return lines.map(line=>{let result='',part='',n=0;for(const c of line){const cp=c.codePointAt(0);const bytes=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;if(n+bytes>75){result+=part+'\r\n';part=' ';n=1;}part+=c;n+=bytes;}return result+part;}).join('\r\n')+'\r\n';
-}
-const ERRORS={CLEANUP_NO_BASELINE:'尚未完成首次同步，不能识别哪些课程和考试由本脚本管理。',CLEANUP_TX_PENDING:'上次课表写入事务仍未完成，请先恢复同步。',CLEANUP_BACKUP_FAILED:'清理前的备份文件写入失败，已停止删除。',AUTH_REQUIRED:'登录态已失效或需要验证，请解锁并在 Scripting 内重新登录。旧课表已保留。',LOGOUT_INCOMPLETE:'退出登录尚未完成：部分会话或保存的凭据无法清除。后台自动登录已暂停，请解锁后重试。',LOGIN_FAILED:'登录未完成：请检查账号密码，或重新运行完成学校验证。不会自动重试密码。',LOGIN_SCHEMA:'学校登录页面结构已变化，已停止提交。',MFA_UNSUPPORTED:'学校要求了当前不支持的二次认证方式。请使用学校官方渠道完成认证，或联系维护者适配。',MFA_FAILED:'二次认证未通过，请重新运行。',MFA_SEND:'学校未发送验证码，请稍后重新运行。',CAPTCHA:'验证码未通过或数据结构变化，请重新运行并亲自验证。',SCHEMA:'学校数据不完整或结构变化，未用它覆盖旧课表。',TIME_MISSING:'课程和考试缺少可靠起止时间，已保留旧课表。',ANCHOR:'学校校历未提供可确认的教学周日期，已保留该学期的原有课程和考试。',STATE_CORRUPT:'最新本地状态损坏。已停止同步；请保留文件并联系维护者，不要删除缓存。',NETWORK:'网络连接失败，旧课表已保留。',NETWORK_TIMEOUT:'学校请求等待超过 25 秒。可查看状态中的最后请求阶段；旧课表已保留。',WEBVIEW_TIMEOUT:'本机输入界面未及时响应，已终止等待。',BUSY:'已有同步正在运行。本次不会并发修改日历；请等待前次完成。',LOCK_CORRUPT:'同步锁文件已损坏。请保留本地状态文件以便排查。',DOMAIN_BLOCKED:'请求指向未经允许的地址，已阻止。',ACCOUNT_CHANGED:'检测到其他账号，已停止同步。请使用原账号；本版不自动切换账号。',REVIEW:'存在需人工核对的课程和考试变动，请在 Scripting 内运行。',CALENDAR_MISSING:'保存的日历绑定无法匹配。请在 Scripting 内点「立即刷新」，按提示新建专用 iCloud 日历。',CALENDAR_NOT_VISIBLE:'Scripting 看不到可写入的「课表」日历。请在 iPhone 设置中给 Scripting「日历完全访问」权限，再重试。',CALENDAR_PERMISSION:'读取 iPhone 日历列表失败。请在设置中允许 Scripting 完全访问日历。',CALENDAR_REBIND_UNSAFE:'原日历仍有未完成的同步，请恢复该日历并完成同步后再试。',BUDGET:'本次执行预算已用尽。下次运行将从已保存的事务继续。',DUPLICATE_SOURCE:'学校返回无法区分的重复课程和考试，已保留旧课表。',CANCELLED:'已取消。',MARKER_CORRUPT:'日历课程和考试身份信息校验失败，请保留本地状态及备份，不要删除或重建课表日历。'};
+const ERRORS={AUTH_REQUIRED:'登录态已失效或需要验证，请解锁并在 Scripting 内重新登录。旧课表已保留。',LOGOUT_INCOMPLETE:'退出登录尚未完成：部分会话或保存的凭据无法清除。后台自动登录已暂停，请解锁后重试。',LOGIN_FAILED:'登录未完成：请检查账号密码，或重新运行完成学校验证。不会自动重试密码。',LOGIN_SCHEMA:'学校登录页面结构已变化，已停止提交。',MFA_UNSUPPORTED:'学校要求了当前不支持的二次认证方式。请使用学校官方渠道完成认证，或联系维护者适配。',MFA_FAILED:'二次认证未通过，请重新运行。',MFA_SEND:'学校未发送验证码，请稍后重新运行。',CAPTCHA:'验证码未通过或数据结构变化，请重新运行并亲自验证。',SCHEMA:'学校数据不完整或结构变化，未用它覆盖旧课表。',TIME_MISSING:'课程和考试缺少可靠起止时间，已保留旧课表。',ANCHOR:'学校校历未提供可确认的教学周日期，已保留该学期的原有课程和考试。',STATE_CORRUPT:'最新本地状态损坏。已停止同步；请保留文件并联系维护者，不要删除缓存。',NETWORK:'网络连接失败，旧课表已保留。',NETWORK_TIMEOUT:'学校请求等待超过 25 秒。可查看状态中的最后请求阶段；旧课表已保留。',WEBVIEW_TIMEOUT:'本机输入界面未及时响应，已终止等待。',BUSY:'已有同步正在运行。本次不会并发修改日历；请等待前次完成。',LOCK_CORRUPT:'同步锁文件已损坏。请保留本地状态文件以便排查。',DOMAIN_BLOCKED:'请求指向未经允许的地址，已阻止。',ACCOUNT_CHANGED:'检测到其他账号，已停止同步。请使用原账号；本版不自动切换账号。',REVIEW:'存在需人工核对的课程和考试变动，请在 Scripting 内运行。',CALENDAR_MISSING:'保存的日历绑定无法匹配。请在 Scripting 内点「立即刷新」，按提示新建专用 iCloud 日历。',CALENDAR_NOT_VISIBLE:'Scripting 看不到可写入的「课表」日历。请在 iPhone 设置中给 Scripting「日历完全访问」权限，再重试。',CALENDAR_PERMISSION:'读取 iPhone 日历列表失败。请在设置中允许 Scripting 完全访问日历。',CALENDAR_REBIND_UNSAFE:'原日历仍有未完成的同步，请恢复该日历并完成同步后再试。',BUDGET:'本次执行预算已用尽。下次运行将从已保存的事务继续。',DUPLICATE_SOURCE:'学校返回无法区分的重复课程和考试，已保留旧课表。',CANCELLED:'已取消。',MARKER_CORRUPT:'日历课程和考试身份信息校验失败，请保留本地状态及备份，不要删除或重建课表日历。'};
 // For every error show a safe, concrete explanation and the next action.
 // Unknown runtime errors are called unknown instead of guessing that the password is wrong.
 const ERROR_GUIDE={
@@ -1854,8 +1467,6 @@ const ERROR_GUIDE={
   ENDPOINT_STORAGE:['本机钥匙串未能保存学校选择或清理旧接口设置，未确认更改成功。','解锁 iPhone 后重新登录。'],
   TX_TERM_UNAVAILABLE:['待恢复事务的学期已不在学校可访问学期列表中，未恢复旧目标或删除课程和考试。','需要检查学校学期列表；保留本地备份和事务。'],
   EMPTY_SOURCE:['教务课表意外变空或没有可验证的新课程和考试，未清理旧内容。','等学校数据恢复后重试；若确实全部停课，需人工核对。'],
-  LEGACY_CHANGED:['备份后旧事件发生了变化，本次停止清理。','稍后刷新重新备份核对；新课程和考试已保留。'],
-  LEGACY_VERIFY:['部分旧内容仍然可见，或 iCloud 尚未反映删除，不能报告刷新成功。','稍后再运行；将重新抓取、备份、扫描，不重复创建已有课程和考试。'],
 
   RETRY_LATER:['上次刷新失败，当前处于退避等待期，未重复请求学校。','稍后重试；可前台运行查看上次失败原因。'],
   PARTIAL_SYNC:['部分学期读取或同步失败，不能报告整次刷新成功。','查看状态中的学期错误。'],
@@ -1914,10 +1525,6 @@ const ERROR_GUIDE={
   HTTP_503:['学校服务暂不可用（503）。','稍后再试。'],
   HTTP_504:['学校服务网关等待超时（504）。','稍后再试，检查学校网络状态。'],
   CALENDAR_REBIND_UNSAFE:['原日历仍有未完成的写入。','恢复原日历后，在 Scripting 内点「立即刷新」完成上次同步。'],
-  CLEANUP_NO_BASELINE:['需要先有一份由 CourseSync 创建且已成功写入的课程和考试，才能安全辨认旧重复日程。','先在主菜单选择「立即刷新」完成首次同步；后续由同步流程自动核对旧课程和考试。'],
-  CLEANUP_TX_PENDING:['当前存在尚未完成的日历写入事务，不能在此时删除旧课程和考试。','在前台选择「立即刷新」恢复未完成事务；期间不要手动删除课表日历。'],
-  CLEANUP_REMOVE_FAILED:['Apple 日历未能删除某条旧课程和考试，覆盖操作中途停止；之前已删除的部分不会自动恢复。','先检查可用备份，稍后选择「立即刷新」重试；不要直接删除循环系列。'],
-  CLEANUP_BACKUP_FAILED:['删除前无法保存旧日程备份，程序已拒绝执行。','检查 Scripting 本地存储空间和文件读写权限。'],
   ACCOUNT_CHANGED:['当前登录的教务账号与这份课表的绑定账号不一致。','返回主菜单，选择「退出当前登录」，再用原账号登录。'],
   CANCELLED:['用户取消了当前操作，没有继续提交。','需要时重新进入菜单即可。'],
   SCRIPT_TYPE:['脚本遇到无法处理的数据类型；属于程序异常，尚不能确定根因。','保留失败阶段和诊断信息，供修正代码。'],
@@ -1963,15 +1570,8 @@ function createProgress(state,store,interactive){
     }
     if(typeof console!=='undefined'&&typeof console.log==='function')console.log('[CourseSync] '+message);
   };
-  stage.pause=()=>Promise.resolve();
-  stage.resume=()=>{};
-  stage.start=()=>Promise.resolve();
-  stage.finish=()=>Promise.resolve();
   return stage;
 }
-// Recognize a previously bound calendar even if it has not yet been renamed.
-// The legacy spelling is encoded solely to preserve migration compatibility.
-const LEGACY_CALENDAR_TITLE='\u5357\u8d22\u8bfe\u8868';
 function liveCalendar(c){return c&&c.allowsContentModifications&&!c.isSubscribed;}
 async function visibleCalendars(){
   const remaining=backgroundDeadline-Date.now();
@@ -2032,7 +1632,7 @@ async function requestCalendarName(state){
   if(await prompt.presentAlert()<0)fail('CANCELLED');
   return validCalendarName(prompt.textFieldValue(0));
 }
-async function pickCalendar(state,store,beforePrompt){
+async function pickCalendar(state,store){
   let all=await visibleCalendars();
   let exact=all.find(c=>liveCalendar(c)&&c.identifier===state.calendarId);
   if(exact)return await alignBoundCalendarName(exact,state,store);
@@ -2045,7 +1645,6 @@ async function pickCalendar(state,store,beforePrompt){
     if(exact)return await alignBoundCalendarName(exact,state,store);
   }
   if(!all.length)fail('CALENDAR_PERMISSION');
-  await beforePrompt?.();
   const title=await requestCalendarName(state);
   store.check();
   const picked=await createDedicatedCalendar(title);
@@ -2060,7 +1659,7 @@ async function pickCalendar(state,store,beforePrompt){
 function availableRecovery(code,state,store){
   if(code==='COOKIE_STORAGE')return {kind:'cookie',label:'清除异常 Cookie'};
   if(code==='LOCK_CORRUPT')return {kind:'lock',label:'检查并修复异常同步锁'};
-  if(['BACKUP_FAILED','CALENDAR_VERIFY','LEGACY_VERIFY','LEGACY_CHANGED','CLEANUP_REMOVE_FAILED','STATE_CORRUPT','MARKER_CORRUPT'].includes(code)){
+  if(['BACKUP_FAILED','CALENDAR_VERIFY','STATE_CORRUPT','MARKER_CORRUPT'].includes(code)){
     const names=[state?.lastSyncBackupName,state?.lastArchivedCourseJournal,state?.lastLegacyBackupName,state?.lastLegacyReportName].filter(Boolean);
     if(names.some(n=>/^[^/\\]+$/.test(n)&&store.fm.fileExists(store.path(n))))
       return {kind:'backup',label:'导出恢复备份'};
@@ -2068,7 +1667,7 @@ function availableRecovery(code,state,store){
   return null;
 }
 async function clearBrokenCookies(state,store){
-  if(Keychain.contains(schoolKey(KEY)))Keychain.remove(schoolKey(KEY));
+  if(Keychain.contains(KEY))Keychain.remove(KEY);
   // A credential-based automatic login can be attempted on the next refresh.
   state.authPaused=false;state.authExpiryNotifiedAt=null;
   state.lastError=null;store.write(state);
@@ -2105,205 +1704,12 @@ async function applyRecovery(kind,state,store){
   if(kind==='backup')return exportRecoveryBackups(state,store);
   if(kind==='lock')return repairAbnormalLock(store);
 }
-async function showRunStatus(state,store){
-  // No network access, iCloud probing, or calendar mutations on the overview.
-  const a=new Alert();a.title='运行状态';a.message=statusText(state);
-  a.addAction('环境自检');a.addCancelAction('关闭');
-  if(await a.presentAlert()!==0)return null;
-  return showEnvironmentCheck(state,store);
-}
 async function showFailureRecovery(error,state,store,{title='刷新失败',details=errorMessage(error,state)}={}){
   const code=diagnosticCode(error),recovery=availableRecovery(code,state,store);
   if(!recovery){await notice(code==='CANCELLED'?'已取消':title,details);return;}
   const a=new Alert();a.title=title;a.message=details;
   a.addAction(recovery.label);a.addCancelAction('关闭');
   if(await a.presentAlert()===0)return applyRecovery(recovery.kind,state,store);
-}
-// The overview is intentionally small. It describes recorded results, not a
-// real-time guarantee that the school schedule or calendar has not changed.
-function statusText(state){
-  const status=state.tx?'需要恢复上次写入':
-    state.lastError==='LOGOUT_INCOMPLETE'?'退出未完成':
-    state.signedOut?'已退出登录':
-    state.authPaused?'需要处理登录':
-    state.runStatus==='failed'?'上次刷新失败':
-    state.lastExamError&&state.runStatus==='partial'?'考试日程未完成':
-    state.runStatus==='partial'||(state.termErrors||[]).length?'部分学期未完成':
-    state.runStatus==='running'?'上次同步可能仍在运行':
-    state.runStatus==='success'?'上次刷新成功':
-    state.runStatus==='cancelled'?'上次操作已取消':'尚未完成首次同步';
-  const hasIssue=!!state.tx||state.lastError==='LOGOUT_INCOMPLETE'||(!state.signedOut&&(!!state.authPaused||['failed','partial'].includes(state.runStatus)||(state.termErrors||[]).length>0));
-  const calendar=!state.calendarId||state.calendarBindingPending?'未绑定日历':(state.calendarTitle||'已绑定（名称未记录）');
-  const last=state.lastCheck?briefTime(state.lastCheck):'尚无成功核验记录';
-  const recent=state.runStatus==='failed'&&state.lastError&&!state.syncResults?
-    '\n最近问题：'+reasonFor(state.lastError):'';
-  const noticeWarning=state.resultNoticeError||state.authNoticeError||state.reminderError?
-    '\n通知：有发送异常（不影响已完成的课表同步）':'';
-  const termErrors=Array.isArray(state.termErrors)?state.termErrors:[];
-  const termDetails=termErrors.slice(0,3).map(({sid,code})=>{
-    const term=state.availableSemesters?.find(t=>String(t.id)===sid);
-    return '\n'+(term?.name||sid)+'：'+reasonFor(code);
-  }).join('')+(termErrors.length>3?'\n另有 '+(termErrors.length-3)+' 个学期未完成':'');
-  return '结果：'+status+
-    '\n上次完成检查：'+last+'（北京时间）'+
-    '\n课表日历：'+calendar+
-    (state.lastError==='LOGOUT_INCOMPLETE'?'\n登录：退出未完成，请重试':state.signedOut?'\n登录：已退出，点击「立即刷新」重新登录':state.authPaused?'\n登录：需要手动处理':'')+
-    (state.tx?'\n事务：等待安全恢复':'')+
-    recent+(state.syncResults?'\n'+syncResultDetails(state):termDetails)+noticeWarning+
-    (hasIssue?'\n建议：打开「环境自检」定位问题':'');
-}
-// A single authenticated GET checks the actual current school session without
-// asking for course-table JSON, changing cookies, or submitting credentials.
-// The result refers only to this request, not a promise of future validity.
-async function probeSchoolSession(jar){
-  const req=new Request(TABLE);
-  req.method='GET';req.timeoutInterval=7;
-  const cookie=jar?.header(TABLE)||'';
-  req.headers={Accept:'text/html, */*;q=0.8',...(cookie?{Cookie:cookie}:{})};
-  let redirected=null,html='';
-  req.onRedirect=next=>{redirected=String(next?.url||'');return null;};
-  try{html=await bounded(req.loadString(),8500,'NETWORK_TIMEOUT');}
-  catch(e){
-    if(!redirected)return {
-      connection:{level:'待确认',detail:'当前请求失败（'+networkErrorCode(e)+'）；请检查网络'},
-      auth:{level:'待确认',detail:'实时验证未完成；未提交账号密码'}
-    };
-  }
-  const status=Number(req.response?.statusCode);
-  if(redirected){
-    let destination;
-    try{destination=resolveURL(TABLE,redirected);}
-    catch(_){return {
-      connection:{level:'注意',detail:'学校入口返回异常跳转，已阻止继续跟随'},
-      auth:{level:'待确认',detail:'无法确认当前会话，未跟随未知跳转'}
-    };}
-    const url=safeURL(destination);
-    const login=url.host==='authserver.nufe.edu.cn'||
-      url.path==='/student/login'||url.path==='/student/sso/login';
-    return {
-      connection:{level:'正常',detail:'学校入口已响应跳转'},
-      auth:login?{level:'注意',detail:'当前 Cookie 未通过登录检查；学校要求重新认证'}:
-        {level:'待确认',detail:'学校入口发生站内跳转，未继续验证'}
-    };
-  }
-  if(status===401||status===403)return {
-    connection:{level:'正常',detail:'学校服务器已响应（HTTP '+status+'）'},
-    auth:{level:'注意',detail:'当前会话未通过认证检查（HTTP '+status+'）'}
-  };
-  if(status>=500)return {
-    connection:{level:'注意',detail:'学校服务器响应异常（HTTP '+status+'）'},
-    auth:{level:'待确认',detail:'服务器异常，本次无法验证登录'}
-  };
-  if(!(status>=200&&status<300))return {
-    connection:{level:'待确认',detail:'学校服务器返回 HTTP '+(Number.isFinite(status)?status:'未知')},
-    auth:{level:'待确认',detail:'当前登录状态无法确认'}
-  };
-  if(typeof html!=='string'||html.length>2*1024*1024)return {
-    connection:{level:'正常',detail:'学校服务器已响应'},
-    auth:{level:'待确认',detail:'返回内容无法安全核对身份'}
-  };
-  try{
-    pagePerson(html);
-    return {
-      connection:{level:'正常',detail:'学校课表入口可访问'},
-      auth:{level:'正常',detail:'刚刚使用本机 Cookie 验证成功；未获取课程和考试或提交密码'}
-    };
-  }catch(_){
-    const login=/<form\b[^>]*\bid=["']pwdFromId["']|name=["'](?:password|username)["']/i.test(html);
-    return {
-      connection:{level:'正常',detail:'学校服务器已响应'},
-      auth:login?{level:'注意',detail:'学校返回登录页，当前 Cookie 需要重新认证'}:
-        {level:'待确认',detail:'返回页面未包含可验证的课表身份信息'}
-    };
-  }
-}
-// On-demand checks re-read live host APIs and attempt one read-only session
-// request. They never acquire a sync lock, save cookies, or modify calendars.
-async function inspectEnvironment(state,store){
-  const checks=[],put=(name,level,detail)=>checks.push({name,level,detail});
-  try{const fresh=store.read();validateState(fresh);put('本地状态','正常','状态文件可读取、结构有效');}
-  catch(_){put('本地状态','注意','状态文件无法安全读取，请保留数据');}
-
-  try{
-    const all=await bounded(visibleCalendars(),6500,'CALENDAR_TIMEOUT');
-    if(!state.calendarId)put('目标日历','注意','未绑定课表日历');
-    else{
-      const found=all.find(c=>c&&c.identifier===state.calendarId);
-      if(!found)put('目标日历','注意','原日历当前不可见；勿直接新建替换');
-      else if(!liveCalendar(found))put('目标日历','注意','原日历不可写入');
-      else put('目标日历','正常','绑定的日历可见且可编辑');
-    }
-  }catch(_){put('目标日历','待确认','无法读取日历列表；检查完全访问权限');}
-
-  let jar=null;
-  if(state.signedOut){
-    jar=new CookieJar();
-    put('Cookie 存储','正常','已退出登录；自检不读取或发送先前的学校会话 Cookie');
-  }else try{
-    jar=readCookieJar();
-    put('Cookie 存储','正常','本次读取及格式检查通过');
-  }catch(_){put('Cookie 存储','注意','本机 Cookie 异常，未清理；无法携带原会话验证');}
-  const session=await probeSchoolSession(jar);
-  put('学校连接',session.connection.level,session.connection.detail);
-  if(state.signedOut)put('登录会话',state.lastError==='LOGOUT_INCOMPLETE'?'注意':'正常',state.lastError==='LOGOUT_INCOMPLETE'?'退出凭据清除未完成，但本次没有发送原会话 Cookie':'已退出，本次没有发送原会话 Cookie');
-  else if(!jar)put('登录会话','注意','Cookie 存储异常，未使用原会话验证');
-  else if(state.authPaused&&session.auth.level==='正常')
-    put('登录会话','注意','当前会话验证通过，但此前登录暂停记录尚未解除；请手动刷新确认');
-  else put('登录会话',session.auth.level,session.auth.detail);
-  try{
-    const status=credentialStorageStatus();
-    if(/不可读取|异常/.test(status))put('自动登录凭据','注意','钥匙串暂不可读取或格式异常');
-    else if(status==='未保存账号密码')put('自动登录凭据','待确认','未保存；仍可前台手动登录');
-    else put('自动登录凭据','正常','本机凭据读取正常');
-  }catch(_){put('自动登录凭据','待确认','无法检查本机钥匙串');}
-
-  try{
-    const lock=store.path('run-lock.json');
-    if(store.fm.fileExists(lock)){
-      let parsed=null;
-      try{parsed=JSON.parse(store.fm.readString(lock));}catch(_){}
-      if(!parsed||typeof parsed.token!=='string'||!Number.isFinite(parsed.at))
-        put('同步任务','注意','运行锁异常；自检不会清理');
-      else if(Date.now()-parsed.at>=20*60000)
-        put('同步任务','注意','存在过期运行锁；不会自动清理');
-      else put('同步任务','待确认','检测到有效运行锁，可能仍有任务执行');
-    }else if(state.tx)put('同步任务','注意','存在未完成事务；下次刷新尝试安全恢复');
-    else if(state.runStatus==='running')put('同步任务','注意','未发现运行锁，但上次运行未记录完成');
-    else put('同步任务','正常','无运行锁或待恢复事务');
-  }catch(_){put('同步任务','待确认','无法读取锁文件');}
-
-  try{
-    const names=[state.tx?.backupName,state.lastSyncBackupName,state.lastArchivedCourseJournal,state.lastLegacyBackupName,state.lastLegacyReportName].filter(Boolean);
-    if(names.some(n=>typeof n!=='string'||!/^[^/\\]+$/.test(n)||!store.fm.fileExists(store.path(n))))
-      put('本地备份','注意','有备份引用不可读取；请保留现有文件');
-    else if(names.length)put('本地备份','正常','已记录的备份文件存在（未进行恢复测试）');
-    else put('本地备份','待确认','没有记录中的备份引用，不代表数据丢失');
-  }catch(_){put('本地备份','待确认','无法检查备份引用');}
-
-  return checks;
-}
-function environmentCheckText(checks,state){
-  const icon={正常:'✓',注意:'!',待确认:'?'};
-  const issues=checks.filter(c=>c.level==='注意').length,unknown=checks.filter(c=>c.level==='待确认').length;
-  const title=issues?'有 '+issues+' 项需要处理':unknown?'有 '+unknown+' 项暂无法确认':'已完成全部基础检查';
-  const lines=checks.map(c=>icon[c.level]+' '+c.name+'：'+c.detail);
-  if(state.runStatus==='failed'&&state.lastError){
-    lines.push('上次失败：'+state.lastError+' — '+reasonFor(state.lastError));
-    lines.push('建议：'+actionFor(state.lastError));
-  }
-  return title+'（? 表示尚无法确认）\n\n'+lines.join('\n')+
-    '\n\n只读检查；不会删除课程和考试、清理 Cookie 或修改日历。';
-}
-async function showEnvironmentCheck(state,store){
-  const checks=await inspectEnvironment(state,store);
-  const code=state.runStatus==='failed'?state.lastError:null;
-  const recovery=availableRecovery(code,state,store);
-  const report=environmentCheckText(checks,state);
-  // Routine results need a single acknowledgment, not a secondary log menu.
-  if(!recovery){await notice('环境自检',report);return null;}
-  const prompt=new Alert();prompt.title='环境自检';prompt.message=report;
-  prompt.addAction(recovery.label);prompt.addCancelAction('关闭');
-  return await prompt.presentAlert()===0?recovery.kind:null;
 }
 // Verified first teaching-week Mondays from the original project's semesters.json.
 // Keep this allow-list local: no additional server, tracking, or third-party endpoint.
@@ -2388,7 +1794,7 @@ async function polishTermNotes(calendar,state,store,sid,budget,{checked=null}={}
   // EventKit may acknowledge a write without actually persisting it.
   // Re-read after changes to verify the cleared notes and indexed event IDs.
   if(modified){
-    const after=(await adapter.scan(term.anchor,term.events,{refreshWindows:!!checked}))
+    const after=(await adapter.scan(term.anchor,term.events,{refreshWindows:!!checked?.adapter}))
       .filter(x=>x.rec.sid===String(sid));
     const done=new Map();
     for(const item of after){
@@ -2403,93 +1809,32 @@ async function polishTermNotes(calendar,state,store,sid,budget,{checked=null}={}
         !matches[0].ev.notes,'CALENDAR_VERIFY');
     }
   }
-  if(term.notesFormat!==3){term.notesFormat=3;store.write(state);}
 }
-function matchesOldCourse(ev,rec,state,prior){
-  if(!ev||isExamEvent(ev,state)||ev.isAllDay||!ev.startDate||!ev.endDate)return false;
-  if(+ev.startDate!==Date.parse(rec.start)||+ev.endDate!==Date.parse(rec.end))return false;
-  const location=legacyText(ev.location);
-  // An unchanged slot can still have a verified former room from the journal.
-  if(location!==legacyText(rec.location)&&
-     !(prior?.start===rec.start&&prior.end===rec.end&&location===legacyText(prior.location)))return false;
-  const before=legacyText(ev.title),after=legacyText(rec.title);
-  if(before===after||before===legacyText(legacyCalendarTitle(rec)))return true;
-  return (rec.teachers||[]).some(name=>[' - ',' — ','-','－','—'].some(sep=>before===after+sep+legacyText(name)));
-}
-// Remove only verified duplicates of lessons already saved and backed up.
-// The same bounded calendar is scanned again after removal.
-async function removeMatchedOldCourses(calendar,state,store,sid,budget,{previous=[],progress=()=>{}}={}){
-  const term=state.semesters[String(sid)];
-  if(!term||term.legacyMatchedCleanAt||!term.events?.length)return;
-  const low=Math.min(...term.events.map(e=>Date.parse(e.start)))-DAY;
-  const high=Math.max(...term.events.map(e=>Date.parse(e.end)))+DAY;
-  assert(Number.isFinite(low)&&Number.isFinite(high)&&high-low<=366*DAY,'SCAN_RANGE');
-  const rows=new Map();
-  for(let at=low;at<high;at+=45*DAY){
-    budget();progress('核对旧课程和考试：'+localDateTime(new Date(at).toISOString()).slice(0,10));
-    for(const ev of await calendarRows(at,Math.min(at+45*DAY,high),calendar))rows.set(occurrenceKey(ev),ev);
-  }
-  const managed=storedEventIndex(state);
-  const byStart=groupBy(term.events,rec=>Date.parse(rec.start));
-  const priorById=new Map(previous.map(rec=>[rec.id,rec]));
-  const duplicate=ev=>{
-    if(ev.calendar?.identifier!==state.calendarId||managed.has(ev.identifier)||
-       String(ev.notes||'').startsWith('[NUFE_LOCAL_V1 ')||ev.attendees?.length)return null;
-    return byStart.get(+ev.startDate)?.find(rec=>matchesOldCourse(ev,rec,state,priorById.get(rec.id)));
-  };
-  const candidates=[...rows.values()].filter(duplicate);
-  if(!candidates.length){term.legacyMatchedCleanAt=new Date().toISOString();store.write(state);return;}
-  const stamp=new Date().toISOString(),base='重复旧课程清理前-'+stamp.replace(/[:.]/g,'-');
-  writeVerified(store,base+'.ics',backupLegacyICS(candidates));
-  writeVerified(store,base+'.json',JSON.stringify({calendarId:calendar.identifier,sid:String(sid),at:stamp,
-    limitation:'Recurring series deletion may affect occurrences beyond the scanned range.',events:candidates.map(snapshotFields)},null,2));
-  state.lastLegacyBackupName=base+'.ics';state.lastLegacyReportName=base+'.json';store.write(state);
-  let count=0;
-  for(const original of candidates){
-    budget();
-    const rowsNow=await calendarRows(+original.startDate-1000,+original.endDate+1000,calendar);
-    const old=rowsNow.find(x=>occurrenceKey(x)===occurrenceKey(original));
-    if(!old)continue;
-    assert(snapshotSignature(old)===snapshotSignature(original),'LEGACY_CHANGED');
-    const lesson=duplicate(old);
-    assert(lesson,'LEGACY_CHANGED');
-    const keeper=rowsNow.find(x=>x.identifier===term.index[lesson.id]&&+x.startDate===Date.parse(lesson.start));
-    assert(keeper&&eventRecord(keeper,state.owner,managed),'CALENDAR_VERIFY');
-    await old.remove();count++;
-    progress('移除重复旧课程和考试：'+count+' / '+candidates.length);
-  }
-  const leftovers=new Map();
-  for(let at=low;at<high;at+=45*DAY){
-    budget();for(const ev of await calendarRows(at,Math.min(at+45*DAY,high),calendar))leftovers.set(occurrenceKey(ev),ev);
-  }
-  assert(![...leftovers.values()].some(duplicate),'LEGACY_VERIFY');
-  term.legacyMatchedCleanAt=new Date().toISOString();
-  state.lastLegacyCleanupCount=(state.lastLegacyCleanupCount||0)+count;
-  store.write(state);
-}
-async function finishTx(state,store,adapter,budget) {
+async function finishTx(state,store,adapter,budget,recoveryScan=null) {
   const tx=state.tx;
   assert(tx.calendarId==null||tx.calendarId===adapter.calendar.identifier,'BACKUP_FAILED');
+  let initialRows=null;
   if(!tx.backupName){
-    const live=await adapter.scan(tx.anchor,[...tx.before,...tx.target]);
+    const records=[...tx.before,...tx.target];
+    // Recovered events near an edge can expand the backup's required window.
+    if(recoveryScan){
+      const {lo,hi}=courseScanRange(tx.anchor,records);
+      if(recoveryScan.lo===lo&&recoveryScan.hi===hi)initialRows=recoveryScan.rows;
+    }
+    initialRows??=await adapter.scan(tx.anchor,records);
     const name='同步前快照-'+tx.id+'.json';
-    writeVerified(store,name,JSON.stringify({version:1,calendarId:adapter.calendar.identifier,before:tx.before,target:tx.target,visible:live.map(x=>({record:x.rec,notes:x.ev.notes||''})),stamp:tx.stamp},null,2));
+    writeVerified(store,name,JSON.stringify({version:1,calendarId:adapter.calendar.identifier,before:tx.before,target:tx.target,visible:initialRows.map(x=>({record:x.rec,notes:x.ev.notes||''})),stamp:tx.stamp},null,2));
     tx.backupName=name;state.lastSyncBackupName=name;store.write(state);
   }
   assert(store.fm.fileExists(store.path(tx.backupName)),'BACKUP_FAILED');
   let backup;try{backup=JSON.parse(store.fm.readString(store.path(tx.backupName)));}catch(_){fail('BACKUP_FAILED');}
   assert(backup.calendarId===adapter.calendar.identifier&&JSON.stringify(backup.before)===JSON.stringify(tx.before)&&JSON.stringify(backup.target)===JSON.stringify(tx.target),'BACKUP_FAILED');
-  adapter.hasMarkerWrites=false;
   state.lastStage='核验并更新学期 '+tx.sid+' 的日历事件';
-  const index=await applyTransaction(tx,adapter,budget);
-  const oldTerm=state.semesters[tx.sid];
-  const sourceChanges=tx.changes.added+tx.changes.removed+tx.changes.changed;
-  state.semesters[tx.sid]={events:tx.target,index,anchor:tx.anchor,name:tx.name,lastSuccess:new Date().toISOString(),skipped:tx.skipped,
-    notesFormat:(sourceChanges||adapter.hasMarkerWrites)?1:(oldTerm?.notesFormat||1),
-    legacyMatchedCleanAt:sourceChanges?null:(oldTerm?.legacyMatchedCleanAt||null)};
+  const {index,rows}=await applyTransaction(tx,adapter,budget,initialRows);
+  state.semesters[tx.sid]={events:tx.target,index,anchor:tx.anchor,name:tx.name,
+    lastSuccess:new Date().toISOString(),skipped:tx.skipped};
   state.tx=null;store.write(state);
-  await polishTermNotes(adapter.calendar,state,store,tx.sid,budget);
-  await removeMatchedOldCourses(adapter.calendar,state,store,tx.sid,budget,{previous:tx.before});
+  await polishTermNotes(adapter.calendar,state,store,tx.sid,budget,{checked:{rows}});
 }
 function selectTermIds(info,state,interactive){
   const available=[...new Set(info.semesters.map(s=>s.id))];
@@ -2504,7 +1849,7 @@ function selectTermIds(info,state,interactive){
 async function verifyUnchangedTerm(adapter,sid,anchor,events){
   const expected=new Map(events.map(event=>[event.id,event]));
   const index=Object.create(null);
-  const rows=(await adapter.scan(anchor,events,{reuseWindows:true})).filter(row=>row.rec.sid===String(sid));
+  const rows=await adapter.scan(anchor,events,{reuseWindows:true,semesterId:String(sid)});
   for(const {ev,rec} of rows){
     const target=expected.get(rec.id);
     if(!target||!sameCalendarCourse(rec,target)||ev.title!==target.title||adapter.byNative.get(ev.identifier)?.id!==rec.id||
@@ -2565,16 +1910,24 @@ async function syncCourses(info,http,state,store,calendar,interactive,stage,budg
       const raw=await http.json(termEndpoint(COURSE_DATA_ENDPOINT,sid)+'?'+form({semesterId:sid,hasExperiment:'true'}));
       const anchor=await chooseAnchor(sid,name,http,state,store);
       const normalized=expand(raw,sid,anchor);
-      if(normalized.studentCode){const studentKey=schoolKey('CourseSync.Local.v1.student');if(Keychain.contains(studentKey))assert(Keychain.get(studentKey)===normalized.studentCode,'ACCOUNT_CHANGED');else Keychain.set(studentKey,normalized.studentCode);}
+      if(normalized.studentCode){const studentKey='CourseSync.Local.v1.student';if(Keychain.contains(studentKey))assert(Keychain.get(studentKey)===normalized.studentCode,'ACCOUNT_CHANGED');else Keychain.set(studentKey,normalized.studentCode);}
       let old=state.semesters[sid];
+      let recoveryScan=null;
       if(interrupted&&interrupted.sid===String(sid)){const recovered=new Map([...interrupted.before,...interrupted.target].map(e=>[e.id,e]));old={...(old||{}),events:[...recovered.values()]};}
       // Recover local logical IDs from managed event notes when term index is absent.
-      if(!old){const recovered=(await adapter.scan(anchor,normalized.events)).filter(x=>x.rec.sid===String(sid)).map(x=>x.rec);const by=new Map();for(const e of recovered)by.set(e.id,e);old={events:[...by.values()]};}
+      if(!old){
+        const rows=await adapter.scan(anchor,normalized.events);
+        recoveryScan={...courseScanRange(anchor,normalized.events),rows};
+        const recovered=new Map();
+        for(const {rec} of rows){
+          if(rec.sid===String(sid))recovered.set(rec.id,rec);
+        }
+        old={events:[...recovered.values()]};
+      }
       assert(normalized.events.length||!old.events.length,'EMPTY_SOURCE');
       const p=plan(old.events,normalized.events,uuid);
       // A missing, duplicate or edited event still goes through the repair transaction.
-      if(!state.tx&&old.notesFormat===3&&(old.legacyMatchedCleanAt||!old.events.length)&&
-         old.anchor===anchor&&!p.added.length&&!p.removed.length&&!p.changed.length){
+      if(!state.tx&&old.anchor===anchor&&!p.added.length&&!p.removed.length&&!p.changed.length){
         stage('核验学期 '+sid+' 的日历事件');
         const checked=await verifyUnchangedTerm(adapter,sid,anchor,p.events);
         if(checked){
@@ -2589,7 +1942,7 @@ async function syncCourses(info,http,state,store,calendar,interactive,stage,budg
       // Persist the complete target BEFORE touching EventKit. Future resume uses these IDs.
       stage('写入学期 '+sid+' 的日历事件');
       state.tx={id:uuid(),calendarId:calendar.identifier,sid:String(sid),anchor,name,before:old.events,target:p.events,stamp:new Date().toISOString(),skipped:normalized.skipped,changes:{added:p.added.length,removed:p.removed.length,changed:p.changed.length}};
-      store.write(state);await finishTx(state,store,adapter,budget);
+      store.write(state);await finishTx(state,store,adapter,budget,recoveryScan);
       coursesChecked++;
     }catch(error){
       const code=diagnosticCode(error);
@@ -2672,24 +2025,6 @@ async function synchronize(state,store,calendar,interactive,progress=null,manual
   state.reviewPending=false;
   state.authPaused=false;state.authExpiryNotifiedAt=null;state.authNoticeError=null;
 }
-// GET-only login-page preflight: does not ask for a password or modify the calendar.
-async function loginPreflight(state,store,progress){
-  progress('登录自检：访问学校认证入口');
-  const jar=readCookieJar();
-  const http=new HTTP(jar,c=>Keychain.set(schoolKey(KEY),JSON.stringify(c)),()=>store.check(),progress);
-  const r=await http.get(SSO);
-  if(safeURL(r.url).host==='jwxt.nufe.edu.cn'){
-    progress('登录自检：核对教务页面');
-    authenticatedPerson(r);
-    return '当前会话可直接访问课表，学校登录跳转和课表页面正常。';
-  }
-  progress('登录自检：检查表单字段');
-  const f=await fieldsFrom(r.text,'pwdFromId');
-  if(!f)fail('LOGIN_SCHEMA');
-  if(!f.salt)fail('LOGIN_SALT_MISSING');
-  if(!f.execution)fail('LOGIN_EXECUTION_MISSING');
-  return '认证入口可访问，密码加密盐和认证字段均已找到。此检查未提交账号密码，也未写入课程和考试。';
-}
 // Credentials are automatically stored only after the school verifies login.
 // Logging out deletes local session cookies and Scripting's saved credentials,
 // without touching the iOS Passwords website entry or Apple Calendar.
@@ -2705,19 +2040,15 @@ async function signOut(state,store){
   delete state.lastBackgroundHistoryTerm;
   delete state.retryTermIds;
   state.failures=0;state.lastError=null;
-  state.runStatus='signed_out';state.credentialCloudStatus=null;
+  state.runStatus='signed_out';
   store.write(state);
   try{
-    Keychain.set(SCHOOL_RESELECT_KEY,activeSchoolId);
-    if(Keychain.contains(schoolKey(KEY)))Keychain.remove(schoolKey(KEY));
+    Keychain.set(SCHOOL_RESELECT_KEY,NUFE_SCHOOL.id);
+    if(Keychain.contains(KEY))Keychain.remove(KEY);
     if(Keychain.contains(SCHOOL_CHOICE_KEY))Keychain.remove(SCHOOL_CHOICE_KEY);
     if(Keychain.contains(SCHOOL_KEY))Keychain.remove(SCHOOL_KEY);
-    if(Keychain.contains('NUFE.Local.v1.cookies'))
-      Keychain.remove('NUFE.Local.v1.cookies');
     removeSavedCredentials();
-    if(Keychain.contains(schoolKey(KEY))||hasSavedCredentials()||
-      Keychain.contains('NUFE.Local.v1.cookies')||CloudKeychain.contains(LEGACY_CLOUD_CRED_KEY))
-      fail('CREDENTIALS_UNAVAILABLE');
+    if(Keychain.contains(KEY)||hasSavedCredentials())fail('CREDENTIALS_UNAVAILABLE');
   }catch(_){
     // Stay signed out and offer retry rather than declaring a false success.
     fail('LOGOUT_INCOMPLETE');
@@ -2726,12 +2057,12 @@ async function signOut(state,store){
   return true;
 }
 async function refreshFailure(code,state){
-  const n=new Notification();n.identifier='nufe-local-refresh-result';n.title=code==='PARTIAL_SYNC'?'CourseSync · 部分完成':'CourseSync · 刷新失败';
-  n.body=code==='PARTIAL_SYNC'||code==='SYNC_FAILED'
+  const title=code==='PARTIAL_SYNC'?'CourseSync · 部分完成':'CourseSync · 刷新失败';
+  let body=code==='PARTIAL_SYNC'||code==='SYNC_FAILED'
     ?syncResultDetails(state)||'部分同步未完成。'
     :('原因：'+reasonFor(code||'LOCAL_ERROR'));
-  if(code==='BUDGET'&&state?.lastStage)n.body+='\n最后阶段：'+state.lastStage;
-  n.sound=null;n.openURL=HostScript.createRunURLScheme(HostScript.name,{mode:'menu'});await n.schedule();
+  if(code==='BUDGET'&&state?.lastStage)body+='\n最后阶段：'+state.lastStage;
+  await scheduleRefreshNotice('nufe-local-refresh-result',title,body,true);
 }
 function examFailureText(code){
   return '考试日程未更新完成（'+code+'）。'+reasonFor(code);
@@ -2813,24 +2144,8 @@ function canOfferSignOut(state){
   if(state.lastError==='LOGOUT_INCOMPLETE')return true;
   // No separate logout entry until a session or script credentials exist.
   // After interrupted cleanup (or iCloud sync reappearance), keep retryable.
-  try{return Keychain.contains(schoolKey(KEY))||hasSavedCredentials();}
+  try{return Keychain.contains(KEY)||hasSavedCredentials();}
   catch(_){return !state.signedOut;}
-}
-function offlineAgenda(state,now=Date.now()) {
-  const today=localDateTime(new Date(now).toISOString()).slice(0,10);
-  const rows=Object.values(state.semesters||{}).flatMap(s=>s.events||[])
-    .filter(e=>Number.isFinite(Date.parse(e.start))&&Date.parse(e.end)>now)
-    .sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
-  const seen=new Set(),lines=[];
-  for(const e of rows){
-    const key=JSON.stringify([e.title,e.start,e.end,e.location]);
-    if(seen.has(key))continue;seen.add(key);
-    const date=localDateTime(e.start);
-    lines.push((date.startsWith(today)?'今天'+date.slice(10):date)+'–'+localDateTime(e.end).slice(11)+' '+e.title+(e.location?' · '+e.location:''));
-    if(lines.length===20)break;
-  }
-  return (state.lastCheck?'上次同步：'+localDateTime(state.lastCheck)+'\n\n':'')+
-    (lines.length?lines.join('\n\n'):'本地暂无尚未结束的课程和考试，请刷新后查看。')+'\n\n显示最近20节课程和考试。';
 }
 const NUFE_FREE_ROOM_ENDPOINT='https://jwxt.nufe.edu.cn/student/ws/room-borrow/free-list';
 const BUILDING_PRIORITY=Object.freeze({'德经楼':1,'德济楼':2,'德正楼':3,'德业楼':4,'博远楼':5});
@@ -2971,19 +2286,15 @@ async function run() {
 }
 async function runAttempt() {
   __COURSESYNC_BOOT_PHASE='初始化本地存储';
-  migrateLegacyKeychainData();
-  const configuredSchool=loadSelectedSchool();
-  const savedReselectSchool=Keychain.contains(SCHOOL_RESELECT_KEY)?Keychain.get(SCHOOL_RESELECT_KEY):null;
-  const reselectSchool=savedReselectSchool||(configuredSchool!==NUFE_SCHOOL.id?configuredSchool:null);
-  activateSelectedSchool(NUFE_SCHOOL.id);
+  const reselectSchool=Keychain.contains(SCHOOL_RESELECT_KEY)?Keychain.get(SCHOOL_RESELECT_KEY):null;
   let store=new Store();
   const parameter=String(args.shortcutParameter||'').trim();
   const scheduled=/^sync(?:$|\s)/.test(parameter),interactive=config.runsInApp&&!scheduled;
-  let state,locked=false,progress=null,signOutRequested=false,manualAuth=null,calendarCancelled=false;
+  let state,locked=false,signOutRequested=false,manualAuth=null,calendarCancelled=false;
   let returnToDashboard=false;
   try {
     if(!interactive&&reselectSchool){
-      if(config.runsWithSiri)Script.setShortcutOutput('请打开 CourseSync 登录南京财经大学账号。');
+      Script.setShortcutOutput('请打开 CourseSync 登录南京财经大学账号。');
       return;
     }
     if(interactive){
@@ -2996,7 +2307,7 @@ async function runAttempt() {
     const canSignOut=interactive&&canOfferSignOut(state);
     if(interactive&&(state.calendarId||state.calendarBindingPending||canSignOut)&&
        (!(reselectSchool||state.signedOut)||state.signedOut&&canSignOut)){
-      const canFreeRooms=activeSchoolId==='nufe'&&!state.signedOut&&canSignOut;
+      const canFreeRooms=!state.signedOut&&canSignOut;
       const statusMessage=state.lastError==='LOGOUT_INCOMPLETE'
         ?'退出登录未完成，请重试。'
         :state.signedOut
@@ -3041,43 +2352,22 @@ async function runAttempt() {
       // The original task remains responsible for the calendar and state.
       if(interactive&&slot==='still-running')
         await notice('前次任务未退出','前次任务仍占用同步锁，请稍后再试。');
-      if(!interactive&&config.runsWithSiri)
+      if(!interactive)
         Script.setShortcutOutput('前一任务仍在同步，本次未重复执行。');
       return returnToDashboard;
     }
     locked=true;state=store.read();
     state.lastStage='准备同步';
     if(!state.owner){state.owner=uuid();store.write(state);}
-    // Attempt one safe password migration per invocation. Failures never block
-    // existing local credentials or trigger repeated school login attempts.
-    if(!state.signedOut&&Keychain.contains(schoolKey(CRED_KEY))){
-      const previousStatus=state.credentialCloudStatus;
-      try{
-        const migrated=migrateSavedCredentials();
-        state.credentialCloudStatus=migrated==='conflict'?'conflict':'synced';
-      }catch(_){state.credentialCloudStatus='unavailable';}
-      if(state.credentialCloudStatus!==previousStatus)store.write(state);
-    }
-    await clearLegacyReminders(state,store);
     if(signOutRequested)return !await signOut(state,store);
     if(interactive){
-      if(reselectSchool&&!savedReselectSchool)Keychain.set(SCHOOL_RESELECT_KEY,reselectSchool);
-      const hasCredentials=!state.signedOut&&(hasSavedCredentials()||Keychain.contains(schoolKey(KEY)));
-      const selectedSchool=state.signedOut||reselectSchool?null:loadSelectedSchool(null,true);
-      if(!selectedSchool){
-        const previousSchool=activeSchoolId;
+      const hasCredentials=!state.signedOut&&(hasSavedCredentials()||Keychain.contains(KEY));
+      if(state.signedOut||reselectSchool||!hasSelectedSchool()){
         manualAuth=await prepareManualRefresh(state,!!reselectSchool);
         if(!manualAuth)return returnToDashboard;
-        if(previousSchool!==activeSchoolId){
-          store.release();locked=false;state=null;
-          store=new Store();
-          if(await acquireSyncSlot(store,interactive)!=='acquired')fail('BUSY');
-          locked=true;state=store.read();
-          if(!state.owner){state.owner=uuid();store.write(state);}
-        }
       }else if(!hasCredentials){
         try{
-          const credentials=await credentialForm({title:schoolById(selectedSchool).name+'登录'});
+          const credentials=await credentialForm({title:NUFE_SCHOOL.name+'登录'});
           manualAuth={kind:'credentials',...credentials};
         }catch(error){
           if(error.code==='CANCELLED')return returnToDashboard;
@@ -3087,33 +2377,31 @@ async function runAttempt() {
     }
     if(!interactive){
       // Manual logout is intentional and must never cause background login or warning spam.
-      if(state.signedOut){if(config.runsWithSiri)Script.setShortcutOutput('已退出登录，请在 Scripting 中手动刷新并重新登录。');return;}
-      if(state.authPaused){await reportBackgroundFailure(state.lastError||'AUTH_REQUIRED',state,store);if(config.runsWithSiri)Script.setShortcutOutput('刷新失败：登录需要处理，旧课表保留。');return;}
-      if(state.calendarBindingPending){if(config.runsWithSiri)Script.setShortcutOutput('请在 Scripting 中绑定日历。');return;}
+      if(state.signedOut){Script.setShortcutOutput('已退出登录，请在 Scripting 中手动刷新并重新登录。');return;}
+      if(state.authPaused){await reportBackgroundFailure(state.lastError||'AUTH_REQUIRED',state,store);Script.setShortcutOutput('刷新失败：登录需要处理，旧课表保留。');return;}
+      if(state.calendarBindingPending){Script.setShortcutOutput('请在 Scripting 中绑定日历。');return;}
       if(!state.calendarId)fail('CALENDAR_MISSING');
     }
     state.runStatus='running';state.runStartedAt=new Date().toISOString();state.runCompletedAt=null;
     state.syncResults=null;state.termErrors=[];state.lastCourseError=null;state.lastExamError=null;
     store.write(state);
     __COURSESYNC_BOOT_PHASE='同步运行';
-    progress=createProgress(state,store,interactive);
+    const progress=createProgress(state,store,interactive);
     let calendar;
     if(!interactive){
       progress('检查目标日历');
       calendar=await pickCalendar(state,store);
     }
-    await progress.start();
     progress('连接教务系统');
     await synchronize(state,store,interactive?async()=>{
       if(reselectSchool&&Keychain.get(SCHOOL_RESELECT_KEY)===reselectSchool)Keychain.remove(SCHOOL_RESELECT_KEY);
       progress('检查目标日历');
       try{
-        calendar=await pickCalendar(state,store,progress.pause);
+        calendar=await pickCalendar(state,store);
       }catch(error){
         calendarCancelled=error?.code==='CANCELLED';
         throw error;
       }
-      progress.resume();
       return calendar;
     }:calendar,interactive,progress,manualAuth);
     const {courses,exams}=state.syncResults;
@@ -3134,8 +2422,6 @@ async function runAttempt() {
     if(success)state.resultNoticeError=null;
     progress(success?'完成本次同步':failed?'本次同步失败':'本次同步部分完成');
     store.write(state);
-    if(progress){try{await progress.finish(state.runStatus);}
-      catch(_){console.error('[CourseSync] completion progress cleanup failed');}}
     state.lastStage='显示同步结果';
     const details=syncResultDetails(state);
     if(!success){
@@ -3144,14 +2430,14 @@ async function runAttempt() {
         catch(_){console.error('[CourseSync] sync result could not be displayed');}
       }else await reportRefreshFailure(failed?'SYNC_FAILED':'PARTIAL_SYNC',state,store);
     }
-    if(config.runsWithSiri)Script.setShortcutOutput(success?'刷新成功':(failed?'刷新失败：':'部分完成：')+details);
+    Script.setShortcutOutput(success?'刷新成功':(failed?'刷新失败：':'部分完成：')+details);
     return returnToDashboard;
   }catch(e){
     const code=diagnosticCode(e);
     if(code==='SYNC_SUPERSEDED'){
       // The newer invocation will acquire the lock only after release().
       // In-progress transactions are already journaled for safe recovery.
-      if(config.runsWithSiri)Script.setShortcutOutput('本次同步已按请求停止，后续任务可以继续。');
+      Script.setShortcutOutput('本次同步已按请求停止，后续任务可以继续。');
       return;
     }
     if(code==='CANCELLED'){
@@ -3184,26 +2470,22 @@ async function runAttempt() {
     }
     if(typeof console!=='undefined'&&typeof console.error==='function')console.error('[CourseSync] '+code+' · '+(state&&state.lastStage||'未知阶段'));
     if(interactive){
-      if(progress){try{await progress.finish();}
-        catch(_){console.error('[CourseSync] failure progress cleanup failed');}}
       try{await showFailureRecovery(e,state,store);}
       catch(recoveryError){await notice('恢复操作未完成','原始错误：'+code+'；恢复操作错误：'+diagnosticCode(recoveryError)+'。日历与账号数据未由此操作清理。');}
     }
-    else if(config.runsWithSiri)Script.setShortcutOutput('刷新失败。'+errorMessage(e,state));
+    else Script.setShortcutOutput('刷新失败。'+errorMessage(e,state));
     return returnToDashboard;
   }finally{
     // Each release is independent: failures after a successful calendar write
     // must never prevent the required IntentValue exit.
     try{if(manualAuth?.password)manualAuth.password='';}
     catch(_){console.error('[CourseSync] credential cleanup failed');}
-    try{if(progress)await progress.finish();}
-    catch(_){console.error('[CourseSync] progress cleanup failed');}
     try{if(locked)store.release();}
     catch(_){console.error('[CourseSync] sync lock release failed');}
   }
 }
 // Node tests import the identical implementation; Scripting uses the async entry.
-if(globalThis.__COURSESYNC_TEST__)module.exports={offlineAgenda,ScriptingAdapter:{FileManager,Keychain,CloudKeychain,Request,Alert,Calendar,CalendarEvent,Notification,WebView,config,args,Script,__mode},storedEventIndex,matchesOldCourse,polishTermNotes,removeMatchedOldCourses,selectTermIds,dedicatedWindows,snapshotSignature,createProgress,probeSchoolSession,inspectEnvironment,environmentCheckText,showEnvironmentCheck,reportRefreshFailure,clearLegacyReminders,reportBackgroundFailure,notifyAuthExpiredOnce,validateRecords,validateState,readCookieJar,credentialForm,input,validSliderResult,originalTitleFromCalendar,occurrenceKey,calendarRows,assertNonRecurring,writeVerified,finishTx,synchronize,safeURL,resolveURL,pageInfo,topId,hm,monday,detailMonday,explicitTeachingMonday,chooseAnchor,VERIFIED_TERM_ANCHORS,expand,same,plan,aesCBC,syncExams,CookieJar,HTTP,fieldsFrom,encryptPassword,bounded,applyTransaction,ics,eventRecord,notes,Store,acquireSyncSlot,CalendarAdapter,pickCalendar,availableRecovery,applyRecovery,showRunStatus,showFailureRecovery,statusText,errorMessage,diagnosticCode,reasonFor,actionFor,requestLabel,networkErrorCode,loginPreflight,legacyEventKey,legacyLocationCompatible,selectLegacyDuplicates,scanLegacyDuplicates,backupLegacyICS,hasSavedCredentials,readSavedCredentials,saveCredentials,removeSavedCredentials,migrateSavedCredentials,credentialStorageStatus,migrateLegacyKeychainData,LEGACY_DEVICE_KEYS,validateEndpointSettings,loadEndpointSettings,activateEndpointSettings,termEndpoint,prepareManualRefresh,ENDPOINT_DEFAULTS,NUFE_SCHOOL,schoolById,loadSelectedSchool,activateSelectedSchool,passwordLogin,coursePage,mfa,signOut,run,queryFreeRoomsForPeriod,queryFreeRooms,BUILDING_PRIORITY,NUFE_FREE_ROOM_ENDPOINT,queryDayRooms};
+if(globalThis.__COURSESYNC_TEST__)module.exports={ScriptingAdapter:{FileManager,Keychain,CloudKeychain,Request,Alert,Calendar,CalendarEvent,WebView,config,args,Script,__mode},storedEventIndex,polishTermNotes,selectTermIds,createProgress,reportRefreshFailure,reportBackgroundFailure,notifyAuthExpiredOnce,validateRecords,validateState,readCookieJar,credentialForm,input,validSliderResult,occurrenceKey,calendarRows,writeVerified,finishTx,synchronize,safeURL,resolveURL,pageInfo,topId,hm,monday,detailMonday,explicitTeachingMonday,chooseAnchor,VERIFIED_TERM_ANCHORS,expand,same,plan,aesCBC,syncExams,CookieJar,HTTP,fieldsFrom,encryptPassword,bounded,applyTransaction,eventRecord,notes,Store,acquireSyncSlot,CalendarAdapter,pickCalendar,availableRecovery,applyRecovery,showFailureRecovery,errorMessage,diagnosticCode,reasonFor,actionFor,requestLabel,networkErrorCode,hasSavedCredentials,readSavedCredentials,saveCredentials,removeSavedCredentials,termEndpoint,prepareManualRefresh,ENDPOINT_DEFAULTS,NUFE_SCHOOL,passwordLogin,coursePage,mfa,signOut,run,queryFreeRoomsForPeriod,queryFreeRooms,BUILDING_PRIORITY,NUFE_FREE_ROOM_ENDPOINT,queryDayRooms};
 else await run();
 
 // SPDX-License-Identifier: GPL-3.0-only. Full license available in LICENSE file.
