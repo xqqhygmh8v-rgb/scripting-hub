@@ -1,18 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-08T18:02:34+00:00
+最近同步时间：2026-12-09T10:57:35+00:00
 
-收录 28 个仓库 / 98 个可导入的 Scripting 项目。
+收录 25 个仓库 / 87 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 其他（1）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| Sonos Scenarios | 0.1.0 | — | [matthias-hausberger/scripting-sonos-scenarios](https://github.com/matthias-hausberger/scripting-sonos-scenarios) | 0 | tree |
-
-### 小组件（97）
+### 小组件（87）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -78,16 +72,6 @@
 | 菜鸟驿站 | 1.0.0 | 淘宝 Cookie 直连菜鸟接口（Loon 自动提取 Cookie）：取件码、驿站分组、桌面小组件与灵动岛实时活动。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 选择选项 | 1.0.0 | 用于在 Assistant 工具里让用户进行单选或多选确认。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 金价收益 | 1.0.0 | — | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
-| 12123 | 1.3.3 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| Github上传 | 2.0.0 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| Homebridge 状态 | 1.1.2 | 显示 Homebridge 运行状态、CPU、内存和更新信息。 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| IP检测 | 1.3.0 | 智能IP检测工具，支持VPN/代理状态、风险评分与城市级地图展示 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| MyBMW Linker | 1.2.5 | My BMW 车辆状态面板与小组件。 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| U60 Pro 状态 | 1.2.0 | 支持 WebSSH 和 OpenWrt 的 U60 Pro 状态中号桌面组件 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| 中国电信 | 1.0.2 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| 中国移动 | 1.0.2 | — | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| 网上国网 | 2.3.0 | 查询国家电网电费余额和用电量 | [Primovist/Scripting](https://github.com/Primovist/Scripting) | 10 | tree |
-| CourseSync | — | 同步课程和考试到 Apple 日历，查询空闲教室，支持快捷指令自动刷新。 | [b7f2d/CourseSync](https://github.com/b7f2d/CourseSync) | 1 | tree |
 | RSS 阅读 | 1.1.0 | 显示 Google Reader 兼容 RSS 平台的未读数与最新文章，支持 FreshRSS；也可从本地或线上 OPML 读取订阅源，并可在 App、主屏组件与 Scripting 主页默认 UI 中阅读文章。 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | 限号 | 1.0.0 | 根据当前位置自动查询所在城市机动车尾号限行信息 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | Discord Prism | 0.4.0 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 1 | tree |
@@ -116,6 +100,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-08T18:02:34+00:00 | repo | git8e/MacSideKeyMacro | 未发现合法 script.json 项目 |
+本次没有需要清理的内容。

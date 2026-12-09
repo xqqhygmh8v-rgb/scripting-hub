@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-08T18:02:34+00:00",
-  "count": 28,
-  "project_count": 98,
+  "updated_at": "2026-12-09T10:57:35+00:00",
+  "count": 25,
+  "project_count": 87,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -117,7 +117,7 @@
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro",
           "entry": "index.tsx",
-          "files": 27,
+          "files": 28,
           "icon": "calendar.badge.clock",
           "source": "tree"
         },
@@ -674,126 +674,6 @@
       ]
     },
     {
-      "repo": "Primovist/Scripting",
-      "url": "https://github.com/Primovist/Scripting",
-      "stars": 10,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "12123",
-          "version": "1.3.3",
-          "description": "",
-          "dir": "scripts-store/Primovist/Scripting/projects/12123",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "car",
-          "source": "tree"
-        },
-        {
-          "name": "Github上传",
-          "version": "2.0.0",
-          "description": "",
-          "dir": "scripts-store/Primovist/Scripting/projects/Github上传",
-          "entry": "index.tsx",
-          "files": 4,
-          "icon": "level.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Homebridge 状态",
-          "version": "1.1.2",
-          "description": "显示 Homebridge 运行状态、CPU、内存和更新信息。",
-          "dir": "scripts-store/Primovist/Scripting/projects/Homebridge Status",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "house.fill",
-          "source": "tree"
-        },
-        {
-          "name": "IP检测",
-          "version": "1.3.0",
-          "description": "智能IP检测工具，支持VPN/代理状态、风险评分与城市级地图展示",
-          "dir": "scripts-store/Primovist/Scripting/projects/IP检测",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "antenna.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "MyBMW Linker",
-          "version": "1.2.5",
-          "description": "My BMW 车辆状态面板与小组件。",
-          "dir": "scripts-store/Primovist/Scripting/projects/MyBMW Linker",
-          "entry": "index.tsx",
-          "files": 8,
-          "icon": "car.fill",
-          "source": "tree"
-        },
-        {
-          "name": "U60 Pro 状态",
-          "version": "1.2.0",
-          "description": "支持 WebSSH 和 OpenWrt 的 U60 Pro 状态中号桌面组件",
-          "dir": "scripts-store/Primovist/Scripting/projects/U60 Pro 状态",
-          "entry": "index.tsx",
-          "files": 10,
-          "icon": "wifi.router.fill",
-          "source": "tree"
-        },
-        {
-          "name": "中国电信",
-          "version": "1.0.2",
-          "description": "",
-          "dir": "scripts-store/Primovist/Scripting/projects/中国电信",
-          "entry": "index.tsx",
-          "files": 30,
-          "icon": "antenna.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "中国移动",
-          "version": "1.0.2",
-          "description": "",
-          "dir": "scripts-store/Primovist/Scripting/projects/中国移动",
-          "entry": "index.tsx",
-          "files": 30,
-          "icon": "antenna.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "网上国网",
-          "version": "2.3.0",
-          "description": "查询国家电网电费余额和用电量",
-          "dir": "scripts-store/Primovist/Scripting/projects/网上国网",
-          "entry": "index.tsx",
-          "files": 6,
-          "icon": "bolt.shield",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "b7f2d/CourseSync",
-      "url": "https://github.com/b7f2d/CourseSync",
-      "stars": 1,
-      "language": "JavaScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "CourseSync",
-          "version": "",
-          "description": "同步课程和考试到 Apple 日历，查询空闲教室，支持快捷指令自动刷新。",
-          "dir": "scripts-store/b7f2d/CourseSync/projects/CourseSync",
-          "entry": "index.tsx",
-          "files": 6,
-          "icon": "calendar",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "bmqy/Scripting-Scripts",
       "url": "https://github.com/bmqy/Scripting-Scripts",
       "stars": 1,
@@ -1039,26 +919,6 @@
           "entry": "index.tsx",
           "files": 20,
           "icon": "bolt.house.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "matthias-hausberger/scripting-sonos-scenarios",
-      "url": "https://github.com/matthias-hausberger/scripting-sonos-scenarios",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "其他",
-      "projects": [
-        {
-          "name": "Sonos Scenarios",
-          "version": "0.1.0",
-          "description": "",
-          "dir": "scripts-store/matthias-hausberger/scripting-sonos-scenarios/projects/app",
-          "entry": "index.tsx",
-          "files": 37,
-          "icon": "hifispeaker.2.fill",
           "source": "tree"
         }
       ]
