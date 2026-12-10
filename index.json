@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-09T10:57:35+00:00",
+  "updated_at": "2026-12-10T02:49:45+00:00",
   "count": 25,
   "project_count": 87,
   "repos": [
@@ -73,11 +73,11 @@
       "projects": [
         {
           "name": "AI 额度看板",
-          "version": "2.3.5",
+          "version": "2.3.6",
           "description": "纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard",
           "entry": "index.tsx",
-          "files": 230,
+          "files": 242,
           "icon": "chart.bar.doc.horizontal.fill",
           "source": "tree"
         },
@@ -233,11 +233,11 @@
         },
         {
           "name": "WorkBuddy2API",
-          "version": "2.0.3",
+          "version": "2.0.4",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Workbuddy2API",
           "entry": "index.tsx",
-          "files": 33,
+          "files": 31,
           "icon": "slider.horizontal.3",
           "source": "tree"
         },
