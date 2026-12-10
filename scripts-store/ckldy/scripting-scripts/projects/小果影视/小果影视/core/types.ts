@@ -128,6 +128,14 @@ export interface DanmakuCommentItem {
   author?: string
 }
 
+export interface DynamicHostPolicy {
+  mode: "discovered" | "script" | string
+  sources?: string[]
+  max?: number
+  httpsOnly?: boolean
+  includeSubdomains?: boolean
+}
+
 export interface ModuleManifest {
   id: string
   name: string
@@ -136,6 +144,7 @@ export interface ModuleManifest {
   runtime: "js" | string
   api: number
   hosts: string[]
+  dynamicHosts?: DynamicHostPolicy
   capabilities?: string[]
   adult: boolean
   allowEmptyCatalog?: boolean
@@ -160,6 +169,7 @@ export interface InstalledModuleInfo {
   enabled: boolean
   bundled: boolean
   path: string
+  activeDynamicHosts?: string[]
   error?: string
 }
 
@@ -188,6 +198,17 @@ export interface WatchEntry {
   updatedAt: number
 }
 
+export interface DramaSeason {
+  number: number
+  drama: Drama
+}
+
+export interface FollowSeasonRef {
+  id: string
+  number: number
+  title: string
+}
+
 export interface FollowEntry {
   drama: Drama
   followedAt: number
@@ -195,10 +216,27 @@ export interface FollowEntry {
   latestEpisodeCount?: number
   hasUpdate?: boolean
   updatedCount?: number
+  knownSeasonIds?: string[]
+  seasonsSeeded?: boolean
+  newSeasonCount?: number
+  seriesCatalog?: FollowSeasonRef[]
+  watchingSeason?: number
+}
+
+export interface FollowGroup {
+  key: string
+  display: Drama
+  dramas: FollowEntry[]
+  seasonCount: number
+  watchingSeason?: number
+  hasUpdate: boolean
+  updatedCount: number
+  newSeasonCount: number
 }
 
 export type CoverBlurMode = "off" | "adult" | "all"
 export type PlayerDecodeMode = "hardware4k" | "auto" | "system"
+export type IncognitoMode = "off" | "adult" | "all"
 
 export interface AppSettings {
   coverBlurMode: CoverBlurMode
@@ -206,6 +244,11 @@ export interface AppSettings {
   defaultPlaybackRate: number
   autoNextEpisode: boolean
   danmakuEnabled: boolean
+  danmakuOpacity: number
+  danmakuSpeed: number
+  danmakuArea: number
+  danmakuBlockedWords: string
+  incognitoMode: IncognitoMode
   filterHlsAds: boolean
   playerDecodeMode: PlayerDecodeMode
   termsAcceptedVersion: number

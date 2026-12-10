@@ -2,10 +2,10 @@ import { Button, DisclosureGroup, HStack, Image, Label, Link, List, NavigationLi
 import { isLanguagePreference, languagePreference, localizedAlert, localizedConfirm, localizeMessage, setLanguagePreference, t } from "../local/localization"
 import { useLanguage } from "./useLanguage"
 import { Script } from "scripting"
-import { accountRotationEnabled, accounts, addressHost, credentialStorageCounts, credentialSyncEnabled, fixedAccountUid, hiddenModelIds, listenPort, modelCatalog, modelCatalogNeedsRefresh, setAccountRotationEnabled, setAddressHost, setCredentialSyncEnabled, setFixedAccountUid, setListenPort, setModelHidden, type ModelEntry } from "../local/store"
+import { accountRotationEnabled, accounts, addressHost, credentialStorageCounts, credentialSyncEnabled, fixedAccountUid, hiddenModelIds, listenPort, modelCatalog, modelCatalogNeedsRefresh, serviceIdleMinutes, serviceIdleOptions, setAccountRotationEnabled, setAddressHost, setCredentialSyncEnabled, setFixedAccountUid, setListenPort, setModelHidden, setServiceIdleMinutes, type ModelEntry } from "../local/store"
 import { clearDiagnosticRun, diagnosticDisplayLine, diagnosticFailure, diagnosticFieldsText, diagnosticLocalTime, diagnosticOutcomeName, diagnosticSnapshot, diagnosticStageName, diagnosticsEnabled, exportDiagnosticFile, readDiagnosticLog, setDiagnosticsEnabled, subscribeDiagnostics, type DiagnosticRequest } from "../local/diagnostics"
 import { claimGift, giftStatus, refreshBalance, refreshModelCatalog, vouchers, type GiftStatus, type Voucher } from "../local/upstream"
-import { changeGatewayKeepAliveMode, gatewayState, refreshServiceActivityLanguage, serviceAddress, serviceDefaultHost, setLanEnabled, startGateway, stopGateway, subscribeGateway } from "../local/gateway"
+import { changeGatewayKeepAliveMode, gatewayState, refreshServiceActivityLanguage, serviceAddress, serviceDefaultHost, setLanEnabled, startGateway, stopExternalGateway, stopGateway, subscribeGateway } from "../local/gateway"
 import { accent, alertError, Busy, Failure, heroSurface, Hint, PageBackdrop, pageMargins, StatusDot, SymbolTile } from "./Shared"
 
 export function MorePage({ onAccountsChanged }: { onAccountsChanged: () => void }) {
@@ -14,6 +14,7 @@ export function MorePage({ onAccountsChanged }: { onAccountsChanged: () => void 
   const [busy, setBusy] = useState(false)
   const [host, setHost] = useState(() => addressHost(""))
   const [portText, setPortText] = useState(() => String(listenPort()))
+  const [idleMinutes, setIdleMinutes] = useState(serviceIdleMinutes)
   const [rotation, setRotation] = useState(accountRotationEnabled)
   const [fixedUid, setFixedUid] = useState(fixedAccountUid)
   const [logging, setLogging] = useState(diagnosticsEnabled)
@@ -25,7 +26,12 @@ export function MorePage({ onAccountsChanged }: { onAccountsChanged: () => void 
   async function toggle() {
     if (busy) return
     setBusy(true)
-    try { if (gatewayState().running) await stopGateway(); else await startGateway(); setState(gatewayState()) }
+    try {
+      if (gatewayState().running) await stopGateway()
+      else if (gatewayState().external) await stopExternalGateway()
+      else await startGateway()
+      setState(gatewayState())
+    }
     catch (error) { setState(gatewayState()); await alertError(error) }
     finally { if (Script.supportsMinimization()) Script.enableMinimize(gatewayState().running); setBusy(false) }
   }
@@ -126,14 +132,14 @@ export function MorePage({ onAccountsChanged }: { onAccountsChanged: () => void 
       </NavigationLink>
     </Section>
     <Section title={t("本机 API 服务")}>
-      <Toggle value={state.running} disabled={busy} tint={accent} onChanged={() => void toggle()}>
+      <Toggle value={state.running || state.external} disabled={busy} tint={accent} onChanged={() => void toggle()}>
         <HStack spacing={10}>
           <Image systemName="server.rack" foregroundStyle={accent} />
           <VStack alignment="leading" spacing={3}>
             <Text>HTTP API</Text>
             <HStack spacing={5}>
-              <StatusDot color={state.running ? "systemGreen" : "systemGray"} />
-              <Hint>{busy ? t("正在处理…") : state.running ? t("运行中") : t("已停止")}</Hint>
+              <StatusDot color={state.running || state.external ? "systemGreen" : "systemGray"} />
+              <Hint>{busy ? t("正在处理…") : state.running ? t("运行中") : state.external ? t("后台实例运行中") : t("已停止")}</Hint>
             </HStack>
           </VStack>
         </HStack>
@@ -148,6 +154,10 @@ export function MorePage({ onAccountsChanged }: { onAccountsChanged: () => void 
         onChanged={(value: string) => void changeKeepAlive(value)}>
         <Text tag="location">{t("定位")}</Text>
         <Text tag="audio">{t("音频")}</Text>
+      </Picker>
+      <Picker title={t("空闲停服并退出")} systemImage="timer" pickerStyle="menu" value={idleMinutes} disabled={busy}
+        onChanged={(minutes: number) => { try { setServiceIdleMinutes(minutes); setIdleMinutes(minutes) } catch (error) { void alertError(error) } }}>
+        {serviceIdleOptions.map(minutes => <Text key={minutes} tag={minutes}>{minutes ? t`${minutes} 分钟` : t("不自动关闭")}</Text>)}
       </Picker>
       <Toggle title={t("局域网访问")} systemImage="wifi" value={state.lan} disabled={busy} tint={accent} onChanged={value => void changeLan(value)} />
       <Toggle title={t("账号轮询")} systemImage="arrow.triangle.2.circlepath" value={rotation} disabled={!accountChoices.length}
