@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-10T22:21:55+00:00",
+  "updated_at": "2026-12-11T14:46:54+00:00",
   "count": 26,
   "project_count": 95,
   "repos": [
@@ -113,7 +113,7 @@
         },
         {
           "name": "Calendar Pomodoro",
-          "version": "3.0.5",
+          "version": "3.0.6",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro",
           "entry": "index.tsx",
@@ -833,7 +833,7 @@
       "projects": [
         {
           "name": "RefreshSideStore",
-          "version": "1.0.5",
+          "version": "1.0.6",
           "description": "SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore",
           "dir": "scripts-store/dompling/Scripting/projects/RefreshSideStore_src",
           "entry": "index.tsx",
