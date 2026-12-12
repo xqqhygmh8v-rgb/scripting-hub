@@ -1,0 +1,16 @@
+{
+  "version": "1.5.33",
+  "notes": "小号小组件均分纵向留白，增大互换按钮上下间距，缩小换算结果与单位汇率之间的空白。",
+  "files": [
+    "index.tsx",
+    "widget.tsx",
+    "app_intents.tsx",
+    "core.ts",
+    "service.ts",
+    "navigation.ts",
+    "web/index.html",
+    "web/style.css",
+    "web/ui.js",
+    "web/core.js"
+  ]
+}

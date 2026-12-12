@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>汇率</title><style>/* 样式入口 */</style></head>
+<body>
+<main id="home" class="page">
+  <header><h1>汇率</h1><button id="settings" aria-label="换算设置"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg></button></header>
+  <section id="rows" aria-label="货币列表"></section>
+  <div id="source" role="status">正在加载 ECB 参考汇率…</div>
+  <div class="expression"><span id="expression">100 CNY</span><button id="clear">AC</button><button id="equals">=</button></div>
+  <section id="keyboard" aria-label="计算键盘"></section>
+</main>
+<section id="detail" class="page hidden">
+  <header><span>汇率详情</span></header>
+  <div id="pair" class="pair"></div><div id="bigAmount"></div>
+  <nav id="periods" aria-label="历史周期"></nav>
+  <div id="historyStatus" class="muted" role="status"></div>
+  <svg id="chart" viewBox="0 0 360 210" role="img" aria-label="汇率走势图"></svg>
+  <div id="chartDates" class="muted"></div><div id="stats"></div>
+</section>
+<section id="selector" class="page hidden">
+  <header><h1 id="selectTitle">切换货币</h1></header>
+  <input id="search" type="search" placeholder="货币名称或国家/地区" aria-label="搜索货币" autocomplete="off"><div id="currencyList"></div><div id="letterIndex" class="hidden" aria-label="拼音首字母快速定位"></div><div id="letterBubble" class="hidden"></div>
+</section>
+<section id="menu" class="page hidden">
+<header><h1>换算设置</h1></header>
+<div class="settingsContent"><p id="lastUpdated" class="muted"></p><div id="settingRows"></div><section id="widgetSettings" aria-label="桌面小组件">
+<h2>桌面小组件</h2><div id="widgetRows"></div>
+</section><button id="resetCurrencies">恢复默认币种列表</button><p id="version" class="muted"></p></div>
+</section>
+<section id="choices" class="page hidden"><header><h1 id="choiceTitle"></h1></header><div class="settingsContent"><div id="choiceRows"></div><p id="sourceCredits" hidden class="muted sourceCredits">汇率提供：<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a> · <a href="https://www.floatrates.com/json-feeds.html" target="_blank" rel="noopener">FloatRates</a><br>ECB/BOC/BDI/NBP/CBKKW/LB/NBU/BOE/AMCM/MAS 经 Frankfurter；开源汇率：fawazahmed0<br>官方来源：<a href="https://www.safe.gov.cn/safe/rmbhlzjj/index.html" target="_blank" rel="noopener">国家外汇管理局网站（中国外汇交易中心）</a> · <a href="https://www.federalreserve.gov/releases/h10/" target="_blank" rel="noopener">美联储 H.10</a> · <a href="https://commission.europa.eu/funding-and-tenders/procedures-guidelines-tenders/information-contractors-and-beneficiaries/exchange-rate-inforeuro_en" target="_blank" rel="noopener">欧盟委员会 InforEuro</a> · <a href="https://www.cbr.ru/eng/currency_base/daily/" target="_blank" rel="noopener">俄罗斯央行</a><br>交叉换算统一每 EUR；InforEuro 仅月度会计汇率。仅供参考，未获机构背书。</p></div></section>
+<section id="decimalSettings" class="page hidden"><header><h1>小数点设置</h1></header><div class="settingsContent"><button id="fiatDecimals" class="decimalCategory"><span>法定货币</span><span class="muted"><span id="fiatDecimalsValue">2 位</span><span aria-hidden="true"> ›</span></span></button></div></section>
+<section id="decimalChoices" class="page hidden"><header><h1>法定货币</h1></header><div id="decimalChoiceRows" class="settingsContent" role="radiogroup" aria-label="法定货币小数位数"></div></section>
+<div id="toast" class="hidden" role="alert"></div>
+<script>/* 业务入口 */</script><script>/* 界面入口 */</script>
+</body></html>

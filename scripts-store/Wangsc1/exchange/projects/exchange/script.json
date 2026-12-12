@@ -1,0 +1,16 @@
+{
+  "name": "汇率",
+  "localizedNames": {
+    "zh": "汇率"
+  },
+  "icon": "arrow.left.arrow.right",
+  "color": "#58bfc0",
+  "version": "1.5.33",
+  "description": "法币参考汇率、约160种币种、多官方汇率源与真实走势",
+  "localizedDescriptions": {
+    "zh": "法币参考汇率、约160种币种、多官方汇率源与真实走势"
+  },
+  "remoteResource": {
+    "url": "https://github.com/Wangsc1/exchange"
+  }
+}

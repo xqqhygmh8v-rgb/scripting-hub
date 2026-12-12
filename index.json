@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-11T14:46:54+00:00",
-  "count": 26,
-  "project_count": 95,
+  "updated_at": "2026-12-12T09:20:56+00:00",
+  "count": 27,
+  "project_count": 98,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -174,10 +174,10 @@
         {
           "name": "Reloc in Scripting",
           "version": "1.4.0",
-          "description": "面向 iOS 的外设级定位模拟工具（iAP2 / MFi-v3 / NMEA），支持本地加载 MFi 凭据、本机配对、画中画指引、GCJ-02 纠偏与协议实测日志",
+          "description": "通过 Loopback 复用原生 RSD 或 Python CDTunnel，使用本地 MFi 凭据与 CarKit / iAP2 / NMEA 模拟定位。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting",
           "entry": "index.tsx",
-          "files": 59,
+          "files": 51,
           "icon": "mappin.and.ellipse",
           "source": "tree"
         },
@@ -189,6 +189,16 @@
           "entry": "index.tsx",
           "files": 22,
           "icon": "keyboard.fill",
+          "source": "tree"
+        },
+        {
+          "name": "ScriptingPort",
+          "version": "1.3.1",
+          "description": "从 iPhone 连接 Mac 上的 Teleport，选点、模拟和恢复设备位置。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/ScriptingPort",
+          "entry": "index.tsx",
+          "files": 20,
+          "icon": "location.viewfinder",
           "source": "tree"
         },
         {
@@ -233,11 +243,11 @@
         },
         {
           "name": "WorkBuddy2API",
-          "version": "2.0.6",
+          "version": "2.0.7",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Workbuddy2API",
           "entry": "index.tsx",
-          "files": 32,
+          "files": 33,
           "icon": "slider.horizontal.3",
           "source": "tree"
         },
@@ -259,6 +269,16 @@
           "entry": "index.tsx",
           "files": 12,
           "icon": "fuelpump.fill",
+          "source": "tree"
+        },
+        {
+          "name": "回环",
+          "version": "2.0.0",
+          "description": "共用配对记录，自动选择原生 RSD 或 Python CDTunnel，为其他脚本提供设备服务。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
+          "entry": "index.tsx",
+          "files": 82,
+          "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
         {
@@ -753,7 +773,7 @@
         },
         {
           "name": "小果影视",
-          "version": "1.0.9",
+          "version": "1.0.11",
           "description": "支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
           "entry": "index.tsx",
@@ -833,11 +853,11 @@
       "projects": [
         {
           "name": "RefreshSideStore",
-          "version": "1.0.6",
+          "version": "1.0.7",
           "description": "SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore",
           "dir": "scripts-store/dompling/Scripting/projects/RefreshSideStore_src",
           "entry": "index.tsx",
-          "files": 49,
+          "files": 56,
           "icon": "arrow.trianglehead.2.clockwise.rotate.90",
           "source": "tree"
         }
@@ -1129,6 +1149,26 @@
           "entry": "index.tsx",
           "files": 15,
           "icon": "antenna.radiowaves.left.and.right",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Wangsc1/exchange",
+      "url": "https://github.com/Wangsc1/exchange",
+      "stars": 0,
+      "language": "JavaScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "汇率",
+          "version": "1.5.33",
+          "description": "法币参考汇率、约160种币种、多官方汇率源与真实走势",
+          "dir": "scripts-store/Wangsc1/exchange/projects/exchange",
+          "entry": "index.tsx",
+          "files": 15,
+          "icon": "arrow.left.arrow.right",
           "source": "tree"
         }
       ]

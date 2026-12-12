@@ -1,12 +1,18 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-11T14:46:54+00:00
+最近同步时间：2026-12-12T09:20:56+00:00
 
-收录 26 个仓库 / 95 个可导入的 Scripting 项目。
+收录 27 个仓库 / 98 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（95）
+### 其他（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| 汇率 | 1.5.33 | 法币参考汇率、约160种币种、多官方汇率源与真实走势 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
+
+### 小组件（97）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -25,15 +31,17 @@
 | PDFHelper | 3.0.5 | 图片转PDF、PDF按页选择合并 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | PhotoSlide | 3.0.4 | 卡片式照片整理工具，支持全部照片、相簿和截图筛选，左右滑切换照片，上下滑待删、收藏标记和移动到相簿。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | Regex Tester | 3.0.2 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
-| Reloc in Scripting | 1.4.0 | 面向 iOS 的外设级定位模拟工具（iAP2 / MFi-v3 / NMEA），支持本地加载 MFi 凭据、本机配对、画中画指引、GCJ-02 纠偏与协议实测日志 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
+| Reloc in Scripting | 1.4.0 | 通过 Loopback 复用原生 RSD 或 Python CDTunnel，使用本地 MFi 凭据与 CarKit / iAP2 / NMEA 模拟定位。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | Scripting Rime Keyboard | 4.1.2 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
+| ScriptingPort | 1.3.1 | 从 iPhone 连接 Mac 上的 Teleport，选点、模拟和恢复设备位置。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | Surge模块管理 | 3.1.4 | Surge 模块管理：管理、分类、下载/更新 Surge .sgmodule 模块，支持递归子文件夹、链接格式识别、本地模块、并发更新和 HTTP 远程开关控制。 快捷指令：可用 Scripting 的“运行脚本”调用本脚本来更新模块。 参数示例： 1. 不传参数，或传 all / 全部：更新全部远程模块。 2. 传分类名，例如 广告拦截：只更新该分类。 3. 传 JSON：{"category":"广告拦截","dir":"子文件夹名称","name":"模块名称"} 4.… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | TG 贴纸键盘 | 3.0.3 | 导入 Telegram 贴纸包，在自定义键盘中按分组使用。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | Vision OCR | — | 图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | WLOC 虚拟定位 | 3.0.0 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
-| WorkBuddy2API | 2.0.6 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
+| WorkBuddy2API | 2.0.7 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 今日油价 | 3.0.3 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
+| 回环 | 2.0.0 | 共用配对记录，自动选择原生 RSD 或 Python CDTunnel，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
@@ -78,13 +86,13 @@
 | ZakoProxy（AI 代理中转） | 1.4.3 | 基于 ckldy/ZakoProxyCLI 深度移植的自托管 AI API 中转代理。原生运行于 Scripting，具备 LocalDNS 风格的流光毛玻璃 Web 控制台（支持全屏 WebViewController/Safari/局域网）、OpenAI / Claude / Responses 多协议、36 款针对性提示词预设与 Astra 通用执行策略、多账号优先级故障转移与熔断、AES-256 本地加密存储及原生 iOS 控制台。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 台风路径 | 2.3.1 | 实时台风路径与多机构预报路径地图（数据源: 四创科技）；大号小组件地图需高德 Web服务 Key，可在小组件参数或主程序「更多」中填写 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 寒霜注入工具 | 1.2.12 | 本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
-| 小果影视 | 1.0.9 | 支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
+| 小果影视 | 1.0.11 | 支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 网络收音机 | 1.0.1 | 基于 net-redio 的网络收音机：收录全球上千家公开流媒体电台，支持黑胶唱片旋转、电平示波器、主题调色板与后台锁屏播控。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 音乐大合集 | 1.2.3 | 多源聚合音乐播放器，支持在线/离线播放与下载管理 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 黃豆短劇 | 1.2.0 | 浏览、搜索与收藏黃豆短劇内容，支持播放历史和剧集播放。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | Discord Prism | 0.4.0 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 1 | tree |
 | LDStatus | 0.1.4 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 1 | tree |
-| RefreshSideStore | 1.0.6 | SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore | [dompling/Scripting](https://github.com/dompling/Scripting) | 1 | tree |
+| RefreshSideStore | 1.0.7 | SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore | [dompling/Scripting](https://github.com/dompling/Scripting) | 1 | tree |
 | 中国联通 | 1.1.0 | 通过代理客户端抓取联通凭据，读取 Zayia BoxJS 变量并查询联通余量。 | [Timkeltis/ChinaUnicom-Scripting](https://github.com/Timkeltis/ChinaUnicom-Scripting) | 1 | tree |
 | 日历 | 1.8.35 | 农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | WLinker | 0.1.0 | Wuling vehicle status widget built on the official SGMW open API. | [zy5120/WLinker](https://github.com/zy5120/WLinker) | 1 | tree |
@@ -108,4 +116,15 @@
 
 ## 清理记录
 
-本次没有需要清理的内容。
+| 时间 | 类型 | 对象 | 原因 |
+|---|---|---|---|
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/ui/MotionPanels.tsx | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/commands.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/gpx.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/proxyRules.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/tr.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/remote_stop.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/tr/zh_hant.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/tr/en.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/core/joystick.ts | 已不在任何有效项目中 |
+| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/core/trajectory.ts | 已不在任何有效项目中 |
