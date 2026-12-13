@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-13T04:15:22+00:00",
-  "count": 27,
-  "project_count": 106,
+  "updated_at": "2026-12-13T21:16:27+00:00",
+  "count": 28,
+  "project_count": 108,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
       "url": "https://github.com/StarYunLee/Scripting",
-      "stars": 93,
+      "stars": 94,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -143,11 +143,11 @@
         },
         {
           "name": "PDFHelper",
-          "version": "3.0.5",
+          "version": "3.0.6",
           "description": "图片转PDF、PDF按页选择合并",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/PDFHelper",
           "entry": "index.tsx",
-          "files": 13,
+          "files": 14,
           "icon": "doc.text",
           "source": "tree"
         },
@@ -183,7 +183,7 @@
         },
         {
           "name": "Scripting Rime Keyboard",
-          "version": "4.1.2",
+          "version": "4.2.0",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Scripting-Rime-Keyboard",
           "entry": "index.tsx",
@@ -233,12 +233,12 @@
         },
         {
           "name": "WLOC 虚拟定位",
-          "version": "3.0.0",
-          "description": "",
-          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/WLOC-Helper",
+          "version": "2.8.0",
+          "description": "通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/WLOC",
           "entry": "index.tsx",
-          "files": 12,
-          "icon": "location.fill.viewfinder",
+          "files": 41,
+          "icon": "location.fill",
           "source": "tree"
         },
         {
@@ -263,21 +263,21 @@
         },
         {
           "name": "今日油价",
-          "version": "3.0.3",
+          "version": "3.0.4",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Gas-Info",
           "entry": "index.tsx",
-          "files": 12,
+          "files": 21,
           "icon": "fuelpump.fill",
           "source": "tree"
         },
         {
           "name": "回环",
-          "version": "2.0.3",
-          "description": "共用配对记录，自动选择原生 RSD 或 Python CDTunnel，为其他脚本提供设备服务。",
+          "version": "2.1.2",
+          "description": "共用配对记录，自动选择 WASM、Python CDTunnel 或原生 RSD，为其他脚本提供设备服务。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
           "entry": "index.tsx",
-          "files": 82,
+          "files": 88,
           "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
@@ -360,6 +360,16 @@
           "files": 24,
           "icon": "clock",
           "source": "tree"
+        },
+        {
+          "name": "设备工具箱",
+          "version": "2.1.4",
+          "description": "用苹果开发者通道管理本机：设备信息、电池健康、主屏布局、应用管理、配置描述文件、签名检查与到期、实时性能、系统事件、硬件规格、通话录音提示音，以及重启 / 关机",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox",
+          "entry": "index.tsx",
+          "files": 75,
+          "icon": "wrench.and.screwdriver.fill",
+          "source": "tree"
         }
       ]
     },
@@ -426,7 +436,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 34,
+      "stars": 35,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -783,11 +793,11 @@
         },
         {
           "name": "网络收音机",
-          "version": "1.0.1",
-          "description": "基于 net-redio 的网络收音机：收录全球上千家公开流媒体电台，支持黑胶唱片旋转、电平示波器、主题调色板与后台锁屏播控。",
+          "version": "1.6.3",
+          "description": "基于 net-redio 的网络收音机：收录全球上万家公开流媒体电台（同步 radiocast.co 榜单），直接复用 radiocast.co 的 MapLibre 3D 地球（Carto Positron/Dark Matter + 球体投影 + 电台点），radiocast 悬浮玻璃播放面板，支持黑胶唱片旋转、电平示波器与后台锁屏播控。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/NetRadio",
           "entry": "index.tsx",
-          "files": 6,
+          "files": 9,
           "icon": "radio",
           "source": "tree"
         },
@@ -884,6 +894,26 @@
       ]
     },
     {
+      "repo": "tourist723/VideoHub-Demo",
+      "url": "https://github.com/tourist723/VideoHub-Demo",
+      "stars": 1,
+      "language": "Python",
+      "branch": "main",
+      "category": "模板与示例",
+      "projects": [
+        {
+          "name": "VideoHub-Demo",
+          "version": "1.0.0",
+          "description": "首版",
+          "dir": "scripts-store/tourist723/VideoHub-Demo/projects/VideoHub-Demo",
+          "entry": "index.tsx",
+          "files": 13,
+          "icon": "play.rectangle.on.rectangle.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Wangsc1/calendar",
       "url": "https://github.com/Wangsc1/calendar",
       "stars": 1,
@@ -919,6 +949,26 @@
           "entry": "index.tsx",
           "files": 13,
           "icon": "car.side.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "a13609y/scripting-widgets",
+      "url": "https://github.com/a13609y/scripting-widgets",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Konachan 动漫图",
+          "version": "9.0.2",
+          "description": "Konachan 随机动漫壁纸小组件，支持分级、标签、时段与画幅筛选。",
+          "dir": "scripts-store/a13609y/scripting-widgets/projects/scripts_Konachan",
+          "entry": "index.tsx",
+          "files": 4,
+          "icon": "photo.artframe",
           "source": "tree"
         }
       ]
@@ -1009,26 +1059,6 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "network.badge.shield.half.filled",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "liugaoxiao/scripting-csg",
-      "url": "https://github.com/liugaoxiao/scripting-csg",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "南方电网",
-          "version": "1.2.2",
-          "description": "查看南方电网余额、欠费、当月用电与最新日用电信息。",
-          "dir": "scripts-store/liugaoxiao/scripting-csg/projects/scripts_南方电网",
-          "entry": "index.tsx",
-          "files": 20,
-          "icon": "bolt.house.fill",
           "source": "tree"
         }
       ]
@@ -1223,7 +1253,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "1.85",
+          "version": "1.93",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1243,7 +1273,7 @@
       "projects": [
         {
           "name": "中国电信",
-          "version": "1.7.3",
+          "version": "1.7.4",
           "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",

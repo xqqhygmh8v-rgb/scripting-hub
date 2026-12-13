@@ -871,39 +871,6 @@ function SettingsView() {
 
         {/* 2. 桌面小组件 */}
         <Section header={<Text>桌面小组件</Text>}>
-          <Button
-            buttonStyle="plain"
-            contentShape={{ kind: "interaction", shape: "rect" }}
-            action={() => void handlePreviewWidget()}
-          >
-            <SettingIconRow
-              icon="rectangle.on.rectangle.angled"
-              title="预览桌面小组件"
-              subtitle="实时查看小号、中号与大号效果"
-              fgColor={BLUE}
-              bgColor={ICON_BG.blue}
-              showChevron
-            />
-          </Button>
-
-          <Button
-            buttonStyle="plain"
-            contentShape={{ kind: "interaction", shape: "rect" }}
-            disabled={busy}
-            action={() => void handleReloadWidgets()}
-          >
-            <SettingIconRow
-              icon="arrow.clockwise.circle.fill"
-              title={busy ? "正在刷新全部账号…" : "立即刷新桌面小组件"}
-              subtitle="并发拉取所有账号最新余量并同步到桌面"
-              fgColor={GREEN}
-              bgColor={ICON_BG.green}
-            />
-          </Button>
-        </Section>
-
-        {/* 3. 小组件外观 */}
-        <Section header={<Text>小组件外观</Text>}>
           <Toggle
             value={settings.showRemainRatio}
             onChanged={(v: boolean) => patchUi({ showRemainRatio: v })}
@@ -936,6 +903,36 @@ function SettingsView() {
               </Text>
             ))}
           </Picker>
+
+          <Button
+            buttonStyle="plain"
+            contentShape={{ kind: "interaction", shape: "rect" }}
+            action={() => void handlePreviewWidget()}
+          >
+            <SettingIconRow
+              icon="rectangle.on.rectangle.angled"
+              title="预览桌面小组件"
+              subtitle="实时查看小号、中号与大号效果"
+              fgColor={BLUE}
+              bgColor={ICON_BG.blue}
+              showChevron
+            />
+          </Button>
+
+          <Button
+            buttonStyle="plain"
+            contentShape={{ kind: "interaction", shape: "rect" }}
+            disabled={busy}
+            action={() => void handleReloadWidgets()}
+          >
+            <SettingIconRow
+              icon="arrow.clockwise.circle.fill"
+              title={busy ? "正在刷新全部账号…" : "立即刷新桌面小组件"}
+              subtitle="并发拉取所有账号最新余量并同步到桌面"
+              fgColor={GREEN}
+              bgColor={ICON_BG.green}
+            />
+          </Button>
         </Section>
       </Form>
     </NavigationStack>

@@ -3,7 +3,7 @@ import {
   SecureField, SVG, Image, Text, TextField, Widget, WebView, VStack, ZStack, useState, useEffect,
   ScrollView, LazyVGrid, ReorderableForEach, Rectangle, RoundedRectangle, modifiers, useObservable,
 } from "scripting"
-import { VERSION, Account, Metric, DataSource, StatisticsSource, REFRESH_OPTIONS, CLAUDE_SVG, OPENAI_SVG, DEEPSEEK_SVG, antigravityBrandImage, workBuddyBrandImage, getSource, saveSource, getStatisticsSource, saveStatisticsSource, getRefreshMinutes, saveRefreshMinutes, getConfig, validateParrotConfig, saveConfig, getSub2APIConfig, saveSub2APIConfig, clearSub2APIConfig, loadUsage, refreshAccount, requestLocalWidgetProjection, accountScope, accountIdentityRevision, cachedAccounts, cachedDashboardOverview, managementAccounts, sortAccounts, saveAccountOrder, saveVisibleAccountOrder, hiddenAccountIds, hideAccount, restoreHiddenAccounts, getWidgetName, getWidgetNames, saveWidgetName, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd } from "./api"
+import { VERSION, Account, inspectResetCards, ResetExpiry, ResetNotice, Metric, DataSource, StatisticsSource, REFRESH_OPTIONS, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, DEEPSEEK_SVG, antigravityBrandImage, workBuddyBrandImage, getSource, saveSource, getStatisticsSource, saveStatisticsSource, getRefreshMinutes, saveRefreshMinutes, getConfig, validateParrotConfig, saveConfig, getSub2APIConfig, saveSub2APIConfig, clearSub2APIConfig, loadUsage, refreshAccount, requestLocalWidgetProjection, accountScope, accountIdentityRevision, cachedAccounts, cachedDashboardOverview, managementAccounts, sortAccounts, saveAccountOrder, saveVisibleAccountOrder, hiddenAccountIds, hideAccount, restoreHiddenAccounts, getWidgetName, getWidgetNames, saveWidgetName, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd } from "./api"
 import { officialAccounts, logoutOfficial, addDeepSeekAccount, ANTIGRAVITY_MODES, AntigravityMode, getAntigravityMode, saveAntigravityMode, projectAntigravityAccount, antigravityModeHint, requestAntigravityWidgetProjection, AntigravityLogin, beginAntigravityLogin, finishAntigravityLogin, cancelAntigravityLogin, CodexBrowserLogin, beginCodexBrowserLogin, finishCodexBrowserLogin, cancelCodexBrowserLogin, WorkBuddyLogin, beginWorkBuddyLogin, finishWorkBuddyLogin, cancelWorkBuddyLogin, ClaudeLogin, beginClaudeLogin, finishClaudeLogin, cancelClaudeLogin, claudeCooldownUntil, claudeCooldownMessage, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyUsed, fmtWorkBuddyCheckin } from "./api"
 
 // Modern ForEach uses Observable data + builder + editActions="move" (views/for_each).
@@ -262,7 +262,7 @@ function AccountHeaderLine({ index, provider, name, fixed = false, alias = "", a
   const hasReset = typeof acc?.resetCredits === "number" && Number.isFinite(acc.resetCredits) && acc.resetCredits > 0
   const unavailable = !!acc && acc.enabled && !acc.available
   return <HStack spacing={6}>
-    <AccountLine index={index} provider={provider} name={name} fixed={fixed} />
+    <AccountLine index={index} provider={provider} name={name} fixed={fixed} muted={isAccountExhausted(acc)} />
     {alias ? <Pill text={alias} color={ACCENT} bg={PILL_BG} /> : null}
     {hasReset || unavailable ? <Spacer /> : null}
     {hasReset ? <Pill text={`RE:${acc!.resetCredits}`} /> : null}
@@ -319,19 +319,23 @@ function DashboardHeroCard({ source, statisticsSource, accountCount, hiddenCount
     </HStack>}
   </VStack>
 }
-function providerIconCode(provider: string) {
+function providerIconCode(provider: string, muted = false) {
+  if (muted && (provider === "claude" || provider === "codex" || provider === "openai")) {
+    const path = provider === "claude" ? CLAUDE_PATH : OPENAI_PATH
+    return { light: iconSvg(path, SUB.light), dark: iconSvg(path, SUB.dark) }
+  }
   return provider === "claude" ? CLAUDE_SVG : provider === "deepseek" ? DEEPSEEK_SVG : provider === "codex" || provider === "openai" ? OPENAI_SVG : null
 }
 function providerWord(provider: string) { return provider === "antigravity" ? "Antigravity" : provider === "workbuddy" ? "WorkBuddy" : provider === "deepseek" ? "DeepSeek" : provider === "claude" ? "Claude" : provider === "codex" || provider === "openai" ? "Codex" : provider }
 // "1. [icon] name"; unknown icon falls back to the original text label.
-function AccountLine({ index, provider, name, fixed = false }: { index: number; provider: string; name: string; fixed?: boolean }) {
-  const code = providerIconCode(provider)
-  const nameText = <Text font={14} fontWeight="semibold" fixedSize={fixed ? { horizontal: false, vertical: true } : undefined}>{name}</Text>
-  if (!code && provider !== "workbuddy" && provider !== "antigravity") return <Text font={14} fontWeight="semibold" fixedSize={fixed ? { horizontal: false, vertical: true } : undefined}>{`${index + 1}. ${providerWord(provider)} ${name}`}</Text>
+function AccountLine({ index, provider, name, fixed = false, muted = false }: { index: number; provider: string; name: string; fixed?: boolean; muted?: boolean }) {
+  const code = providerIconCode(provider, muted)
+  const nameText = <Text font={14} fontWeight="semibold" foregroundStyle={muted ? SUB : undefined} fixedSize={fixed ? { horizontal: false, vertical: true } : undefined}>{name}</Text>
+  if (!code && provider !== "workbuddy" && provider !== "antigravity") return <Text font={14} fontWeight="semibold" foregroundStyle={muted ? SUB : undefined} fixedSize={fixed ? { horizontal: false, vertical: true } : undefined}>{`${index + 1}. ${providerWord(provider)} ${name}`}</Text>
   return <HStack spacing={6}>
     <Text font={12} fontWeight="medium" monospacedDigit>{`${index + 1}.`}</Text>
-    {provider === "antigravity" ? <Image image={antigravityBrandImage()} renderingMode="original" resizable frame={{ width: ICON_SIZE, height: ICON_SIZE }} /> : provider === "workbuddy"
-      ? <Image image={workBuddyBrandImage()} renderingMode="original" resizable frame={{ width: ICON_SIZE, height: ICON_SIZE }} />
+    {provider === "antigravity" ? <Image image={antigravityBrandImage(muted)} renderingMode="original" resizable frame={{ width: ICON_SIZE, height: ICON_SIZE }} /> : provider === "workbuddy"
+      ? <Image image={workBuddyBrandImage(muted)} renderingMode="original" resizable frame={{ width: ICON_SIZE, height: ICON_SIZE }} />
       : <SVG code={code!} resizable frame={{ width: ICON_SIZE, height: ICON_SIZE }} />}
     {nameText}
   </HStack>
@@ -390,6 +394,10 @@ function AccountOrderPage({ source, onSaved, expectedScope }: { source: DataSour
   </ScrollView>
 }
 
+function supportsResetCards(account: Account) {
+  return !account.resetUnsupported && ["codex", "openai", "claude"].includes(account.provider)
+}
+
 function WidgetNamePage({ account, source, onSaved, expectedScope }: { account: Account; source: DataSource; onSaved: () => void; expectedScope?: number }) {
   const close = Navigation.useDismiss()
   const [name, setName] = useState(getWidgetName(account.id, source))
@@ -399,26 +407,64 @@ function WidgetNamePage({ account, source, onSaved, expectedScope }: { account: 
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState("")
   const [refreshed, setRefreshed] = useState<Account | null>(null)
-  const [refreshLife] = useState({ alive: true, running: false })
+  const [refreshLife] = useState({ alive: true, running: false, visible: false, visit: 0 })
+  const renderedVisit = refreshLife.visit
+  const [loadingCards, setLoadingCards] = useState(false)
+  const [cardNotice, setCardNotice] = useState<ResetNotice | null>(null)
   useEffect(() => () => { refreshLife.alive = false }, [])
   const detailAccount = getSource() === source && accountScope(source) === scope
     ? managementAccounts().find(a => a.id === account.id) ?? refreshed ?? account : refreshed ?? account
   async function refresh() {
-    if (!refreshLife.alive || refreshLife.running) return
-    refreshLife.running = true; setRefreshing(true); setRefreshError("")
+    const active = () => refreshLife.alive && renderedVisit === refreshLife.visit
+    if (!active() || refreshLife.running) return
+    refreshLife.running = true; setRefreshing(true); setRefreshError(""); setCardNotice(null)
     try {
-      const result = await refreshAccount(account.id, source, scope, () => refreshLife.alive)
-      if (!refreshLife.alive) return
+      const result = await refreshAccount(account.id, source, scope, active)
+      if (!active()) return
       setRefreshError(result.error ?? "")
       if (result.account) {
         setRefreshed(result.account); onSaved()
-        try { await Widget.reloadAll() } catch { if (refreshLife.alive) setRefreshError("账号已更新，小组件同步失败，请稍后重试") }
+        try { await Widget.reloadAll() } catch { if (active()) setRefreshError("账号已更新，小组件同步失败，请稍后重试") }
       }
-    } catch { if (refreshLife.alive) setRefreshError("当前账号刷新失败，请重试") }
-    finally { refreshLife.running = false; if (refreshLife.alive) setRefreshing(false) }
+    } catch { if (active()) setRefreshError("当前账号刷新失败，请重试") }
+    finally { if (active()) { refreshLife.running = false; setRefreshing(false) } }
+  }
+  // NavigationLink can construct its destination on the home screen. Only a visible
+  // detail form starts a read; multiple appearance notifications share one visit.
+  function detailAppeared() {
+    if (!refreshLife.alive || refreshLife.visible) return
+    refreshLife.visible = true
+    if (supportsResetCards(detailAccount)) return handleCards(undefined, refreshLife.visit)
+  }
+  function detailDisappeared() {
+    if (!refreshLife.visible) return
+    refreshLife.visible = false
+    refreshLife.visit++
+    refreshLife.running = false
+    if (refreshLife.alive) { setRefreshing(false); setLoadingCards(false) }
+  }
+  async function handleCards(card?: ResetExpiry, visit = renderedVisit) {
+    const active = () => refreshLife.alive && refreshLife.visible && refreshLife.visit === visit
+    if (!active() || refreshLife.running) return
+    refreshLife.running = true; setLoadingCards(true); setCardNotice(null)
+    try {
+      const notice = await inspectResetCards(detailAccount, source, scope, identity, active, card ? {
+        card, confirm: message => Dialog.confirm({ title: "使用重置卡？", message, confirmLabel: "确认消耗 1 次", cancelLabel: "取消" })
+      } : undefined)
+      if (!active() || getSource() !== source || accountScope(source) !== scope) return
+      if (notice.message) setCardNotice(notice)
+      if (notice.changed) {
+        onSaved()
+        if (card && notice.success) {
+          setRefreshError("")
+          try { requestLocalWidgetProjection(source); await Widget.reloadAll() }
+          catch { if (active()) setRefreshError("重置已完成，小组件同步失败，请稍后刷新") }
+        }
+      }
+    } finally { if (active()) { refreshLife.running = false; setLoadingCards(false) } }
   }
   async function save() {
-    if (getSource() !== source || accountScope(source) !== scope) return
+    if (loadingCards || getSource() !== source || accountScope(source) !== scope) return
     if (source === "official") {
       if ((typeof accountIdentityRevision === "function" && accountIdentityRevision(account.id) !== identity)
         || (!cachedAccounts().some(a => a.id === account.id) && !officialAccounts().some(a => a.id === account.id))) return
@@ -431,10 +477,11 @@ function WidgetNamePage({ account, source, onSaved, expectedScope }: { account: 
     close()
   }
   return <Form navigationTitle="账号详情" navigationBarTitleDisplayMode="inline"
-    toolbar={{ primaryAction: <Button title={refreshing ? "刷新中…" : "刷新"} systemImage="arrow.clockwise" disabled={refreshing} action={refresh} /> }}>
+    onAppear={detailAppeared} onDisappear={detailDisappeared}
+    toolbar={{ primaryAction: <Button title={refreshing ? "刷新中…" : "刷新"} systemImage="arrow.clockwise" disabled={refreshing || loadingCards} action={refresh} /> }}>
     <Section header={<Text>小组件用户名</Text>}>
       <TextField title="自定义小组件用户名" value={name} onChanged={setName} prompt="留空使用原名" />
-      <Button title="保存" systemImage="checkmark.circle.fill" action={save} />
+      <Button title="保存" systemImage="checkmark.circle.fill" disabled={loadingCards} action={save} />
     </Section>
     {account.provider === "antigravity" ? <Section header={<Text>小组件额度显示</Text>}>
       {source === "official" ? <Picker title="显示额度" value={quotaMode} onChanged={async (value: string) => {
@@ -450,12 +497,16 @@ function WidgetNamePage({ account, source, onSaved, expectedScope }: { account: 
       </Picker> : null}
       {source !== "official" ? <Text>{antigravityModeHint(detailAccount, source)}</Text> : null}
     </Section> : null}
-    <AccountCacheSections account={detailAccount} source={source} refreshError={refreshError} />
+    <AccountCacheSections account={detailAccount} source={source} refreshError={refreshError}
+      cards={{ run: handleCards, disabled: refreshing || loadingCards, notice: cardNotice }} />
   </Form>
 }
 
 // Shared detail content consumes only the passed cached account and source-local cache timestamps.
-function AccountCacheSections({ account, source = getSource(), refreshError = "" }: { account: Account; source?: DataSource; refreshError?: string }) {
+function AccountCacheSections({ account, source = getSource(), refreshError = "", cards }: {
+  account: Account; source?: DataSource; refreshError?: string
+  cards?: { run: (card?: ResetExpiry) => Promise<void>; disabled: boolean; notice: ResetNotice | null }
+}) {
   account = projectAntigravityAccount(account, source)
   const exhausted = isAccountExhausted(account)
   const sourceLabel = source === "official" ? "官方直连" : source === "sub2api" ? "Sub2API" : "Parrot"
@@ -574,6 +625,11 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
   const percent = (v: number | null | undefined) => typeof v === "number" && Number.isFinite(v) ? `${account.provider === "antigravity" ? Math.round(v) : Number(v.toPrecision(12))}%` : "未提供"
   const err = refreshError || account.readError
   const hasCards = typeof account.resetCredits === "number" && Number.isFinite(account.resetCredits) && account.resetCredits >= 0
+  const cardCount = hasCards ? account.resetCredits! : 0
+  // Sub2API Claude counts redeemable uses, but also lists held, currently blocked grants.
+  const showHeld = source === "sub2api" && account.provider === "claude" && !account.resetUnsupported
+  const details = cardCount > 0 || showHeld ? account.resetExpiries ?? [] : []
+  const missing = cardCount - details.reduce((sum, item) => sum + item.count, 0)
   return <>
     {identityHeader}
     {err ? <Section>{warningRow(err)}</Section> : null}
@@ -622,13 +678,43 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
           </VStack>
         })}
       </Section>)}
-    </> : <Section header={<Text>重置卡</Text>}>
-      <HStack spacing={8}>
-        <Text font={13} foregroundStyle={SUB}>可用重置卡</Text>
+    </> : <Section header={<HStack frame={{ maxWidth: "infinity" }}>
+      <Text>重置卡</Text>
+      <Spacer />
+      {cards && supportsResetCards(account) ?
+        <Button accessibilityLabel="刷新重置卡" buttonStyle="plain" disabled={cards.disabled} action={() => cards.run()}>
+          <Image systemName="arrow.clockwise" font={14} foregroundStyle={ACCENT} opacity={cards.disabled ? 0.45 : 1}
+            frame={{ width: 36, height: 32 }} contentShape={{ kind: "interaction", shape: "rect" }} />
+        </Button> : null}
+    </HStack>}>
+      {cardCount === 0 && !details.length ? <HStack spacing={8}>
+        <Text font={13} foregroundStyle={SUB}>可用</Text>
         <Spacer />
-        {hasCards ? <Pill text={String(account.resetCredits)} color={account.resetCredits! > 0 ? GREEN : SUB} bg={account.resetCredits! > 0 ? GREEN_PILL_BG : MUTED_PILL_BG} />
+        {hasCards ? <Pill text="0" color={SUB} bg={MUTED_PILL_BG} />
           : <Text font={13} foregroundStyle={SUB}>未提供</Text>}
-      </HStack>
+      </HStack> : null}
+      {details.map((card, i) => {
+        const { at, count } = card
+        const expired = at != null && at <= Date.now()
+        const label = `重置卡 ${i + 1}${count > 1 ? ` · ${count} 次` : ""}`
+        const canUse = cardCount > 0 && !expired && !account.resetUnsupported && card.usable === true && (source === "sub2api" ? card.serverPick : !!card.fingerprint)
+        const value = at == null ? "到期时间未提供" : `${iso(at)} ${expired ? "已到期" : "到期"}`
+        const row = <HStack key={String(i)} spacing={6} contentShape={{ kind: "interaction", shape: "rect" }}>
+          <VStack alignment="leading" spacing={4} padding={{ vertical: 3 }}>
+            <Text font={14} foregroundStyle={canUse ? ACCENT : SUB}>{label}</Text>
+            <Text font={12} foregroundStyle={SUB} monospacedDigit>{value}</Text>
+          </VStack>
+          <Spacer />
+          {!canUse && !expired ? <Text font={11} foregroundStyle={SUB}>暂不可用</Text> : null}
+          {canUse && source === "sub2api" ? <Text font={11} foregroundStyle={SUB}>服务端选卡</Text> : null}
+          {canUse ? <Image systemName="chevron.right" font={11} foregroundStyle={SUB} /> : null}
+        </HStack>
+        return cards && canUse ? <Button key={card.fingerprint ?? String(i)} buttonStyle="plain" disabled={cards.disabled}
+          accessibilityLabel={`${label}，${value}`} action={() => cards.run(card)}>{row}</Button> : row
+      })}
+      {missing > 0 ? <DetailKV label={`重置卡 · ${missing} 次`} value={details.length ? "明细未提供" : "点右上角刷新明细"} /> : null}
+      {account.resetUnsupported ? <Text font={12} foregroundStyle={SUB}>SetupToken 不支持重置卡</Text>
+        : cards?.notice ? <StatusNotice text={cards.notice.message} icon={cards.notice.success ? "checkmark.circle.fill" : "info.circle"} color={cards.notice.success ? GREEN : ORANGE} /> : null}
     </Section>}
   </>
 }
