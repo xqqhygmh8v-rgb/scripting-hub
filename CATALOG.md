@@ -1,18 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-12T09:20:56+00:00
+最近同步时间：2026-12-13T04:15:22+00:00
 
-收录 27 个仓库 / 98 个可导入的 Scripting 项目。
+收录 27 个仓库 / 106 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 其他（1）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| 汇率 | 1.5.33 | 法币参考汇率、约160种币种、多官方汇率源与真实走势 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
-
-### 小组件（97）
+### 小组件（106）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -41,7 +35,7 @@
 | WorkBuddy2API | 2.0.7 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 今日油价 | 3.0.3 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
-| 回环 | 2.0.0 | 共用配对记录，自动选择原生 RSD 或 Python CDTunnel，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
+| 回环 | 2.0.3 | 共用配对记录，自动选择原生 RSD 或 Python CDTunnel，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
 | 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 60 | tree |
@@ -103,6 +97,15 @@
 | AI 额度面板 | 0.8.0 | 桌面与锁屏小组件，汇总各家 AI 服务的剩余额度：Claude 订阅用量窗口、OpenRouter、DeepSeek、硅基流动、Moonshot、OpenAI 兼容中转站，或任意 JSON 接口。可扩展：一个文件一个服务商。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
 | 住宅代理控制 | 0.1.0 | 测试版。选择地区并更换住宅代理出口 IP。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
 | 南方电网 | 1.2.2 | 查看南方电网余额、欠费、当月用电与最新日用电信息。 | [liugaoxiao/scripting-csg](https://github.com/liugaoxiao/scripting-csg) | 0 | tree |
+| AGY Panel | 1.2.0 | 在 iPhone 主屏幕显示 macrouter 远程更新的 AGY 额度。 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| Codex Panel | — | — | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| DeepSeek Panel | — | DeepSeek 余额与今日开销小组件 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| OpenCode Panel | — | OpenCode Go 订阅限额面板：应用内列表 + 桌面小组件 + 手表圆形小组件，实时监控 Rolling（5 小时）、Weekly（1 周）、Monthly（1 月）三个限额窗口的剩余百分比、状态与重置时间，超出限额红色高亮；配合刷新动作，深色/浅色界面均适配官方图标。首次使用在设置页填入从 OpenCode API 管理页（opencode.ai/auth）获取的 API Key（sk- 开头）。 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| Surge 日志分析器 | 1.0.0 | 分析 Surge 日志，查看内存曲线图和日志详情 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| Surge规则Github托管 | 1.0.0 | 直接在已有规则文件基础上，添加新规则 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| ZCode Panel | — | 智谱 ZCode 账户余额与今日开销小组件 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| 图标搜索 | 1.0.0 | 搜索并预览图标，支持复制图标链接 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| 规则搜索 | 1.0.0 | 搜索 blackmatrix7/ios_rule_script 仓库中的代理规则 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
 | 日历 | 1.2.1 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
@@ -116,15 +119,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/ui/MotionPanels.tsx | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/commands.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/gpx.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/proxyRules.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/tr.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/utils/remote_stop.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/tr/zh_hant.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/tr/en.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/core/joystick.ts | 已不在任何有效项目中 |
-| 2026-12-12T09:20:56+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting/Reloc-in-Scripting/core/trajectory.ts | 已不在任何有效项目中 |
+本次没有需要清理的内容。

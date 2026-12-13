@@ -1,0 +1,10 @@
+{
+  "entry" : "index.tsx",
+  "name" : "AGY Panel",
+  "description" : "在 iPhone 主屏幕显示 macrouter 远程更新的 AGY 额度。",
+  "color" : "#574AD1",
+  "icon" : "chart.bar.fill",
+  "runInApp" : true,
+  "version" : "1.2.0",
+  "remoteDefinitionId" : "93c56c5a-6093-43c3-8ca1-fc7b7fe04abd"
+}
