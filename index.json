@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-13T21:16:27+00:00",
-  "count": 28,
-  "project_count": 108,
+  "updated_at": "2026-12-14T13:44:15+00:00",
+  "count": 26,
+  "project_count": 98,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,7 +66,7 @@
     {
       "repo": "BlackCCCat/Scripting-Scripts",
       "url": "https://github.com/BlackCCCat/Scripting-Scripts",
-      "stars": 60,
+      "stars": 61,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -173,11 +173,11 @@
         },
         {
           "name": "Reloc in Scripting",
-          "version": "1.4.0",
-          "description": "通过 Loopback 复用原生 RSD 或 Python CDTunnel，使用本地 MFi 凭据与 CarKit / iAP2 / NMEA 模拟定位。",
+          "version": "1.5.1",
+          "description": "支持本机虚拟外设与 Loopback 两种连接方式，使用本地 MFi 凭据和 iAP2 模拟定位。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting",
           "entry": "index.tsx",
-          "files": 51,
+          "files": 55,
           "icon": "mappin.and.ellipse",
           "source": "tree"
         },
@@ -273,11 +273,11 @@
         },
         {
           "name": "回环",
-          "version": "2.1.2",
-          "description": "共用配对记录，自动选择 WASM、Python CDTunnel 或原生 RSD，为其他脚本提供设备服务。",
+          "version": "2.3.1",
+          "description": "共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
           "entry": "index.tsx",
-          "files": 88,
+          "files": 98,
           "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
@@ -374,6 +374,46 @@
       ]
     },
     {
+      "repo": "your98k/Stash-Panel",
+      "url": "https://github.com/your98k/Stash-Panel",
+      "stars": 37,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "SNTP 订阅面板",
+          "version": "1.0.0",
+          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "chart.pie.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 网络诊断雷达",
+          "version": "1.0.5",
+          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
+          "entry": "index.tsx",
+          "files": 15,
+          "icon": "dot.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 面板",
+          "version": "1.1.7",
+          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
+          "entry": "index.tsx",
+          "files": 21,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "SylvanRoe/Scripting",
       "url": "https://github.com/SylvanRoe/Scripting",
       "stars": 36,
@@ -429,46 +469,6 @@
           "entry": "index.tsx",
           "files": 10,
           "icon": "bolt.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "your98k/Stash-Panel",
-      "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 35,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "SNTP 订阅面板",
-          "version": "1.0.0",
-          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
-          "entry": "index.tsx",
-          "files": 9,
-          "icon": "chart.pie.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 网络诊断雷达",
-          "version": "1.0.5",
-          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "dot.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 面板",
-          "version": "1.1.7",
-          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
-          "entry": "index.tsx",
-          "files": 21,
-          "icon": "gauge.with.dots.needle.67percent",
           "source": "tree"
         }
       ]
@@ -843,12 +843,12 @@
         },
         {
           "name": "LDStatus",
-          "version": "0.1.4",
+          "version": "0.2.3",
           "description": "",
           "dir": "scripts-store/Crack22/scripting/projects/widgets_LDStatus",
           "entry": "index.tsx",
-          "files": 8,
-          "icon": "shield.lefthalf.filled",
+          "files": 9,
+          "icon": "chart.bar.fill",
           "source": "tree"
         }
       ]
@@ -894,26 +894,6 @@
       ]
     },
     {
-      "repo": "tourist723/VideoHub-Demo",
-      "url": "https://github.com/tourist723/VideoHub-Demo",
-      "stars": 1,
-      "language": "Python",
-      "branch": "main",
-      "category": "模板与示例",
-      "projects": [
-        {
-          "name": "VideoHub-Demo",
-          "version": "1.0.0",
-          "description": "首版",
-          "dir": "scripts-store/tourist723/VideoHub-Demo/projects/VideoHub-Demo",
-          "entry": "index.tsx",
-          "files": 13,
-          "icon": "play.rectangle.on.rectangle.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Wangsc1/calendar",
       "url": "https://github.com/Wangsc1/calendar",
       "stars": 1,
@@ -923,11 +903,11 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.35",
+          "version": "1.8.36",
           "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
-          "files": 21,
+          "files": 26,
           "icon": "calendar",
           "source": "tree"
         }
@@ -1059,106 +1039,6 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "network.badge.shield.half.filled",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "psikent/Scripting",
-      "url": "https://github.com/psikent/Scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "AGY Panel",
-          "version": "1.2.0",
-          "description": "在 iPhone 主屏幕显示 macrouter 远程更新的 AGY 额度。",
-          "dir": "scripts-store/psikent/Scripting/projects/AGY Panel",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "chart.bar.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Codex Panel",
-          "version": "",
-          "description": "",
-          "dir": "scripts-store/psikent/Scripting/projects/Codex-Panel",
-          "entry": "index.tsx",
-          "files": 18,
-          "icon": "bolt.fill",
-          "source": "tree"
-        },
-        {
-          "name": "DeepSeek Panel",
-          "version": "",
-          "description": "DeepSeek 余额与今日开销小组件",
-          "dir": "scripts-store/psikent/Scripting/projects/DeepSeek-Panel",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "wallet.pass.fill",
-          "source": "tree"
-        },
-        {
-          "name": "OpenCode Panel",
-          "version": "",
-          "description": "OpenCode Go 订阅限额面板：应用内列表 + 桌面小组件 + 手表圆形小组件，实时监控 Rolling（5 小时）、Weekly（1 周）、Monthly（1 月）三个限额窗口的剩余百分比、状态与重置时间，超出限额红色高亮；配合刷新动作，深色/浅色界面均适配官方图标。首次使用在设置页填入从 OpenCode API 管理页（opencode.ai/auth）获取的 API Key（sk- 开头）。",
-          "dir": "scripts-store/psikent/Scripting/projects/OpenCode-Panel",
-          "entry": "index.tsx",
-          "files": 14,
-          "icon": "terminal.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Surge 日志分析器",
-          "version": "1.0.0",
-          "description": "分析 Surge 日志，查看内存曲线图和日志详情",
-          "dir": "scripts-store/psikent/Scripting/projects/Surge-log-analyzer",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "chart.line.uptrend.xyaxis",
-          "source": "tree"
-        },
-        {
-          "name": "Surge规则Github托管",
-          "version": "1.0.0",
-          "description": "直接在已有规则文件基础上，添加新规则",
-          "dir": "scripts-store/psikent/Scripting/projects/Surge规则Github托管",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "network",
-          "source": "tree"
-        },
-        {
-          "name": "ZCode Panel",
-          "version": "",
-          "description": "智谱 ZCode 账户余额与今日开销小组件",
-          "dir": "scripts-store/psikent/Scripting/projects/ZCode-Panel",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "wallet.pass.fill",
-          "source": "tree"
-        },
-        {
-          "name": "图标搜索",
-          "version": "1.0.0",
-          "description": "搜索并预览图标，支持复制图标链接",
-          "dir": "scripts-store/psikent/Scripting/projects/Icon-Search",
-          "entry": "index.tsx",
-          "files": 3,
-          "icon": "magnifyingglass",
-          "source": "tree"
-        },
-        {
-          "name": "规则搜索",
-          "version": "1.0.0",
-          "description": "搜索 blackmatrix7/ios_rule_script 仓库中的代理规则",
-          "dir": "scripts-store/psikent/Scripting/projects/Rule-Search",
-          "entry": "index.tsx",
-          "files": 3,
-          "icon": "magnifyingglass",
           "source": "tree"
         }
       ]

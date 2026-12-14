@@ -1,6 +1,6 @@
 {
   "name": "LDStatus",
-  "icon": "shield.lefthalf.filled",
-  "color": "rgba(139, 140, 255, 1)",
-  "version": "0.1.4"
+  "icon": "chart.bar.fill",
+  "color": "rgba(16, 151, 145, 1)",
+  "version": "0.2.3"
 }

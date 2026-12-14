@@ -18,6 +18,8 @@ import { withTimeout, type ByteStream } from "../core/stream";
 import { connectTCP, probeTCP } from "../core/tcp";
 import { PlistServiceClient } from "./lockdown";
 import { loadStack, type Stack } from "./wasm/transport";
+import { checkSdk } from "./sdkSetup";
+import { startSdk } from "./sdkTunnel";
 import { startWasm } from "./wasm/tunnel";
 import type { Backend } from "./backend";
 import type { Tunnel } from "./bridge";
@@ -181,6 +183,7 @@ export class DeviceSession {
   readonly backend = "native";
   readonly id = crypto.randomUUID();
   private activeServices = 0;
+  private lastServiceActivity = Date.now();
   private readonly waiting: (() => void)[] = [];
   private statePending: Promise<boolean> | null = null;
   private closed = false;
@@ -233,8 +236,8 @@ export class DeviceSession {
   static async open(record: PairingRecord, settings: ConnectionSettings, backend: Backend, log: StatusReporter): Promise<DeviceSession | Tunnel> {
     const rsd = backend === "native" ? requireVpnSupport().rsd : null;
     let stack: Stack | undefined;
-    if (backend === "python") {
-      try { await checkPython(); }
+    if (backend === "python" || backend === "sdk") {
+      try { await (backend === "sdk" ? checkSdk() : checkPython()); }
       catch (e) { throw new TransportError(e); }
     }
     if (backend === "wasm") {
@@ -266,7 +269,9 @@ export class DeviceSession {
       try {
         const tunnel = stack
           ? await startWasm(stack, pairing.host, port, preSharedKey)
-          : await startPython(pairing.host, port, preSharedKey);
+          : backend === "sdk"
+            ? await startSdk(pairing.host, port, preSharedKey)
+            : await startPython(pairing.host, port, preSharedKey);
         const release = () => pairing.client.close().catch(() => undefined);
         void tunnel.finished.then(release, release);
         return tunnel;
@@ -311,7 +316,7 @@ export class DeviceSession {
   private releaseSlot(): void {
     const next = this.waiting.shift();
     if (next) next();
-    else this.activeServices--;
+    else if (--this.activeServices === 0) this.lastServiceActivity = Date.now();
   }
 
   hasService(name: string): boolean {
@@ -372,6 +377,18 @@ export class DeviceSession {
       this.releaseSlot();
       debugLog("session", `${label} 用完归还，共 ${Date.now() - started} ms`);
     }
+  }
+
+  // Native counters are per handle. Other scripts own independent handles.
+  async idleForMs(): Promise<number | null> {
+    const s = await this.tunnel.getState();
+    if (this.activeServices || (s.state === "open" && (
+      s.connectionCount !== 0 || s.bufferedReceiveBytes !== 0 || s.bufferedWriteBytes !== 0
+    ))) {
+      this.lastServiceActivity = Date.now();
+      return null;
+    }
+    return Math.max(0, Date.now() - this.lastServiceActivity);
   }
 
   /** 隧道还通不通。锁屏、断网之后它会被系统收掉。同类查询只挂一个。 */

@@ -1,35 +1,15 @@
-// LDStatus Pro → Scripting 组件
-// 数据模型 / 等级要求 / 计算
-
-export type SiteId = "linux.do" | "idcflare.com"
-
+import { t } from "./i18n"
+// LDStatus · Linux.do
+export type SiteId = "linux.do"
 export type SiteConfig = {
   id: SiteId
   label: string
   short: string
   connectUrl: string
-  domain: string
-  accent: string
 }
-
-export const SITES: SiteConfig[] = [
-  {
-    id: "linux.do",
-    label: "Linux.do",
-    short: "L站",
-    connectUrl: "https://connect.linux.do/",
-    domain: "linux.do",
-    accent: "#8B8CFF",
-  },
-  {
-    id: "idcflare.com",
-    label: "IDCFlare",
-    short: "IF站",
-    connectUrl: "https://connect.idcflare.com/",
-    domain: "idcflare.com",
-    accent: "#58C7F0",
-  },
-]
+export const SITE: SiteConfig = {
+  id: "linux.do", label: "Linux.do", short: "LINUX DO", connectUrl: "https://connect.linux.do/",
+}
 
 export type Requirement = {
   name: string
@@ -40,10 +20,11 @@ export type Requirement = {
 }
 
 export type Snapshot = {
-  v: 1
+  v: 2
   site: SiteId
   username: string
   level: number
+  manualLevel?: boolean
   allMet: boolean
   reqs: Requirement[]
   fetchedAt: number
@@ -59,66 +40,17 @@ export type HistoryPoint = {
 }
 
 export type Prefs = {
-  site: SiteId
   mediumMetrics: string[]
   showTrend: boolean
+  badgeStyle?: number
+  autoRefresh: boolean
+  notify: boolean
 }
 
 export const DEFAULT_PREFS: Prefs = {
-  site: "linux.do",
   mediumMetrics: [],
-  showTrend: true,
+  showTrend: true, badgeStyle: 0, autoRefresh: true, notify: true,
 }
-
-/** 2 级及以上的升级 / 保持要求（连接页缺失时的兜底） */
-export const LEVEL2_TARGETS: Record<string, number> = {
-  访问次数: 50,
-  回复的话题: 10,
-  浏览的话题: 500,
-  已读帖子: 20000,
-  被举报的帖子: 5,
-  发起举报的用户: 5,
-  点赞: 30,
-  获赞: 20,
-  "获赞：单日最高数量": 7,
-  "获赞：点赞用户数量": 5,
-  "被禁言（过去 6 个月）": 0,
-  "被封禁（过去 6 个月）": 0,
-}
-
-export const LEVEL1_TARGETS: Record<string, number> = {
-  访问次数: 15,
-  送出赞: 1,
-  获赞: 1,
-  回复的话题: 3,
-  浏览的话题: 20,
-  已读帖子: 100,
-  阅读时间: 60,
-}
-
-export const LEVEL0_TARGETS: Record<string, number> = {
-  浏览的话题: 5,
-  已读帖子: 30,
-  阅读时间: 10,
-}
-
-export const REVERSE_RE = /被举报|发起举报|禁言|封禁/
-
-export function targetsForLevel(level: number): Record<string, number> {
-  if (level <= 0) return LEVEL0_TARGETS
-  if (level === 1) return LEVEL1_TARGETS
-  return LEVEL2_TARGETS
-}
-
-/** 指标顺序：中组件默认优先展示这些 */
-export const PRIORITY_METRICS = [
-  "已读帖子",
-  "浏览的话题",
-  "回复的话题",
-  "获赞",
-  "点赞",
-  "访问次数",
-]
 
 export function ratioOf(r: Requirement): number {
   if (r.reverse) return r.current <= r.required ? 1 : 0
@@ -132,27 +64,37 @@ export function metCount(reqs: Requirement[]): number {
 
 export function overallPct(reqs: Requirement[]): number {
   if (!reqs.length) return 0
-  const sum = reqs.reduce((acc, r) => acc + ratioOf(r), 0)
-  return sum / reqs.length
+  return metCount(reqs) / reqs.length
 }
 
 export function fmtNum(n: number): string {
-  if (!isFinite(n)) return "0"
-  if (Math.abs(n) >= 10000) {
-    const v = n / 1000
-    return `${v >= 100 ? Math.round(v) : v.toFixed(1)}k`
-  }
-  return String(Math.round(n))
+  return Number.isFinite(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "—"
+}
+
+export function focusRows(reqs: Requirement[], selected: string[]): Requirement[] {
+  const pinned = selected.map(name => reqs.find(r => r.name === name)).filter((r): r is Requirement => !!r)
+  if (pinned.length) return pinned.filter((r, i) => pinned.indexOf(r) === i).slice(0, 6)
+  const pending = gaps(reqs, 2)
+  return pending.length ? pending : reqs.slice(0, 2)
+}
+
+export function timestamp(ts: number, compact = false) {
+  const d = new Date(ts), now = new Date()
+  const pad = (n: number) => String(n).padStart(2,"0")
+  if (!ts || !Number.isFinite(d.getTime())) return "—"
+  const date = `${pad(d.getMonth()+1)}/${pad(d.getDate())}`
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return compact ? (d.toDateString() === now.toDateString() ? time : date) : `${d.getFullYear()}/${date} ${time}`
 }
 
 export function fmtAgo(ts: number): string {
-  if (!ts) return "未连接"
+  if (!ts) return t("empty")
   const diff = Date.now() - ts
-  if (diff < 60_000) return "刚刚"
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`
+  if (diff < 60_000) return t("now")
+  if (diff < 3_600_000) return t("min", Math.floor(diff / 60_000))
+  if (diff < 86_400_000) return t("hour", Math.floor(diff / 3_600_000))
   const d = new Date(ts)
-  return `${d.getMonth() + 1}月${d.getDate()}日`
+  return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
 /** 缺口指标：未达成且完成度最低的若干项 */

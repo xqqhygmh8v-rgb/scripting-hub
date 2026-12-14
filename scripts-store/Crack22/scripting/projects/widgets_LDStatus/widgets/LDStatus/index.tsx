@@ -1,9 +1,11 @@
+import { t, metric, languageChoice, languageOptions, setLanguage } from "./lib/i18n"
 import {
   Button,
   HStack,
   Image,
   List,
   Navigation,
+  Notification,
   NavigationStack,
   Script,
   Section,
@@ -12,76 +14,40 @@ import {
   Toggle,
   VStack,
   Widget,
-  useState,
+  useEffect, useRef, useState,
 } from "scripting"
-import { SITES, fmtAgo, fmtNum, gaps, metCount, overallPct, ratioOf } from "./lib/model"
+import { SITE as site, timestamp, fmtNum, gaps, metCount } from "./lib/model"
 import type { HistoryPoint, Requirement, Snapshot } from "./lib/model"
 import {
   clearSite,
   loadHistory,
+  loadLoginCheck,
   loadPrefs,
   loadSnapshot,
+  saveLoginCheck,
   savePrefs,
   saveSnapshot,
 } from "./lib/store"
 import { scrape } from "./lib/scrape"
-import { C, LevelChip, MetricBlock, Ring } from "./lib/ui"
+import { C, Masthead, Medal, medals, Score, values } from "./lib/ui"
 
 declare const Dialog: any
 
-function siteOf(id: string) {
-  return SITES.find(s => s.id === id) ?? SITES[0]
+function Header({ snap, badgeStyle }: { snap: Snapshot; badgeStyle:number }) {
+  return <VStack spacing={12} padding={{ vertical: 6 }}>
+    <Masthead snap={snap} badgeStyle={badgeStyle} />
+    <Score snap={snap} />
+  </VStack>
 }
 
-function Header(props: { snap: Snapshot; siteId: string }) {
-  const { snap } = props
-  const site = siteOf(props.siteId)
-  const pct = overallPct(snap.reqs)
-  const met = metCount(snap.reqs)
-  const left = snap.reqs.length - met
-  return (
-    <VStack spacing={10} padding={{ vertical: 6 }}>
-      <HStack spacing={14} alignment="center">
-        <Ring
-          pct={pct}
-          size={84}
-          top={`${Math.round(pct * 100)}%`}
-          bottom={`TL${snap.level}`}
-          color={snap.allMet ? C.ok : C.accent}
-          fontTop={20}
-          fontBottom={9}
-        />
-        <VStack spacing={5} alignment="leading">
-          <Text font={17} fontWeight="semibold" lineLimit={1}>
-            {snap.username ? `@${snap.username}` : "未知账号"}
-          </Text>
-          <LevelChip level={snap.level} short={site.short} font={9.5} />
-          <Text font={12} foregroundStyle={C.muted}>
-            {left > 0 ? `已达成 ${met}/${snap.reqs.length} · 还差 ${left} 项` : "全部要求已达成 🎉"}
-          </Text>
-          <Text font={11} foregroundStyle={C.faint}>
-            {`${fmtAgo(snap.fetchedAt)}同步`}
-          </Text>
-        </VStack>
-      </HStack>
-    </VStack>
-  )
-}
-
-function ReqRow(props: { r: Requirement }) {
-  const r = props.r
-  return (
-    <VStack spacing={2} padding={{ vertical: 3 }}>
-      <MetricBlock r={r} barWidth={244} font={12} spacing={5} />
-      <Text font={10} foregroundStyle={C.faint} lineLimit={1}>
-        {r.reverse
-          ? `上限 ${fmtNum(r.required)}，当前 ${fmtNum(r.current)}`
-          : r.required > 0
-            ? `完成度 ${Math.round(ratioOf(r) * 100)}%`
-            : "无固定目标"}
-      </Text>
-    </VStack>
-  )
+function ReqRow({ r }: { r: Requirement }) {
+  return <HStack spacing={8} padding={{ vertical: 4 }}>
+    <Image systemName={r.ok ? "checkmark.circle.fill" : "circle.dashed"} foregroundStyle={r.ok ? C.accent : C.warn} />
+    <Text font={14} foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.8}>{metric(r.name)}</Text>
+    <Spacer />
+    <Text font={13} fontWeight="semibold" fontDesign="rounded" lineLimit={1} minScaleFactor={0.75}
+      foregroundStyle={r.ok ? C.accent : C.text}>{values(r)}</Text>
+  </HStack>
 }
 
 function EmptyCard() {
@@ -99,9 +65,9 @@ function EmptyCard() {
         frame={{ width: 34, height: 34 }}
         foregroundStyle={C.accent}
       />
-      <Text font={15} fontWeight="semibold">还没有连接</Text>
+      <Text font={15} fontWeight="semibold">{t("connect")}</Text>
       <Text font={12} foregroundStyle={C.muted} multilineTextAlignment="center">
-        点下面的「登录并同步」，在弹出窗口里登录论坛，{"\n"}脚本会自动读取信任级别页面的升级要求。
+        {t("intro")}
       </Text>
     </VStack>
   )
@@ -112,13 +78,13 @@ function HistoryRow(props: { points: HistoryPoint[] }) {
   if (list.length < 2) return null
   return (
     <HStack spacing={10} alignment="center">
-      <Text font={12} foregroundStyle={C.muted}>近 7 次记录</Text>
+      <Text font={12} foregroundStyle={C.muted}>{t("recent")}</Text>
       <Spacer />
       {list.map(p => (
         <VStack spacing={2} alignment="center">
           <HStack
             frame={{ width: 8, height: 10 + 18 * p.pct }}
-            background={p.pct >= 0.999 ? C.ok : C.accent}
+            background={p.pct >= 0.999 ? C.accent : C.accent}
             cornerRadius={2}
           />
           <Text font={8} foregroundStyle={C.faint}>{p.d.slice(5)}</Text>
@@ -130,13 +96,45 @@ function HistoryRow(props: { points: HistoryPoint[] }) {
 
 function Main() {
   const [prefs, setPrefs] = useState(() => loadPrefs())
-  const [snap, setSnap] = useState<Snapshot | null>(() => loadSnapshot(loadPrefs().site))
+  const [snap, setSnap] = useState<Snapshot | null>(() => loadSnapshot(site.id))
   const [busy, setBusy] = useState(false)
-  const [history, setHistory] = useState<HistoryPoint[]>(() => loadHistory(loadPrefs().site))
+  const [history, setHistory] = useState<HistoryPoint[]>(() => loadHistory(site.id))
+  const [loginCheck, setLoginCheck] = useState(() => loadLoginCheck())
 
-  const site = siteOf(prefs.site)
+  const [showMedals, setShowMedals] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+  const lock = useRef(false)
+  const mounted = useRef(true)
+  const fromWidget = Script.queryParameters?.page === "sync"
+  const expired = loginCheck?.stage === "not-logged-in"
+  const verify = loginCheck?.stage === "challenge"
+  const state = busy ? t("busy") : loginCheck?.ok ? t("active") : expired ? t("expired") : verify ? t("verify") : t("uncertain")
+  const tone = busy ? C.ink : loginCheck?.ok ? C.accent : loginCheck ? C.warn : C.muted
+  useEffect(() => {
+    mounted.current = true
+    function tick() {
+      if (!lock.current && mounted.current && loadPrefs().autoRefresh && loadSnapshot(site.id)) void sync(false, true)
+    }
+    tick()
+    const timer = setInterval(tick, 20*60*1000)
+    return () => { mounted.current = false; clearInterval(timer) }
+  }, [])
+
+  const [choice, setChoice] = useState(() => languageChoice())
+  async function chooseLanguage() {
+    const options = languageOptions()
+    const i = await Dialog.actionSheet({
+      title: t('languageLabel'),
+      actions: options.map((label, n) => ({ label: n === choice ? `✓ ${label}` : label })),
+    })
+    if (typeof i !== 'number' || !options[i] || i === choice) return
+    setLanguage(i)
+    setChoice(i)
+    Widget.reloadAll()
+  }
+
   const reqNames: string[] = snap ? snap.reqs.map(r => r.name) : []
-  const selected = prefs.mediumMetrics.length ? prefs.mediumMetrics : reqNames.slice(0, 6)
+  const selected = prefs.mediumMetrics.filter(n => reqNames.includes(n))
 
   function persistPrefs(next: typeof prefs) {
     setPrefs(next)
@@ -144,48 +142,64 @@ function Main() {
     Widget.reloadAll()
   }
 
-  function switchSite(id: string) {
-    const next = { ...prefs, site: id as any }
-    persistPrefs(next)
-    setSnap(loadSnapshot(next.site))
-    setHistory(loadHistory(next.site))
-  }
-
-  async function sync(interactive: boolean) {
-    if (busy) return
+  async function sync(interactive: boolean, quiet = false) {
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     try {
-      const res = await scrape(site, interactive)
+      const prev = loadSnapshot(site.id)
+      const res = await scrape(site, interactive).catch(() => ({ok:false, stage:"error", message:t("retry"),snapshot:undefined}))
+      if (!mounted.current) return
       if (!res.ok || !res.snapshot) {
-        await Dialog.alert({
-          title: "同步失败",
-          message: res.message || "没有拿到数据，请稍后重试。",
-        })
+        const check = { at:Date.now(), ok:false, stage:res.stage, notified:!!loadLoginCheck()?.notified }
+        saveLoginCheck(check)
+        setLoginCheck(check)
+        Widget.reloadAll()
+        if (prev && res.stage === "not-logged-in" && !check.notified && loadPrefs().notify) {
+          try {
+            const scheduled = await Notification.schedule({
+              title: t("loginExpiredTitle"), body:t("loginExpiredBody"),
+              tapAction:{type:"runScript",scriptName:Script.name || "LDStatus"},
+            })
+            if (scheduled !== false) saveLoginCheck({...check,notified:true})
+            setBlocked(scheduled === false)
+          } catch { setBlocked(true) }
+        }
+        if (!quiet) await Dialog.alert({title:t("failed"),message:res.message || t("retry")})
         return
       }
       const next = res.snapshot
+      if (next.level < 0 && prev?.manualLevel && next.username && next.username.toLowerCase() === prev.username.toLowerCase()) {
+        next.level = prev.level
+        next.manualLevel = true
+      }
       saveSnapshot(site.id, next)
+      const check = {at:Date.now(),ok:true}
+      saveLoginCheck(check)
+      setLoginCheck(check)
+      setBlocked(false)
       setSnap(next)
       setHistory(loadHistory(site.id))
       Widget.reloadAll()
-      await Dialog.alert({
-        title: "已同步",
-        message: `@${next.username || "未知"} · TL${next.level}\n已达成 ${metCount(next.reqs)}/${next.reqs.length} 项`,
+      if (!quiet) await Dialog.alert({
+        title: t("synced"),
+        message: `${next.username ? "@"+next.username : site.label} · TL${next.level >= 0 ? next.level : "—"}\n${t("met")} · ${metCount(next.reqs)}/${next.reqs.length}`,
       })
     } catch (e) {
-      await Dialog.alert({
-        title: "同步失败",
-        message: e instanceof Error ? e.message : String(e),
-      })
+      if (!quiet) await Dialog.alert({title:t("failed"),message:e instanceof Error ? e.message : String(e)})
     } finally {
-      setBusy(false)
+      lock.current = false
+      if (mounted.current) setBusy(false)
     }
   }
 
   function toggleMetric(name: string, on: boolean) {
-    const base = prefs.mediumMetrics.length ? prefs.mediumMetrics : reqNames.slice(0, 6)
-    let next = on ? [...base, name] : base.filter(n => n !== name)
-    next = next.filter((v, i) => next.indexOf(v) === i)
+    if (on && selected.length >= 6) {
+      Dialog.alert({ title: t("limit"), message: t("unpin") })
+      return
+    }
+    const next = selected.filter(n => n !== name)
+    if (on) next.push(name)
     persistPrefs({ ...prefs, mediumMetrics: next })
   }
 
@@ -194,40 +208,49 @@ function Main() {
       await Widget.preview({ family })
     } catch (e) {
       await Dialog.alert({
-        title: "无法预览",
+        title: t("previewError"),
         message: e instanceof Error ? e.message : String(e),
       })
     }
   }
 
+  async function chooseLevel() {
+    if (!snap || busy) return
+    const i = await Dialog.actionSheet({
+      title: t('chooseLevel'), message: t('levelHelp'),
+      actions: ['TL0','TL1','TL2','TL3','TL4',t('auto')].map(label => ({ label })),
+    })
+    if (typeof i !== 'number' || i < 0 || i > 5) return
+    const updated = { ...snap, level: i === 5 ? -1 : i, manualLevel: i !== 5 }
+    saveSnapshot(site.id, updated, false)
+    setSnap(updated)
+    Widget.reloadAll()
+  }
+
   async function doClear() {
+    if (lock.current) return
     clearSite(site.id)
+    setLoginCheck(null)
+    setBlocked(false)
     setSnap(null)
     setHistory([])
     Widget.reloadAll()
-    await Dialog.alert({ title: "已清除", message: "本机缓存的信任等级数据已删除，登录状态仍保留。" })
+    await Dialog.alert({ title: t("cleared"), message: t("clearInfo") })
   }
 
   return (
     <NavigationStack>
-      <List navigationTitle="LDStatus" navigationBarTitleDisplayMode="inline">
+      <List navigationTitle={fromWidget ? `LDStatus · ${t("sync")}` : "LDStatus"} navigationBarTitleDisplayMode="inline">
         <Section>
-          {snap ? <Header snap={snap} siteId={prefs.site} /> : <EmptyCard />}
+          {snap ? <Header snap={snap} badgeStyle={prefs.badgeStyle || 0} /> : <EmptyCard />}
         </Section>
 
-        <Section header={<Text fontWeight="semibold">站点</Text>} footer={<Text font={11} foregroundStyle={C.faint}>两个站点数据独立保存。小组件默认跟随这里的选择，也可在小部件参数里填 linux.do 或 idcflare.com 覆盖。</Text>}>
-          <HStack spacing={10}>
-            {SITES.map(s => (
-              <Button
-                title={s.label}
-                buttonStyle={prefs.site === s.id ? "borderedProminent" : "bordered"}
-                action={() => switchSite(s.id)}
-              />
-            ))}
+        <Section header={<Text fontWeight="semibold">{t("sync")}</Text>}>
+          <HStack spacing={8} padding={{vertical:3}}>
+            <Image systemName={loginCheck?.ok ? "checkmark.circle.fill" : expired ? "person.crop.circle.badge.exclamationmark" : verify ? "checkmark.shield" : "circle.dashed"} foregroundStyle={tone} />
+            <Text font={13} fontWeight="semibold" foregroundStyle={tone}>{state}</Text><Spacer />
+            {loginCheck ? <Text font={11} foregroundStyle={C.faint}>{t("checked")} · {timestamp(loginCheck.at)}</Text> : null}
           </HStack>
-        </Section>
-
-        <Section header={<Text fontWeight="semibold">同步</Text>}>
           <Button
             buttonStyle="borderedProminent"
             disabled={busy}
@@ -240,24 +263,65 @@ function Main() {
                 scaleToFit
                 frame={{ width: 16, height: 16 }}
               />
-              <Text fontWeight="semibold">{busy ? "正在同步…" : "登录并同步"}</Text>
+              <Text fontWeight="semibold">{busy ? t("busy") : t("login")}</Text>
             </HStack>
           </Button>
           <Button
-            title="仅刷新数据"
-            systemImage="arrow.triangle.2.circlepath"
+            title={t("refresh")}
             disabled={busy}
             action={() => sync(false)}
           />
-          {snap ? (
-            <Text font={11} foregroundStyle={C.faint}>
-              {`最近同步：${fmtAgo(snap.fetchedAt)}${snap.window ? " · " + snap.window : ""}`}
-            </Text>
+          {snap && (snap.level < 0 || snap.manualLevel) ? (
+            <Button disabled={busy} action={chooseLevel}
+              title={snap.manualLevel ? `${t('chooseLevel')} · ${t('manual')} TL${snap.level}` : t('chooseLevel')} />
           ) : null}
+          {snap ? <Text font={11} foregroundStyle={C.faint}>{`${t("successTime")} · ${timestamp(snap.fetchedAt)}${snap.window ? " · " + t("period",snap.window.replace(/\D/g,"")) : ""}`}</Text> : null}
+          {!busy && loginCheck && !loginCheck.ok ? <Text font={12} foregroundStyle={C.warn}>{expired ? t("loginExpiredBody") : verify ? t("challenge") : t("retry")}</Text> : null}
+          {blocked ? <Text font={11} foregroundStyle={C.warn}>{t("blocked")}</Text> : null}
+        </Section>
+
+        <Section>
+          <Button action={chooseLanguage} disabled={busy}>
+            <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
+              <Image systemName="globe" foregroundStyle={C.accent} />
+              <Text foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.8}>{t('languageLabel')}</Text>
+              <Spacer />
+              <Text font={14} foregroundStyle={C.muted} lineLimit={1} minScaleFactor={0.8}>{languageOptions()[choice]}</Text>
+              <Image systemName="chevron.up.chevron.down" foregroundStyle={C.faint} />
+            </HStack>
+          </Button>
+        </Section>
+
+        <Section>
+          <Button action={() => setShowMedals(!showMedals)}>
+            <HStack spacing={8} frame={{maxWidth:"infinity"}}>
+              <Image systemName="rosette" foregroundStyle={C.accent} />
+              <Text foregroundStyle={C.text}>{t("badgeStyle")}</Text>
+              <Spacer />
+              <Text font={13} foregroundStyle={C.muted}>{t(medals[prefs.badgeStyle || 0].name)}</Text>
+              <Image systemName={showMedals ? "chevron.up" : "chevron.down"} foregroundStyle={C.faint} />
+            </HStack>
+          </Button>
+          {showMedals ? medals.map((m,i) => (
+            <Button action={() => persistPrefs({...prefs,badgeStyle:i})}>
+              <HStack padding={{vertical:4}} spacing={10} frame={{maxWidth:"infinity"}}>
+                <Medal level={snap?.level ?? -1} index={i} />
+                <Text font={14} foregroundStyle={C.text}>{t(m.name)}</Text>
+                <Spacer />
+                {(prefs.badgeStyle || 0) === i ? <Image systemName="checkmark" foregroundStyle={C.accent} /> : null}
+              </HStack>
+            </Button>
+          )) : null}
+          {showMedals ? <Text font={11} foregroundStyle={C.muted}>{t("badgeHelp")}</Text> : null}
+        </Section>
+
+        <Section header={<Text fontWeight="semibold">{t("autoSync")}</Text>} footer={<Text font={11} foregroundStyle={C.faint}>{t("autoHelp")}</Text>}>
+          <Toggle title={t("autoSync")} value={prefs.autoRefresh !== false} onChanged={(v:boolean)=>persistPrefs({...prefs,autoRefresh:v})} />
+          <Toggle title={t("notify")} value={prefs.notify !== false} onChanged={(v:boolean)=>persistPrefs({...prefs,notify:v})} />
         </Section>
 
         {snap ? (
-          <Section header={<Text fontWeight="semibold">{`升级要求 · ${snap.reqs.length} 项`}</Text>}>
+          <Section header={<Text fontWeight="semibold">{`${t("requirements")} · ${snap.reqs.length}`}</Text>}>
             {snap.reqs.map(r => (
               <ReqRow r={r} />
             ))}
@@ -265,10 +329,10 @@ function Main() {
         ) : null}
 
         {snap && gaps(snap.reqs, 3).length ? (
-          <Section header={<Text fontWeight="semibold">最需要补的</Text>}>
+          <Section header={<Text fontWeight="semibold">{t("gaps")}</Text>}>
             {gaps(snap.reqs, 3).map(r => (
               <HStack spacing={8}>
-                <Text font={13} lineLimit={1}>{r.name}</Text>
+                <Text font={13} lineLimit={1}>{metric(r.name)}</Text>
                 <Spacer />
                 <Text font={12} fontDesign="rounded" foregroundStyle={C.muted}>
                   {`${fmtNum(r.current)} / ${fmtNum(r.required)}`}
@@ -279,59 +343,59 @@ function Main() {
         ) : null}
 
         {history.length >= 2 ? (
-          <Section header={<Text fontWeight="semibold">历史</Text>}>
+          <Section header={<Text fontWeight="semibold">{t("history")}</Text>}>
             <HistoryRow points={history} />
           </Section>
         ) : null}
 
-        <Section header={<Text fontWeight="semibold">中组件显示</Text>} footer={<Text font={11} foregroundStyle={C.faint}>勾选的指标会优先出现在中组件右栏（最多 6 条）。</Text>}>
+        <Section header={<Text fontWeight="semibold">{`${t("select")} · ${selected.length ? selected.length + "/6" : t("auto")}`}</Text>} footer={<Text font={11} foregroundStyle={C.faint}>{t("selectHelp")}</Text>}>
           {reqNames.length ? (
             reqNames.map(name => (
               <Toggle
-                title={name}
+                title={selected.includes(name) ? `${selected.indexOf(name)+1} · ${metric(name)}` : metric(name)}
                 value={selected.includes(name)}
                 onChanged={(v: boolean) => toggleMetric(name, v)}
               />
             ))
           ) : (
-            <Text font={12} foregroundStyle={C.faint}>同步一次后可以在这里选择。</Text>
+            <Text font={12} foregroundStyle={C.faint}>{t("selectLater")}</Text>
           )}
         </Section>
 
-        <Section header={<Text fontWeight="semibold">组件预览</Text>}>
+        <Section header={<Text fontWeight="semibold">{t("preview")}</Text>}>
           <Button action={() => preview("systemSmall")}>
             <HStack spacing={8}>
-              <Text>小尺寸</Text>
+              <Text>{t("small")}</Text>
               <Spacer />
               <Text font={12} foregroundStyle={C.faint}>158 × 158</Text>
             </HStack>
           </Button>
           <Button action={() => preview("systemMedium")}>
             <HStack spacing={8}>
-              <Text>中尺寸</Text>
+              <Text>{t("medium")}</Text>
               <Spacer />
               <Text font={12} foregroundStyle={C.faint}>338 × 158</Text>
             </HStack>
           </Button>
           <Button action={() => preview("systemLarge")}>
             <HStack spacing={8}>
-              <Text>大尺寸</Text>
+              <Text>{t("large")}</Text>
               <Spacer />
               <Text font={12} foregroundStyle={C.faint}>338 × 354</Text>
             </HStack>
           </Button>
         </Section>
 
-        <Section header={<Text fontWeight="semibold">数据</Text>}>
-          <Button title="清除本机数据" systemImage="trash" role="destructive" action={doClear} />
+        <Section header={<Text fontWeight="semibold">{t("data")}</Text>}>
+          <Button title={t("clear")} systemImage="trash" role="destructive" action={doClear} disabled={busy} />
           <Text font={11} foregroundStyle={C.faint}>
-            只删除本机缓存与趋势记录；论坛登录状态保存在系统网页容器中，可在系统设置里清除。
+            {t("clearInfo")}
           </Text>
         </Section>
 
-        <Section header={<Text fontWeight="semibold">说明</Text>}>
+        <Section header={<Text fontWeight="semibold">{t("about")}</Text>}>
           <Text font={12} foregroundStyle={C.muted}>
-            与 LDStatus Pro 油猴脚本同源：读取 connect 页面的信任级别要求（过去 100 天口径），在小组件里展示完成度与缺口。数据只保存在本机，不上传任何服务器。
+            LDStatus 0.2.3 · {t("info")}
           </Text>
         </Section>
       </List>
@@ -344,7 +408,7 @@ async function run() {
     await Navigation.present(<Main />)
   } catch (e) {
     try {
-      await Dialog.alert({ title: "LDStatus 启动失败", message: e instanceof Error ? e.message + "\n" + (e.stack || "") : String(e) })
+      await Dialog.alert({ title: t("startup"), message: e instanceof Error ? e.message + "\n" + (e.stack || "") : String(e) })
     } catch {}
   }
   Script.exit()

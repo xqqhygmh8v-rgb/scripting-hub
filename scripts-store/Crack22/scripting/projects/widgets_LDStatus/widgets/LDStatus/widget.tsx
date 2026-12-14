@@ -1,292 +1,107 @@
-import { HStack, Image, Script, Spacer, Text, VStack, Widget, ZStack } from "scripting"
-import { SITES, fmtAgo, fmtNum, gaps, metCount, overallPct, PRIORITY_METRICS } from "./lib/model"
-import type { SiteConfig, Snapshot } from "./lib/model"
-import { loadHistory, loadPrefs, loadSnapshot } from "./lib/store"
-import { BG, C, LevelChip, MetricBlock, MetricLine, Ring } from "./lib/ui"
+import { t, metric } from "./lib/i18n"
+import { HStack, Script, Spacer, Text, VStack, Widget } from "scripting"
+import { SITE, timestamp, focusRows, gaps, metCount } from "./lib/model"
+import type { Requirement, Snapshot } from "./lib/model"
+import { loadLoginCheck, loadHistory, loadPrefs, loadSnapshot } from "./lib/store"
+import { Brand, C, Masthead, Meter, Score, values } from "./lib/ui"
 
-function resolveSite(): SiteConfig {
-  const prefs = loadPrefs()
-  const param = (Widget.parameter || "").trim().toLowerCase()
-  if (param === "idcflare.com" || param === "idcflare" || param === "if") {
-    return SITES[1]
-  }
-  if (param === "linux.do" || param === "linuxdo" || param === "ld") {
-    return SITES[0]
-  }
-  return prefs.site === "idcflare.com" ? SITES[1] : SITES[0]
+function stamp(snap: Snapshot) {
+  const check = loadLoginCheck()
+  const warn = check && !check.ok ? (check.stage === "not-logged-in" ? t("expired") : check.stage === "challenge" ? t("verify") : t("stale")) : ""
+  const time = timestamp(snap.fetchedAt,true)
+  return {warn,time,label: warn ? `${warn} · ${time}` : `↻ ${time}`}
 }
 
-function EmptyView(props: { site: SiteConfig; compact?: boolean }) {
-  return (
-    <VStack spacing={props.compact ? 6 : 10} alignment="center">
-      <Image
-        systemName="shield.lefthalf.filled"
-        resizable
-        scaleToFit
-        frame={{ width: props.compact ? 22 : 30, height: props.compact ? 22 : 30 }}
-        foregroundStyle={C.accent}
-      />
-      <Text
-        font={props.compact ? 11 : 13}
-        fontWeight="semibold"
-        foregroundStyle={C.text}
-      >
-        还没有 {props.site.short} 数据
-      </Text>
-      <Text
-        font={props.compact ? 9 : 11}
-        foregroundStyle={C.muted}
-        multilineTextAlignment="center"
-      >
-        打开 LDStatus 脚本，登录后点「同步」
-      </Text>
-    </VStack>
-  )
+function Small({ snap, badgeStyle }: { snap: Snapshot; badgeStyle: number }) {
+  const status = stamp(snap)
+  const gap = gaps(snap.reqs, 1)[0]
+  return <VStack spacing={2} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+    <Masthead snap={snap} small badgeStyle={badgeStyle} />
+    <Spacer />
+    <Score snap={snap} small />
+    <Spacer />
+    <Text font={11} fontWeight="medium" foregroundStyle={gap ? C.warn : C.accent} lineLimit={1} minScaleFactor={0.75}>
+      {gap ? `${t("left",snap.reqs.length - metCount(snap.reqs))} · ${metric(gap.name,true)}` : t("done")}
+    </Text>
+    {gap ? <Text font={10} fontDesign="rounded" lineLimit={1} foregroundStyle={C.faint}>{values(gap)}</Text> : null}
+    <Text font={10} lineLimit={1} minScaleFactor={0.7} foregroundStyle={status.warn ? C.warn : C.faint}>{status.label}</Text>
+  </VStack>
 }
 
-function SmallWidget(props: { snap: Snapshot; site: SiteConfig }) {
-  const { snap, site } = props
-  const pct = overallPct(snap.reqs)
-  const met = metCount(snap.reqs)
-  const left = snap.reqs.length - met
-  return (
-    <VStack spacing={0} alignment="center" padding={12} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-      <HStack spacing={4} alignment="center" frame={{ maxWidth: "infinity" }}>
-        <LevelChip level={snap.level} short={site.short} font={8} />
-        <Spacer />
-        <Text font={7.5} foregroundStyle={C.faint}>
-          {fmtAgo(snap.fetchedAt)}
-        </Text>
-      </HStack>
+function Detail({ r, width, compact = false }: { r: Requirement; width: number; compact?: boolean }) {
+  return <VStack spacing={compact ? 3 : 5} alignment="leading" frame={{ width }}>
+    <HStack spacing={4}>
+      <Text font={compact ? 10.5 : 11} fontWeight="medium" foregroundStyle={C.muted} lineLimit={1} minScaleFactor={0.75}>{metric(r.name,compact)}</Text>
       <Spacer />
-      <Ring
-        pct={pct}
-        size={78}
-        top={`TL${snap.level}`}
-        bottom={`${Math.round(pct * 100)}%`}
-        color={snap.allMet ? C.ok : C.accent}
-      />
-      <Spacer />
-      <Text font={10} fontWeight="semibold" foregroundStyle={C.text} lineLimit={1}>
-        {snap.username ? `@${snap.username}` : "未知账号"}
-      </Text>
-      <Text font={8} foregroundStyle={left > 0 ? C.muted : C.ok}>
-        {left > 0 ? `${met}/${snap.reqs.length} 已达成 · 差 ${left} 项` : "全部要求已达成"}
-      </Text>
-    </VStack>
-  )
-}
-
-function MediumWidget(props: { snap: Snapshot; site: SiteConfig; width: number }) {
-  const { snap, site, width } = props
-  const prefs = loadPrefs()
-  const pct = overallPct(snap.reqs)
-  const met = metCount(snap.reqs)
-
-  const wanted = prefs.mediumMetrics.length ? prefs.mediumMetrics : PRIORITY_METRICS
-  const ordered = [
-    ...snap.reqs.filter(r => wanted.includes(r.name)).sort((a, b) => wanted.indexOf(a.name) - wanted.indexOf(b.name)),
-    ...snap.reqs.filter(r => !wanted.includes(r.name)),
-  ].slice(0, 6)
-
-  const leftWidth = 96
-  const rightWidth = width - leftWidth - 12
-
-  return (
-    <HStack spacing={12} alignment="center" padding={13} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-      <VStack spacing={6} alignment="center" frame={{ width: leftWidth }}>
-        <LevelChip level={snap.level} short={site.short} font={8.5} />
-        <Ring pct={pct} size={70} top={`${Math.round(pct * 100)}%`} bottom={`${met}/${snap.reqs.length}`} color={snap.allMet ? C.ok : C.accent} />
-        <Text font={9.5} fontWeight="medium" foregroundStyle={C.text} lineLimit={1}>
-          {snap.username ? `@${snap.username}` : "未知账号"}
-        </Text>
-      </VStack>
-      <VStack spacing={7} alignment="leading" frame={{ width: rightWidth }}>
-        {ordered.map(r => (
-          <MetricLine r={r} width={rightWidth} font={9.5} />
-        ))}
-      </VStack>
+      {compact ? <Text font={10.5} fontWeight="semibold" fontDesign="rounded" minScaleFactor={0.68} lineLimit={1} foregroundStyle={r.ok ? C.accent : C.text}>{values(r)}</Text> : null}
     </HStack>
-  )
+    {!compact ? <Text font={15} fontDesign="rounded" fontWeight="semibold" foregroundStyle={C.text} minScaleFactor={0.7} lineLimit={1}>{values(r)}</Text> : null}
+    <Meter r={r} width={width} />
+  </VStack>
 }
 
-function TrendStrip(props: { points: { d: string; pct: number }[] }) {
-  const list = props.points.slice(-7)
-  if (list.length < 3) return <Spacer />
-  const values = list.map(p => p.pct)
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = Math.max(0.02, max - min)
-  return (
-    <HStack spacing={3} alignment="bottom">
-      {list.map(p => {
-        const h = 6 + 12 * ((p.pct - min) / span)
-        return (
-          <VStack spacing={0} alignment="center">
-            <HStack
-              frame={{ width: 5, height: Math.max(3, h) }}
-              background={p.pct >= 0.999 ? C.ok : C.accent}
-              opacity={p.d === list[list.length - 1].d ? 1 : 0.55}
-              cornerRadius={2}
-            />
-          </VStack>
-        )
-      })}
-    </HStack>
-  )
+function Grid({ rows, width, gap, compact }: { rows: Requirement[]; width: number; gap: number; compact: boolean }) {
+  if (rows.length === 1) return <Detail r={rows[0]} width={width} />
+  const cellWidth = Math.floor((width - 16) / 2)
+  return <VStack spacing={gap} alignment="leading">
+    {rows.filter((_,i) => i % 2 === 0).map((r,i) => <HStack spacing={16}>
+      <Detail r={r} width={cellWidth} compact={compact} />
+      {rows[2*i+1] ? <Detail r={rows[2*i+1]} width={cellWidth} compact={compact} /> : null}
+    </HStack>)}
+  </VStack>
 }
 
-function LargeWidget(props: { snap: Snapshot; site: SiteConfig; width: number }) {
-  const { snap, site } = props
+function Board({ snap, width, height, large, badgeStyle }: { snap: Snapshot; width: number; height: number; large: boolean; badgeStyle: number }) {
   const prefs = loadPrefs()
-  const history = loadHistory(site.id)
-  const pct = overallPct(snap.reqs)
-  const met = metCount(snap.reqs)
-  const left = snap.reqs.length - met
-  const colWidth = (props.width - 14) / 2
-
-  const half = Math.ceil(snap.reqs.length / 2)
-  const colA = snap.reqs.slice(0, half)
-  const colB = snap.reqs.slice(half)
-  const topGaps = gaps(snap.reqs, 2)
-
-  return (
-    <VStack spacing={9} alignment="leading" padding={16} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-      <HStack spacing={8} alignment="center">
-        <VStack spacing={1} alignment="leading">
-          <Text font={13} fontWeight="semibold" foregroundStyle={C.text} lineLimit={1}>
-            {snap.username ? `@${snap.username}` : "未知账号"}
-          </Text>
-          <Text font={8.5} foregroundStyle={C.faint}>
-            {`${site.label} · ${fmtAgo(snap.fetchedAt)}同步`}
-          </Text>
-        </VStack>
-        <Spacer />
-        <LevelChip level={snap.level} short={site.short} font={9} />
+  const status = stamp(snap)
+  const rows = large ? snap.reqs : focusRows(snap.reqs, prefs.mediumMetrics)
+  const dense = !large && (rows.length > 2 || height < 153)
+  const history = large && prefs.showTrend ? loadHistory(SITE.id).slice(-7) : []
+  return <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+    <Masthead snap={snap} badgeStyle={badgeStyle} note={large ? undefined : status.label} warning={!!status.warn} />
+    <Spacer minLength={0} />
+    <Score snap={snap} dense={dense} />
+    <Spacer minLength={0} />
+    <Grid rows={rows} width={width} compact={large || rows.length > 2} gap={large ? (height < 330 ? 7 : 10) : 4} />
+    {large ? <Spacer minLength={0} /> : null}
+    {large ? <HStack spacing={5} alignment="center">
+      {history.length > 1 ? <Text font={10} foregroundStyle={C.muted}>{t("lastN", history.length)}</Text> : null}
+      <HStack spacing={3} alignment="bottom">
+        {history.length > 1 ? history.map(p => <HStack frame={{ width: 6, height: 3 + 12*p.pct }} background={C.accent} cornerRadius={2} />) : null}
       </HStack>
-
-      <HStack spacing={14} alignment="center">
-        <Ring pct={pct} size={86} top={`${Math.round(pct * 100)}%`} bottom={`TL${snap.level}`} color={snap.allMet ? C.ok : C.accent} fontTop={20} fontBottom={9} />
-        <VStack spacing={5} alignment="leading" frame={{ width: colWidth }}>
-          <HStack spacing={6}>
-            <Text font={10.5} foregroundStyle={C.muted}>已达成</Text>
-            <Text font={12} fontWeight="semibold" fontDesign="rounded" foregroundStyle={C.ok}>
-              {`${met}/${snap.reqs.length}`}
-            </Text>
-          </HStack>
-          <HStack spacing={6}>
-            <Text font={10.5} foregroundStyle={C.muted}>待补齐</Text>
-            <Text font={12} fontWeight="semibold" fontDesign="rounded" foregroundStyle={left > 0 ? C.text : C.ok}>
-              {`${left} 项`}
-            </Text>
-          </HStack>
-          {topGaps.map(r => (
-            <Text font={9} foregroundStyle={C.faint} lineLimit={1}>
-              {`${r.name} ${fmtNum(r.current)}/${fmtNum(r.required)}`}
-            </Text>
-          ))}
-          {snap.window ? (
-            <Text font={8} foregroundStyle={C.faint} lineLimit={1}>
-              {snap.window}
-            </Text>
-          ) : null}
-        </VStack>
-      </HStack>
-
-      <HStack
-        spacing={0}
-        frame={{ width: props.width, height: 1 }}
-        background={C.line}
-      />
-
-      <HStack spacing={14} alignment="top">
-        <VStack spacing={8} alignment="leading" frame={{ width: colWidth }}>
-          {colA.map(r => (
-            <MetricBlock r={r} barWidth={colWidth} font={9.5} spacing={3} />
-          ))}
-        </VStack>
-        <VStack spacing={8} alignment="leading" frame={{ width: colWidth }}>
-          {colB.map(r => (
-            <MetricBlock r={r} barWidth={colWidth} font={9.5} spacing={3} />
-          ))}
-        </VStack>
-      </HStack>
-
       <Spacer />
-
-      <HStack spacing={6} alignment="center">
-        {prefs.showTrend && history.length >= 3 ? <TrendStrip points={history} /> : null}
-        <Spacer />
-        <Text font={7.5} foregroundStyle={C.faint}>
-          LDStatus · {site.short}
-        </Text>
-      </HStack>
-    </VStack>
-  )
-}
-
-function AccessoryView(props: { snap: Snapshot; site: SiteConfig }) {
-  const pct = Math.round(overallPct(props.snap.reqs) * 100)
-  return (
-    <HStack spacing={6} alignment="center">
-      <Image
-        systemName="shield.lefthalf.filled"
-        resizable
-        scaleToFit
-        frame={{ width: 12, height: 12 }}
-        foregroundStyle={C.accent}
-      />
-      <VStack spacing={0} alignment="leading">
-        <Text font={11} fontWeight="semibold">
-          {`TL${props.snap.level} · ${pct}%`}
-        </Text>
-        <Text font={9}>{props.snap.username ? `@${props.snap.username}` : props.site.label}</Text>
-      </VStack>
-      <Spacer />
-    </HStack>
-  )
+      <Text font={10} foregroundStyle={status.warn ? C.warn : C.faint}>{status.label}</Text>
+    </HStack> : null}
+  </VStack>
 }
 
 function Root() {
-  const site = resolveSite()
-  const snap = loadSnapshot(site.id)
+  const snap = loadSnapshot(SITE.id)
+  const prefs = loadPrefs()
+  const badgeStyle = prefs.badgeStyle || 0
+  const route = Script.createRunURLScheme(Script.name || "LDStatus", {page:"sync"})
   const family = Widget.family
-  const size = Widget.displaySize
-  const width = Math.max(140, (size?.width || 338) - 0)
-  const isAccessory = family === "accessoryRectangular" || family === "accessoryCircular"
-
-  if (!snap) {
-    return (
-      <VStack
-        spacing={0}
-        padding={isAccessory ? 0 : 14}
-        frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "center" }}
-        widgetBackground={isAccessory ? undefined : BG}
-      >
-        <EmptyView site={site} compact={family === "systemSmall"} />
-      </VStack>
-    )
-  }
-
-  let content = <SmallWidget snap={snap} site={site} />
-  if (family === "systemMedium") content = <MediumWidget snap={snap} site={site} width={width - 26} />
-  else if (family === "systemLarge") content = <LargeWidget snap={snap} site={site} width={width - 32} />
-  else if (isAccessory) content = <AccessoryView snap={snap} site={site} />
-
-  return (
-    <VStack
-      spacing={0}
-      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "center" }}
-      widgetBackground={isAccessory ? undefined : BG}
-    >
-      {content}
+  const small = family === "systemSmall"
+  const large = family === "systemLarge" || family === "systemExtraLarge"
+  const height = Widget.displaySize?.height || (large ? 354 : 158)
+  const side = small ? 13 : 16
+  const width = (Widget.displaySize?.width || (small ? 158 : 338)) - side * 2
+  if (family === "accessoryCircular" || family === "accessoryRectangular") {
+    return <VStack widgetURL={route} alignment="center" spacing={1}>
+      <Text font={12} fontWeight="bold">{snap ? `TL${snap.level >= 0 ? snap.level : "—"}` : "LD"}</Text>
+      <Text font={11}>{snap ? `${metCount(snap.reqs)}/${snap.reqs.length}` : t("pending")}</Text>
+      {family === "accessoryRectangular" && snap ? <Text lineLimit={1} font={10}>{gaps(snap.reqs,2).map(r => metric(r.name,true)).join(" · ") || t("done")}</Text> : null}
     </VStack>
-  )
+  }
+  return <VStack widgetURL={route} spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+    padding={{ horizontal: side, vertical: large ? 15 : height < 153 ? 7 : 11 }} widgetBackground={C.paper}>
+    {!snap ? <VStack spacing={8} alignment="center">
+      <Brand />
+      <Text font={14} foregroundStyle={C.text} fontWeight="semibold">{t("empty")}</Text>
+      <Text font={11} foregroundStyle={C.muted} multilineTextAlignment="center">{t("open")}</Text>
+    </VStack> : small ? <Small snap={snap} badgeStyle={badgeStyle} /> : <Board snap={snap} width={width} height={height} large={large} badgeStyle={badgeStyle} />}
+  </VStack>
 }
 
-Widget.present(<Root />, {
-  policy: "after",
-  date: new Date(Date.now() + 20 * 60 * 1000),
-})
-
+Widget.present(<Root />, { policy: "after", date: new Date(Date.now() + 20*60*1000) })
 Script.exit()
