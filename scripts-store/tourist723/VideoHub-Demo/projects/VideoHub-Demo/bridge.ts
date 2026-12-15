@@ -34,9 +34,15 @@ export type CallResult={data:any,logs:string}
 const calledSources=new Set<string>()
 // 统一的网络配置：请求头 + 代理（三态：auto/direct/proxy）。
 type HttpCfg={ua?:string,referer?:string,proxyUrl?:string,proxyMode?:string,proxyPerSource?:Record<string,any>}
-function httpCfg():{ua:string,referer:string,proxyUrl:string,proxyMode:string,proxyPerSource:Record<string,any>}{
+function httpCfg():{ua:string,referer:string,proxyUrl:string,proxyMode:string,proxyPerSource:Record<string,any>,policyPath:string}{
  const c=Storage.get<HttpCfg>('http')??{}
- return {ua:c.ua??'',referer:c.referer??'',proxyUrl:c.proxyUrl??'',proxyMode:c.proxyMode??'auto',proxyPerSource:c.proxyPerSource??{}}
+ // 按站点记忆直连/代理的策略文件：放 App 根目录持久存档旁，不进 iCloud。
+ let policyPath=''
+ try{
+  const docs=String((FileManager as any).documentsDirectory??'')
+  if(docs)policyPath=Path.join(docs,'VideoHub-Demo','net_policy.json')
+ }catch(e){}
+ return {ua:c.ua??'',referer:c.referer??'',proxyUrl:c.proxyUrl??'',proxyMode:c.proxyMode??'auto',proxyPerSource:c.proxyPerSource??{},policyPath}
 }
 // 独立的 URL 抓取（不加载源文件，用于订阅列表抓取）。
 // timeoutMs 默认 20s；展开阶段传小超时（5s），避免某个坏 URL 拖死整个抓取。
@@ -105,7 +111,10 @@ async function runViaShell(payload:string,budgetSec:number,nonce:string):Promise
  let reqFile=''
  let command='python "'+script+'"'
  if(fm&&typeof fm.writeAsString==='function'){
-  reqFile=Path.join(Script.directory,'.vh_req_'+nonce+'.json')
+  // 请求文件也别写进脚本容器（iCloud 项下）：写在存档目录的上一级
+  // （App 根目录 Documents/VideoHub-Demo），避免往 iCloud 里 churn 临时文件。
+  const reqDir=SRC_ROOT?SRC_ROOT.replace(/\/[^/]+$/,''):Script.directory
+  reqFile=Path.join(reqDir,'.vh_req_'+nonce+'.json')
   try{await fm.writeAsString(reqFile,payload);command='python "'+script+'" --req="'+reqFile+'"'}
   catch(e){reqFile=''}
  }
@@ -275,7 +284,8 @@ export async function importSource():Promise<Source|null>{
  const s=await importSources()
  return s[0]??null
 }
-// 批量导入：允许多选 .py / .js / .json 源，只读取文件内容，不写盘也不改源列表。
+// 批量导入：允许多选 .py / .js / .json 源与 .m3u / .m3u8 / .txt 直播源，
+// 只读取文件内容，不写盘也不改源列表；直播文件由调用方分流到直播库。
 // 落盘与去重统一交给调用方（index.tsx 的 saveSources），这样同一个源重复导入
 // 时能识别出「已存在」并覆盖原条目，而不是每次都往源库里再塞一条。
 export type ImportedFile={name:string,body:string}
@@ -283,7 +293,7 @@ export async function importSources(onProgress?:(done:number,total:number,name:s
  const paths=await DocumentPicker.pickFiles({allowsMultipleSelection:true})
  const valid=paths.filter(p=>{
   const lower=p.toLowerCase()
-  return lower.endsWith('.py')||lower.endsWith('.js')||lower.endsWith('.json')
+  return /\.(py|js|json|m3u8?|txt)$/.test(lower)
  })
  if(!valid.length)return []
  const out:ImportedFile[]=[]

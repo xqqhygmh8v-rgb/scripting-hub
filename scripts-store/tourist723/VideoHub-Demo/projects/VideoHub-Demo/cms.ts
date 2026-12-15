@@ -475,12 +475,19 @@ export function expandCmsSources(data, fallbackName) {
   }
   const pushSite = (it, idx, multi) => {
     if (!it || typeof it !== 'object') return
-    if (it.type !== undefined && it.type !== null && String(it.type).trim() !== '0') return
-    const api = firstStr(it.api, it.apiUrl, it.url)
-    if (!api) return
-    if ((it.type === undefined || it.type === null) && !isCmsApiUrl(api)) return
+    // 站点合集里 type 的常见口径：0=XML 接口、1=JSON 接口（都是苹果CMS协议，
+    // 本脚本都能跑）；3=JAR/spider 驱动（api 是类名不是地址），不支持、跳过。
+    const type = it.type === undefined || it.type === null ? '' : String(it.type).trim()
+    if (type && type !== '0' && type !== '1') return
+    // api 的别名字段：apiUrl / url / address；有的合集把接口地址放在 ext 字符串里。
+    const extUrl = typeof it.ext === 'string' && /^https?:\/\//i.test(it.ext.trim()) ? it.ext.trim() : ''
+    const api = normalizeApiUrl(firstStr(it.api, it.apiUrl, it.url, it.address, extUrl))
+    if (!api || !/^(?:https?:)?\/\//i.test(api)) return
+    if (!type && !isCmsApiUrl(api)) return
     const fb = multi && idx != null ? fallback + String(idx + 1) : fallback
-    push(firstStr(it.name, it.title) || fb, api, firstStr(it.ua, it.userAgent), firstStr(it.referer))
+    const ua = firstStr(it.ua, it.userAgent, it.headers && (it.headers['User-Agent'] || it.headers['user-agent']))
+    const referer = firstStr(it.referer, it.headers && (it.headers.Referer || it.headers.referer))
+    push(firstStr(it.name, it.title, it.key) || fb, api, ua, referer)
   }
   const pushOwn = (it, idx) => {
     push(
@@ -500,72 +507,92 @@ export function expandCmsSources(data, fallbackName) {
     return typeof it.searchname === 'string' || typeof it.searchid === 'string' || typeof it.detaillist === 'string'
   }
   /** 老站源条目转成 website_v2 规则。 */
+  const seenLegacy = {}
   const pushLegacy = (it, idx, multi) => {
     if (!isLegacyEntry(it)) return
     const name = firstStr(it.name, it.title) || (multi && idx != null ? fallback + String(idx + 1) : fallback)
     const rule = legacyToRule(it, { name, index: multi && idx != null ? idx : null })
     if (!rule) return
+    // 合集里同一站可能在多个分组重复出现：按站址+名称去重，计数才与源库一致。
+    const key = String(rule.siteURL || '').toLowerCase() + '|' + name.toLowerCase()
+    if (seenLegacy[key]) return
+    seenLegacy[key] = true
     out.push({ name, type: 'website_v2', url: rule.siteURL || '', rule })
   }
+  const seenRule = {}
+  const pushRule = (it, idx, multi) => {
+    const rule = it && typeof it === 'object' ? (it.rule && typeof it.rule === 'object' ? it.rule : it) : null
+    if (!rule || (rule.schema !== 'any.website-source/v2' && String(rule.type || '') !== 'website_v2')) return false
+    const name = firstStr(it.name, rule.name) || (multi && idx != null ? fallback + String(idx + 1) : fallback)
+    const key = String(rule.siteURL || '').toLowerCase() + '|' + name.toLowerCase()
+    if (seenRule[key]) return true
+    seenRule[key] = true
+    out.push({ name, type: 'website_v2', url: rule.siteURL || '', rule })
+    return true
+  }
+  // 站点合集的容器形态很多，统一递归展开（深度上限防环/防爆）：
+  //   数组容器：sites / apiyuan / zhanyuan / sources / data / list / items /
+  //             children / collection(s) / groups / categories …
+  //   对象映射：api_site / sites 写成 {名称或域名: {api…}}，或 {分组: [站点…]}
+  //   嵌套合集：数组里混着 {name, sites:[…]} 这样的子合集
+  // 同一站点在多个分组重复出现时靠 push/pushLegacy/pushRule 的去重收敛，
+  // 展开计数与最终入库计数同口径。
+  const ARRAY_KEYS = ['zhanyuan', 'apiyuan', 'sites', 'site', 'sources', 'children',
+    'collection', 'collections', 'groups', 'categories', 'items', 'list', 'data', 'config']
+  const dispatch = (it, i, multi, depth) => {
+    if (!it || typeof it !== 'object') return
+    if (Array.isArray(it)) { walk(it, depth + 1); return }
+    if (isLegacyEntry(it)) { pushLegacy(it, i, multi); return }
+    if (pushRule(it, i, multi)) return
+    if (String(it.type || '') === 'cms' && firstStr(it.url)) { pushOwn(it, i); return }
+    if (it.detailurl || it.searchurl) { pushApi(it, i, multi); return }
+    if (it.api || it.apiUrl || it.address || (it.url && isCmsApiUrl(it.url))) { pushSite(it, i, multi); return }
+    // 既不是站源也不是接口条目：可能是子合集容器，递归进去。
+    walk(it, depth + 1)
+  }
   const walk = (j, depth) => {
-    if (!j || depth > 3) return
+    if (!j || depth > 6) return
     if (Array.isArray(j)) {
       const multi = j.length > 1
-      j.forEach((it, i) => {
-        if (!it || typeof it !== 'object') return
-        if (isLegacyEntry(it)) pushLegacy(it, i, multi)
-        else if (it.detailurl || it.searchurl) pushApi(it, i, multi)
-        else if (it.api || it.url) pushSite(it, i, multi)
-        // 既不是站源也不是接口条目：可能是包着一层数组的容器（{sites:[{apiyuan:[…]}]}），
-        // 递归进去。原来直接丢给 pushSite，它找不到 api 就静默跳过，整段源就没了。
-        else walk(it, depth + 1)
-      })
+      j.forEach((it, i) => dispatch(it, i, multi, depth))
       return
     }
     if (typeof j !== 'object') return
-    // 顶层可以同时有 zhanyuan + apiyuan（第三方的「可用源合集」就是这样一份文件）。
-    // 以前每个分支都 return，只吃第一个命中的数组，另一类条目全部丢失 ——
-    // 用户看到的「导入的源远少于源内数据」就是这个。
-    // 现在三个数组都遍历，只有「一个都没命中」时才往下层走。
+    // 单条站点/规则对象先认，避免把它的字段当容器再展开一遍。
+    if (isLegacyEntry(j)) { pushLegacy(j, null, false); return }
+    if (pushRule(j, null, false)) return
+    if (j.detailurl || j.searchurl) { pushApi(j); return }
+    if (String(j.type || '') === 'cms' && firstStr(j.url)) { pushOwn(j, null); return }
     let hit = false
-    if (Array.isArray(j.zhanyuan) && j.zhanyuan.length) {
-      const multi = j.zhanyuan.length > 1
-      j.zhanyuan.forEach((it, i) => {
-        if (isLegacyEntry(it)) pushLegacy(it, i, multi)
+    for (const k of ARRAY_KEYS) {
+      if (Array.isArray(j[k]) && j[k].length) { walk(j[k], depth + 1); hit = true }
+    }
+    // 对象映射形态：api_site 是 {域名: {name, api}}；也有合集把 sites 写成
+    // {站点名: {api…}} 或 {分组名: [站点…]}。逐个值看形态分流。
+    for (const k of ['api_site', 'sites', 'site', 'sources']) {
+      const v = j[k]
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue
+      Object.keys(v).forEach((name, i) => {
+        const it = v[name]
+        if (Array.isArray(it)) { walk(it, depth + 1); hit = true }
+        else if (it && typeof it === 'object') {
+          dispatch({ ...it, name: firstStr(it.name, it.title) || name }, i, true, depth)
+          hit = true
+        }
       })
-      hit = true
-    }
-    if (Array.isArray(j.apiyuan) && j.apiyuan.length) {
-      const multi = j.apiyuan.length > 1
-      j.apiyuan.forEach((it, i) => pushApi(it, i, multi))
-      hit = true
-    }
-    if (Array.isArray(j.sites) && j.sites.length) {
-      const multi = j.sites.length > 1
-      j.sites.forEach((it, i) => pushSite(it, i, multi))
-      hit = true
-    }
-    if (Array.isArray(j.sources) && j.sources.length) {
-      j.sources.forEach((it, i) => {
-        if (!it || typeof it !== 'object') return
-        if (String(it.type || '') === 'cms' && firstStr(it.url)) pushOwn(it, i)
-      })
-      hit = true
     }
     if (hit) return
-    if (j.detailurl || j.searchurl) {
-      pushApi(j)
-      return
+    if (j.api || j.apiUrl || j.address) { pushSite(j); return }
+    // 兜底：{分组名: [站点…]} / {任意键: {sites:[…]}} 这类无固定字段名的合集，
+    // 只往数组和「含已知容器键」的对象里走，不钻 headers 之类的普通字段。
+    for (const k of Object.keys(j)) {
+      const v = j[k]
+      if (Array.isArray(v) && v.length && v.some(it => it && typeof it === 'object')) walk(v, depth + 1)
+      else if (v && typeof v === 'object' && ARRAY_KEYS.some(ak => Array.isArray(v[ak]))) walk(v, depth + 1)
+      else if (v && typeof v === 'object' && (v.api || v.detailurl || v.searchurl)) {
+        dispatch({ ...v, name: firstStr(v.name, v.title) || k }, null, true, depth)
+      }
     }
-    if (j.api && (j.type === undefined || j.type === null || String(j.type).trim() === '0')) {
-      pushSite(j)
-      return
-    }
-    if (String(j.type || '') === 'cms' && firstStr(j.url)) {
-      pushOwn(j, null)
-      return
-    }
-    for (const k of ['data', 'config', 'list']) if (j[k] && typeof j[k] === 'object') walk(j[k], depth + 1)
   }
   walk(data, 0)
   return out
@@ -592,8 +619,13 @@ export const SUB_FILE_RE = /\.(json|txt|list|m3u)(?:$|[?#])/i
 /** TVBox / CatVod 多仓：{urls:[…]} 的子仓地址。 */
 export function subscriptionChildren(data) {
   const out = []
-  if (!data || typeof data !== 'object' || !Array.isArray(data.urls)) return out
-  data.urls.forEach(it => {
+  if (!data || typeof data !== 'object') return out
+  // 多仓子仓列表的字段名各家不一：urls 最常见，也有 subscriptions / warehouses。
+  const arr = ['urls', 'subscriptions', 'warehouses', 'stores']
+    .map(k => data[k]).find(v => Array.isArray(v) && v.length)
+  if (!arr) return out
+  const seen = {}
+  arr.forEach(it => {
     let url = ''
     let nm = ''
     if (typeof it === 'string') url = it.trim()
@@ -601,7 +633,7 @@ export function subscriptionChildren(data) {
       url = firstStr(it.url, it.api, it.apiUrl, it.sub, it.link)
       nm = firstStr(it.name, it.title)
     }
-    if (url) out.push({ name: nm, url })
+    if (url && !seen[url]) { seen[url] = true; out.push({ name: nm, url }) }
   })
   return out
 }

@@ -1,41 +1,20 @@
-// 实时性能数据：CPU、内存。走 DVT（Instruments 的那条通道）。
-//
-// 链路：RSD 服务表里的 com.apple.instruments.dtservicehub → 裸 DTX 连接 →
-//       在 0 号频道上申请服务频道 → 调方法。协议层在 core/dtx.ts。
-//
-// 要先挂上开发者磁盘镜像，否则服务表里根本没有 dtservicehub——「底层查询」页能看到状态。
-//
-// 属性名不写死：先问设备 sysmonProcessAttributes / sysmonSystemAttributes 支持哪些，
-// 再从里面挑要的。不同系统版本支持的字段不一样，问出来比猜稳。
-
-import { archivedArg, DtxConnection } from "../core/dtx";
-import { archive } from "../core/keyed_archive";
-import { debugLog, describeError } from "../core/debug";
+// Per-process rows use the same SDK DTX transport as the CPU and memory dashboard.
+import type { DeviceSession, DtxConnection, SysmonSampleDelta } from "rsd-sdk";
+import { api } from "../sdk/runtime";
+import { debugMessage, describeError } from "../core/debug";
 import type { PlistValue } from "../core/bplist";
 import { isPlistDict } from "./plist";
 import { asNumber } from "./services";
-import type { DeviceSession } from "./session";
-
-export const DVT_SERVICE = "com.apple.instruments.dtservicehub";
-const DEVICE_INFO_CHANNEL = "com.apple.instruments.server.services.deviceinfo";
-const SYSMONTAP_CHANNEL = "com.apple.instruments.server.services.sysmontap";
+import { processInfo, type ProcessInfo, type ProcessSample } from "./processes";
 
 /** 想要的进程字段，按偏好排；设备不支持的会被过滤掉。 */
 const WANTED_PROC_ATTRS = ["pid", "cpuUsage", "physFootprint", "memResidentSize", "memVirtualSize"];
 /** 想要的系统字段。 */
-const WANTED_SYS_ATTRS = ["physMemSize", "vmFreeCount", "vmUsedCount", "vmExtPageCount", "vmPurgeableCount"];
-
-export interface ProcessSample {
-  pid: number;
-  name: string;
-  /** CPU 占用百分比。单核满载是 100，多核可能超过 100。 */
-  cpuPercent: number | null;
-  /** 物理内存足迹，字节。 */
-  memoryBytes: number | null;
-}
+const WANTED_SYS_ATTRS = ["physMemSize", "vmFreeCount", "vmUsedCount", "vmPurgeableCount"];
 
 export interface SystemSample {
   at: number;
+  performance: SysmonSampleDelta | null;
   /** 全机 CPU 占用百分比（用户 + 系统）。 */
   cpuPercent: number | null;
   /**
@@ -45,6 +24,7 @@ export interface SystemSample {
    * 要给人看就用 `memoryBreakdown` 换算，别直接当字节用。
    */
   memory: Map<string, number>;
+  processAt?: number;
   processes: ProcessSample[];
 }
 
@@ -56,8 +36,6 @@ export interface MemoryBreakdown {
   total: number;
   /** 已用，字节。 */
   used: number;
-  /** 空闲，字节。 */
-  free: number;
   /** 可清除（系统吃紧时能直接回收的缓存），字节。取不到时为 null。 */
   purgeable: number | null;
   /** 算这一份时用的页大小，界面上注明，免得数字对不上时查不出原因。 */
@@ -92,7 +70,6 @@ export function memoryBreakdown(sample: SystemSample): MemoryBreakdown | null {
   return {
     total,
     used: used * pageSize,
-    free: free * pageSize,
     purgeable: purgeable === undefined ? null : purgeable * pageSize,
     pageSize,
   };
@@ -103,21 +80,13 @@ function pickRows(payload: unknown): Record<string, PlistValue>[] {
   const rows: Record<string, PlistValue>[] = [];
   const visit = (value: unknown) => {
     if (Array.isArray(value)) value.forEach(visit);
-    else if (value && typeof value === "object") rows.push(value as Record<string, PlistValue>);
+    else if (isPlistDict(value)) {
+      if (value.DTTapMessagePlist !== undefined) visit(value.DTTapMessagePlist);
+      else rows.push(value);
+    }
   };
   visit(payload);
   return rows;
-}
-
-/** SystemCPUUsage 里是 0..1 的比例，乘 100 变成百分比。 */
-function cpuOf(row: Record<string, PlistValue> | undefined): number | null {
-  if (!row) return null;
-  const total = asNumber(row.CPU_TotalLoad);
-  if (total !== null) return Math.round(total * 10) / 10;
-  const user = asNumber(row.CPU_UserLoad);
-  const system = asNumber(row.CPU_SystemLoad);
-  if (user === null && system === null) return null;
-  return Math.round(((user ?? 0) + (system ?? 0)) * 10) / 10;
 }
 
 /**
@@ -128,7 +97,7 @@ export function parseSample(
   payload: unknown,
   procAttrs: string[],
   sysAttrs: string[],
-  names: Map<number, string>,
+  directory: Map<number, ProcessInfo>,
   at: number,
 ): SystemSample | null {
   const rows = pickRows(payload);
@@ -142,17 +111,28 @@ export function parseSample(
   if (table) {
     const pidIndex = procAttrs.indexOf("pid");
     const cpuIndex = procAttrs.indexOf("cpuUsage");
-    const memIndex = procAttrs.indexOf("physFootprint") >= 0 ? procAttrs.indexOf("physFootprint") : procAttrs.indexOf("memResidentSize");
+    const footprintIndex = procAttrs.indexOf("physFootprint");
+    const residentIndex = procAttrs.indexOf("memResidentSize");
     for (const [key, value] of Object.entries(table)) {
       // 每个进程是一个数组，顺序就是 procAttrs 的顺序
       if (!Array.isArray(value)) continue;
       const pid = pidIndex >= 0 ? (asNumber(value[pidIndex]) ?? Number(key)) : Number(key);
       if (!Number.isFinite(pid)) continue;
+      const info = directory.get(pid);
+      const cpu = asNumber(value[cpuIndex]);
+      const footprint = asNumber(value[footprintIndex]);
+      const resident = footprint === null || footprint < 0;
+      const bytes = resident ? asNumber(value[residentIndex]) : footprint;
       processes.push({
         pid,
-        name: names.get(pid) ?? `pid ${pid}`,
-        cpuPercent: cpuIndex >= 0 ? (() => { const v = asNumber(value[cpuIndex]); return v === null ? null : Math.round(v * 10) / 10; })() : null,
-        memoryBytes: memIndex >= 0 ? asNumber(value[memIndex]) : null,
+        name: info?.name || `pid ${pid}`,
+        appName: info?.appName,
+        bundleId: info?.bundleId,
+        startedAt: info?.startedAt,
+        isApplication: info?.isApplication ?? false,
+        cpuPercent: cpu === null ? null : Math.round(cpu * 10) / 10,
+        memoryBytes: bytes !== null && bytes >= 0 ? bytes : null,
+        resident: resident && bytes !== null && bytes >= 0,
       });
     }
   }
@@ -168,10 +148,12 @@ export function parseSample(
     });
   }
 
+  const performance = api.parseSysmonSample(payload, sysAttrs, at);
   return {
-    at,
-    cpuPercent: cpuOf(cpuRow && isPlistDict(cpuRow.SystemCPUUsage) ? cpuRow.SystemCPUUsage : undefined),
+    at, performance,
+    cpuPercent: performance?.cpuPercent ?? null,
     memory,
+    processAt: table ? at : undefined,
     processes: processes.sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1)),
   };
 }
@@ -184,58 +166,61 @@ async function negotiateAttrs(dtx: DtxConnection, channel: number, selector: str
     const supported = Array.isArray(reply.payload) ? reply.payload.filter((item): item is string => typeof item === "string") : [];
     if (supported.length === 0) return wanted;
     const picked = wanted.filter((name) => supported.includes(name));
-    debugLog("dvt", `${selector}：设备支持 ${supported.length} 个，用上 ${picked.length} 个`);
+    debugMessage("dvt", "{0}：设备支持 {1} 个，用上 {2} 个", selector, supported.length, picked.length);
     return picked.length > 0 ? picked : wanted;
   } catch (error) {
-    debugLog("dvt", `${selector} 问不到，用默认字段`, describeError(error));
+    debugMessage("dvt", "{0} 问不到，用默认字段 {1}", selector, describeError(error));
     return wanted;
   }
 }
 
-/** pid → 进程名。从 deviceinfo 的 runningProcesses 拿，用来把采样里的 pid 变成人能看的名字。 */
-async function processNames(dtx: DtxConnection, channel: number): Promise<Map<number, string>> {
-  const names = new Map<number, string>();
+async function readProcessDirectory(dtx: DtxConnection, channel: number, signal: AbortSignal, timeout?: number) {
   try {
     const id = await dtx.callMethod(channel, "runningProcesses", [], true);
-    const reply = await dtx.waitForReply(id);
-    if (!Array.isArray(reply.payload)) return names;
+    const reply = await dtx.waitForReply(id, timeout, signal);
+    if (!Array.isArray(reply.payload)) return null;
+    const directory = new Map<number, ProcessInfo>();
     for (const item of reply.payload) {
-      if (!item || typeof item !== "object") continue;
-      const record = item as Record<string, unknown>;
-      const pid = asNumber(record.pid);
-      const name = typeof record.name === "string" ? record.name : "";
-      if (pid !== null && name) names.set(pid, name);
+      if (!isPlistDict(item)) continue;
+      const pid = asNumber(item.pid);
+      if (pid !== null) directory.set(pid, processInfo(item));
     }
-    debugLog("dvt", `进程名表 ${names.size} 项`);
+    return directory;
   } catch (error) {
-    debugLog("dvt", "取进程名失败，采样里只显示 pid", describeError(error));
+    if (!signal.aborted) debugMessage("dvt", "取进程名失败 {0}", describeError(error));
+    return null;
   }
-  return names;
 }
 
-export interface SysmonOptions {
+interface SysmonOptions {
   intervalMs?: number;
   /** 收到一次采样调一次。字段名已经对进 sample.memory，调用方不用再管顺序。 */
   onSample: (sample: SystemSample) => void;
-  /** 返回 true 就收工。 */
-  shouldStop: () => boolean;
+  signal: AbortSignal;
 }
 
-/**
- * 开一条 DVT 连接，持续采样直到 shouldStop 为 true。
- * 整个过程占一条裸连接，结束时一并收掉。
- */
 export async function monitorSystem(session: DeviceSession, options: SysmonOptions): Promise<void> {
   const intervalMs = options.intervalMs ?? 1000;
-  await session.withRawService(DVT_SERVICE, async (stream) => {
-    const dtx = new DtxConnection(stream);
-    const infoChannel = await dtx.makeChannel(DEVICE_INFO_CHANNEL);
+  const { signal } = options;
+  if (signal.aborted) return;
+  // The SDK keeps the open signal for the entire stream. Detach it after
+  // startup so cancelling the sample wait still lets us send "stop".
+  const opening = new AbortController();
+  const cancelOpening = () => opening.abort();
+  signal.addEventListener("abort", cancelOpening);
+  let dtx: DtxConnection | undefined;
+  try {
+    dtx = await api.DtxConnection.open(session, { signal: opening.signal });
+    if (signal.aborted) return;
+    const infoChannel = await dtx.makeChannel(api.DVT_CHANNELS.deviceInfo);
     const procAttrs = await negotiateAttrs(dtx, infoChannel, "sysmonProcessAttributes", WANTED_PROC_ATTRS);
     const sysAttrs = await negotiateAttrs(dtx, infoChannel, "sysmonSystemAttributes", WANTED_SYS_ATTRS);
-    const names = await processNames(dtx, infoChannel);
+    let directory = await readProcessDirectory(dtx, infoChannel, signal) ?? new Map<number, ProcessInfo>();
+    if (signal.aborted) return;
+    let refreshAfter = Date.now() + 15_000;
 
-    const channel = await dtx.makeChannel(SYSMONTAP_CHANNEL);
-    const config: PlistValue = {
+    const channel = await dtx.makeChannel(api.DVT_CHANNELS.sysmonTap);
+    const config = {
       ur: intervalMs,
       bm: 0,
       procAttrs,
@@ -244,21 +229,33 @@ export async function monitorSystem(session: DeviceSession, options: SysmonOptio
       physFootprint: true,
       sampleInterval: intervalMs * 1_000_000,
     };
-    await dtx.callMethod(channel, "setConfig:", [archivedArg(archive(config))], false);
+    await dtx.callMethod(channel, "setConfig:", [api.archivedArg(config)], false);
     await dtx.callMethod(channel, "start", [], false);
-    debugLog("dvt", `sysmontap 已开始，间隔 ${intervalMs} ms`);
+    signal.removeEventListener("abort", cancelOpening);
+    debugMessage("dvt", "sysmontap 已开始，间隔 {0} ms", intervalMs);
 
     try {
-      while (!options.shouldStop()) {
-        const message = await dtx.readMessage();
+      while (!signal.aborted) {
+        const message = await dtx.nextChannelMessage(channel, { timeoutMs: 15000, signal });
+        if (message.conversationIndex !== 0 || signal.aborted) continue;
         if (message.payload === undefined) continue;
-        const sample = parseSample(message.payload, procAttrs, sysAttrs, names, Date.now());
-        if (sample) options.onSample(sample);
+        const sample = parseSample(message.payload, procAttrs, sysAttrs, directory, Date.now());
+        if (!sample) continue;
+        options.onSample(sample);
+        // Resolve newly launched apps on the same DTX connection, outside the sample read.
+        if (!signal.aborted && sample.at >= refreshAfter && sample.processes.some(p => p.pid > 0 && !directory.has(p.pid))) {
+          refreshAfter = sample.at + 15_000;
+          const updated = await readProcessDirectory(dtx, infoChannel, signal, 1500);
+          if (updated?.size) directory = updated;
+        }
       }
     } finally {
       // 不停的话设备会一直往回推，白耗电
       await dtx.callMethod(channel, "stop", [], false).catch(() => undefined);
-      debugLog("dvt", "sysmontap 已停止");
+      debugMessage("dvt", "sysmontap 已停止");
     }
-  });
+  } finally {
+    signal.removeEventListener("abort", cancelOpening);
+    await dtx?.close().catch(() => undefined);
+  }
 }

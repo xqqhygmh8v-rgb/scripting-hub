@@ -21,7 +21,7 @@ python tools/scan_privacy.py   # 必须 0 命中
 
 1. **真实站点不进仓库**。源文件、站点域名、订阅链接、按实测生成的分流清单都不许提交；
    内置源只能是 `sources/demo.py` 这种离线示例。
-2. **不写死本机口径**。路径用 `<盘>:\VideoHub`、`%APPDATA%` 这类占位；示例地址用 `example.com`。
+2. **不写死本机口径**。路径用 `<盘>:\VideoHub-Demo`、`%APPDATA%` 这类占位；示例地址用 `example.com`。
 3. **测试要能离线复现**。修 bug 先补一条会失败的断言，再修到绿；夹具用示例域名，别贴真实站点 HTML。
 
 ## 代码约定

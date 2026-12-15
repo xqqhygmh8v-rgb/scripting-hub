@@ -1,8 +1,9 @@
 {
+  "entry": "index.tsx",
   "name": "VideoHub-Demo",
   "icon": "play.rectangle.on.rectangle.fill",
   "color": "#EF5038",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "runInApp": true,
-  "description": "首版"
+  "description": "后台保活与高级播放器提示修复、切线续播"
 }

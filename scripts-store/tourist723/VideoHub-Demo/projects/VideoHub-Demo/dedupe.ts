@@ -140,3 +140,88 @@ export async function dedupeExisting(
 }
 
 export function emptyStats():DedupeStats{return {added:0,updated:0,skipped:0}}
+
+// —— 孤儿文件判定 ——
+// saveSources 落盘的文件名是 import_<毫秒>_<序号>.<ext>。同名源重新导入
+// （replace）时旧文件曾被留在存档目录里，启动孤儿登记又把它按文件名当新源
+// 加回清单，源库就被旧版本撑大（真实数量与显示数量不一致）。区分口径：
+//   · 未登记的 import_* 文件 = 已被新版本取代/已删源的旧文件，不登记、清理；
+//   · 用户手动放进存档目录的文件（有意义的文件名）才补登记，
+//     但与清单内源同名（normName）或内容指纹相同的是旧副本，同样不登记。
+// 清单为空（_index 丢失、靠目录恢复）时不按此规则清理，全部登记救回源库。
+export function importFileStamp(file:string):number|null{
+ const m=/^import_(\d+)_(\d+)\.(?:py|js|json)$/i.exec(baseNameOf(file))
+ return m?Number(m[1])*100000+Number(m[2]):null
+}
+export function isGeneratedImportFile(file:string):boolean{
+ return importFileStamp(file)!==null
+}
+// 已被孤儿登记误加回清单的条目：文件名是 import_* 且显示名就是文件名本身
+// （登记时按文件名起名），与正常导入的源（显示名是源名）可区分。
+export function isAdoptedOrphanEntry(e:ExistingSource):boolean{
+ if(!isGeneratedImportFile(e.file))return false
+ const stem=baseNameOf(e.file).replace(/\.(py|js|json)$/i,'')
+ return normName(e.name)===normName(stem)
+}
+// 清单已被孤儿登记撑大时的收敛：误登记的孤儿条目移出；同名组保留最新一份
+// （import 时间戳最大者，无时间戳的排最后、保持原顺序），其余移出。
+// 清单里全是误登记形态（清单丢失后靠目录恢复的）时不清理，避免把源库清零。
+export function pruneInflatedIndex(existing:ExistingSource[]):{keep:ExistingSource[],drop:ExistingSource[]}{
+ const drop:ExistingSource[]=[]
+ let rest=existing.slice()
+ const adopted=rest.filter(isAdoptedOrphanEntry)
+ if(adopted.length&&adopted.length<rest.length){
+  const ids=new Set(adopted.map(e=>e.file))
+  drop.push(...adopted)
+  rest=rest.filter(e=>!ids.has(e.file))
+ }
+ const groups=new Map<string,ExistingSource[]>()
+ for(const e of rest){
+  const k=normName(e.name)
+  if(!k)continue
+  const g=groups.get(k)
+  if(g)g.push(e);else groups.set(k,[e])
+ }
+ const dropFiles=new Set<string>()
+ for(const g of groups.values()){
+  if(g.length<2)continue
+  let best=g[0]
+  for(const e of g){
+   const s=importFileStamp(e.file)??-1
+   const bs=importFileStamp(best.file)??-1
+   if(s>bs)best=e
+  }
+  for(const e of g)if(e!==best)dropFiles.add(e.file)
+ }
+ if(dropFiles.size){
+  drop.push(...rest.filter(e=>dropFiles.has(e.file)))
+  rest=rest.filter(e=>!dropFiles.has(e.file))
+ }
+ return {keep:rest,drop}
+}
+// 目录里未登记文件 → 补登记 / 清理孤儿 的计划（纯函数，调用方负责删文件）。
+// knownFingerprints / orphanFingerprints 可选：给了才做内容指纹比对。
+export function planOrphanAdoption(
+ known:ExistingSource[],
+ dirFiles:string[],
+ opts?:{gone?:Set<string>,skip?:Set<string>,knownFingerprints?:Set<string>,orphanFingerprints?:Map<string,string>}
+):{adopt:ExistingSource[],prune:string[]}{
+ const adopt:ExistingSource[]=[]
+ const prune:string[]=[]
+ const have=new Set(known.map(s=>s.file))
+ const gone=opts?.gone??new Set<string>()
+ const skip=opts?.skip??new Set<string>()
+ const knownNames=new Set(known.map(s=>normName(s.name)).filter(Boolean))
+ for(const n of dirFiles){
+  if(!/\.(py|js|json)$/i.test(n))continue
+  if(have.has(n)||gone.has(n)||skip.has(n))continue
+  const stem=n.replace(/\.(py|js|json)$/i,'')
+  // 清单非空时，未登记的 import_* 必是被取代/已删的旧文件；清单为空是恢复场景，登记救回。
+  if(known.length&&isGeneratedImportFile(n)){prune.push(n);continue}
+  if(knownNames.has(normName(stem))){prune.push(n);continue}
+  const fp=opts?.orphanFingerprints?.get(n)
+  if(fp&&opts?.knownFingerprints?.has(fp)){prune.push(n);continue}
+  adopt.push({file:n,name:stem})
+ }
+ return {adopt,prune}
+}

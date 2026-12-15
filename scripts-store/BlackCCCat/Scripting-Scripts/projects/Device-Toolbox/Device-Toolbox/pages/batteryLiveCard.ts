@@ -1,3 +1,4 @@
+import { tr } from "../core/i18n";
 // 电池实时卡片的开、推、收。一次「实时刷新」对应一个实例、一张卡。
 //
 // 三条都是真机上栽过才写成这样的：
@@ -6,7 +7,7 @@
 // - 每次都从工厂拿新实例：一个实例的 start() 一生只许调一次。
 
 import { LiveActivity } from "scripting";
-import { debugLog, describeError } from "../core/debug";
+import { debugMessage, describeError } from "../core/debug";
 import { CARD_INTERVAL_MS, cardState, pushHistory, type BatteryCardState } from "../kit/batteryCard";
 import type { BatteryReport } from "../kit/services";
 import { BatteryLiveActivity } from "../live_activity";
@@ -24,7 +25,7 @@ export class BatteryLiveCard {
   async start(report: BatteryReport): Promise<string | null> {
     try {
       if (!(await LiveActivity.areActivitiesEnabled())) {
-        return "实时活动被关掉了，锁屏卡片不会显示。开关在「设置 → Scripting → 实时活动」。";
+        return tr("实时活动被关掉了，锁屏卡片不会显示。开关在「设置 → Scripting → 实时活动」。");
       }
       await LiveActivity.endAllActivities({ dismissTimeInterval: 0 }).catch(() => undefined);
       this.history = pushHistory([], report.powerW);
@@ -35,11 +36,11 @@ export class BatteryLiveCard {
       this.lastState = state;
       this.lastPushed = Date.now();
       this.startedPluggedIn = report.externalConnected === true;
-      debugLog("liveactivity", "电池卡片已启动");
+      debugMessage("liveactivity", "电池卡片已启动");
       return null;
     } catch (error) {
-      debugLog("liveactivity", "电池卡片启动失败", describeError(error));
-      return `锁屏卡片没开起来：${describeError(error)}`;
+      debugMessage("liveactivity", "电池卡片启动失败 {0}", describeError(error));
+      return tr("锁屏卡片没开起来：{0}", describeError(error));
     }
   }
 
@@ -66,6 +67,6 @@ export class BatteryLiveCard {
     this.activity = null;
     if (!activity || !this.lastState) return;
     await activity.end(this.lastState, { dismissTimeInterval: 0 }).catch(() => undefined);
-    debugLog("liveactivity", "电池卡片已收起");
+    debugMessage("liveactivity", "电池卡片已收起");
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from "../core/i18n";
 // lockdown 一族服务的通用客户端：隧道内连上服务端口 → RSDCheckin → 收发 plist。
 //
 // 帧和签到都交给 `DeviceServices`（Scripting 2026-10 更新带来的原生设备服务层）：
@@ -18,7 +19,7 @@
 
 import { PReal, PUid, type PlistValue } from "../core/bplist";
 import { concat } from "../core/bytes";
-import { debugLog, describeError } from "../core/debug";
+import { debugMessage, describeError } from "../core/debug";
 import { BufferedReader, StreamClosedError, withTimeout, writeAll, type ByteStream } from "../core/stream";
 import { decodePlist, encodeXmlPlist, isPlistDict, type PlistDict } from "./plist";
 
@@ -54,8 +55,8 @@ const SLOW_REPLY = 200;
  * PReal 退成普通数字。结构没变的子树原样返回，避免把整份主屏布局拷一遍。
  */
 function toNative(value: PlistValue): DeviceServices.PlistValue {
-  if (value === null) throw new Error("plist 不能表示 null");
-  if (value instanceof PUid) throw new Error("XML plist 不支持 UID");
+  if (value === null) throw new Error(tr("plist 不能表示 null"));
+  if (value instanceof PUid) throw new Error(tr("XML plist 不支持 UID"));
   if (value instanceof PReal) return value.value;
   if (Array.isArray(value)) {
     let changed = false;
@@ -188,7 +189,7 @@ abstract class BasePlistClient implements PlistClient {
    */
   async receiveDict(): Promise<PlistDict> {
     const value = await this.receive();
-    if (!isPlistDict(value)) throw new Error(`${this.serviceName} 回包不是字典`);
+    if (!isPlistDict(value)) throw new Error(tr("{0} 回包不是字典", this.serviceName));
     const error = value.Error;
     if (error !== undefined) {
       const code = String(error);
@@ -209,7 +210,7 @@ abstract class BasePlistClient implements PlistClient {
         return this.receiveDict();
       })(),
       timeoutMs,
-      `${this.serviceName} 响应超时`,
+      tr("{0} 响应超时", this.serviceName),
     );
   }
 
@@ -221,7 +222,7 @@ abstract class BasePlistClient implements PlistClient {
         return this.receive();
       })(),
       timeoutMs,
-      `${this.serviceName} 响应超时`,
+      tr("{0} 响应超时", this.serviceName),
     );
   }
 }
@@ -245,7 +246,7 @@ export class RawPlistClient extends BasePlistClient {
   }
 
   async send(message: PlistValue): Promise<void> {
-    if (this.closed) throw new Error("服务连接已关闭");
+    if (this.closed) throw new Error(tr("服务连接已关闭"));
     const body = encodeXmlPlist(message);
     const header = new Uint8Array(4);
     new DataView(header.buffer).setUint32(0, body.length, false);
@@ -254,14 +255,14 @@ export class RawPlistClient extends BasePlistClient {
   }
 
   async receive(): Promise<PlistValue> {
-    if (this.closed) throw new Error("服务连接已关闭");
+    if (this.closed) throw new Error(tr("服务连接已关闭"));
     const started = Date.now();
     const lengthBytes = await this.reader.readExact(4);
     const length = new DataView(lengthBytes.buffer as ArrayBuffer, lengthBytes.byteOffset, 4).getUint32(0, false);
-    if (length <= 0 || length > RAW_MAX_FRAME) throw new Error(`${this.serviceName} 回包长度异常 ${length}`);
+    if (length <= 0 || length > RAW_MAX_FRAME) throw new Error(tr("{0} 回包长度异常 {1}", this.serviceName, length));
     const value = decodePlist(await this.readBody(length));
     const elapsed = Date.now() - started;
-    if (elapsed >= SLOW_REPLY) debugLog("shim", `${this.serviceName} 回包 ${length} 字节，用了 ${elapsed} ms（裸帧）`);
+    if (elapsed >= SLOW_REPLY) debugMessage("shim", "{0} 回包 {1} 字节，用了 {2} ms（裸帧）", this.serviceName, length, elapsed);
     return value;
   }
 
@@ -292,11 +293,11 @@ export class PlistServiceClient extends BasePlistClient {
 
   /** 连上服务端口并完成 RSDCheckin。失败时连接已经关掉。 */
   static async open(tunnel: VPNRSDTunnel, serviceName: string, port: number): Promise<PlistServiceClient> {
-    debugLog("shim", `${serviceName} 连接端口 ${port}…`);
+    debugMessage("shim", "{0} 连接端口 {1}…", serviceName, port);
     const connecting = tunnel.connect({ port });
     let raw: VPNRSDConnection;
     try {
-      raw = await withTimeout(connecting, 10000, `${serviceName} 连接超时`);
+      raw = await withTimeout(connecting, 10000, tr("{0} 连接超时", serviceName));
     } catch (error) {
       // 超时之后才连上的要收掉，不留半开的连接
       void connecting.then((late) => late.close()).catch(() => undefined);
@@ -312,12 +313,12 @@ export class PlistServiceClient extends BasePlistClient {
         帧上限被拒就退回原生默认的 1 MiB。大回包（misagent 的全量描述文件能到 2 MB）
         会因此失败，但总比整条路走不通强，而且日志里留了痕，一看就知道是上限的事。
       */
-      debugLog("shim", `${serviceName} 按 ${MAX_FRAME} 字节接管被拒，改用默认帧上限：${describeError(first)}`);
+      debugMessage("shim", "{0} 按 {1} 字节接管被拒，改用默认帧上限：{2}", serviceName, MAX_FRAME, describeError(first));
       try {
         adopted = DeviceServices.adopt(raw);
       } catch (second) {
         await raw.close().catch(() => undefined);
-        throw nativeError("接管连接失败", serviceName, second);
+        throw nativeError(tr("接管连接失败"), serviceName, second);
       }
     }
     const client = new PlistServiceClient(adopted, serviceName);
@@ -328,42 +329,42 @@ export class PlistServiceClient extends BasePlistClient {
         不传 label：老路子照 idevice 的 `Idevice::new(stream, "")` 留空字符串，
         但空串在原生那边未必算合法参数，交给它自己的默认值。
       */
-      await withTimeout(client.connection.checkin(), 10000, `${serviceName} 签到超时`);
-      debugLog("shim", `${serviceName} 签到完成`);
+      await withTimeout(client.connection.checkin(), 10000, tr("{0} 签到超时", serviceName));
+      debugMessage("shim", "{0} 签到完成", serviceName);
       return client;
     } catch (error) {
       await client.close();
       const detail = describeError(error);
-      throw detail.includes("签到") ? new Error(detail) : nativeError("签到失败", serviceName, error);
+      throw detail.includes(tr("签到")) ? new Error(detail) : nativeError(tr("签到失败"), serviceName, error);
     }
   }
 
   async send(message: PlistValue): Promise<void> {
-    if (this.closed) throw new Error("服务连接已关闭");
+    if (this.closed) throw new Error(tr("服务连接已关闭"));
     // 照 idevice 发 XML：设备两种都认，但只有 XML 是验过的那条路。
     const body = toNative(message);
     try {
       await this.connection.writePlist(body, { format: "xml" });
     } catch (error) {
-      throw nativeError("发送失败", this.serviceName, error);
+      throw nativeError(tr("发送失败"), this.serviceName, error);
     }
     this.sent++;
   }
 
   async receive(): Promise<PlistValue> {
-    if (this.closed) throw new Error("服务连接已关闭");
+    if (this.closed) throw new Error(tr("服务连接已关闭"));
     const started = Date.now();
     let value: DeviceServices.PlistValue | null;
     try {
       value = await this.connection.readPlist();
     } catch (error) {
-      throw nativeError("接收失败", this.serviceName, error);
+      throw nativeError(tr("接收失败"), this.serviceName, error);
     }
     // readPlist 只在下一条消息的帧头之前遇到 EOF 时返回 null
     if (value === null) throw new StreamClosedError();
     const elapsed = Date.now() - started;
     // 壁纸、misagent 这类大包记一下耗时：卡在这里的话日志上看得见。
-    if (elapsed >= SLOW_REPLY) debugLog("shim", `${this.serviceName} 回包用了 ${elapsed} ms`);
+    if (elapsed >= SLOW_REPLY) debugMessage("shim", "{0} 回包用了 {1} ms", this.serviceName, elapsed);
     return fromNative(value);
   }
 

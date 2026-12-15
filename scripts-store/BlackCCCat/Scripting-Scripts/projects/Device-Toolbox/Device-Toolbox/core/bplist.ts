@@ -1,7 +1,5 @@
+import { tr } from "./i18n";
 // 二进制 plist（bplist00）读写。
-//
-// 写用于 NSKeyedArchiver（DTX 的方法名与参数必须是归档后的 plist）；
-// 读用于解析配对文件与 DTX 回包里的 NSError。
 //
 // 只实现实际会碰到的类型：null/bool/int/real/data/string/array/dict/uid。
 // 不做对象去重——归档的对象图只有几个节点，去重省不下什么。
@@ -252,11 +250,6 @@ export function encodeBplist(root: PlistValue): Uint8Array {
 
 // ── 读 ────────────────────────────────────────────────────────────────────
 
-export interface ParsedBplist {
-  root: PlistValue;
-  objects: PlistValue[];
-}
-
 function readUIntBE(bytes: Uint8Array, offset: number, size: number): number {
   let value = 0;
   for (let i = 0; i < size; i++) value = value * 256 + bytes[offset + i];
@@ -275,9 +268,9 @@ export function isBplist(bytes: Uint8Array): boolean {
  * 解析 bplist。UID 原样保留为 PUid，由调用方（NSKeyedUnarchiver）解引用；
  * 嵌套容器按引用延迟解析，循环引用不会导致无限递归。
  */
-export function decodeBplist(bytes: Uint8Array): ParsedBplist {
-  if (!isBplist(bytes)) throw new Error("不是 bplist00 数据");
-  if (bytes.length < 40) throw new Error("bplist 数据过短");
+export function decodeBplist(bytes: Uint8Array): PlistValue {
+  if (!isBplist(bytes)) throw new Error(tr("不是 bplist00 数据"));
+  if (bytes.length < 40) throw new Error(tr("bplist 数据过短"));
 
   const trailer = bytes.length - 32;
   const offsetSize = bytes[trailer + 6];
@@ -290,13 +283,13 @@ export function decodeBplist(bytes: Uint8Array): ParsedBplist {
       || !Number.isSafeInteger(count) || count < 1 || topObject >= count
       || offsetTableOffset < 8 || offsetTableOffset > trailer
       || count > Math.floor((trailer - offsetTableOffset) / offsetSize)) {
-    throw new Error("bplist 尾部字段无效");
+    throw new Error(tr("bplist 尾部字段无效"));
   }
 
   const offsets: number[] = [];
   for (let i = 0; i < count; i++) {
     const offset = readUIntBE(bytes, offsetTableOffset + i * offsetSize, offsetSize);
-    if (offset < 8 || offset >= offsetTableOffset) throw new Error("bplist 对象偏移无效");
+    if (offset < 8 || offset >= offsetTableOffset) throw new Error(tr("bplist 对象偏移无效"));
     offsets.push(offset);
   }
 
@@ -304,7 +297,7 @@ export function decodeBplist(bytes: Uint8Array): ParsedBplist {
 
   // depth 用来挡住自引用的对象图——不设上限的话一个指回自己的数组就能让它无限递归。
   function parseAt(index: number, depth = 0): PlistValue {
-    if (depth > 128 || !Number.isSafeInteger(index) || index < 0 || index >= count) throw new Error("bplist 对象引用越界");
+    if (depth > 128 || !Number.isSafeInteger(index) || index < 0 || index >= count) throw new Error(tr("bplist 对象引用越界"));
     const cached = cache.get(index);
     if (cached !== undefined) return cached;
 
@@ -318,7 +311,7 @@ export function decodeBplist(bytes: Uint8Array): ParsedBplist {
     if (length === 0x0f && type !== 0x0 && type !== 0x1 && type !== 0x2 && type !== 0x8) {
       const intHead = bytes[offset];
       const intSize = 1 << (intHead & 0x0f);
-      if (intHead >> 4 !== 1 || intSize > 8 || offset + 1 + intSize > offsetTableOffset) throw new Error("bplist 长度无效");
+      if (intHead >> 4 !== 1 || intSize > 8 || offset + 1 + intSize > offsetTableOffset) throw new Error(tr("bplist 长度无效"));
       length = readUIntBE(bytes, offset + 1, intSize);
       offset += 1 + intSize;
     }
@@ -331,7 +324,7 @@ export function decodeBplist(bytes: Uint8Array): ParsedBplist {
     const size = sizes[type] ?? 0;
     if (!Number.isSafeInteger(length) || !Number.isSafeInteger(size) || size < 0
         || offset + size > offsetTableOffset || ((type === 1 || type === 2) && length > 3)) {
-      throw new Error("bplist 对象长度无效");
+      throw new Error(tr("bplist 对象长度无效"));
     }
 
     let result: PlistValue;
@@ -391,15 +384,14 @@ export function decodeBplist(bytes: Uint8Array): ParsedBplist {
         return dict;
       }
       default:
-        throw new Error(`bplist 不支持的类型 0x${type.toString(16)}`);
+        throw new Error(tr("bplist 不支持的类型 0x{0}", type.toString(16)));
     }
 
     cache.set(index, result);
     return result;
   }
 
-  const objects: PlistValue[] = [];
-  for (let i = 0; i < count; i++) objects.push(parseAt(i));
-
-  return { root: parseAt(topObject), objects };
+  // 仍校验完整对象表。parseAt 已缓存解析结果，调用方只需要根值。
+  for (let i = 0; i < count; i++) parseAt(i);
+  return parseAt(topObject);
 }

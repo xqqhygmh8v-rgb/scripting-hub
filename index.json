@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-14T13:44:15+00:00",
-  "count": 26,
-  "project_count": 98,
+  "updated_at": "2026-12-15T13:49:57+00:00",
+  "count": 27,
+  "project_count": 101,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
       "url": "https://github.com/StarYunLee/Scripting",
-      "stars": 94,
+      "stars": 95,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -66,7 +66,7 @@
     {
       "repo": "BlackCCCat/Scripting-Scripts",
       "url": "https://github.com/BlackCCCat/Scripting-Scripts",
-      "stars": 61,
+      "stars": 62,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -243,11 +243,11 @@
         },
         {
           "name": "WorkBuddy2API",
-          "version": "2.0.7",
+          "version": "2.0.8",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Workbuddy2API",
           "entry": "index.tsx",
-          "files": 33,
+          "files": 35,
           "icon": "slider.horizontal.3",
           "source": "tree"
         },
@@ -273,11 +273,11 @@
         },
         {
           "name": "回环",
-          "version": "2.3.1",
+          "version": "2.4.3",
           "description": "共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
           "entry": "index.tsx",
-          "files": 98,
+          "files": 105,
           "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
@@ -363,52 +363,12 @@
         },
         {
           "name": "设备工具箱",
-          "version": "2.1.4",
-          "description": "用苹果开发者通道管理本机：设备信息、电池健康、主屏布局、应用管理、配置描述文件、签名检查与到期、实时性能、系统事件、硬件规格、通话录音提示音，以及重启 / 关机",
+          "version": "2.4.0",
+          "description": "通过 Loopback 连接本机，在首页查看电池健康、已用存储和实时性能。按 CPU 或内存占用排序，搜索进程并查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox",
           "entry": "index.tsx",
-          "files": 75,
+          "files": 146,
           "icon": "wrench.and.screwdriver.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "your98k/Stash-Panel",
-      "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 37,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "SNTP 订阅面板",
-          "version": "1.0.0",
-          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
-          "entry": "index.tsx",
-          "files": 9,
-          "icon": "chart.pie.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 网络诊断雷达",
-          "version": "1.0.5",
-          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "dot.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 面板",
-          "version": "1.1.7",
-          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
-          "entry": "index.tsx",
-          "files": 21,
-          "icon": "gauge.with.dots.needle.67percent",
           "source": "tree"
         }
       ]
@@ -416,7 +376,7 @@
     {
       "repo": "SylvanRoe/Scripting",
       "url": "https://github.com/SylvanRoe/Scripting",
-      "stars": 36,
+      "stars": 37,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -469,6 +429,46 @@
           "entry": "index.tsx",
           "files": 10,
           "icon": "bolt.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "your98k/Stash-Panel",
+      "url": "https://github.com/your98k/Stash-Panel",
+      "stars": 37,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "SNTP 订阅面板",
+          "version": "1.0.0",
+          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "chart.pie.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 网络诊断雷达",
+          "version": "1.0.5",
+          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
+          "entry": "index.tsx",
+          "files": 15,
+          "icon": "dot.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 面板",
+          "version": "1.1.7",
+          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
+          "entry": "index.tsx",
+          "files": 21,
+          "icon": "gauge.with.dots.needle.67percent",
           "source": "tree"
         }
       ]
@@ -704,6 +704,26 @@
       ]
     },
     {
+      "repo": "tourist723/VideoHub-Demo",
+      "url": "https://github.com/tourist723/VideoHub-Demo",
+      "stars": 3,
+      "language": "Python",
+      "branch": "main",
+      "category": "模板与示例",
+      "projects": [
+        {
+          "name": "VideoHub-Demo",
+          "version": "1.0.2",
+          "description": "后台保活与高级播放器提示修复、切线续播",
+          "dir": "scripts-store/tourist723/VideoHub-Demo/projects/VideoHub-Demo",
+          "entry": "index.tsx",
+          "files": 14,
+          "icon": "play.rectangle.on.rectangle.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "bmqy/Scripting-Scripts",
       "url": "https://github.com/bmqy/Scripting-Scripts",
       "stars": 1,
@@ -842,6 +862,16 @@
           "source": "tree"
         },
         {
+          "name": "GitHub Pulse",
+          "version": "0.2.4",
+          "description": "",
+          "dir": "scripts-store/Crack22/scripting/projects/widgets_GitHubPulse",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "chart.line.uptrend.xyaxis",
+          "source": "tree"
+        },
+        {
           "name": "LDStatus",
           "version": "0.2.3",
           "description": "",
@@ -849,6 +879,16 @@
           "entry": "index.tsx",
           "files": 9,
           "icon": "chart.bar.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Steam Pulse",
+          "version": "0.1.5",
+          "description": "",
+          "dir": "scripts-store/Crack22/scripting/projects/widgets_SteamPulse",
+          "entry": "index.tsx",
+          "files": 10,
+          "icon": "gamecontroller.fill",
           "source": "tree"
         }
       ]

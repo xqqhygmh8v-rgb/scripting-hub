@@ -1,3 +1,4 @@
+import { tr } from "../core/i18n";
 // 写回主屏布局后的小组件核对（只进日志）。起因：用户反馈写回主屏布局后，小组件的设置（比如 Scripting 小组件选的脚本、参数）被抹掉了。
 //
 // 两种可能，靠日志分辨：
@@ -14,7 +15,7 @@
 // 日志留着防回归：哪天又有人说设置丢了，先看重读后的比对有没有「第 x 个变了」。
 
 import { PReal, type PlistValue } from "../core/bplist";
-import { debugLog } from "../core/debug";
+import { debugLog, debugMessage } from "../core/debug";
 import { isPlistDict, type PlistDict } from "./plist";
 import { formatValue } from "./services";
 
@@ -43,9 +44,9 @@ export function suspiciousValues(raw: PlistValue, limit = 12): string[] {
   const walk = (value: PlistValue, path: string) => {
     if (found.length >= limit) return;
     if (value instanceof PReal) {
-      if (Math.abs(value.value) > 1e11) found.push(`${path}=${value.value}（像毫秒时间戳，原本可能是日期）`);
+      if (Math.abs(value.value) > 1e11) found.push(tr("{0}={1}（像毫秒时间戳，原本可能是日期）", path, value.value));
     } else if (typeof value === "number") {
-      if (!Number.isSafeInteger(value)) found.push(`${path}=${value}（超出安全整数）`);
+      if (!Number.isSafeInteger(value)) found.push(tr("{0}={1}（超出安全整数）", path, value));
     } else if (Array.isArray(value)) {
       value.forEach((item, index) => walk(item, `${path}[${index}]`));
     } else if (isPlistDict(value)) {
@@ -57,7 +58,7 @@ export function suspiciousValues(raw: PlistValue, limit = 12): string[] {
 }
 
 function short(value: PlistValue | undefined): string {
-  if (value === undefined) return "（无）";
+  if (value === undefined) return tr("（无）");
   const text = formatValue(value);
   return text.length > 60 ? `${text.slice(0, 60)}…` : text;
 }
@@ -66,12 +67,12 @@ function short(value: PlistValue | undefined): string {
 export function widgetDiff(before: PlistValue, after: PlistValue): string[] {
   const a = widgetEntries(before);
   const b = widgetEntries(after);
-  const lines = [`小组件 ${a.length} → ${b.length} 个`];
+  const lines = [tr("小组件 {0} → {1} 个", a.length, b.length)];
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const keys = new Set([...Object.keys(a[i]), ...Object.keys(b[i])]);
     const changed = [...keys].filter((key) => short(a[i][key]) !== short(b[i][key]));
     if (changed.length > 0) {
-      lines.push(`第 ${i + 1} 个变了：${changed.map((key) => `${key}: ${short(a[i][key])} → ${short(b[i][key])}`).join("；")}`);
+      lines.push(tr("第 {0} 个变了：{1}", i + 1, changed.map((key) => `${key}: ${short(a[i][key])} → ${short(b[i][key])}`).join("；")));
     }
   }
   return lines;
@@ -81,9 +82,9 @@ export function widgetDiff(before: PlistValue, after: PlistValue): string[] {
 export function logWidgetCheck(expected: PlistValue, actual: PlistValue): void {
   const first = widgetEntries(expected)[0];
   if (first) {
-    debugLog("layout", `第 1 个小组件的字段：${Object.entries(first).map(([key, value]) => `${key}=${short(value)}`).join("，")}`);
+    debugMessage("layout", "第 1 个小组件的字段：{0}", Object.entries(first).map(([key, value]) => `${key}=${short(value)}`).join(", "));
   }
   const suspicious = suspiciousValues(expected);
-  debugLog("layout", `可能在写回时变样的值：${suspicious.join("；") || "没有"}`);
+  debugMessage("layout", "可能在写回时变样的值：{0}", suspicious.join("; ") || "—");
   for (const line of widgetDiff(expected, actual)) debugLog("layout", line);
 }

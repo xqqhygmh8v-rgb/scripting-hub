@@ -1,12 +1,20 @@
-import {Navigation,NavigationStack,TabView,Tab,List,Section,Text,Button,TextField,Picker,VStack,HStack,ZStack,Image,Spacer,AVPlayerView,PIPStatus,Script,Path,useState,useRef,useEffect,useObservable} from 'scripting'
+import {Navigation,NavigationStack,TabView,Tab,List,Section,Text,Button,TextField,Picker,VStack,HStack,ZStack,Image,Spacer,AVPlayerView,PIPStatus,Script,Path,useState,useRef,useEffect,useObservable,DragGesture} from 'scripting'
+import * as ScriptingNS from 'scripting'
 import {call,importSource,importSources,fetchUrl,fetchMany,searchMany,threadStats,lastSearchChannel,lastBatchStats,builtIn,Source,SourceError,setSourceDir,sourcePath,checkSources} from './bridge'
+// 高级播放器：Controller 是注入全局，Player 是 'scripting' 的具名导出（不在 globalThis 上）。
+// 以前两个都从 globalThis 取，Player 永远取不到，高级播放器从未真正启用过，一直在走 AVPlayer。
+function advClasses():{C:any,V:any}{
+ const g=globalThis as any,s=ScriptingNS as any
+ return {C:g.VideoPlaybackController??s.VideoPlaybackController,V:s.VideoPlaybackPlayer??g.VideoPlaybackPlayer}
+}
 type Episode={name:string,id:string,flag:string}
 // 历史条目：同一部剧只留最新一条，按 vodId 去重，最多保留 20 条。
 // sourceFile 用于续播时切回原源（全源结果可能来自任意源）；旧数据没有则退回当前源。
 type HistoryEntry={vodId:string,title:string,sourceName:string,sourceFile?:string,epIndex:number,epName:string,seconds:number,updatedAt:number}
 // 工作台一屏只呈现一个阶段：home=搜索段（底部 Tab 才是「首页」），lib=源库，detail=详情，req=请求头，diag=诊断。
 // 底部横向导航条固定切换，不再全部堆在纵向滚动里。
-type Stage='home'|'lib'|'detail'|'req'|'diag'
+type Stage='home'|'lib'|'live'|'detail'|'req'|'diag'
+type LivePlaylist={id:string,name:string,source:string,updatedAt:number,channels:LiveChannel[]}
 type BusyKey='lib'|'browse'|'result'|'detail'|'play'
 type PageMode={kind:'search',key:string}|{kind:'cross',key:string}|{kind:'category',tid:string,name:string}|null
 // 全源搜索结果：每条都带来源名（界面标注）和源文件（点开详情时切到该源）。
@@ -20,20 +28,23 @@ const GS_KEEP=3
 // 源能力标记：懒探测 search 接口可用性，结果持久化到 Storage。
 // searchable: undefined=未探测, true=已确认可搜, false=已确认不可搜（连续2次失败才标记）。
 // failCount: 累计失败次数，偶发网络抖动不立即标记，避免误杀正常源。
-// 工作台版本：诊断页显示、能力标记迁移都以它为准（每次发版只改这一处）。
-const VER='1.0.0'
+// 版本标记：关于页显示、能力标记迁移都以它为准（每次发版只改这一处）。
+const VER='1.0.2'
 // 发布开关：true 时界面与日志会在版本号前加「测试版」前缀（留给后续候选版）；
-// 首版为 false，界面只显示干净版本号 1.0.0，别处一行都不用改。
+// 正式版为 false，界面只显示干净版本号，别处一行都不用改。
 // 注意 VER 本身不要带中文：它还当源能力缓存的版本号用（capsVer），带前缀会让所有源重算一遍。
 const BETA=false
 const VER_TAG=(BETA?'测试版 ':'')+VER
 // why 记录「为什么被判死」：syntax=源本身编译不过（与版本无关，升级也要留着），
 // detail=站点明确不支持搜索（早期实现同口径），net=网络反复失败（可能是外部原因）。
 // 没有这个字段，升级时只能一刀切，早期那批误判就是这么留下来的。
-type SourceCaps={[file:string]:{searchable?:boolean,checkedAt?:number,failCount?:number,why?:'syntax'|'detail'|'net'}}
+type SourceCaps={[file:string]:{searchable?:boolean,checkedAt?:number,failCount?:number,why?:'syntax'|'detail'|'net',ms?:number,playOk?:number,playBad?:number}}
 // 能力标记的进程内缓存：结果页每次渲染都要按文件查一遍（几百个源），
 // 每次都 Storage 读取 + JSON.parse 会把按键响应拖慢；写入口统一到 saveCaps 时失效。
+let pushDiagRef:((text:string)=>void)|null=null
 let capsMemo:SourceCaps|null=null
+let capsMemoRoute=''
+let egressRoute=''
 function chunk<T>(list:T[],size:number):T[][]{
  const rows:T[][]=[]
  for(let i=0;i<list.length;i+=size)rows.push(list.slice(i,i+size))
@@ -81,7 +92,9 @@ function hhmm(t:number):string{
 }
 import {expandCmsSources,directoryItems,extractDirectoryTargets,subscriptionChildren,SUB_FILE_RE} from './cms'
 import {EP_COLS,EP_W,EP_PAGE,lineLabel,epLabels} from './labels'
-import {normName,fingerprint,planBatch,dedupeExisting,baseNameOf} from './dedupe'
+import {normName,fingerprint,planBatch,dedupeExisting,baseNameOf,planOrphanAdoption,pruneInflatedIndex,isGeneratedImportFile} from './dedupe'
+import {buildShareBundle,isShareBundle,shareBundleEntries,planShareFiles} from './share'
+import {parseLivePlaylist,parseLiveJson,isLivePlaylistText,livePlaylistRefs,liveGroups,liveChannelKey,LiveChannel} from './live'
 // 详情归一：健壮处理 list/str、HTML 实体、& 分隔兜底。
 function _unescape(s:any):string{
  const t=String(s??'')
@@ -92,6 +105,40 @@ function _splitLines(v:any):string[]{
  if(Array.isArray(v))return v.filter(Boolean).map(String)
  const s=String(v||'')
  return s?s.split('$$$'):[]
+}
+// 宽容 JSON 解析：订阅抓取被截断时（IncompleteRead 只读到一部分），
+// 完整 JSON.parse 必失败、整份订阅被丢弃。抢救办法是扫描时在每个
+// 「完整片段结束处」（闭括号 / 字符串结束 / 逗号前）记快照（位置+括号栈），
+// 从最后的快照往前试：截到该处再按栈补齐闭括号，能解析就用它，
+// 订阅里已完整到达的条目照常展开，截断处之后的不完整条目丢弃。
+function parseJsonLoose(text:string):{value:any,salvaged:boolean}|null{
+ try{return {value:JSON.parse(text),salvaged:false}}catch(e){}
+ const snaps:Array<{end:number,stack:string[]}>=[]
+ const stack:string[]=[]
+ let inStr=false,esc=false
+ for(let i=0;i<text.length;i++){
+  const c=text[i]
+  if(inStr){
+   if(esc)esc=false
+   else if(c==='\\')esc=true
+   else if(c==='"'){inStr=false;snaps.push({end:i+1,stack:[...stack]})}
+   continue
+  }
+  if(c==='"')inStr=true
+  else if(c==='{'||c==='[')stack.push(c)
+  else if(c==='}'||c===']'){
+   const open=c==='}'?'{':'['
+   if(stack[stack.length-1]===open){stack.pop();snaps.push({end:i+1,stack:[...stack]})}
+  }
+  else if(c===',')snaps.push({end:i,stack:[...stack]})
+ }
+ for(let k=snaps.length-1;k>=0&&k>=snaps.length-200;k--){
+  const s=snaps[k]
+  if(!s.stack.length)continue
+  const closers=s.stack.slice().reverse().map(o=>o==='{'?'}':']').join('')
+  try{return {value:JSON.parse(text.slice(0,s.end)+closers),salvaged:true}}catch(e){}
+ }
+ return null
 }
 function parseEpisodes(v:any):Episode[]{
  const flags=_splitLines(v.vod_play_from)
@@ -171,7 +218,7 @@ function altCandidates(eps:Episode[],i:number):Episode[]{
 // 死链在这里 6 秒判掉，不用让播放器黑屏 20 秒。预检走全局 HTTP 设置，
 // 与源站自定义 Referer 可能不一致，所以只用来「先试下一条」，不作为最终结论。
 async function hlsAlive(u:string):Promise<boolean>{
- try{const t=await fetchUrl(u,6000);return /#EXTM3U/i.test(t)}catch(e){return false}
+ try{const t=await fetchUrl(u,2500);return /#EXTM3U/i.test(t)}catch(e:any){try{pushDiagRef?.('m3u8 预检请求失败：'+String(e?.raw??e?.message??e).slice(0,120))}catch(_){}return false}
 }
 // 相对地址补全（Scripting 里没有 Web 的 URL 对象，手写几行够用）。
 function absUrl(u:string,base:string):string{
@@ -201,7 +248,7 @@ function sniffMedia(text:string,base:string):string{
 // ReferenceError: Can't find variable: pushDiag），原因用返回值带给调用方去记日志。
 async function sniffFromPage(page:string):Promise<{url:string,why:string}>{
  try{
-  const txt=await fetchUrl(page,8000)
+  const txt=await fetchUrl(page,4000)
   const got=sniffMedia(txt,page)
   return {url:got,why:got?'':'播放页里没找到 m3u8/mp4：'+page.slice(0,120)}
  }catch(e){
@@ -210,14 +257,14 @@ async function sniffFromPage(page:string):Promise<{url:string,why:string}>{
 }
 // —— 日志导出用到的文件（只做这一件事）——
 // 屏幕上的日志只留 30 条，出 App 就没了；导出的目的是「从安装开始的全量」，
-// 所以每一行都追加到 Documents/VideoHub/logs/diag.log，导出按钮把它复制成带日期的文件。
+// 所以每一行都追加到 Documents/VideoHub-Demo/logs/diag.log，导出按钮把它复制成带日期的文件。
 // 注意：这些状态**必须写在组件外**。放 App() 里会随每次重渲染被重置成空串，
 // 导出读到的就是 0 行，而且每次落盘都用空串覆盖历史。
-const LOG_KEEP=20000
+const LOG_KEEP=8000
 // 屏幕上只显示「关键信息」：导入、清理、搜索结论、失败原因、协议异常、报错。
 // 批次明细（每批多少源/通几个）、耗时构成这类细节不上屏 —— 它们照常写进文件，
 // 导出就能完整看到。判据收在这一处，改这里即可，不必去几十个调用点加参数。
-const KEY_LOG=/^(上次运行|Documents 目录|源目录里|已恢复|已把 |源文件缺失|启动清理|升级迁移|已自动重置|导入完成|链接导入|已彻底删除|已清空源库|清理重复源|清理坏源|全源搜索|内容判重|不可搜 |失败原因 TOP|仍有 |自检|源文件自检|已重置|播放失败|同步未完成|日志已导出|运行日志视图已清空|错误)/
+const KEY_LOG=/^(直播|合集导入|上次运行|Documents 目录|源目录里|已恢复|已把 |源文件缺失|启动清理|升级迁移|已自动重置|导入完成|链接导入|分享源库|已彻底删除|已清空源库|清理重复源|清理坏源|全源搜索|内容判重|不可搜 |失败原因 TOP|仍有 |自检|源文件自检|已重置|播放失败|同步未完成|日志已导出|运行日志视图已清空|错误)/
 let LOG_TEXT=''
 let logBuf:string[]=[]
 let logTimer:any=null
@@ -225,10 +272,120 @@ let logFlushing=false
 function logDirNow():string{
  try{
   const docs=String((FileManager as any).documentsDirectory??'')
-  return docs?Path.join(docs,'VideoHub','logs'):Path.join(Script.directory,'logs')
+  return docs?Path.join(docs,'VideoHub-Demo','logs'):Path.join(Script.directory,'logs')
  }catch(e){return Path.join(Script.directory,'logs')}
 }
 function logFilePath():string{return Path.join(logDirNow(),'diag.log')}
+// MIGRATION-OLD-PATH-BEGIN
+// 旧版 App 根目录叫 Documents/VideoHub，与脚本名 VideoHub-Demo 不一致；
+// 启动时（读日志/初始化源目录之前）把旧目录整体迁到 Documents/VideoHub-Demo：
+// sources/logs/live/share/net_policy.json 等逐文件移动。只在新目录为空/不存在时迁；
+// 上次迁到一半失败（vhDirMigrating 标记在）则续迁缺失文件、不覆盖已迁好的。
+// 全部迁完打 vhDirMigrated 标记不再重复；有文件失败则保留旧目录原样并报告，
+// 下次启动重试。落点仍是 App 根目录、不进 iCloud，铁律不变。
+let dirMigrationPromise:Promise<string>|null=null
+// 迁移没迁完（失败/被新目录已有源挡下）时置真：启动自检据此保留源清单、
+// 不把还在旧目录里的源当缺失剔除，也不覆盖 _index.json。
+let dirMigrationIncomplete=false
+function migrateLegacyAppDir():Promise<string>{
+ if(dirMigrationPromise)return dirMigrationPromise
+ dirMigrationPromise=(async():Promise<string>=>{
+  try{
+   if(Storage.get<boolean>('vhDirMigrated'))return ''
+   const docs=String((FileManager as any).documentsDirectory??'')
+   if(!docs)return ''
+   const oldRoot=Path.join(docs,'VideoHub')
+   const newRoot=Path.join(docs,'VideoHub-Demo')
+   const resuming=!!Storage.get<boolean>('vhDirMigrating')
+   if(!(await FileManager.exists(oldRoot))){
+    if(resuming){Storage.set('vhDirMigrated',true);Storage.set('vhDirMigrating',false)}
+    return ''
+   }
+   const listNames=async(dir:string):Promise<string[]|null>=>{
+    try{
+     const raw:any=await FileManager.readDirectory(dir)
+     if(!Array.isArray(raw))return null
+     return raw.map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(Boolean)
+    }catch(e){return null}
+   }
+   if(!resuming&&(await FileManager.exists(newRoot))){
+    const newSrc=await listNames(Path.join(newRoot,'sources'))
+    const inUse=(newSrc??[]).filter(n=>/\.(py|js|json)$/i.test(n)&&n!=='_index.json'&&n!==builtIn.file)
+    if(inUse.length){ // 新目录已有源在用，不合并旧目录，避免已删源复活；但要明说，不能静默
+     dirMigrationIncomplete=true
+     return '升级迁移未执行：新目录 Documents/VideoHub-Demo 已有 '+String(inUse.length)+' 个源文件，旧目录 Documents/VideoHub 保留未合并；源清单未做缺失清理'
+    }
+   }
+   Storage.set('vhDirMigrating',true)
+   let moved=0,failed=0
+   const moveFile=async(src:string,dst:string):Promise<boolean>=>{
+    const fm:any=FileManager as any
+    try{
+     if(await fm.exists(dst)){
+      // 日志撞名（新目录先被一次落盘占住）：旧历史拼在前面，不删。
+      if(dst.endsWith('/logs/diag.log')){
+       try{
+        const oldText=String((await fm.readAsString(src))??'')
+        const newText=String((await fm.readAsString(dst))??'')
+        if(oldText&&newText.indexOf(oldText.slice(0,80))<0)await fm.writeAsString(dst,oldText+newText)
+       }catch(e){}
+      }
+      await fm.remove(src);return true
+     } // 续迁：已迁好的不覆盖
+     for(const m of ['rename','moveItem','move','renameItem']){
+      if(typeof fm[m]==='function'){await fm[m](src,dst);return await fm.exists(dst)}
+     }
+     if(typeof fm.copyFile==='function'){
+      await fm.copyFile(src,dst)
+      if(!(await fm.exists(dst)))return false
+      await fm.remove(src)
+      return true
+     }
+     const body=await fm.readAsString(src)
+     await fm.writeAsString(dst,body)
+     if(!(await fm.exists(dst)))return false
+     await fm.remove(src)
+     return true
+    }catch(e){return false}
+   }
+   const walk=async(rel:string):Promise<void>=>{
+    const srcDir=rel?Path.join(oldRoot,rel):oldRoot
+    const dstDir=rel?Path.join(newRoot,rel):newRoot
+    const names=await listNames(srcDir)
+    if(!names){failed++;return}
+    try{await FileManager.createDirectory(dstDir,true)}catch(e){}
+    for(const name of names){
+     const childRel=rel?rel+'/'+name:name
+     const src=Path.join(oldRoot,childRel)
+     const fm:any=FileManager as any
+     let isDir=false
+     try{isDir=typeof fm.isDirectory==='function'?!!(await fm.isDirectory(src)):!!(await listNames(src))}catch(e){}
+     if(isDir){await walk(childRel);continue}
+     if(await moveFile(src,Path.join(newRoot,childRel)))moved++
+     else failed++
+    }
+    // 子目录迁空后才删：remove 是递归删除，里面还有没迁成的文件时绝不能删。
+    try{
+     const left=await listNames(srcDir)
+     if(left&&!left.length)await FileManager.remove(srcDir)
+    }catch(e){}
+   }
+   await walk('')
+   if(failed>0){
+    dirMigrationIncomplete=true
+    return '升级迁移：旧目录 Documents/VideoHub 有 '+String(failed)+' 个文件没迁成（已迁 '+String(moved)+' 个），旧目录保留原样，下次启动重试；源文件仍可从旧目录找回'
+   }
+   Storage.set('vhDirMigrated',true)
+   Storage.set('vhDirMigrating',false)
+   return '升级迁移：已把旧目录 Documents/VideoHub 整体迁到 Documents/VideoHub-Demo（'+String(moved)+' 个文件），源库/日志/分享文件都在新目录'
+  }catch(e){
+   dirMigrationIncomplete=true
+   return '升级迁移失败：'+String(e).slice(0,120)+'；旧目录保留原样，下次启动重试'
+  }
+ })()
+ return dirMigrationPromise
+}
+// MIGRATION-OLD-PATH-END
 async function bootLog():Promise<void>{
  try{
   await FileManager.createDirectory(logDirNow(),true)
@@ -240,20 +397,55 @@ async function bootLog():Promise<void>{
 async function flushLog():Promise<void>{
  if(logFlushing||!logBuf.length)return
  logFlushing=true
- const batch=logBuf
- logBuf=[]
  try{
   await FileManager.createDirectory(logDirNow(),true)
-  LOG_TEXT=(LOG_TEXT?LOG_TEXT+'\n':'')+batch.join('\n')
-  const arr=LOG_TEXT.split('\n')
-  if(arr.length>LOG_KEEP)LOG_TEXT=arr.slice(arr.length-LOG_KEEP).join('\n')
-  await FileManager.writeAsString(logFilePath(),LOG_TEXT)
+  // 落盘期间新进来的行也要一起写完：以前只写第一批，后续关键行（预检/open）
+  // 滞留在缓冲区里，崩溃时整段丢失，日志永远停在「解析已返回」。
+  while(logBuf.length){
+   const batch=logBuf
+   logBuf=[]
+   LOG_TEXT=(LOG_TEXT?LOG_TEXT+'\n':'')+batch.join('\n')
+   const arr=LOG_TEXT.split('\n')
+   if(arr.length>LOG_KEEP)LOG_TEXT=arr.slice(arr.length-LOG_KEEP).join('\n')
+   await FileManager.writeAsString(logFilePath(),LOG_TEXT)
+  }
  }catch(e){}
  logFlushing=false
 }
 function scheduleFlush(){
  if(logTimer!==null)return
  logTimer=setTimeout(()=>{logTimer=null;void flushLog()},1500)
+}
+// 后台保活状态必须放模块级：放组件里每次渲染都重置，「已拒绝不再重试」记不住，
+// 每次全源搜索都会重新申请，宿主就每次弹升级提示。
+let keeperOn=false
+let keeperTold=false
+let keeperDeniedUntil=0
+try{keeperDeniedUntil=Number(Storage.get('vhKeeperDeniedUntil')??0)||0}catch(e){}
+function keeperDeny(){
+ keeperDeniedUntil=Date.now()+7*24*3600*1000
+ try{Storage.set('vhKeeperDeniedUntil',keeperDeniedUntil)}catch(e){}
+}
+// 高级播放器同理：正式版若注入的是桩实现、每次 open 都弹升级 TF 提示，
+// 没有拒绝记忆就会每集都弹。只认权限类报错（CDN 403 等普通失败不记），记 7 天，
+// 期间直接走系统播放器。
+let advDeniedUntil=0
+let advTold=false
+try{advDeniedUntil=Number(Storage.get('vhAdvDeniedUntil')??0)||0}catch(e){}
+function advMaybeDeny(e:any){
+ const msg=String(e?.message??e)
+ if(!/testflight|\bTF\b|\bPRO\b|upgrade|升级|会员|not available|unsupported|permission|entitlement/i.test(msg))return false
+ advDeniedUntil=Date.now()+7*24*3600*1000
+ try{Storage.set('vhAdvDeniedUntil',advDeniedUntil)}catch(err){}
+ return true
+}
+// 当前播放集标签按所在线路内计算：eps 是多线路汇总列表，
+// 直接对全量算标签会把第 1 集报成几百集。
+function epLabelInLine(eps:any[],i:number):string{
+ const cur=eps[i];if(!cur)return ''
+ const inLine=eps.filter(e=>e.flag===cur.flag)
+ const ord=inLine.indexOf(cur)
+ return epLabels(inLine.map(e=>String(e.name??'')))[ord]??String(cur.name??'')
 }
 function App(){
  const dismiss=Navigation.useDismiss()
@@ -318,10 +510,6 @@ const [vsOpen,setVsOpen]=useState(false)
  const [gsAt,setGsAt]=useState(boot?Number(boot.at||0):0)
  // 播放中的「换源」面板：正在放的这个源卡住了，就地换一个源，不用退出播放器再一层层点回去。
  const [swOpen,setSwOpen]=useState(false)
- // 首次安装 / 每次覆盖更新后的提醒（说明「正在下载文件」时该怎么处理）。
- // 只按版本记一次：同版本第二次启动不再弹，「稍后」则不写标记、下次启动还会出现。
- const seenVer=String(Storage.get<string>('seenVer')??'')
- const [guideOn,setGuideOn]=useState<boolean>(seenVer!==VER)
  // 选集翻页：单线路动辄上千集（实测 1158 集），全量渲染等于一次生成近 300 行 HStack，
  // List 会明显卡顿。按 EP_PAGE 一页翻，页码从 1 开始；换剧 / 切线路回到第 1 页。
  const [epPage,setEpPage]=useState(1)
@@ -334,42 +522,46 @@ const [vsOpen,setVsOpen]=useState(false)
  const [homeTab,setHomeTab]=useState<HomeTab>('home')
  const [ua,setUa]=useState(storedHttp.ua??'')
  const [referer,setReferer]=useState(storedHttp.referer??'')
- const [proxyUrl,setProxyUrl]=useState(storedHttp.proxyUrl??'')
- const [proxyMode,setProxyMode]=useState(storedHttp.proxyMode??'auto')
+ const proxyUrl=''
+ const proxyMode='direct'
+ const [searchScope,setSearchScope]=useState(String(Storage.get('vhScope')??'quality'))
  const [message,setMessage]=useState('选择来源后浏览首页或搜索。导入的 Python 文件会在本机执行，仅导入可信文件。')
  // 操作被前置条件挡住时的可见提示（关键词为空 / 没有源）。之前只写诊断日志，
  // 用户点「全源搜索」看不出任何变化，以为按钮坏了。
  // 结果页「回顶部」：Scripting 没有 ScrollViewReader，改 List 的 key 强制重建，
  // 新 List 的滚动位置从最上方开始——等价于「回到了列表顶部」。
  const [listEpoch,setListEpoch]=useState(0)
+ const epochRef=useRef(0)
+ const bumpList=()=>{epochRef.current++;setListEpoch(epochRef.current)}
+ // 跳转要等新内容（选集/播放器）真正挂上后再重建列表，否则重建的是旧布局，
+ // 滚动位置落在详情头上而不是目标处。立即 + 350ms 后各 bump 一次兜底。
+ const jumpTop=()=>{bumpList()}
  const [notice,setNotice]=useState('')
- // 自检等诊断记录只写进「诊断」模块，不再挤在首页顶部。
+ // 自检等诊断记录只写进设置页诊断日志，不再挤在首页顶部。
  // 两层：diagLog 只收关键条目（屏幕上看到的），diagAll 收本次全部（点「展开全部」看）。
  // 跨启动的全量在文件里，导出用的是文件。
  const [diagLog,setDiagLog]=useState<string[]>([])
- // 「日志位置」点开后就地展开路径：诊断是独立 Tab，首页那行 notice 在这边看不见。
+ // 「日志位置」点开后就地展开路径：设置页顶部另有 notice 行，首页那行在这边看不见。
  const [logTip,setLogTip]=useState(false)
  const [diagAll,setDiagAll]=useState<string[]>([])
- // 启动时把存档里的源补进运行目录的进度（覆盖安装后可能要补几百个）。
- // 非空 = 正在同步：顶部常驻提示 + 搜索入口禁用，因为这时目录里还没有文件。
- const [syncProg,setSyncProg]=useState<{done:number,total:number}|null>(null)
  // 运行日志的精简只做减法、不丢信息：同一条连续重复只留一行并记次数、上限 30 条。
  // 收起时每条按 90 字截短（手机窄栏里一行字要占三四行），点「展开全部」看原文全文。
  let diagLast=''
  let diagLastN=0
  function pushDiag(text:string){
+  pushDiagRef=pushDiag
   const d=new Date()
   const t=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2)
   const body=text.length>400?text.slice(0,400)+'…':text
   // 文件里每行都记（重复也记，分析要看真实频次），带日期才能跨天看；
   // 导出拿到的是这里的全量，屏幕只是它的摘要。
   logBuf.push(d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+' '+t+' '+body)
-  if(logBuf.length>=200)void flushLog()
-  else scheduleFlush()
-  // 本次会话的全部条目（「展开全部」用）。
-  setDiagAll(prev=>[t+' '+body,...prev].slice(0,120))
-  // 只有关键信息才上屏：批次明细、耗时构成这些细节不占屏幕，导出里能看全。
+  if(logBuf.length>=200||/解析|取选集|播放|崩溃|预检|嗅探|open/.test(body))void flushLog()
+  scheduleFlush()
+  // 只有关键信息才上屏并触发重渲染：每行都 setState 会让整个列表跟着日志刷，
+  // 搜索/播放时是明显卡顿源。非关键行只进文件，导出里能看全。
   if(!KEY_LOG.test(body))return
+  setDiagAll(prev=>[t+' '+body,...prev].slice(0,120))
   if(body===diagLast){
    diagLastN++
    setDiagLog(prev=>[t+' '+body+'（×'+String(diagLastN)+'）',...prev.slice(1)].slice(0,30))
@@ -399,13 +591,6 @@ function showLogPath(){
  function crumbDone(){
   try{Storage.set('lastStage',{s:'idle',t:Date.now()})}catch(e){}
  }
- // 同步期间的统一拦截文案：进度条在顶上，弹窗只补一句「为什么不能搜」。
- function setSyncBlockNotice(){
-  const p=syncProg
-  setNotice('源正在同步'+(p?'（'+String(p.done)+'/'+String(p.total)+'）':'')+'，完成前搜索会全部失败，请等同步结束')
-  setHomeTab('home')
-  pushDiag('同步未完成，已拦截搜索'+(p?'（'+String(p.done)+'/'+String(p.total)+'）':''))
- }
 // 边导入边进源列表：每批写完立刻落 Storage 并刷新列表，不等全部结束。
  // 文件名用自增序号，避免同一毫秒内多次写入相互覆盖。
  const importSeqRef=useRef(0)
@@ -414,7 +599,10 @@ function showLogPath(){
  const toEntry=(s:any)=>{
   const name=String(s?.name??'').trim()
   if(typeof s?.body==='string'&&s.body.trim()){
-   const ext=(name.match(/\.(py|js|json)$/i)?.[1]??'json').toLowerCase()
+   // 分享包条目的 name 是源显示名（不带扩展名），ext 单独给出；只从 name 猜
+   // 会把 py/js 源落成 .json，运行时按扩展名分发就执行不了。显式 ext 优先。
+   const given=String(s?.ext??'').toLowerCase()
+   const ext=['py','js','json'].includes(given)?given:(name.match(/\.(py|js|json)$/i)?.[1]??'json').toLowerCase()
    return {name,body:s.body,ext}
   }
   // 老站源条目按既有映射落盘为 website_v2 规则，交给 v2 引擎执行。
@@ -430,24 +618,45 @@ function showLogPath(){
  function importSummary(st:{added:number,updated:number,skipped:number}):string{
   return '新增 '+String(st.added)+' 个源'+(st.updated?'、更新 '+String(st.updated)+' 个同名源':'')+(st.skipped?'、跳过 '+String(st.skipped)+' 个重复':'')
  }
+ // 链接抓取超时自动重试一次并放宽到 30 秒：真机上同一链接 15 秒超时、
+ // 手动重试就成功（出口到托管站慢），不该让用户自己再点一遍。
+ async function fetchUrlRetry(u:string,ms=15000):Promise<string>{
+  try{return await fetchUrl(u,ms)}catch(e:any){
+   if(!/超时|timeout/i.test(String(e?.raw??e?.message??e)))throw e
+   pushDiag('抓取超时，自动重试一次（放宽到 30 秒）：'+u)
+   return fetchUrl(u,30000)
+  }
+ }
  // 本地 .json 订阅导入：一份文件按 sites / apiyuan / sources / zhanyuan 等字段展开成多个源（字段名是订阅的既有写法）。
  // 之前 .json 被原样当成「一个源」落盘，而 runtime.py 的 _expand_metas 只取第一条，
  // 一份几百站的订阅最后只多出 1 个源 —— 等于没导入。
  // 认不出来的 JSON（单份 v2 规则、老格式 {zhanyuan:…}、陌生结构）仍原样落盘，
  // 交给对应引擎或 runtime 自己再尝试解析，不丢用户的文件。
  const jsonEntries=async(name:string,body:string):Promise<any[]>=>{
-  let parsed:any=null
-  try{parsed=JSON.parse(body)}catch(e){
-   pushDiag('JSON 解析失败（'+name+'）：'+String(e).slice(0,80))
+  const loose=parseJsonLoose(body)
+  if(!loose){
+   pushDiag('JSON 解析失败（'+name+'）')
    return [{name,body}]
   }
+  if(loose.salvaged)pushDiag('JSON 被截断，已抢救完整部分（'+name+'，'+String(body.length)+' 字符）')
+  const parsed:any=loose.value
+  if(isShareBundle(parsed)){const es=shareBundleEntries(parsed)??[];pushDiag('分享包（'+name+'）：'+String(es.length)+' 个源');return es}
   if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){
    const kind=String(parsed.type??'')
    if(parsed.schema==='any.website-source/v2'||kind==='website_v2'||kind==='generic_web')return [{name,body}]
    if(parsed.zhanyuan&&!Array.isArray(parsed.zhanyuan))return [{name,body}]
   }
   const srcs=expandCmsSources(parsed,name.replace(/\.json$/i,'')||'订阅源')
-  if(srcs.length)return srcs.map((s:any)=>toEntry(s)).filter(e=>String(e.body).trim())
+  // 站点合集常同时带 lives 直播引用：站点进源库、直播进直播库，计数分开报。
+  const liveRefs=livePlaylistRefs(parsed)
+  if(srcs.length||liveRefs.length){
+   const liveTotal=liveRefs.length?await importLiveRefs(liveRefs):0
+   pushDiag('合集导入（'+name+'）：展开 '+String(srcs.length)+' 个站点'+(liveRefs.length?'，直播引用 '+String(liveRefs.length)+' 份 → '+String(liveTotal)+' 个频道':''))
+   return srcs.map((s:any)=>toEntry(s)).filter(e=>String(e.body).trim())
+  }
+  // 纯 JSON 频道表（地址带 m3u8 后缀才认，避免把 CMS 站点误当频道）。
+  const liveCh=parseLiveJson(parsed).filter(ch=>ch.lines.some(l=>/\.m3u8?(\?|#|$)/i.test(l.url)))
+  if(liveCh.length){await importLiveChannels(name.replace(/\.json$/i,'')||'直播源','',liveCh);return []}
   // 多仓 {urls:[…]}：子仓地址得抓一遍才有 sites。本地文件也能用，不必先去「抓取」页。
   const kids=subscriptionChildren(parsed)
   if(kids.length){
@@ -458,7 +667,8 @@ function showLogPath(){
    for(let i=0;i<kids.length;i++){
     const t=texts[i]
     if(!t||t.trimStart().startsWith('<'))continue
-    try{out.push(...expandCmsSources(JSON.parse(t),kids[i].name||kids[i].url).map((s:any)=>toEntry(s)).filter(e=>String(e.body).trim()))}catch(e){}
+    const kidLoose=parseJsonLoose(t)
+    if(kidLoose)out.push(...expandCmsSources(kidLoose.value,kids[i].name||kids[i].url).map((s:any)=>toEntry(s)).filter(e=>String(e.body).trim()))
    }
    if(out.length)return out
    pushDiag('多仓订阅（'+name+'）：子仓都没抓到可用源，原样保存该文件')
@@ -496,11 +706,13 @@ function showLogPath(){
   const candidates:Array<{name:string,url:string}>=[]   // 需要二次抓取才能展开的订阅
   const singles:any[]=[]                                 // 抓到就是一份源
   let readFail=0
+  let liveTotal=0
   setProgress(0)
   for(const u of urls){
    setProgressLabel('读取 '+u)
    let text=''
-   try{text=await fetchUrl(u,15000)}catch(e){readFail++;pushDiag('抓取失败：'+u+'（'+String(e).slice(0,60)+'）');continue}
+   try{text=await fetchUrlRetry(u,15000)}catch(e){readFail++;pushDiag('抓取失败：'+u+'（'+String(e).slice(0,60)+'）');continue}
+   if(isLivePlaylistText(text)){liveTotal+=await importLiveText(urlName(u),u,text);continue}
    if(text.trimStart().startsWith('<')){
     const t=extractDirectoryTargets(text,u)
     pushDiag('目录页：接口 '+String(t.apis.length)+' 个，订阅直链 '+String(t.links.length)+' 个')
@@ -515,13 +727,21 @@ function showLogPath(){
     t.links.forEach(l=>candidates.push({name:urlName(l),url:l}))
     continue
    }
-   let parsed:any=null
-   try{parsed=JSON.parse(text)}catch(e){pushDiag('既不是目录页也不是 JSON：'+u);continue}
+   const loose=parseJsonLoose(text)
+   if(!loose){pushDiag('既不是目录页也不是 JSON：'+u);continue}
+   if(loose.salvaged)pushDiag('订阅被截断，已抢救完整部分（'+String(text.length)+' 字符）：'+u)
+   const parsed:any=loose.value
+   if(isShareBundle(parsed)){singles.push(...(shareBundleEntries(parsed)??[]));continue}
    if(ruleJson(parsed)){singles.push({name:urlName(u),body:text});continue}
    const kids=subscriptionChildren(parsed)
    if(kids.length){candidates.push(...kids);continue}
    const srcs=expandCmsSources(parsed,urlName(u))
-   if(srcs.length){singles.push(...srcs.map((x:any)=>toEntry(x)));continue}
+   const liveRefs=livePlaylistRefs(parsed)
+   if(liveRefs.length)liveTotal+=await importLiveRefs(liveRefs)
+   if(srcs.length){pushDiag('合集导入（'+u+'）：展开 '+String(srcs.length)+' 个站点'+(liveRefs.length?'，含直播引用 '+String(liveRefs.length)+' 份':''));singles.push(...srcs.map((x:any)=>toEntry(x)));continue}
+   if(liveRefs.length)continue
+   const liveCh=parseLiveJson(parsed).filter(ch=>ch.lines.some(l=>/\.m3u8?(\?|#|$)/i.test(l.url)))
+   if(liveCh.length){liveTotal+=await importLiveChannels(urlName(u),u,liveCh);continue}
    pushDiag('这份 JSON 认不出源结构：'+u)
   }
   let added=0,updated=0,skipped=0
@@ -544,9 +764,14 @@ function showLogPath(){
     for(let i=0;i<slice.length;i++){
      const body=texts[i]
      if(!body||body.trimStart().startsWith('<'))continue
-     let parsed:any=null
-     try{parsed=JSON.parse(body)}catch(e){continue}
+     if(isLivePlaylistText(body)){liveTotal+=await importLiveText(String(slice[i].name||urlName(slice[i].url)),slice[i].url,body);continue}
+     const loose=parseJsonLoose(body)
+     if(!loose)continue
+     if(loose.salvaged)pushDiag('子订阅被截断，已抢救完整部分（'+String(body.length)+' 字符）：'+slice[i].url)
+     const parsed:any=loose.value
      if(ruleJson(parsed)){batch.push({name:urlName(slice[i].url),body});continue}
+     const subLiveRefs=livePlaylistRefs(parsed)
+     if(subLiveRefs.length)liveTotal+=await importLiveRefs(subLiveRefs)
      const srcs=expandCmsSources(parsed,/\.(json|txt|list|m3u)$/i.test(String(slice[i].url))?undefined:String(slice[i].name))
      for(const x of srcs){
       const key=String(x.url||x.name).toLowerCase()
@@ -564,7 +789,7 @@ function showLogPath(){
    }
   }
   setProgress(100)
-  const summary=importSummary({added,updated,skipped})
+  const summary=importSummary({added,updated,skipped})+(liveTotal?'，直播 '+String(liveTotal)+' 个频道（在「直播」Tab）':'')
   setProgressLabel('完成：'+summary)
   pushDiag('链接导入：'+String(urls.length)+' 个链接 → '+summary+(readFail?'，'+String(readFail)+' 个抓取失败':''))
   setTimeout(()=>{setProgress(null);setProgressLabel('')},1500)
@@ -578,38 +803,119 @@ function showLogPath(){
  function docSrcDir():string{
   try{
    const docs=String((FileManager as any).documentsDirectory??'')
-   return docs?Path.join(docs,'VideoHub','sources'):''
+   return docs?Path.join(docs,'VideoHub-Demo','sources'):''
   }catch(e){return ''}
  }
  // 流式通道的落盘目录：**必须放在脚本容器之外**。
  // 早先试过把 .vh_live_*.jsonl 写在 Script.directory 里：真机上整批 40s 通 0、
  // 连一行阶段标记都没写出来 —— 最可能的原因是往脚本目录里新建文件触发了宿主的
  // 目录监听/重编译，正在跑的那次 Python 调用的回调就再也没回来。
- // Documents/VideoHub 是前端一直在写（sources/_index.json）的地方，已验证安全。
+ // Documents/VideoHub-Demo 是前端一直在写（sources/_index.json）的地方，已验证安全。
  function docLiveDir():string{
   try{
    const docs=String((FileManager as any).documentsDirectory??'')
-   return docs?Path.join(docs,'VideoHub','live'):''
+   return docs?Path.join(docs,'VideoHub-Demo','live'):''
   }catch(e){return ''}
  }
  // 同步先认一次：Documents 是同步属性，渲染时就可用；createDirectory 是异步的，
  // 放在 initSourceDir 里补。这样第一次渲染起的路径拼接就已经指向持久目录。
- // 两个目录，各管一件事：
- //   SRC_DIR  = 持久存档（App 级 Documents，覆盖安装不动，权威副本）
- //   RUN_DIR  = 运行副本（脚本容器内 sources/，Python 侧一定读得到）
- // 为什么分开：Python 加载源时只认「项目 sources 目录」这一类白名单路径，
- // 且沙箱里对容器外目录的读权限不可假设。让 Python 只读容器内副本，
- // 持久性交给存档，启动时把存档同步进容器 —— 覆盖安装丢的是副本，存档还在。
+ // 源的权威副本只存一份，在 App 根目录的持久存档（Documents/VideoHub-Demo/sources）。
+ // Python 运行时读的是临时目录里的运行副本（temporaryDirectory，本机沙盒、
+ // 不进 iCloud、系统可随时回收，缺了就从存档重新同步）。
+ // 为什么不让 Python 直接读存档：真机实测源能加载但搜索返回 0 条，
+ // 与旧版读运行副本时行为不一致；运行副本这条链路是验证过的，只换落点。
+ // 脚本容器在 iCloud 项下，导入的源一旦落进去，iCloud 同步/下载会把文件
+ // 占位或替换掉，打开脚本时卡在文件下载，下载完源就全部失效。
+ // 随包的示例源仍在脚本 sources/ 里（那是脚本自身文件，不是导入的源）。
  let SRC_DIR=''
  let RUN_DIR=''
+ function runDirNow():string{
+  if(RUN_DIR)return RUN_DIR
+  try{
+   const tmp=String((FileManager as any).temporaryDirectory??'')
+   if(tmp)RUN_DIR=Path.join(tmp,'VideoHub-DemoRun','sources')
+  }catch(e){}
+  return RUN_DIR||srcDirNow()
+ }
  try{
-  const d=docSrcDir()
-  RUN_DIR=Path.join(Script.directory,'sources')
-  SRC_DIR=d||RUN_DIR
-  setSourceDir(RUN_DIR)
+  SRC_DIR=docSrcDir()||Path.join(Script.directory,'sources')
+  setSourceDir(runDirNow())
  }catch(e){}
  function srcDirNow():string{return SRC_DIR||Path.join(Script.directory,'sources')}
- function runDirNow():string{return RUN_DIR||Path.join(Script.directory,'sources')}
+ // 把存档里的源同步进临时运行目录（只补缺失；系统回收临时目录后自动补回）。
+ async function syncVaultToRun():Promise<number>{
+  const vault=srcDirNow(),run=runDirNow()
+  if(vault===run)return 0
+  let copied=0
+  try{
+   await FileManager.createDirectory(run,true)
+   const rawV:any=await FileManager.readDirectory(vault)
+   const names:string[]=(Array.isArray(rawV)?rawV:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(n=>/\.(py|js|json)$/i.test(n)&&n!==INDEX_FILE)
+   let have=new Set<string>()
+   try{
+    const rawR:any=await FileManager.readDirectory(run)
+    have=new Set((Array.isArray(rawR)?rawR:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(Boolean))
+   }catch(e){}
+   const missing=names.filter(n=>!have.has(n))
+   const SIZE=24
+   for(let b=0;b<missing.length;b+=SIZE){
+    await Promise.all(missing.slice(b,b+SIZE).map(async n=>{
+     try{
+      const body=await FileManager.readAsString(Path.join(vault,n))
+      if(body){await FileManager.writeAsString(Path.join(run,n),body);copied++}
+     }catch(e){}
+    }))
+   }
+  }catch(e){}
+  return copied
+ }
+ // 旧版本运行副本所在目录（脚本容器 sources/，在 iCloud 项下）：
+ // 只用于启动时把遗留的导入源迁走并删掉，不再往里写任何导入源。
+ function legacyRunDir():string{return Path.join(Script.directory,'sources')}
+ // 路径是否落在 iCloud 里：先按 iCloud Documents 前缀判，再用宿主的
+ // isFileStoredIniCloud 兜底。导入源绝不能写进 iCloud 路径。
+ function isICloudPath(path:string):boolean{
+  try{
+   const fm:any=FileManager as any
+   if(fm.isiCloudEnabled&&fm.iCloudDocumentsDirectory){
+    const root=String(fm.iCloudDocumentsDirectory).replace(/\/+$/,'')
+    if(path===root||path.startsWith(root+'/'))return true
+   }
+   if(typeof fm.isFileStoredIniCloud==='function'&&fm.isFileStoredIniCloud(path))return true
+  }catch(e){}
+  return false
+ }
+ // 清扫脚本容器 sources/（iCloud 项下）里的导入源副本：存档里已有的直接删，
+ // 存档里没有的先迁过去再删；占位文件读不出正文时留待下次。
+ // 启动、导入后、全源搜索前都扫一遍——不管副本是旧版本留下的、同步回来的
+ // 还是别处写进去的，都不让它在 iCloud 项下留存。示例源是随包文件，不动。
+ async function sweepLegacyCopies():Promise<number>{
+  const dir=srcDirNow(),legacy=legacyRunDir()
+  if(dir===legacy||isICloudPath(dir))return 0
+  let removed=0
+  try{
+   const raw:any=await FileManager.readDirectory(legacy)
+   const names:string[]=(Array.isArray(raw)?raw:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(Boolean)
+   for(const n of names){
+    if(n===bi.file)continue
+    if(n!==INDEX_FILE&&!/\.(py|js|json)$/i.test(n))continue
+    const src=Path.join(legacy,n)
+    let migrated=n===INDEX_FILE
+    if(n!==INDEX_FILE){
+     const dst=Path.join(dir,n)
+     let has=false
+     try{has=await FileManager.exists(dst)}catch(e){has=false}
+     if(has)migrated=true
+     else{
+      const body=await FileManager.readAsString(src).catch(()=>'')
+      if(body){await FileManager.writeAsString(dst,body);migrated=true}
+     }
+    }
+    if(migrated){try{await FileManager.remove(src);removed++}catch(e){}}
+   }
+  }catch(e){}
+  return removed
+ }
  const INDEX_FILE='_index.json'
  // 内置示例源可删：它是随包的离线示例，不再当「系统源」钉死在列表里。
  // 删掉之后写一个标记，启动时不再把它拷回目录、也不再塞回源库；
@@ -617,58 +923,34 @@ function showLogPath(){
  function demoGone():boolean{
   try{return Storage.get<boolean>('demoGone')===true}catch(e){return false}
  }
- async function restoreDemo():Promise<void>{
-  Storage.set('demoGone',false)
-  try{
-   const body=await FileManager.readAsString(Path.join(Script.directory,'sources',bi.file))
-   if(body){
-    await FileManager.writeAsString(Path.join(srcDirNow(),bi.file),body)
-    await FileManager.writeAsString(Path.join(runDirNow(),bi.file),body)
-   }
-  }catch(e){}
-  const rest=thaw(Storage.get<Source[]>('sources')??[]).filter(x=>x&&x.file&&x.file!==bi.file)
-  Storage.set('sources',[bi,...rest]);setSources([bi,...rest])
-  pushDiag('已恢复示例源 '+bi.name)
- }
  // 初始化持久目录：建目录 + 把随包的内置源覆盖进去（内置源随版本更新）。
  async function initSourceDir():Promise<{dir:string,fallback:boolean}>{
   let dir=''
   try{
    const d=docSrcDir()
    if(d){await FileManager.createDirectory(d,true);dir=d}
+   const liveDir=docLiveDir()
+   if(liveDir)await FileManager.createDirectory(liveDir,true)
   }catch(e){}
-  if(!dir)dir=Path.join(Script.directory,'sources')
-  const fallback=(dir===runDirNow())
+  if(!dir)dir=legacyRunDir()
+  const fallback=(dir===legacyRunDir())
   SRC_DIR=dir
   setSourceDir(runDirNow())
-  // 运行副本目录必须存在（覆盖安装后它还在，但首次或手动删过时可能没有）。
-  try{await FileManager.createDirectory(runDirNow(),true)}catch(e){}
   try{
    // 示例源被用户删过就不再拷回来（否则删了又回来，用户以为删不掉）。
-   if(!demoGone()){
-    const body=await FileManager.readAsString(Path.join(Script.directory,'sources',bi.file))
-    if(body){
-     await FileManager.writeAsString(Path.join(dir,bi.file),body)
-     if(dir!==runDirNow())await FileManager.writeAsString(Path.join(runDirNow(),bi.file),body)
-    }
+   // 只拷进存档目录，再同步到临时运行目录，脚本容器里不留副本。
+   if(!demoGone()&&!fallback){
+    const body=await FileManager.readAsString(Path.join(legacyRunDir(),bi.file))
+    if(body)await FileManager.writeAsString(Path.join(dir,bi.file),body)
    }
   }catch(e){}
-  // 升级迁移：包内 sources 里还留着的旧源（升级到本版时文件尚在的情况）拷到持久目录。
-  // 只补缺，不覆盖：持久目录里已有同名文件说明是新版。
-  try{
-   const raw:any=await FileManager.readDirectory(Path.join(Script.directory,'sources'))
-   const names:string[]=(Array.isArray(raw)?raw:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(Boolean)
-   for(const n of names){
-    if(!/\.(py|js|json)$/i.test(n))continue
-    if(n===bi.file||n===INDEX_FILE)continue
-    const dst=Path.join(dir,n)
-    let has=false
-    try{has=await FileManager.exists(dst)}catch(e){has=false}
-    if(has)continue
-    const body=await FileManager.readAsString(Path.join(Script.directory,'sources',n))
-    if(body)await FileManager.writeAsString(dst,body)
-   }
-  }catch(e){}
+  // 旧版本把导入源拷了一份进脚本容器 sources/（iCloud 项下）：启动先清扫，
+  // 迁入存档后删掉容器里的副本，iCloud 项下不再保有导入的视频源。
+  if(!fallback){
+   const swept=await sweepLegacyCopies()
+   const synced=await syncVaultToRun()
+   pushDiag('源目录：'+dir+'（iCloud 内：'+(isICloudPath(dir)?'是':'否')+'）；运行目录：'+runDirNow()+'；已清扫 iCloud 副本 '+String(swept)+' 份，同步到运行目录 '+String(synced)+' 份')
+  }
   return {dir,fallback}
  }
  // 清单落盘：源库每次变动后写一次，成本是一次小文件写入。
@@ -686,143 +968,77 @@ function showLogPath(){
    return arr.filter((x:any)=>x&&x.file).map((x:any)=>({file:String(x.file),name:String(x.name||x.file)}))
   }catch(e){return []}
  }
- // 收录「目录里有、清单里没有」的源文件。
-// 内置源换成了离线示例源，老版本在持久目录里留下的旧内置源（以及用户自己往
-// 目录里丢的文件）不会出现在清单里；这里按文件名补登记，避免升级后这些源凭空消失。
-// 只认 .py/.js/.json，内置源自己的文件与清单文件跳过。
-async function adoptOrphans(known:Source[]):Promise<Source[]>{
- const have=new Set(known.map(s=>s.file))
- have.add(bi.file);have.add(INDEX_FILE)
- // 用户主动删掉的源留个墓碑：万一文件因为被占用没删掉，下次启动也别又「自己回来」。
- const gone=new Set<string>(thaw(Storage.get<string[]>('srcDeleted')??[]))
- let names:string[]=[]
- try{
-  const raw:any=await FileManager.readDirectory(srcDirNow())
-  names=(Array.isArray(raw)?raw:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(Boolean)
- }catch(e){return []}
- const out:Source[]=[]
- for(const n of names){
-  if(!/\.(py|js|json)$/i.test(n))continue
-  if(have.has(n))continue
-  if(gone.has(n))continue
-  out.push({file:n,name:n.replace(/\.(py|js|json)$/i,'')})
- }
- return out
-}
-// 把存档里的源补进运行副本（缺的才拷）。覆盖安装后副本被清空，
-// 启动时这一步把用户导入的源原样搬回来；平时是空操作。
-// 覆盖安装后要补几百个文件，同步期间**必须让用户看见进度**——
-// 这段时间运行目录里还没有源文件，用户这时去搜索，看到的会是「每个源都失败」。
-async function syncVaultToRun():Promise<number>{
- const vault=srcDirNow(),run=runDirNow()
- if(vault===run)return 0
- const all=thaw(Storage.get<Source[]>('sources')??[]).filter(x=>x&&x.file&&x.file!==bi.file)
- if(!all.length)return 0
- // 先把运行目录的文件名列出来（一次调用），省掉几百次 exists()：
- // 以前每个源都要一次桥调用，几百个源光判存在就要好几秒，而这几秒用户毫无反馈。
- let have=new Set<string>()
- try{
-  const raw:any=await FileManager.readDirectory(run)
-  have=new Set((Array.isArray(raw)?raw:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(Boolean))
- }catch(e){}
- const missing=all.filter(s=>!have.has(s.file))
- if(!missing.length)return 0
- // 进度：done/total，UI 顶部常驻一条橙色提示，并禁用搜索按钮。
- let copied=0,done=0
- setSyncProg({done:0,total:missing.length})
- // finally 必须清：这个状态非空就会一直禁用搜索按钮，
- // 中途抛异常不清的话，用户会以为「同步卡死、按钮全灰」。
- try{
-  const SIZE=24
-  for(let b=0;b<missing.length;b+=SIZE){
-   const slice=missing.slice(b,b+SIZE)
-   // 并行写：Scripting 的读写都是异步的，串行拷几百个会明显变慢。
-   await Promise.all(slice.map(async s=>{
-    try{
-     const body=await FileManager.readAsString(Path.join(vault,s.file))
-     if(body){await FileManager.writeAsString(Path.join(run,s.file),body);copied++}
-    }catch(e){}
-   }))
-   done+=slice.length
-   setSyncProg({done:Math.min(done,missing.length),total:missing.length})
-  }
- }finally{
-  setSyncProg(null)
- }
- return copied
- }
-
- // —— 覆盖安装自愈（二级兜底）——
- // Scripting「覆盖安装」会整体替换脚本目录：sources/ 里导入的 .py/.json 全没了，
- // 而 Storage 里的源列表还在。条目在、文件没了 → 全源搜索每个源都 FileNotFoundError，
- // 用户看到的就是「导入的源一个都调不动」。所以在落盘的同时把正文备份进 Storage，
- // 启动（以及每次全源搜索前）发现文件缺失就写回去，不必重新导入。
- // 分块存：Storage.set 是整键写入，几百个源逐个键写会明显卡住导入，
- // 这里按固定条数分块（键 = srcBulk.<ts>_<n>），索引 srcIndex 记住「文件 → 块」。
- const ARCHIVE_BULK=25
- // 单份源正文过大时不备份（几百 KB 的巨源极少，写进 Storage 反而拖慢启动）。
- const ARCHIVE_MAX=300000
- function archiveIndex():Array<{f:string,k:string}>{return thaw(Storage.get<Array<{f:string,k:string}>>('srcIndex')??[])}
- function archiveGet(file:string):string{
-  try{
-   const hit=archiveIndex().find(x=>x.f===file)
-   if(!hit)return ''
-   const bulk=Storage.get<Record<string,string>>(hit.k)
-   const body=bulk?bulk[file]:''
-   return typeof body==='string'?body:''
-  }catch(e){return ''}
- }
- function archivePut(rows:Array<{file:string,body:string}>){
-  const usable=rows.filter(r=>r&&r.file&&r.body&&r.body.length<=ARCHIVE_MAX)
-  if(!usable.length)return
-  const idx=archiveIndex()
-  const known=new Set(idx.map(x=>x.f))
-  let n=0
-  for(let b=0;b<usable.length;b+=ARCHIVE_BULK){
-   const chunk=usable.slice(b,b+ARCHIVE_BULK)
-   const key='srcBulk.'+Date.now()+'_'+String(n++)
-   const payload:Record<string,string>={}
-   for(const r of chunk)payload[r.file]=r.body
-   try{Storage.set(key,payload)}catch(e){continue}
-   for(const r of chunk)idx.push({f:r.file,k:key})
-  }
-  Storage.set('srcIndex',idx)
- }
- // 彻底删除：连 Storage 里的正文备份一起抹掉。
- // 只删索引的话，正文还留在 srcBulk.* 分块里——源列表看不见了，备份却一直在，
- // 下次「恢复缺失文件」还可能把它写回来，等于删不掉。
- function archivePurge(file:string){
-  try{
-   const idx=archiveIndex()
-   const hit=idx.find(x=>x.f===file)
-   if(hit){
-    const bulk=thaw(Storage.get<Record<string,string>>(hit.k)??{}) as Record<string,string>
-    if(Object.prototype.hasOwnProperty.call(bulk,file))delete bulk[file]
-    // 分块空了就把整个键删掉，别留下空壳占空间。
-    if(!Object.keys(bulk).length)Storage.remove(hit.k)
-    else Storage.set(hit.k,bulk)
+ // 删源文件（存档 + 运行副本 + 脚本容器旧副本）并留墓碑，防止孤儿登记加回来。
+ async function deleteSourceFiles(files:string[]):Promise<number>{
+  let gone=0
+  for(const f of files){
+   for(const p of [Path.join(srcDirNow(),f),Path.join(runDirNow(),f),Path.join(legacyRunDir(),f)]){
+    try{if(await FileManager.exists(p)){await FileManager.remove(p);gone++}}catch(e){}
    }
-   Storage.set('srcIndex',idx.filter(x=>x.f!==file))
-  }catch(e){}
- }
- // 校验一批源文件；缺失的先按备份写回，写不回来的才算真丢。
- async function repairMissing(list:Source[]):Promise<{restored:number,lost:Source[]}>{
-  const out:{restored:number,lost:Source[]}={restored:0,lost:[]}
-  const dir=srcDirNow()
-  // 索引与分块各读一次：几百个缺失文件逐个读 Storage 会拖慢启动。
-  const keyOf=new Map<string,string>(archiveIndex().map(x=>[x.f,x.k]))
-  const bulkCache=new Map<string,Record<string,string>>()
-  const bodyOf=(file:string):string=>{
-   const key=keyOf.get(file)
-   if(!key)return ''
-   let bulk=bulkCache.get(key)
-   if(!bulk){try{bulk=thaw(Storage.get<Record<string,string>>(key)??{})}catch(e){bulk={}};bulkCache.set(key,bulk)}
-   const v=(bulk as any)[file]
-   return typeof v==='string'?v:''
   }
+  try{
+   const tomb=thaw(Storage.get<string[]>('srcDeleted')??[])
+   const have=new Set(tomb)
+   for(const f of files)if(!have.has(f))tomb.push(f)
+   Storage.set('srcDeleted',tomb.slice(-300))
+  }catch(e){}
+  return gone
+ }
+ // 收录「目录里有、清单里没有」的源文件，但不能无条件登记：
+ // 同名源重新导入时留下的旧文件（import_* 生成名）曾被当新源加回清单，
+ // 源库被旧版本撑大（真实数量与显示数量不一致）。判定见 dedupe.planOrphanAdoption：
+ // 未登记的 import_*、与清单内源同名/同指纹的旧副本不登记并清理文件；
+ // 用户手动放进存档目录的新源文件（有意义的文件名）才补登记。
+ // 清单为空（_index 丢失靠目录恢复）时全部登记，不清零源库。
+ async function adoptOrphans(known:Source[]):Promise<{adopted:Source[],pruned:number}>{
+  const gone=new Set<string>(thaw(Storage.get<string[]>('srcDeleted')??[]))
+  const skip=new Set<string>([bi.file,INDEX_FILE])
+  let names:string[]=[]
+  try{
+   const raw:any=await FileManager.readDirectory(srcDirNow())
+   names=(Array.isArray(raw)?raw:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||'')).filter(Boolean)
+  }catch(e){return {adopted:[],pruned:0}}
+  let plan=planOrphanAdoption(known,names,{gone,skip})
+  // 手动文件候选再按内容指纹比对：与清单内源同内容的副本不登记。
+  // 只在真有候选时才读正文（平时启动零额外 IO）；清单侧只读同扩展名的。
+  if(plan.adopt.length&&known.length){
+   try{
+    const readBody=async(f:string)=>{try{return String((await FileManager.readAsString(Path.join(srcDirNow(),f)))??'')}catch(e){return ''}}
+    const orphanFingerprints=new Map<string,string>()
+    for(const a of plan.adopt){
+     const body=await readBody(a.file)
+     if(body)orphanFingerprints.set(a.file,fingerprint(body))
+    }
+    if(orphanFingerprints.size){
+     const exts=new Set(plan.adopt.map(a=>(a.file.match(/\.(py|js|json)$/i)?.[1]??'').toLowerCase()))
+     const knownFingerprints=new Set<string>()
+     const targets=known.filter(k=>exts.has((k.file.match(/\.(py|js|json)$/i)?.[1]??'').toLowerCase()))
+     for(let b=0;b<targets.length;b+=24){
+      const bodies=await Promise.all(targets.slice(b,b+24).map(k=>readBody(k.file)))
+      for(const body of bodies)if(body)knownFingerprints.add(fingerprint(body))
+     }
+     plan=planOrphanAdoption(known,names,{gone,skip,knownFingerprints,orphanFingerprints})
+    }
+   }catch(e){}
+  }
+  let pruned=0
+  if(plan.prune.length&&!dirMigrationIncomplete){
+   await deleteSourceFiles(plan.prune)
+   pruned=plan.prune.length
+  }
+  return {adopted:plan.adopt,pruned}
+ }
+ // —— 源文件缺失检测 ——
+ // 源正文只落在本地存档目录（Documents/VideoHub-Demo/sources），不再往 Storage 里
+ // 备份一份正文。清单条目还在、文件却没了（手动删过 / 目录被清）时，
+ // 启动与全源搜索前先把这类条目挑出来剔除或跳过，不让它们在 Python 里
+ // 逐个 FileNotFoundError。
+ async function findMissing(list:Source[]):Promise<Source[]>{
+  const lost:Source[]=[]
+  const dir=srcDirNow()
   // 一次列目录拿到「哪些文件真在」，避免几百个源逐个 exists（每次都是异步 IO）。
   // 列目录失败才退回逐个判断 —— 注意 exists 是异步接口，必须 await：
-  // 不 await 拿到的是 Promise（恒为真值），「文件没了」会被判成存在，自愈永远不触发。
+  // 不 await 拿到的是 Promise（恒为真值），「文件没了」会被判成存在。
   let present:Set<string>|null=null
   try{
    const raw:any=await FileManager.readDirectory(dir)
@@ -834,14 +1050,25 @@ async function syncVaultToRun():Promise<number>{
    let ok=false
    if(present)ok=present.has(s.file)
    else try{ok=await FileManager.exists(Path.join(dir,s.file))}catch(e){ok=true}
-   if(ok)continue
-   const body=bodyOf(s.file)
-   if(body){
-    try{await FileManager.writeAsString(Path.join(dir,s.file),body);out.restored++;continue}catch(e){}
-   }
-   out.lost.push(s)
+   if(!ok)lost.push(s)
   }
-  return out
+  return lost
+ }
+ // 旧版本曾把源正文备份进 Storage（srcBulk.* 分块 + srcIndex 索引），
+ // 开屏提示的已读标记也存在 Storage（seenVer）。功能下架后启动时顺手清掉
+ // 这些遗留键，不让已删功能的正文副本继续占着存储。
+ function purgeLegacyArchiveKeys(){
+  try{
+   const idx=thaw(Storage.get<Array<{f:string,k:string}>>('srcIndex')??[])
+   const keys=new Set<string>(idx.map(x=>x.k).filter(Boolean))
+   try{
+    const all:any=(Storage as any).keys?.()
+    if(Array.isArray(all))for(const k of all)if(String(k).startsWith('srcBulk.'))keys.add(String(k))
+   }catch(e){}
+   for(const k of keys){try{Storage.remove(k)}catch(e){}}
+   Storage.remove('srcIndex')
+   Storage.remove('seenVer')
+  }catch(e){}
  }
  // 统一的落盘入口：先按「内容指纹 + 名称归一」去重，再 add / replace / skip。
  // 重复导入同一个源时不会再往源库多塞一条（以前每次都新增，源库被撑大、
@@ -853,6 +1080,11 @@ async function syncVaultToRun():Promise<number>{
   const incoming=items.map(toEntry).filter(e=>e.name&&e.body.trim())
   const CHUNK=16
   const sourcesDir=srcDirNow()
+  if(sourcesDir===legacyRunDir()||isICloudPath(sourcesDir)){
+   pushDiag('导入已拦截：源目录落在 iCloud 内（'+sourcesDir+'），为避免源被同步下载失效，不往这里写')
+   setNotice('源目录落在 iCloud 内，已拒绝导入以免源失效；请看设置页诊断日志')
+   return st
+  }
   // 旧文件的指纹只读同名候选：几百个源全读一遍在 iOS 上要好几秒。
   // 约定：fpOf 返回文件**内容**，planBatch 内部再算指纹（别在这里先算一次，
   // 那样会拿「指纹的指纹」去和内容指纹比，永远不相等，去重永远不生效）。
@@ -865,31 +1097,27 @@ async function syncVaultToRun():Promise<number>{
    const plans=await planBatch(all,slice,fpOf)
    const addedRows:Source[]=[]
    const replaced:Array<{oldFile:string,row:Source}>=[]
-   const archived:Array<{file:string,body:string}>=[]
    // 并行写盘：Scripting 的 writeAsString 是异步的，串行写 500 个会明显变慢。
    await Promise.all(plans.map(async(p,i:number)=>{
     if(p.action==='skip'){st.skipped++;return}
     const ext=slice[i]?.ext??'json'
     try{
      if(p.action==='replace'&&p.file){
-      // 同名但内容变了：写一份新文件、把条目指过去，旧文件留在目录里不删。
-      // 覆盖旧文件会丢掉用户原来那份源（同名不一定是同一个站），宁可留个孤儿文件。
+      // 同名但内容变了：写一份新文件、把条目指过去，旧文件随即删掉。
+      // 旧文件留着会被启动孤儿登记当新源加回清单，源库被旧版本撑大。
       const file='import_'+Date.now()+'_'+String(importSeqRef.current++)+'.'+ext
       await FileManager.writeAsString(Path.join(sourcesDir,file),p.body)
       replaced.push({oldFile:p.file,row:{file,name:p.name}})
-      archived.push({file,body:p.body})
+      await deleteSourceFiles([p.file])
       st.updated++
       return
      }
      const file='import_'+Date.now()+'_'+String(importSeqRef.current++)+'.'+ext
      await FileManager.writeAsString(Path.join(sourcesDir,file),p.body)
      addedRows.push({file,name:p.name})
-     archived.push({file,body:p.body})
      st.added++
     }catch(e){st.skipped++;pushDiag('跳过 '+p.name+'：'+String(e).slice(0,60))}
    }))
-   // 正文备份：覆盖安装后靠它把文件写回来（写盘成功才备份，避免存进半截内容）。
-   archivePut(archived)
    const replacedRows=replaced.map(r=>r.row)
    st.files.push(...addedRows,...replacedRows)
    if(addedRows.length||replaced.length){
@@ -902,6 +1130,8 @@ async function syncVaultToRun():Promise<number>{
    if(onStep)onStep(Math.min(b+CHUNK,incoming.length),incoming.length)
   }
   await writeIndex()
+  await sweepLegacyCopies()
+  await syncVaultToRun()
   // 重新导入了同名文件：把墓碑清掉，否则以后这个文件名再缺也不会被孤儿登记接回来。
   try{
    const tomb=thaw(Storage.get<string[]>('srcDeleted')??[])
@@ -909,8 +1139,6 @@ async function syncVaultToRun():Promise<number>{
    const left=tomb.filter(x=>!names.has(x))
    if(left.length!==tomb.length)Storage.set('srcDeleted',left)
   }catch(e){}
-  // 导入完立刻补进运行副本，否则下一次搜索会读不到刚导入的源。
-  await syncVaultToRun()
   return st
  }
  // 去重不再有独立按钮：导入时 saveSources 已按「同名 + 内容指纹」自动比对，
@@ -918,15 +1146,16 @@ async function syncVaultToRun():Promise<number>{
  const [busy,setBusy]=useState<Record<BusyKey,boolean>>({lib:false,browse:false,result:false,detail:false,play:false})
  const busyRef=useRef<Record<BusyKey,boolean>>({lib:false,browse:false,result:false,detail:false,play:false})
 const [libFilter,setLibFilter]=useState('')
+ const [libPage,setLibPage]=useState(0)
 const [libExpanded,setLibExpanded]=useState(false)
  const [importUrl,setImportUrl]=useState('')
- // 链接导入的输入框不常驻（占一行、平时又不用）：点「导入」→「导入链接」才展开，
- // 粘贴或输入后停一下自动开始导入，不用再点第二次。
+ // 链接导入的输入框不常驻（占一行、平时又不用）：点「导入源」展开抽屉、选「导入链接」才展开，
+ // 填好后点「确认」才开始导入（粘贴不再自动导入）。
  const [linkOpen,setLinkOpen]=useState(false)
  const linkTimer=useRef<any>(null)
- // 「导入」先弹出二选一：源文件 / 链接。以前是并排两个按钮，功能重复又占位置。
+ // 「导入源」就地展开抽屉二选一：源文件 / 链接。以前是并排两个按钮，功能重复又占位置。
  const [importMenu,setImportMenu]=useState(false)
-// 彻底删除的待确认目标：非空即弹确认框，确认后连文件带备份一起清掉。
+// 彻底删除的待确认目标：非空即弹确认框，确认后连文件一起清掉。
 const [delTarget,setDelTarget]=useState<Source|null>(null)
 // 一键全删的待确认标记：与 delTarget 共用同一个弹窗（Scripting 一个 List 只能挂一个）。
 const [delAll,setDelAll]=useState(false)
@@ -934,14 +1163,248 @@ const [delAll,setDelAll]=useState(false)
 const [delDup,setDelDup]=useState(false)
 // 清理坏源（编译不过的）也共用这个弹窗。
 const [delBad,setDelBad]=useState(false)
-// 「整理」面板：清理重复 / 重置标记 / 全删 / 恢复示例源都收在这里，平时不占地方。
-const [libTools,setLibTools]=useState(false)
+// 分享源库的待确认标记（共用源库弹窗）。
+const [shareConfirm,setShareConfirm]=useState(false)
+const [shareCount,setShareCount]=useState(0)
+const sharePendingRef=useRef<any>(null) // 确认弹窗前预打包好的分享包，计数与实际分享同一份
+ // —— 直播源 ——
+ // 频道表只存 App 根目录 Documents/VideoHub-Demo/livetv/playlists.json，
+ // 与导入源同一铁律：不进 iCloud、不进脚本容器；Documents 不可用时只留内存并明说。
+ const [livePlaylists,setLivePlaylists]=useState<LivePlaylist[]>([])
+ const [liveFavs,setLiveFavs]=useState<string[]>([])
+ const [liveSelId,setLiveSelId]=useState('')
+ const [liveGroup,setLiveGroup]=useState('全部')
+ const [liveFilter,setLiveFilter]=useState('')
+ const [livePage,setLivePage]=useState(0)
+ const [liveNotice,setLiveNotice]=useState('')
+ const [liveErr,setLiveErr]=useState('')
+ const [liveWait,setLiveWait]=useState('')
+ const [livePlaying,setLivePlaying]=useState(false)
+ const [liveCur,setLiveCur]=useState<{playlistId:string,channel:LiveChannel,lineIndex:number}|null>(null)
+ const [liveLinkOpen,setLiveLinkOpen]=useState(false)
+ const [liveUrl,setLiveUrl]=useState('')
+ const liveModeRef=useRef(false)
+ // 连续导入多份播放列表时闭包里的 state 是旧的，用 ref 镜像做合并基准。
+ const livePlaylistsRef=useRef<LivePlaylist[]>([])
+ const liveFavsRef=useRef<string[]>([])
+ function liveDirNow():string{
+  try{
+   const docs=String((FileManager as any).documentsDirectory??'')
+   return docs?Path.join(docs,'VideoHub-Demo','livetv'):''
+  }catch(e){return ''}
+ }
+ async function persistLive(playlists:LivePlaylist[],favs:string[]):Promise<boolean>{
+  const dir=liveDirNow()
+  if(!dir||isICloudPath(dir)){
+   pushDiag('直播源未落盘：App 根目录不可用或落在 iCloud，频道表只留在本次运行内存里')
+   return false
+  }
+  try{
+   await FileManager.createDirectory(dir,true)
+   await FileManager.writeAsString(Path.join(dir,'playlists.json'),JSON.stringify({playlists,favorites:favs}))
+   return true
+  }catch(e){
+   pushDiag('直播源落盘失败：'+String(e).slice(0,120))
+   return false
+  }
+ }
+ async function loadLive(){
+  const dir=liveDirNow()
+  if(!dir)return
+  try{
+   const file=Path.join(dir,'playlists.json')
+   if(!(await FileManager.exists(file)))return
+   const data=JSON.parse(String((await FileManager.readAsString(file))??'{}'))
+   const playlists:LivePlaylist[]=Array.isArray(data?.playlists)?data.playlists.filter((p:any)=>p&&Array.isArray(p.channels)):[]
+   const favs:string[]=Array.isArray(data?.favorites)?data.favorites.map(String):[]
+   livePlaylistsRef.current=thaw(playlists);liveFavsRef.current=favs
+   setLivePlaylists(livePlaylistsRef.current);setLiveFavs(favs)
+   if(playlists.length)setLiveSelId(String(playlists[0].id))
+   const total=playlists.reduce((n,p)=>n+p.channels.length,0)
+   pushDiag('直播源已恢复：'+String(playlists.length)+' 份播放列表、'+String(total)+' 个频道、收藏 '+String(favs.length)+' 个')
+  }catch(e){pushDiag('直播源恢复失败：'+String(e).slice(0,120))}
+ }
+ // 导入一份频道表：同来源（链接）或同名播放列表直接更新，不堆重复份。
+ async function importLiveChannels(name:string,source:string,channels:LiveChannel[]):Promise<number>{
+  if(!channels.length)return 0
+  const nm=String(name||'').trim()||'直播源'
+  const cur=livePlaylistsRef.current
+  const at=cur.findIndex(p=>(source&&p.source===source)||p.name===nm)
+  const entry:LivePlaylist={id:at>=0?cur[at].id:'live'+String(Date.now())+String(Math.floor(Math.random()*100000)),
+   name:nm,source:String(source||''),updatedAt:Date.now(),channels}
+  const next=at>=0?cur.map((p,i)=>i===at?entry:p):[...cur,entry]
+  livePlaylistsRef.current=next;setLivePlaylists(next);setLiveSelId(entry.id);setLiveGroup('全部')
+  const groups=liveGroups(channels).length
+  const saved=await persistLive(next,liveFavsRef.current)
+  const msg='直播源导入：'+nm+' '+String(channels.length)+' 个频道、'+String(groups)+' 个分组'+(at>=0?'（已更新原播放列表）':'')+(saved?'':'（未落盘，仅本次运行可用）')
+  setLiveNotice(msg);pushDiag(msg)
+  return channels.length
+ }
+ async function importLiveText(name:string,source:string,text:string):Promise<number>{
+  let channels=parseLivePlaylist(text)
+  if(!channels.length){
+   const loose=parseJsonLoose(text)
+   if(loose)channels=parseLiveJson(loose.value)
+  }
+  if(!channels.length){pushDiag('直播源解析为空：'+name+'（不是 m3u/txt 频道表，也不是 JSON 频道数组）');return 0}
+  return importLiveChannels(name,source,channels)
+ }
+ // 合集 JSON 里的 lives 引用：逐个抓取播放列表入库，失败单独记日志不拖垮站点导入。
+ async function importLiveRefs(refs:Array<{name:string,url:string}>):Promise<number>{
+  let total=0
+  for(const ref of refs){
+   try{
+    const text=await fetchUrlRetry(ref.url,15000)
+    total+=await importLiveText(ref.name||urlName(ref.url),ref.url,text)
+   }catch(e){pushDiag('直播源抓取失败：'+ref.url+'（'+String(e).slice(0,80)+'）')}
+  }
+  return total
+ }
+ async function importLiveFromLinks(links:string[]){
+  let total=0,failed=0
+  for(const u of links){
+   setLiveNotice('正在读取直播源 '+u)
+   try{
+    const text=await fetchUrlRetry(u,15000)
+    if(isLivePlaylistText(text)){total+=await importLiveText(urlName(u),u,text);continue}
+    const loose=parseJsonLoose(text)
+    if(loose){
+     const refs=livePlaylistRefs(loose.value)
+     if(refs.length){total+=await importLiveRefs(refs);continue}
+     total+=await importLiveText(urlName(u),u,text);continue
+    }
+    failed++;pushDiag('直播源链接认不出格式：'+u)
+   }catch(e){failed++;pushDiag('直播源抓取失败：'+u+'（'+String(e).slice(0,80)+'）')}
+  }
+  if(!total)setLiveNotice('没有导入到频道：链接不是 m3u/txt 直播源，或抓取失败（看设置页诊断日志）')
+  else if(failed)setLiveNotice('直播源导入完成：共 '+String(total)+' 个频道，'+String(failed)+' 个链接失败')
+ }
+ async function importLivePickedFiles(){
+  const paths=await DocumentPicker.pickFiles({allowsMultipleSelection:true})
+  const valid=(paths||[]).filter((p:string)=>/\.(m3u8?|txt|json)$/i.test(p))
+  if(!valid.length){setLiveNotice('没有选中直播源文件（.m3u/.m3u8/.txt/.json）');return}
+  let total=0
+  for(const p of valid){
+   const name=String(p.split('/').pop()??'直播源').replace(/\.(m3u8?|txt|json)$/i,'')
+   try{
+    const text=String((await FileManager.readAsString(p))??'')
+    const loose=/\.json$/i.test(p)?parseJsonLoose(text):null
+    const refs=loose?livePlaylistRefs(loose.value):[]
+    if(refs.length)total+=await importLiveRefs(refs)
+    else total+=await importLiveText(name,'',text)
+   }catch(e){pushDiag('直播源文件读取失败：'+name+'（'+String(e).slice(0,80)+'）')}
+  }
+  if(!total)setLiveNotice('文件里没有解析出频道：确认是 m3u/txt 频道表或 JSON 频道数组')
+ }
+ function toggleLiveFav(key:string){
+  const next=liveFavs.includes(key)?liveFavs.filter(k=>k!==key):[...liveFavs,key]
+  liveFavsRef.current=next;setLiveFavs(next);void persistLive(livePlaylistsRef.current,next)
+ }
+ async function deleteLivePlaylist(id:string){
+  const target=livePlaylistsRef.current.find(p=>p.id===id)
+  const next=livePlaylistsRef.current.filter(p=>p.id!==id)
+  livePlaylistsRef.current=next;setLivePlaylists(next)
+  if(liveSelId===id)setLiveSelId(next.length?String(next[0].id):'')
+  if(liveCur?.playlistId===id)stopLive()
+  await persistLive(next,liveFavsRef.current)
+  setLiveNotice('已删除直播源'+(target?'「'+target.name+'」':''))
+  pushDiag('直播源已删除：'+String(target?.name??id))
+ }
+ function stopLive(){
+  pausePlayback()
+  if(advRef.current){try{void advRef.current.stop()}catch(e){}advRef.current=null}
+  liveModeRef.current=false
+  setLivePlaying(false);setLiveCur(null);setLiveWait('')
+ }
+ // 直播播放：与点播同一套播放规则——HLS/MP4 高级播放器 system 后端不带头，
+ // 其它格式 auto 后端带头，失败退回系统播放器带头；多线路先串行预检选活线，
+ // 手动点线路直接切。10 秒未缓冲只提醒手动换线，不自动换。
+ async function playLive(playlistId:string,ch:LiveChannel,lineIndex?:number){
+  pauseSearch()
+  pausePlayback();if(advRef.current){try{void advRef.current.stop()}catch(e){}advRef.current=null}
+  active.current=null
+  liveModeRef.current=true
+  const token=++generation.current
+  setLiveErr('');setLiveWait('正在打开频道…');setPlaying(false)
+  let idx=lineIndex??0
+  if(lineIndex===undefined&&ch.lines.length>1){
+   let picked=-1
+   for(let i=0;i<ch.lines.length;i++){
+    if(token!==generation.current)return
+    const u=ch.lines[i].url
+    if(urlKind(u)!=='hls'){picked=i;break}
+    setLiveWait('正在试线路 '+String(i+1)+'/'+String(ch.lines.length)+'…')
+    if(await hlsAlive(u)){picked=i;break}
+    pushDiag('直播线路预检失败：'+ch.name+' 线路'+String(i+1))
+   }
+   idx=picked>=0?picked:0
+   if(picked<0)setLiveWait('各线路预检都不通，仍交给播放器试线路 1…')
+  }
+  if(token!==generation.current)return
+  const line=ch.lines[idx]
+  if(!line){setLiveWait('');setLiveErr('这个频道没有可播地址');return}
+  const url=line.url
+  const headers:Record<string,string>={...(line.headers??{})}
+  const hKeys=Object.keys(headers).map(k=>k.toLowerCase())
+  if(!hKeys.includes('user-agent'))headers['User-Agent']='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+  if(!hKeys.includes('referer')){const m=/^(https?:\/\/[^/]+)/i.exec(url);if(m)headers['Referer']=m[1]+'/'}
+  setLiveCur({playlistId,channel:ch,lineIndex:idx})
+  pushDiag('直播播放：'+ch.name+' 线路'+String(idx+1)+'/'+String(ch.lines.length)+' kind='+urlKind(url))
+  const startPos=playPosition()
+  setTimeout(()=>{
+   if(!alive.current||token!==generation.current||!liveModeRef.current)return
+   if(playPosition()>startPos+0.5)return
+   pushDiag('直播 10 秒未缓冲出视频，建议手动换线路')
+   setLiveErr('10 秒未缓冲出视频，建议换一条线路试试')
+  },10000)
+  const adv=advPlayer()
+  if(adv){
+   try{
+    setAdvOn(true);setLivePlaying(true)
+    adv.on('ended',()=>{if(liveModeRef.current){setLiveWait('');setLiveErr('直播流已结束，可换一条线路，或点「收起」后重新点频道')}})
+    adv.on('error',(e:any)=>{if(alive.current&&liveModeRef.current){setLiveWait('');setLiveErr(ch.name+' 播放失败，建议换线路');pushDiag('直播高级播放器失败：'+String(e?.message??e))}})
+    // http 明文直播流走 system 后端常被 ATS/系统准备超时拖满 15 秒才报错；
+    // 这类直接用 auto 内核带头打开，https 的 hls/mp4 仍走 system（既有规则）。
+    const bk=(/^https:\/\//i.test(url)&&(urlKind(url)==='hls'||urlKind(url)==='video'))?'system':'auto'
+    pushDiag('直播高级播放器 backend='+bk)
+    await flushLog()
+    try{
+     if(bk==='system')await adv.open(url,{backend:bk})
+     else await adv.open(url,{backend:bk,decoder:'auto',headers})
+    }catch(e:any){
+     if(/invalid playback option/i.test(String(e?.message??e)))await adv.open(url,{headers})
+     else if(bk==='system'){
+      pushDiag('直播 system 后端失败，换 auto 带请求头重试：'+String(e?.message??e).slice(0,120))
+      await adv.open(url,{backend:'auto',decoder:'auto',headers})
+     }else throw e // 已是 auto 带头打开，再重试同一组合只会 superseded，直接退系统播放器
+    }
+    if(token!==generation.current)return
+    setLiveWait('');setLiveErr('')
+    await adv.play()
+    return
+   }catch(e){
+    if(token!==generation.current)return // 已被新频道/收起取代，旧失败不能再抢播放器
+    if(advMaybeDeny(e))pushDiag('高级播放器权限被拒：7 天内不再尝试，直接用系统播放器');pushDiag('直播高级播放器打开失败，退回系统播放器：'+String(e))
+    advRef.current=null;setAdvOn(false)
+   }
+  }
+  setAdvOn(false)
+  player.onReadyToPlay=()=>{setLiveWait('');setLiveErr('');player.play()}
+  if(!player.setSource(url,{headers})){setLiveWait('');setLiveErr('无法加载直播地址');return}
+  setLivePlaying(true)
+ }
+// 源库工具行：展开「全部源」后同步显示自检 / 检查 / 去重 / 重置 / 全删，平时不占地方。
  // 抓取可中途取消：展开几百个订阅时用户可能等不及。
  const cancelRef=useRef(false)
  // 搜索中途停止：一次全源搜索要遍历几百个源、一两分钟，用户等不及要能停。
  // 停止只跳过「还没跑到的批次/复搜回路」，已经拿到的结果照常合并上屏。
  const stopRef=useRef(false)
  const [stopping,setStopping]=useState(false)
+ // 搜索暂停：搜索中点进剧名详情时暂停（当前批跑完后停在批间），返回结果列表自动继续。
+ const pauseRef=useRef(false)
+ const [searchPaused,setSearchPaused]=useState(false)
+ function pauseSearch(){if(busyRef.current.result&&!pauseRef.current){pauseRef.current=true;setSearchPaused(true);pushDiag('搜索已暂停（进入详情/播放），返回结果列表后继续')}}
+ function resumeSearch(){if(pauseRef.current){pauseRef.current=false;setSearchPaused(false);pushDiag('搜索已继续')}}
  // 「搜索」段的换源：不切 Tab（TabView 的选中在按钮动作里改不动，赋值 tabSel 也试过），
  // 直接把源列表摊在这一段里。选完就地收起，用户还在原来的搜索框上。
  const [homePick,setHomePick]=useState(false)
@@ -955,14 +1418,41 @@ const [libTools,setLibTools]=useState(false)
 const [playing,setPlaying]=useState(false)
  const [pipActive,setPipActive]=useState(false)
  const p=useRef<AVPlayer|null>(null);if(!p.current)p.current=new AVPlayer();const player=p.current
+ // TF 高级播放器（3.2.3+）：原生解封装/多连接预读/大向前缓冲，缓冲与格式兼容都强于 AVPlayer。
+ // 运行时探测，正式版没有就自动用 AVPlayer，不写死 import 以免旧版白屏。
+ const advRef=useRef<any>(null)
+ const [advOn,setAdvOn]=useState(false)
+ function markPlay(file:string,ok:boolean){
+  try{
+   const caps=loadCaps()
+   const c=caps[file]??{}
+   if(ok)c.playOk=(c.playOk??0)+1;else c.playBad=(c.playBad??0)+1
+   caps[file]=c;saveCaps(caps)
+  }catch(e){}
+ }
+ function advPlayer():any{
+  if(Date.now()<advDeniedUntil){pushDiag('高级播放器在拒绝期内（7 天），直接用系统播放器');return null}
+  try{
+   const {C,V}=advClasses()
+   if(typeof C!=='function'||!V){if(!advTold){advTold=true;pushDiag('高级播放器不可用：当前环境没有注入播放器类（正式版），直接用系统播放器')}return null}
+   if(advRef.current){try{void advRef.current.stop()}catch(e){}}
+   advRef.current=new C()
+   return advRef.current
+  }catch(e){advMaybeDeny(e);return null}
+ }
+ function pausePlayback(){try{advRef.current?.pause()}catch(e){} try{player.pause()}catch(e){}}
+ function playPosition():number{
+  // 不能用 advOn 状态判断：定时器闭包里捕获的是旧渲染的 advOn，会误报「10 秒未缓冲」。
+  try{if(advRef.current)return Number(advRef.current.position)||0}catch(e){}
+  return player.currentTime
+ }
  const pipStatus=useObservable<PIPStatus>()
  const active=useRef<{source:Source,vodId:string,episodes:Episode[],index:number,title:string}|null>(null),alive=useRef(true),generation=useRef(0)
- // 播放就绪超时的定时器（换集/换源时要先清掉上一个）。
- // playSoftTimer 是「先提示还在缓冲」的那一段，比 playTimer 早到。
- const playTimer=useRef<any>(null)
- const playSoftTimer=useRef<any>(null)
  // 详情请求的序号：等待期间用户又点了别的源站，先回来的旧结果不能再往界面上盖。
  const detailSeq=useRef(0)
+ // 取详情任务的序号：被打断的旧任务收尾时不能把新任务的忙碌标记清掉，
+ // 否则选集区会误闪「没有返回选集」的红色提示。
+ const detailTaskSeq=useRef(0)
  const [historyList,setHistoryList]=useState<HistoryEntry[]>(thaw(Storage.get<HistoryEntry[]>('history')??[]))
  const resume=historyList[0]??null
  function loadHistory():HistoryEntry[]{return thaw(Storage.get<HistoryEntry[]>('history')??[])}
@@ -978,20 +1468,30 @@ const [playing,setPlaying]=useState(false)
  async function task(key:BusyKey,fn:()=>Promise<void>){
   if(busy[key])return
   mark(key,true)
-  try{await fn()}catch(e){if(alive.current)pushDiag('错误：'+String(e))}finally{if(alive.current)mark(key,false)}
+  try{await fn()}catch(e){
+   if(alive.current){
+    pushDiag('错误：'+String(e))
+    // 报错要出现在用户正看着的地方：播放错误在播放器下、详情错误在选集区、其余在首页顶部。
+    const msg=String((e as any)?.message??e)
+    if(key==='play')setPlayErr(msg)
+    else if(key==='detail')setDetailErr(msg)
+    else setNotice(msg)
+   }
+  }finally{if(alive.current)mark(key,false)}
  }
  // 取详情可以被「点别的源站」直接打断：真机日志里，一部剧合并出的那批源站前两个各等满 30 秒，
  // 期间所有源站按钮都是灰的 —— 只能干等。这里不再排队，点谁就作废前一个（detailSeq 兜住
  // 迟到的结果与报错），并把忙碌标记直接转给新的这次。
  async function taskDetail(fn:()=>Promise<void>){
   detailSeq.current++
+  const my=++detailTaskSeq.current
   mark('detail',true)
-  try{await fn()}catch(e){if(alive.current)pushDiag('错误：'+String(e))}finally{if(alive.current)mark('detail',false)}
+  try{await fn()}catch(e){if(alive.current&&my===detailTaskSeq.current){pushDiag('错误：'+String(e));setDetailErr(String((e as any)?.message??e))}}finally{if(alive.current&&my===detailTaskSeq.current)mark('detail',false)}
  }
  // 最近一次 Python 日志：详情返回空时把里面的 [diag] 原因带进错误提示，
- // 用户不用翻诊断页就知道是网络失败还是选择器没命中。
+ // 用户不用翻诊断日志就知道是网络失败还是选择器没命中。
  let lastPyLog=''
- // Python 日志不再上屏（诊断页只留几条关键行），但留着原文供 pushDiag 里的 [diag] 提取用。
+ // Python 日志不再上屏（诊断日志只留几条关键行），但留着原文供 pushDiag 里的 [diag] 提取用。
  function applyLogs(text:string){if(!text)return;lastPyLog=text}
  function diagHint(prefix:string):string{
   const line=lastPyLog.split('\n').filter(l=>l.indexOf('[diag] '+prefix)>=0).pop()
@@ -1001,11 +1501,16 @@ const [playing,setPlaying]=useState(false)
  // 启动自检（顺序很重要）：
  //   1. 把源目录指到 App 级 Documents（容器之外，覆盖安装不动）；
  //   2. 源列表为空时按持久目录的 _index.json 重建（Storage 被清也能救回来）；
- //   3. 逐个确认文件在，缺的先用 Storage 备份写回，写不回来的才剔出源库。
+ //   3. 逐个确认文件在，缺失的条目剔出源库（正文只存本地存档，不再有 Storage 备份）。
  useEffect(()=>{
   void (async()=>{
+   // 先迁旧目录（Documents 旧名 → VideoHub-Demo），再读历史日志，
+   // 否则新目录先被日志占住、旧目录的源就迁不过来了。
+   const migReport=await migrateLegacyAppDir()
    // 先把历史日志读回来，后面每行都往它后面追加（不读就写会把上次的记录覆盖掉）。
    await bootLog()
+   if(migReport)pushDiag(migReport)
+   void loadLive()
    if(boot){
     setNotice('已恢复 '+hhmm(boot.at)+' 的全源结果（'+String(boot.items.length)+' 部），在「结果」段；再搜同一个关键词会直接复用')
     pushDiag('启动：恢复 '+String(boot.items.length)+' 部全源结果（关键词「'+bootKey+'」，'+hhmm(boot.at)+' 那次搜索，10 分钟内有效）')
@@ -1021,6 +1526,7 @@ const [playing,setPlaying]=useState(false)
    crumb('启动自检')
    try{
     const {fallback}=await initSourceDir()
+    purgeLegacyArchiveKeys()
     if(fallback)pushDiag('Documents 目录不可用，源文件仍落在脚本目录（覆盖安装会丢）')
     const stored=thaw(Storage.get<Source[]>('sources')??[]).filter(s=>s&&s.file)
     let users=stored.filter(s=>s.file!==bi.file)
@@ -1031,27 +1537,36 @@ const [playing,setPlaying]=useState(false)
       pushDiag('已按持久目录清单恢复 '+String(idx.length)+' 个源条目')
      }
     }
-    const {restored,lost}=await repairMissing(users)
+    const lost=dirMigrationIncomplete?[]:await findMissing(users) // 迁移未完时源还在旧目录，不能当缺失剔除
     const lostFiles=new Set(lost.map(l=>l.file))
     let valid=users.filter(s=>!lostFiles.has(s.file))
-    // 目录里有、清单里没有的源文件补登记进来（含老版本留下的旧内置源）。
-    const adopted=await adoptOrphans(valid)
-    if(adopted.length){
-     valid=valid.concat(adopted)
-     pushDiag('源目录里有 '+String(adopted.length)+' 个未登记的源文件，已加回源库')
+    // 清单已被孤儿登记撑大（同名重导入的旧文件被当新源加回）：误登记条目移出、
+    // 同名组保留最新一份，孤儿文件一并删掉，源库回到真实数量。
+    if(!dirMigrationIncomplete){
+     const prunedIndex=pruneInflatedIndex(valid)
+     if(prunedIndex.drop.length){
+      valid=prunedIndex.keep
+      await deleteSourceFiles(prunedIndex.drop.map(d=>d.file))
+      pushDiag('启动清理：移出 '+String(prunedIndex.drop.length)+' 个孤儿/同名旧版源，源库回到 '+String(valid.length)+' 个')
+     }
     }
+    // 目录里有、清单里没有的手动源文件补登记；旧版本孤儿不登记并清理。
+    const orphanPlan=dirMigrationIncomplete?{adopted:[] as Source[],pruned:0}:await adoptOrphans(valid)
+    if(orphanPlan.adopted.length){
+     valid=valid.concat(orphanPlan.adopted)
+     pushDiag('源目录里有 '+String(orphanPlan.adopted.length)+' 个未登记的源文件，已加回源库')
+    }
+    if(orphanPlan.pruned)pushDiag('启动清理：删掉 '+String(orphanPlan.pruned)+' 个未登记的孤儿旧文件（同名重导入的旧版本，不登记回源库）')
     // 示例源删过就不再塞回列表：用户明确删掉的东西不该每次启动都复活。
     const head=demoGone()?[]:[bi]
     Storage.set('sources',[...head,...valid])
     setSources([...head,...thaw(valid)])
-    if(restored)pushDiag('已恢复 '+String(restored)+' 个源文件（覆盖安装不再丢源）')
     if(lost.length){
-     setNotice('有 '+String(lost.length)+' 个源文件找不到、也没有备份，已从源库移除，请重新导入')
-     pushDiag('源文件缺失且无备份：'+String(lost.length)+' 个，已移除条目')
+     setNotice('有 '+String(lost.length)+' 个源文件找不到，已从源库移除，请重新导入')
+     pushDiag('源文件缺失：'+String(lost.length)+' 个，已移除条目')
     }
-    await writeIndex()
-    const synced=await syncVaultToRun()
-    if(synced)pushDiag('已把 '+String(synced)+' 个源同步到运行目录（覆盖安装后自动补齐）')
+    if(dirMigrationIncomplete)setNotice('目录迁移未完成：源清单已保留、未做缺失清理，旧目录文件还在；完全退出脚本重开会重试迁移')
+    if(!dirMigrationIncomplete)await writeIndex()
     // 同一个源文件在清单里出现多条（改过名字的重复导入）：搜索端已经按文件去重，
     // 这里把清单本身也收一遍 —— 否则源库页一次列几百行、每行都是同一份源。
     // 文件相同 = 内容相同，删掉多余条目是安全的；留第一条（含它的名字与能力标记）。
@@ -1069,7 +1584,7 @@ const [playing,setPlaying]=useState(false)
      valid=kept
      Storage.set('sources',[bi,...valid]);setSources([bi,...thaw(valid)])
      pushDiag('启动清理：合并 '+String(removed)+' 个同文件重复源（同一份源被重复导入）')
-     await writeIndex()
+     if(!dirMigrationIncomplete)await writeIndex()
     }
     // 历史重复导入留下的同名条目：只对「同名多条」的小组读指纹，内容完全相同才合并。
     const groups=new Map<string,Source[]>()
@@ -1080,7 +1595,7 @@ const [playing,setPlaying]=useState(false)
      if(g)g.push(s);else groups.set(k,[s])
     }
     const dupGroups=[...groups.values()].filter(g=>g.length>1)
-    if(dupGroups.length){
+    if(dupGroups.length&&!dirMigrationIncomplete){ // 迁移未完时读不到正文，空指纹会误合并同名源
      try{
       const readOf=async(file:string)=>{try{return await FileManager.readAsString(Path.join(srcDirNow(),file))}catch(e){return ''}}
       let removed=0
@@ -1102,7 +1617,7 @@ const [playing,setPlaying]=useState(false)
     // syntax（源编译不过，与版本无关）和 detail（站点不支持搜索）留着，net 与
     // 没有 why 的旧标记一律清掉重探。只跑一次（capsVer 记住当前版本）。
     try{
-     const capsNow=thaw(Storage.get<SourceCaps>('sourceCaps')??{})
+     const capsNow=loadCaps()
      const capsVer=String(Storage.get<string>('capsVer')??'')
      if(capsVer!==VER){
       let cleared=0,keptBad=0
@@ -1114,7 +1629,7 @@ const [playing,setPlaying]=useState(false)
       }
       saveCaps(capsNow);Storage.set('capsVer',VER)
       if(cleared)pushDiag('升级迁移：清掉 '+String(cleared)+' 个旧版本留下的「不可搜」标记（多为上一版桥串 payload 的误判），下次搜索重新探测；'
-       +String(keptBad)+' 个语法错误 / 站点不支持搜索的源保留标记（「清理坏源」可删）')
+       +String(keptBad)+' 个语法错误 / 站点不支持搜索的源保留标记（源库展开「全部源」后点「坏源」可删）')
      }
      // 整库自愈仍然保留：八成以上同时不可搜只可能是外部原因。
      const off=Object.keys(capsNow).filter(k=>capsNow[k]?.searchable===false).length
@@ -1128,6 +1643,7 @@ const [playing,setPlaying]=useState(false)
  },[])
  // 所有 Python 调用都经这里：日志一定被消费，call 的返回结构不外泄到界面层。
  async function req(s:Source,operation:string,args:any[]=[]):Promise<any>{
+  await syncVaultToRun()
   const r=await call(s,operation,args);applyLogs(r.logs)
   // Scripting 的 Python 桥返回的对象可能被冻结（readonly），
   // 后续对嵌套结构赋值会抛「Attempted to assign to readonly property」。
@@ -1140,28 +1656,28 @@ const [playing,setPlaying]=useState(false)
   setStage(history[history.length-1]);setHistory(history.slice(0,-1))
   // 退回列表时退出「选集焦点」：下次进详情要重新看到剧名/简介与源站列表，
   // 而不是停在上次的选集位置、也没有返回入口。
-  setEpFocus(false);setDetailErr('');setSwOpen(false)
+  setEpFocus(false);setDetailErr('');setSwOpen(false);setDetail(null);resumeSearch()
  }
  function save(commit=true){
   const a=active.current;if(!a)return
   // 历史的 vodId 必须是剧集 ID（series_id），不是单集 vid；否则续播时调详情接口会 404。
-  const entry:HistoryEntry={vodId:String(a.vodId??''),title:a.title,sourceName:a.source.name,sourceFile:a.source.file,epIndex:a.index,epName:a.episodes[a.index]?.name??'',seconds:player.currentTime,updatedAt:Date.now()}
+  const entry:HistoryEntry={vodId:String(a.vodId??''),title:a.title,sourceName:a.source.name,sourceFile:a.source.file,epIndex:a.index,epName:a.episodes[a.index]?.name??'',seconds:playPosition(),updatedAt:Date.now()}
   // 只落普通字段：source 对象来自状态/Storage，可能被 Scripting 冻结，不能再塞回 Storage。
-  Storage.set('resume',{sourceFile:a.source.file,sourceName:a.source.name,vodId:a.vodId,index:a.index,seconds:player.currentTime})
+  Storage.set('resume',{sourceFile:a.source.file,sourceName:a.source.name,vodId:a.vodId,index:a.index,seconds:playPosition()})
   writeHistory(entry,commit)
  }
  function clearList(){putItems([]);setCategories([]);setDetail(null);setEpisodes([]);setPage(1);setPageCount(1);setMode(null)}
-// 彻底删除一个源：文件（运行副本 + 存档）、源库清单、_index.json、能力标记、
-// Storage 里的正文备份、指向它的续播与历史，全部清掉。
-// 和以前的「移除」不同：以前只从清单里划掉，文件还在、备份还在，重启或被自愈逻辑
-// 一写回就又冒出来，用户以为删了其实没删。
+// 彻底删除一个源：存档文件（及旧版本留在脚本容器里的副本）、源库清单、_index.json、能力标记、
+// 指向它的续播与历史，全部清掉。
+// 和以前的「移除」不同：以前只从清单里划掉，文件还在，重启后被孤儿登记
+// 一加回来就又冒出来，用户以为删了其实没删。
 async function purgeSource(s:Source){
- const targets=[Path.join(runDirNow(),s.file),Path.join(srcDirNow(),s.file)]
+ const targets=[Path.join(srcDirNow(),s.file),Path.join(runDirNow(),s.file),Path.join(legacyRunDir(),s.file)]
  let gone=0,failed=0
  for(const p of targets){
   if(!p)continue
   try{
-   // 先判存在：本来就没这份副本不算失败（存档与运行副本可能只有其中一处）。
+   // 先判存在：本来就没这份文件不算失败（旧副本可能早已清掉）。
    if(await FileManager.exists(p)){await FileManager.remove(p);gone++}
   }catch(e){failed++}
  }
@@ -1170,10 +1686,9 @@ async function purgeSource(s:Source){
  if(s.file===bi.file){try{Storage.set('demoGone',true)}catch(e){}}
  const head=demoGone()?[]:[bi]
  Storage.set('sources',[...head,...all]);setSources([...head,...thaw(all)])
- // 能力标记与正文备份一起清，否则重置/自愈会把删掉的源又带回来。
- const caps=thaw(Storage.get<SourceCaps>('sourceCaps')??{})
+ // 能力标记一起清，别让已删源的标记留下来误导后续判断。
+ const caps=loadCaps()
  if(caps[s.file]){delete caps[s.file];saveCaps(caps)}
- archivePurge(s.file)
  // 墓碑：文件没删掉（被占用 / 权限）时，至少别在下次启动被孤儿登记又加回来。
  try{
   const tomb=thaw(Storage.get<string[]>('srcDeleted')??[]).filter(x=>x!==s.file)
@@ -1193,12 +1708,13 @@ async function purgeSource(s:Source){
   // 有其它源就切第一个，一个都不剩才回落到示例源常量（只用于占位）。
   setSource(s.file===bi.file?(all[0]||bi):bi);setHistory([]);setStage('home');clearList()
  }
- pushDiag('已彻底删除源 '+s.name+'：删掉 '+String(gone)+' 份文件'+(failed?'（'+String(failed)+' 份删除失败）':'')+'，清单/索引/备份一起清理'
+ pushDiag('已彻底删除源 '+s.name+'：删掉 '+String(gone)+' 份文件'+(failed?'（'+String(failed)+' 份删除失败）':'')+'，清单/索引一起清理'
   +(s.file===bi.file?'；示例源删掉后不会再自动恢复，需要时重新导入即可':''))
+ setNotice('已删除源 '+s.name)
 }
 // 一键全删：源库被订阅灌到几百个之后，逐个点「删除」不现实。
 // 与 purgeSource 的差别只在批量：文件仍逐个删（这是必须一次一个的部分），
-// 但清单 / 索引 / 正文备份 / 能力标记 / 续播 / 历史一次清掉——否则几百个源
+// 但清单 / 索引 / 能力标记 / 续播 / 历史一次清掉——否则几百个源
 // 要写几百次 Storage，慢到用户以为卡死。内置示例源不动。
 async function purgeAllSources(){
  const list=thaw(Storage.get<Source[]>('sources')??[]).filter(s=>s&&s.file&&s.file!==bi.file)
@@ -1208,7 +1724,7 @@ async function purgeAllSources(){
  setProgress(0);setProgressLabel('清理 0/'+String(list.length)+' 个源…')
  for(let i=0;i<list.length;i++){
   const s=list[i]
-  for(const p of [Path.join(runDirNow(),s.file),Path.join(srcDirNow(),s.file)]){
+  for(const p of [Path.join(srcDirNow(),s.file),Path.join(runDirNow(),s.file),Path.join(legacyRunDir(),s.file)]){
    if(!p)continue
    try{
     if(await FileManager.exists(p)){await FileManager.remove(p);gone++}
@@ -1219,12 +1735,6 @@ async function purgeAllSources(){
    setProgressLabel('清理 '+String(i+1)+'/'+String(list.length)+' 个源…')
   }
  }
- // 正文备份按「分块键」整块删，比逐个键摘快得多。
- try{
-  const keys=new Set(archiveIndex().map(x=>x.k))
-  for(const k of keys){try{Storage.remove(k)}catch(e){}}
- }catch(e){}
- Storage.set('srcIndex',[])
  Storage.set('sources',[])
  saveCaps({})
  try{Storage.remove('resume')}catch(e){}
@@ -1241,17 +1751,18 @@ async function purgeAllSources(){
  await writeIndex()
  setProgress(100);setProgressLabel('已清空源库')
  setTimeout(()=>{setProgress(null);setProgressLabel('')},1500)
- pushDiag('已清空源库：'+String(list.length)+' 个源，删掉 '+String(gone)+' 份文件'+(failed?'（'+String(failed)+' 份删除失败）':'')+'，清单/索引/备份/历史一起清理')
+ pushDiag('已清空源库：'+String(list.length)+' 个源，删掉 '+String(gone)+' 份文件'+(failed?'（'+String(failed)+' 份删除失败）':'')+'，清单/索引/历史一起清理')
+ setNotice('已清空源库：删掉 '+String(list.length)+' 个源')
 }
 // 「清理重复源」：源库里同一份源被复制成十几份、名字却各不相同 —— 全源搜索已经能
 // 靠内容判重做到「同一份内容只搜一次」，但源库列表里那十几条还在：用户既看不出
 // 哪几条是副本，也删不干净（逐条点「删除」要删十几次）。这里按内容 crc32 分组，
-// 每组留第一条，其余连文件、备份、能力标记一起清掉。删除是破坏性操作，入口带确认弹窗。
+// 每组留第一条，其余连文件、能力标记一起清掉。删除是破坏性操作，入口带确认弹窗。
 // 按内容判重：读正文 → fingerprint（去空白后的 djb2 + 长度）。
 // 为什么在前端做：早先为了算 crc 先起了一次 Python（fingerprints 操作），
 // 那次调用留在进程环境里的 payload 被紧接着 Shell 里的 python 继承，
 // 于是后面每个批次拿回来的全是「指纹结果」——没有 results，0.0 秒整批全败。
-// 读盘本来就在前端能力范围内（同步源文件那步已经在这么干），不必绕 Python。
+// 读盘本来就在前端能力范围内，不必绕 Python。
 // 读不到正文的源原样保留：宁可多搜一次，也不能把源吞掉。
 async function contentDedupe(list:Source[],onProgress?:(done:number,total:number)=>void):Promise<{keep:Source[],drop:Source[],fpTotal:number,sample:string,unreadable:number}>{
  const keep:Source[]=[]
@@ -1282,11 +1793,11 @@ async function contentDedupe(list:Source[],onProgress?:(done:number,total:number
 }
 // 「清理重复源」：源库里同一份源被复制成十几份、名字却各不相同 —— 全源搜索已经
 // 靠内容判重做到「同一份内容只搜一次」，但列表里那十几条还在：用户既看不出哪几条
-// 是副本，也删不干净。这里按内容分组，每组留第一条，其余连文件、备份、能力标记
+// 是副本，也删不干净。这里按内容分组，每组留第一条，其余连文件、能力标记
 // 一起清掉。删除是破坏性操作，入口带确认弹窗。
 async function purgeDupSources(){
  const list=thaw(Storage.get<Source[]>('sources')??[]).filter(s=>s&&s.file&&s.file!==bi.file)
- if(list.length<2){pushDiag('清理重复源：用户源不到 2 条，没什么可清');return}
+ if(list.length<2){pushDiag('清理重复源：用户源不到 2 条，没什么可清');setNotice('去重：用户源不到 2 条，没什么可清');return}
  crumb('清理重复源（比对 '+String(list.length)+' 个）')
  setProgress(0);setProgressLabel('比对 0/'+String(list.length)+' 个源…')
  const {keep,drop}=await contentDedupe(list,(d,t)=>{
@@ -1296,18 +1807,18 @@ async function purgeDupSources(){
  if(!drop.length){
   setProgress(null);setProgressLabel('')
   pushDiag('清理重复源：'+String(list.length)+' 个用户源内容各不相同，没有可清的')
+  setNotice('去重完成：'+String(list.length)+' 个源内容各不相同，没有重复副本')
   return
  }
- const capsAll=thaw(Storage.get<SourceCaps>('sourceCaps')??{})
+ const capsAll=loadCaps()
  let gone=0,failed=0
  for(let i=0;i<drop.length;i++){
   const s=drop[i]
-  for(const p of [Path.join(runDirNow(),s.file),Path.join(srcDirNow(),s.file)]){
+  for(const p of [Path.join(srcDirNow(),s.file),Path.join(runDirNow(),s.file),Path.join(legacyRunDir(),s.file)]){
    if(!p)continue
    try{if(await FileManager.exists(p)){await FileManager.remove(p);gone++}}catch(e){failed++}
   }
   if(capsAll[s.file])delete capsAll[s.file]
-  archivePurge(s.file)
   setProgress(Math.round(((i+1)/drop.length)*100))
   setProgressLabel('清理 '+String(i+1)+'/'+String(drop.length)+' 个重复源…')
  }
@@ -1331,17 +1842,19 @@ async function purgeDupSources(){
  setTimeout(()=>{setProgress(null);setProgressLabel('')},1500)
  pushDiag('清理重复源：'+String(list.length)+' 个用户源 → '+String(keep.length)+' 份不同内容，删掉 '
   +String(drop.length)+' 个副本（'+String(gone)+' 份文件'+(failed?'，'+String(failed)+' 份删除失败':'')+'）')
+ setNotice('去重完成：删掉 '+String(drop.length)+' 个重复副本，保留 '+String(keep.length)+' 个源')
  crumbDone()
 }
 // 「清理坏源」：编译不过的源（why=syntax，例如那 12 份全角冒号的副本）重试一百次
 // 还是同一个错，留着只会让源库多挂十几行「（不可搜）」、每轮还要占失败名额。
-// 一键连文件删掉 —— 与清理重复共用同一套删除流程（运行目录 + 源目录 + 备份 + 墓碑）。
+// 一键连文件删掉 —— 与清理重复共用同一套删除流程（存档目录 + 旧副本 + 墓碑）。
 async function purgeBadSources(){
- const capsAll=thaw(Storage.get<SourceCaps>('sourceCaps')??{})
+ const capsAll=loadCaps()
  const all=thaw(Storage.get<Source[]>('sources')??[]).filter(s=>s&&s.file&&s.file!==bi.file)
  const bad=all.filter(s=>capsAll[s.file]?.why==='syntax')
  if(!bad.length){
   pushDiag('清理坏源：没有「编译不过」的源可清（站点不支持搜索的源不算——它们能跑，只是搜不了）')
+  setNotice('没有编译不过的源可清')
   return
  }
  crumb('清理坏源')
@@ -1349,12 +1862,11 @@ async function purgeBadSources(){
  let gone=0,failed=0
  for(let i=0;i<bad.length;i++){
   const s=bad[i]
-  for(const p of [Path.join(runDirNow(),s.file),Path.join(srcDirNow(),s.file)]){
+  for(const p of [Path.join(srcDirNow(),s.file),Path.join(runDirNow(),s.file),Path.join(legacyRunDir(),s.file)]){
    if(!p)continue
    try{if(await FileManager.exists(p)){await FileManager.remove(p);gone++}}catch(e){failed++}
   }
   delete capsAll[s.file]
-  archivePurge(s.file)
   setProgress(Math.round(((i+1)/bad.length)*100))
   setProgressLabel('清理坏源 '+String(i+1)+'/'+String(bad.length)+'…')
  }
@@ -1374,15 +1886,93 @@ async function purgeBadSources(){
  setProgress(null);setProgressLabel('')
  pushDiag('清理坏源：删掉 '+String(bad.length)+' 个编译不过的源（'+String(gone)+' 份文件'
   +(failed?'，'+String(failed)+' 份删除失败':'')+'）。它们是同一个语法错误的副本，重搜也不会好')
+ setNotice('已清理 '+String(bad.length)+' 个编译不过的源')
  crumbDone()
 }
- // 读取/写入源能力标记。
+ // 读取/写入源能力标记。标记按网络路线分开存：有些源直连才通、走代理全灭，
+ // 反之亦然；共用一份标记会让源在一种路线下被判死后，换路线也永远不再被调用。
+ // 外部 TUN 代理开关脚本感知不到，所以负面标记再加 3 天过期重探兜底。
+ function capsRoute():string{
+  // 优先用出口 IP 哈希区分路线：外部 TUN 代理开关脚本感知不到，
+  // 但出口 IP 会变，按出口分标记就能自动隔离直连/代理两套结论。
+  if(egressRoute)return egressRoute
+  return (proxyMode==='proxy'||(proxyMode==='auto'&&!!proxyUrl.trim()))?'proxy':'direct'
+ }
+ async function detectEgress(){
+  // 多个出口查询服务并行竞速，任一成功即可：串行轮试在直连全不通时
+  // 要等 3 个超时叠加（约 9 秒）才开始搜索，并行最坏只等一个超时。
+  const urls=['https://api.ipify.org?format=json','https://ifconfig.me/ip','https://icanhazip.com']
+  try{
+   const ip=await new Promise<string>((resolve,reject)=>{
+    let left=urls.length
+    const fail=()=>{if(--left===0)reject(new Error('egress lookup failed'))}
+    for(const url of urls){
+     fetchUrl(url,3000).then((txt:string)=>{
+      const m=String(txt).match(/\d{1,3}(?:\.\d{1,3}){3}/)
+      if(m)resolve(m[0]);else fail()
+     }).catch(fail)
+    }
+   })
+   // 按 /24 网段哈希：代理出口 IP 会在同网段内轮换，整 IP 哈希会让路线不断碎片化、
+   // 标记反复重探；直连与代理出口不在同一网段，隔离效果不受影响。
+   const seg=ip.split('.').slice(0,3).join('.')
+   let h=5381
+   for(let i=0;i<seg.length;i++)h=((h<<5)+h+seg.charCodeAt(i))>>>0
+   const route='egress_'+h.toString(16)
+   if(route!==egressRoute){egressRoute=route;capsMemo=null;pushDiag('网络出口已识别（路线标记 '+route.slice(7)+'），源标记按此出口隔离')}
+   return
+  }catch(e){}
+  egressRoute=''
+  pushDiag('网络出口识别失败，源标记按脚本代理设置隔离')
+ }
+ // 已用过的标记路线登记表：出口路线名是哈希、无法枚举，重置标记时靠它清全。
+ function capsRoutes():string[]{
+  const r=thaw(Storage.get<string[]>('sourceCapsRoutes')??[])
+  return Array.isArray(r)?r.filter((x:any)=>typeof x==='string'):[]
+ }
+ function noteCapsRoute(route:string){
+  const r=capsRoutes()
+  if(!r.includes(route)){r.push(route);Storage.set('sourceCapsRoutes',r)}
+ }
+ function resetAllCaps(){
+  const routes=new Set<string>([...capsRoutes(),'direct','proxy',capsRoute()])
+  for(const r of routes)Storage.set('sourceCaps_'+r,{})
+  try{Storage.remove('sourceCaps')}catch(e){}
+  capsMemo={};capsMemoRoute=capsRoute()
+  pushDiag('已重置所有源的可搜性标记（'+String(routes.size)+' 条路线）')
+  setNotice('已重置所有源标记（'+String(routes.size)+' 条路线），下次全源搜索重新探测')
+ }
  function loadCaps():SourceCaps{
-  if(capsMemo)return capsMemo
-  capsMemo=thaw(Storage.get<SourceCaps>('sourceCaps')??{})
+  const route=capsRoute()
+  if(capsMemo&&capsMemoRoute===route)return capsMemo
+  noteCapsRoute(route)
+  let caps=thaw(Storage.get<SourceCaps>('sourceCaps_'+route)??null)
+  if(!caps){
+   // 新路线（换代理节点/出口）从最近一条旧路线继承标记打底：
+   // 优质源的连通耗时与播放记录先沿用，不用从零重探；
+   // 但负面结论（不可搜/失败次数，语法错误除外）清掉重探，
+   // 免得旧路线判死的源在新路线被埋没。之后两条路线各自演化、互不污染。
+   const prev=capsRoutes().filter(r=>r!==route).pop()
+   caps=prev?thaw(Storage.get<SourceCaps>('sourceCaps_'+prev)??{}):thaw(Storage.get<SourceCaps>('sourceCaps')??{})
+   for(const k of Object.keys(caps)){
+    const c=caps[k]
+    if(c&&c.why!=='syntax'&&c.why!=='detail'){if(c.searchable===false)delete c.searchable;delete c.failCount;if(c.why==='net')delete c.why}
+   }
+   Storage.set('sourceCaps_'+route,caps)
+   try{Storage.remove('sourceCaps')}catch(e){}
+   if(prev)pushDiag('新网络路线已继承上一条路线的源标记打底（负面结论已清、重新探测）')
+  }
+  const stale=Date.now()-7*24*3600*1000
+  let pruned=0
+  for(const k of Object.keys(caps)){
+   const c=caps[k]
+   if(c&&c.why!=='syntax'&&c.checkedAt&&c.checkedAt<stale&&(c.searchable===false||(c.failCount??0)>0)){delete caps[k];pruned++}
+  }
+  if(pruned)Storage.set('sourceCaps_'+route,caps)
+  capsMemo=caps;capsMemoRoute=route
   return capsMemo
  }
- function saveCaps(caps:SourceCaps){capsMemo=caps;Storage.set('sourceCaps',caps)}
+ function saveCaps(caps:SourceCaps){capsMemo=caps;capsMemoRoute=capsRoute();noteCapsRoute(capsMemoRoute);Storage.set('sourceCaps_'+capsMemoRoute,caps)}
  // ===== 置顶源 =====
  // 可以置顶多个，按置顶的先后排（先置顶的优先级更高）。置顶只影响两件事：
  // ① 全源搜索时先调用它们（排在前面的批次里，结果更早出来）；
@@ -1459,20 +2049,20 @@ async function purgeBadSources(){
    pushDiag('短时记忆写入失败（'+String(items.length)+' 部）：'+String(e).slice(0,80))
   }
  }
- // 自检单个源是否支持搜索：调一次 search('test')，只要不抛异常就标记为可搜。
- // 即使返回空 list 也算可搜（只是该关键词没结果）。
- async function probeSearchable(s:Source):Promise<boolean>{
-  try{
-   await req(s,'search',['test',false,'1'])
-   return true
-  }catch(e){return false}
- }
  async function play(s:Source,eps:Episode[],i:number,name:string,seconds=0,vodId=''){
-  save();player.pause();const token=++generation.current;setPlayErr('');setPlayWait('');pushDiag('正在解析 '+eps[i].name)
+  // 搜索未结束时点播：暂停搜索。48 并发搜索占满 Python 线程与网络，
+  // 解析/预检被拖到超时，播放必然卡顿失败；返回结果列表后搜索继续。
+  pauseSearch()
+  liveModeRef.current=false;setLivePlaying(false);setLiveCur(null)
+  save();pausePlayback();if(advRef.current){try{void advRef.current.stop()}catch(e){}advRef.current=null}
+  const token=++generation.current;setPlayErr('');setPlayWait('');pushDiag('正在解析 '+eps[i].name+'（线路 '+String(eps[i].flag)+'）')
   // 这一条集不通时，就地试同源的其它线路：换源要重新取详情、重新定位集数，代价大得多，
   // 而同一部剧的几条线路通常只是不同 CDN，换一条往往就活了。最多看 3 条，避免越试越慢。
   const cands=(eps[i]?[eps[i],...altCandidates(eps,i)]:[]).filter(e=>e.id).slice(0,3)
-  let picked:{d:any,u:string,c:Episode,weak:boolean}|null=null
+  // 解析必须串行：三条线路并行解析时，同一源站收到并发请求，
+  // 返回的 m3u8 地址预检全失败（真机实测某源三线全灭，串行时正常）。
+  // 疑似源站对并发解析限流或地址令牌被后发请求顶掉。起播慢一点也比播不了强。
+  let picked:{d:any,u:string,c:Episode,weak:boolean,rank?:number}|null=null
   let lastMsg=''
   for(let k=0;k<cands.length;k++){
    const c=cands[k]
@@ -1480,6 +2070,7 @@ async function purgeBadSources(){
    // 单次解析失败（真机上见过「桥协议异常：Python 未返回结果」）不该直接判死：
    // 换个候选再走一次，往往就正常了。
    let one:any=null
+   pushDiag('解析请求发出（'+String(c.flag)+'）')
    try{one=await req(s,'play',[c.flag,c.id,[]])}
    catch(e:any){
     if(!alive.current||token!==generation.current)return
@@ -1489,12 +2080,15 @@ async function purgeBadSources(){
     continue
    }
    if(!alive.current||token!==generation.current)return
+   pushDiag('解析已返回 kind='+urlKind(String(one?.url??'')))
    const u=String(one?.url??'')
    if(one?.localProxy||/^https?:\/\/(127\.0\.0\.1|localhost)/i.test(u))
     throw new SourceError('capability','此来源需要本地媒体代理，首版暂未支持')
    const kind=urlKind(u)
    let playUrl=''
-   if(/^https?:\/\//i.test(u)&&kind!=='page')playUrl=u
+   // kind=other（无媒体后缀）先嗅探：可能是死链/网页，嗅不到就换同源其它线路。
+   // 嗅探只给 4 秒预算，避免拖慢起播（见 sniffFromPage 调用处）。
+   if(/^https?:\/\//i.test(u)&&(kind==='hls'||kind==='video'))playUrl=u
    // 有些源在选集里给的就是直链，Python 侧没认出来（后缀不在它的名单里）：
    // 这种不用再抓一次页面，直接播。
    else if(urlKind(String(c.id))==='hls'||urlKind(String(c.id))==='video')playUrl=String(c.id)
@@ -1505,66 +2099,119 @@ async function purgeBadSources(){
     const page=/^https?:\/\//i.test(u)?u:(/^https?:\/\//i.test(String(c.id))?String(c.id):'')
     if(page){
      setPlayWait('这条线路没给出视频地址，正在从播放页里找…')
+     pushDiag('播放页嗅探开始')
      const got=await sniffFromPage(page)
+     pushDiag('播放页嗅探结束')
      if(!alive.current||token!==generation.current)return
      if(got.why)pushDiag(got.why)
      if(got.url)playUrl=got.url
     }
    }
    if(!playUrl){
-    lastMsg=kind==='page'?'这条线路只给了网页，页里也没找到视频地址':'源未返回 HTTP 视频地址'
+    lastMsg=kind==='page'||kind==='other'?'这条线路只给了网页，页里也没找到视频地址':'源未返回 HTTP 视频地址'
     pushDiag(lastMsg+'：'+String(c.flag))
+    if(kind==='other'&&/^https?:\/\//i.test(u)&&(!picked||(picked.rank??0)<1))picked={d:one,u,c,weak:true,rank:1}
     continue
    }
    const pk=urlKind(playUrl)
-   // m3u8 先探一眼：死链 6 秒判掉，不用让人对着黑屏等 20 秒。
-   if(pk==='hls'&&!(await hlsAlive(playUrl))){
+   // m3u8 预检只在没有高级播放器时做：高级播放器 open 本身就会快速报错，
+   // 预检多一次往返只拖慢起播；系统播放器黑屏等太久，才需要预检判死链换线路。
+   // 有其它线路可换时才预检：坏线（预检 403）跳过换下一条，
+   // 只有一条线时预检纯属浪费时间，直接播。
+   if(cands.length>1)pushDiag('预检开始')
+   if(cands.length>1&&pk==='hls'&&!(await hlsAlive(playUrl))){
     lastMsg='这条线路的播放列表打不开（多半已失效）'
     pushDiag('m3u8 预检失败：'+playUrl.slice(0,120))
     // 预检走的是全局 HTTP 设置，可能和源站要求的 Referer 不一致：只当参考，
     // 候选全都不通时仍把它交给播放器试最后一次。
-    if(!picked)picked={d:one,u:playUrl,c,weak:true}
+    // 弱候选优先级：预检失败的 hls（可能只是预检没带对请求头）> 无后缀地址（已嗅探失败，多半真死链）。
+    if(!picked||(picked.rank??0)<2)picked={d:one,u:playUrl,c,weak:true,rank:2}
     continue
    }
    picked={d:one,u:playUrl,c,weak:false};break
   }
   if(!alive.current||token!==generation.current)return
-  if(!picked)throw new SourceError('source',lastMsg||'源未返回可播放地址')
-  if(picked.weak)pushDiag('预检没过，仍交给播放器试一次：'+picked.u.slice(0,120))
+  if(!picked){markPlay(s.file,false);throw new SourceError('source',lastMsg||'源未返回可播放地址')}
+  if(picked.weak)pushDiag('候选都不理想，仍交给播放器试一次：'+picked.u.slice(0,120))
   if(picked.c!==eps[i])pushDiag('已改走线路 '+String(picked.c.flag)+'（原线路 '+String(eps[i]?.flag??'')+'）')
   const d=picked.d
   active.current={source:s,vodId:vodId||String(eps[i]?.id??''),episodes:eps,index:i,title:name};
+  const headers:Record<string,string>={...(typeof d.header==='object'&&d.header?d.header:{})}
+  // 高级播放器底层是 FFmpeg，默认 UA 会被不少 CDN 403；源没给头时补浏览器 UA 与 Referer。
+  const hKeys=Object.keys(headers).map(k=>k.toLowerCase())
+  if(!hKeys.includes('user-agent'))headers['User-Agent']='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+  if(!hKeys.includes('referer')){const m=/^(https?:\/\/[^/]+)/i.exec(picked.u);if(m)headers['Referer']=m[1]+'/'}
+  pushDiag('播放请求头：'+Object.keys(headers).join(','))
+  // 10 秒没缓冲出画面只提醒，不自动换源（自动换源曾导致播放崩溃，已下架）。
+  const startPos=playPosition()
+  setTimeout(()=>{
+   if(!alive.current||token!==generation.current)return
+   if(playPosition()>startPos+0.5)return
+   pushDiag('10 秒未缓冲出视频，建议手动换源')
+   setPlayErr('10 秒未缓冲出视频，建议换源试试')
+  },10000)
+  const adv=advPlayer()
+  if(adv){
+   try{
+    setAdvOn(true);setPlaying(true);setPlayEp(epLabelInLine(eps,i))
+    pushDiag(name+' · '+eps[i].name+'（高级播放器）')
+    adv.on('ended',()=>{const a=active.current;if(a&&a.index+1<a.episodes.length)void task('play',()=>play(a.source,a.episodes,a.index+1,a.title,0,a.vodId));else save()})
+    adv.on('error',(e:any)=>{if(alive.current){setPlayWait('');setPlayErr(String(s.name)+' 播放失败');pushDiag('高级播放器失败：'+String(e?.message??e))}})
+    pushDiag('高级播放器 open 前 kind='+urlKind(picked.u))
+    await flushLog()
+    // forwardBufferDuration 在当前 TF 构建被拒（Unknown or invalid playback option），
+    // 改用实测可用的 backend/decoder auto 组合；仍被拒再降到最小选项。
+    // hls/mp4 用 system 后端（AVPlayer 内核，CDN 兼容好、起播快）但走高级播放器界面；
+    // 其它格式用 auto（FFmpeg 解复用）。auto 内核播 hls 常被 CDN 403。
+    // bk 必须声明在 try 外：catch 里要靠它决定是否换 auto 重试。
+    const bk=(urlKind(picked.u)==='hls'||urlKind(picked.u)==='video')?'system':'auto'
+    try{
+     pushDiag('高级播放器 backend='+bk)
+     // system 后端不接受自定义请求头（Use native/remux playback for custom request headers），
+     // hls/mp4 不带头打开；真需要头的源失败后退回系统播放器带头播。
+     if(bk==='system')await adv.open(picked.u,{backend:bk,startTime:seconds>0?seconds:0})
+     else await adv.open(picked.u,{backend:bk,decoder:'auto',headers,startTime:seconds>0?seconds:0})
+    }catch(e:any){
+     if(/invalid playback option/i.test(String(e?.message??e))){
+      pushDiag('高级播放器 open 选项被拒，降级重试：'+String(e?.message??e))
+      await adv.open(picked.u,{headers,startTime:seconds>0?seconds:0})
+     }else if(bk==='system'){
+      // system 后端不带请求头被 CDN 403 时，换 auto 内核带头再试一次：
+      // 有些 CDN 认 Referer 不认 IP，带头就能过。
+      pushDiag('高级播放器 system 后端失败，换 auto 带请求头重试：'+String(e?.message??e).slice(0,120))
+      await adv.open(picked.u,{backend:'auto',decoder:'auto',headers,startTime:seconds>0?seconds:0})
+     }else throw e
+    }
+    pushDiag('高级播放器 open 后')
+    if(!alive.current||token!==generation.current)return
+    setPlayWait('');setPlayErr('')
+    await adv.play()
+    markPlay(s.file,true)
+    return
+   }catch(e){
+    if(advMaybeDeny(e))pushDiag('高级播放器权限被拒：7 天内不再尝试，直接用系统播放器');pushDiag('高级播放器打开失败，退回系统播放器：'+String(e))
+    advRef.current=null
+    setAdvOn(false)
+   }
+  }
+  setAdvOn(false)
   let ready=false
   player.onReadyToPlay=()=>{
    ready=true
-   if(playTimer.current){clearTimeout(playTimer.current);playTimer.current=null}
-   if(playSoftTimer.current){clearTimeout(playSoftTimer.current);playSoftTimer.current=null}
    // 起播成功：把「还在缓冲」和「播放超时」都收掉 —— 慢源真的会晚到，不能让它一直挂着红字。
    setPlayWait('');setPlayErr('')
    if(seconds>0)player.currentTime=seconds
    player.play()
   }
-  if(!player.setSource(picked.u,{headers:typeof d.header==='object'?d.header:{}}))throw new SourceError('source','无法加载视频地址')
+  if(!player.setSource(picked.u,{headers}))throw new SourceError('source','无法加载视频地址')
   setPlaying(true)
  // 标题里的「当前播放」直接用按钮上的那个标签：两处永远一致，
  // 不会出现按钮写「145集」、标题写「第145集」这种对不上的情况。
- setPlayEp(epLabels(eps.map(e=>String(e.name??'')))[i]??'')
+ setPlayEp(epLabelInLine(eps,i))
  pushDiag(name+' · '+eps[i].name)
   // 播放器 5 秒还没报 ready：多半是这条直链卡住/源站限速。就地报错，
   // 不要让人盯着黑屏猜（播放器上方什么都没有，最容易被当成「点了没反应」）。
-  if(playTimer.current)clearTimeout(playTimer.current)
-  if(playSoftTimer.current)clearTimeout(playSoftTimer.current)
-  // 12 秒还在转圈：先橙色提示一句「还在加载」，不要这时就报错。
-  playSoftTimer.current=setTimeout(()=>{
-   if(!alive.current||token!==generation.current||ready)return
-   setPlayWait(String(s.name)+' 首帧还没到，仍在加载…（到 20 秒会报超时）')
-  },PLAY_SOFT)
-  playTimer.current=setTimeout(()=>{
-   if(!alive.current||token!==generation.current||ready)return
-   setPlayWait('')
-   const msg=String(s.name)+' 播放超时'
-   setPlayErr(msg);pushDiag(msg)
-  },PLAY_TIMEOUT)
+  // 旧的 12s 提示 / 20s 超时已下架：统一由上方 10 秒自动换源处理。
  }
  useEffect(()=>{
   try{
@@ -1575,7 +2222,7 @@ async function purgeBadSources(){
    })()
    // 播放错误也写到播放器下方：很多源直链失效只报在播放器里，用户看不到任何文字。
    // 界面上只留一句「哪个源播放失败」，错误码/直链这些细节写进日志文件。
-   player.onError=m=>{if(alive.current){setPlayWait('');setPlayErr(String(s.name)+' 播放失败');pushDiag('播放失败：'+m)}};player.onEnded=()=>{const a=active.current;if(a&&a.index+1<a.episodes.length)void task('play',()=>play(a.source,a.episodes,a.index+1,a.title,0,a.vodId));else save()};
+   player.onError=m=>{if(alive.current&&liveModeRef.current){setLiveWait('');setLiveErr('直播播放失败，建议换线路试试');pushDiag('直播播放失败：'+m)}else if(alive.current){setPlayWait('');setPlayErr(String(active.current?.source?.name??'当前源')+' 播放失败，建议换源试试');pushDiag('播放失败：'+m);if(active.current)markPlay(active.current.source.file,false)}};player.onEnded=()=>{if(liveModeRef.current){setLiveWait('');setLiveErr('直播流已结束，可换一条线路，或点「收起」后重新点频道');return}const a=active.current;if(a&&a.index+1<a.episodes.length)void task('play',()=>play(a.source,a.episodes,a.index+1,a.title,0,a.vodId));else save()};
   }catch(e){pushDiag('播放器初始化异常：'+String(e))}
   // controller 模式下 pipStatus 由系统驱动（didStart/didStop），不再手动绑 pip.onStateChanged。
   // 进度落盘每 5 秒一次，且只写 Storage 不 setState：
@@ -1608,9 +2255,8 @@ async function purgeBadSources(){
  }
  async function search(){
   const key=query.trim()
-  stopRef.current=false;setStopping(false)
-  if(!key){setNotice('先在上面的输入框填关键词，再点「搜索」');setHomeTab('home');pushDiag('搜索：关键词为空，已提示');return}
-  if(syncProg){setSyncBlockNotice();return}
+  stopRef.current=false;setStopping(false);pauseRef.current=false;setSearchPaused(false)
+  if(!key){setNotice('先在上面的输入框填关键词，再点「搜当前源」');setHomeTab('home');pushDiag('搜索：关键词为空，已提示');return}
   setNotice('')
   setMode({kind:'search',key})
   // 单源搜索也可能卡十几秒：同样挂一个停止信号，按下停止就不等回包了。
@@ -1619,7 +2265,7 @@ async function purgeBadSources(){
   stopSignalRef.current=()=>{if(releaseStop)releaseStop()}
   const data=await Promise.race([req(source,'search',[key,false,'1']),stopSig.then(()=>null)])
   // 中途按了停止：这次请求的结果不再上屏（回包往往要等十几秒，回来时用户已经走开了）。
-  if(!data||stopRef.current){stopRef.current=false;setStopping(false);pushDiag('搜索：已停止，未渲染结果');return}
+  if(!data||stopRef.current){stopRef.current=false;setStopping(false);pauseRef.current=false;setSearchPaused(false);pushDiag('搜索：已停止，未渲染结果');return}
   putItems(thaw(data.list??[]));setPage(1);setPageCount(Math.max(1,Number(data.pagecount??1)))
   setTitle('搜索：'+key);setDetail(null);setEpisodes([]);setStage('home');setHistory([]);setHomeTab('result')
   // 单源搜索不是全源结果：清掉「全源记忆」标记，结果页不再显示复用/重搜那一行。
@@ -1636,22 +2282,18 @@ async function purgeBadSources(){
  // 不用 import；只有主应用环境才有，取不到就当不可用，别让它把搜索本身带崩。
  // 它只降低被挂起的概率 —— iOS 仍可能中断音频甚至直接终止 App，所以后面还有
  // 「兜底复搜」这一层：保活只是第一道，复搜才是最后的保险。
-let keeperOn=false
-let keeperTold=false
-// 需要 Scripting PRO 才有 BackgroundKeeper。没开会员的用户每次搜索都去申请一遍，
-// 只会多一行报错、白等一次 await；记住「已明确不可用」就不再试。
-let keeperDenied=false
 async function keeperStart(){
- if(keeperOn||keeperDenied)return
+ if(keeperOn||Date.now()<keeperDeniedUntil)return
  const bk:any=(globalThis as any).BackgroundKeeper
  if(!bk||typeof bk.keepAlive!=='function'){
   if(!keeperTold){
    keeperTold=true
-   pushDiag('后台保活不可用：当前环境没有 BackgroundKeeper（熄屏后搜索可能被系统挂起，失败的源会在结尾兜底复搜）')
+   pushDiag('后台保活不可用：当前环境没有 BackgroundKeeper（熄屏后搜索可能被系统挂起，失败的源本轮会记为失败）')
   }
   return
  }
  try{
+  // 只申请一次：失败立刻重试只会让宿主再弹一次升级提示。
   const ok=await bk.keepAlive()
   keeperOn=!!ok
   if(keeperOn)pushDiag('后台保活已开启：熄屏或切到后台时搜索继续跑（结束或取消时自动释放）')
@@ -1659,30 +2301,30 @@ async function keeperStart(){
    let st:any=null
    try{st=await bk.getState()}catch(e){}
    const why=String(st?.lastFailure??'')
-   if(/PRO|升级|pro\b/i.test(why)){
-    keeperDenied=true
-    pushDiag('后台保活需要 Scripting PRO（当前未开通）：已跳过，以后不再每轮重试；熄屏可能挂起搜索，失败的源会在结尾兜底复搜')
-   }else{
-    pushDiag('后台保活未开启（'+String(st?.status??'未知')+(why?'：'+why:'')
-     +'）：熄屏后可能被挂起，失败的源会在结尾兜底复搜')
-   }
+   // 不管失败原因写的是 PRO、TF 还是别的，一律记「7 天内不再申请」：
+   // 反复申请只会反复弹宿主升级提示，保活只是锦上添花，不值得。
+   keeperDeny()
+   pushDiag('后台保活未开启（'+String(st?.status??'未知')+(why?'：'+why:'')
+    +'）：7 天内不再申请，避免反复弹升级提示；熄屏后可能被挂起，失败的源本轮会记为失败')
   }
  }catch(e){
   const msg=String(e)
-  if(/PRO|升级/i.test(msg)){
-   keeperDenied=true
-   pushDiag('后台保活需要 Scripting PRO（当前未开通）：本次跳过，以后不再每轮重试；熄屏可能挂起搜索，失败的源会在结尾兜底复搜')
-  }else pushDiag('后台保活开启失败：'+msg.slice(0,80)+'（熄屏后可能被挂起，失败的源会在结尾兜底复搜）')
+  keeperDeny()
+  pushDiag('后台保活开启失败：'+msg.slice(0,80)+'（7 天内不再申请，避免反复弹升级提示；熄屏后可能被挂起，失败的源本轮会记为失败）')
  }
 }
  async function keeperStop(){
   if(!keeperOn)return
   keeperOn=false
+  try{
+   const st=await (globalThis as any).BackgroundKeeper?.getState?.()
+   if(st)pushDiag('后台保活结束：状态 '+String(st.status??'未知')+(st.lastFailure?'，最近失败 '+String(st.lastFailure):''))
+  }catch(e){}
   try{await (globalThis as any).BackgroundKeeper?.stopKeepAlive?.()}catch(e){}
  }
  // 同名合并：同一部剧在几十个源都有，列表里平铺成 N 张一模一样的卡，翻起来又慢又乱。
  // 这里按归一化片名合成一张卡，其余源塞进 __variants；详情页里可「按源站换源」。
- function mergeCross(list:CrossItem[]):CrossItem[]{
+ function mergeCross(list:CrossItem[],kw=''):CrossItem[]{
   const out:CrossItem[]=[]
   const byKey=new Map<string,CrossItem>()
   for(const it of list){
@@ -1697,11 +2339,25 @@ async function keeperStart(){
    if(vs.some(v=>v.file===it.__sourceFile&&String(v.item?.vod_id)===String(it.vod_id)))continue
    vs.push({name:it.__sourceName,file:it.__sourceFile,item:it})
   }
+  if(kw){
+   const k=normName(kw)
+   const score=(it:CrossItem)=>{
+    const n=normName(String(it?.vod_name??it?.name??''))
+    if(n===k)return 0
+    if(n.startsWith(k))return 1
+    if(n.indexOf(k)>=0)return 2
+    if(k.indexOf(n)>=0&&n)return 3
+    return 4
+   }
+   out.sort((a,b)=>score(a)-score(b)
+    ||String(a?.vod_name??'').length-String(b?.vod_name??'').length
+    ||((b.__variants as any[])?.length??0)-((a.__variants as any[])?.length??0))
+  }
   return out
  }
 async function crossSearch(force=false){
  const key=query.trim()
- stopRef.current=false;setStopping(false)
+ stopRef.current=false;setStopping(false);pauseRef.current=false;setSearchPaused(false)
  // 停止信号：按下停止立刻让「等批次返回」的地方放手，不用等 Python 把这一批跑完。
  let releaseStop:null|(()=>void)=null
  const stopSig=new Promise<void>(r=>{releaseStop=()=>r()})
@@ -1709,14 +2365,13 @@ async function crossSearch(force=false){
  // 前置条件不满足时必须有可见反馈：只写诊断日志的话，用户点完看不到任何变化，
  // 会以为按钮失灵（真实反馈过「点全源搜索没有反应」）。
  if(!key){setNotice('先在上面的输入框填关键词，再点「全源搜索」');setHomeTab('home');pushDiag('全源搜索：关键词为空，已提示');return}
- if(syncProg){setSyncBlockNotice();return}
- if(!sources.length){setNotice('源库是空的：先到「源库 → 导入」加入源文件或抓取订阅，再全源搜索');setHomeTab('home');pushDiag('全源搜索：没有源');return}
+ if(!sources.length){setNotice('源库是空的：先到「源库 → 导入源」加入源文件或抓取订阅，再全源搜索');setHomeTab('home');pushDiag('全源搜索：没有源');return}
  // 短时记忆：同一个关键词在 GS_TTL 内再点一次直接复用上次结果，不重跑几百个源。
  // force=true 来自结果页的「重新搜索」，跳过记忆强制重跑。
  const hit=force?null:gsFind(key)
  if(hit){
   const mins=Math.max(0,Math.round((Date.now()-hit.at)/60000))
-  setNotice('复用 '+String(mins)+' 分钟前的搜索结果（'+String(hit.items.length)+' 部）；要重跑点结果页的「重新搜索」')
+  setNotice('复用 '+String(mins)+' 分钟前的搜索结果（'+String(hit.items.length)+' 部）；要重跑点结果页的「重搜」')
   setMode({kind:'cross',key})
   setTitle('全源搜索：'+key)
   setDetail(null);setEpisodes([]);setVariants([]);setPickPending(false)
@@ -1729,6 +2384,7 @@ async function crossSearch(force=false){
  }
  setNotice('')
  setMode({kind:'cross',key})
+  await detectEgress()
   const caps=loadCaps()
   // 过滤掉已知不可搜的源（与关键词无关）。
   const rawTargets=sources.filter(s=>caps[s.file]?.searchable!==false)
@@ -1809,14 +2465,16 @@ async function crossSearch(force=false){
    +(unresolvable?'（'+String(unresolvable)+' 条路径解析失败）':''))
   if(pinHits>0)pushDiag('置顶源优先：'+String(pinHits)+' 个置顶源排在最前面调用（'
    +pins.slice(0,10).map(f=>baseNameOf(f)).join(' / ')+(pins.length>10?' 等':'')+'）')
-  // 覆盖安装后 Storage 里条目还在、磁盘上文件没了：先按备份写回，写不回来才跳过。
-  // 不做这一步的话，这批源会在 Python 里全部 FileNotFoundError，
-  // 用户看到「遍历几百个源、全都失败」，以为导入的源根本没被调用。
-  const {lost:lostTargets}=await repairMissing(targets)
+  // 条目还在、存档文件却没了的源先跳过：不做这一步的话，这批源会在
+  // Python 里全部 FileNotFoundError，用户看到「遍历几百个源、全都失败」，
+  // 以为导入的源根本没被调用。
+  await sweepLegacyCopies()
+  await syncVaultToRun()
+  const lostTargets=await findMissing(targets)
   if(lostTargets.length){
    const lostSet=new Set(lostTargets.map(l=>l.file))
    const kept=targets.filter(s=>!lostSet.has(s.file))
-   pushDiag('全源搜索：'+String(lostTargets.length)+' 个源文件丢失且无备份，已跳过（到源库重新导入）')
+   pushDiag('全源搜索：'+String(lostTargets.length)+' 个源文件丢失，已跳过（到源库重新导入）')
    targets.splice(0,targets.length,...kept)
    if(!targets.length){
     setNotice('源文件都丢了（覆盖安装会清空 sources 目录），到「源库」重新导入再搜')
@@ -1825,6 +2483,7 @@ async function crossSearch(force=false){
     return
    }
   }
+  await keeperStart()
   // ===== 排批前的内容判重 =====
   // 真机实测：一批批跑下来，每批都「48 源 / 通 47 / 失败 1（源 1）」，首败永远是
   // 同一个文件名、同一个内容哈希、同一个 `invalid character '：' (U+FF1A)`。
@@ -1847,7 +2506,7 @@ async function crossSearch(force=false){
      targets.splice(0,targets.length,...dd.keep)
      dupContent=dd.drop.length
      pushDiag('内容判重：'+String(before)+' 个源里只有 '+String(dd.fpTotal)+' 份不同内容（同内容 '
-      +String(dupContent)+' 条已在排批前跳过，如 '+dd.sample+'）；源库里这些副本还在，可到「源库 → 整理 → 去重」删掉')
+      +String(dupContent)+' 条已在排批前跳过，如 '+dd.sample+'）；源库里这些副本还在，可到源库展开「全部源」后点「去重」删掉')
     }else if(dd.fpTotal){
      pushDiag('内容判重：'+String(dd.fpTotal)+' 个源内容各不相同，每份只搜一次')
     }
@@ -1856,8 +2515,28 @@ async function crossSearch(force=false){
   // 搜索顺序：上次搜通的源优先、没探测过的次之、上次失败的垫底。
   // 这样第一批就有结果冒出来（用户先看到东西），坏源集中在最后，体感快很多。
   // 备注：垫底不等于不搜，仍然会跑到，只是顺序靠后。
+  // 优质源门槛：上次耗时 >6s 或失败过的源，连通性差、播起来也大概率卡，
+  // 全源搜索直接跳过（置顶源除外）；没测过的保留，给一次机会证明自己。
+  const cls={good:0,mid:0,bad:0,unknown:0}
+  for(const s of targets){const c=caps[s.file]
+   if(!c||c.ms===undefined)cls.unknown++
+   else if(c.ms<=3000&&(c.playBad??0)<=(c.playOk??0))cls.good++
+   else if(c.ms<=6000&&!(c.failCount>0))cls.mid++
+   else cls.bad++}
+  pushDiag('源分类：优质 '+String(cls.good)+' / 普通 '+String(cls.mid)+' / 差 '+String(cls.bad)+' / 未测 '+String(cls.unknown)+'（路线 '+capsRoute()+' 的连通耗时与播放记录）')
+  const qualitySkip=searchScope==='all'?[]:targets.filter(s=>{
+   if(pinRank(s.file)<999)return false
+   const c=caps[s.file]
+   return !!c&&((c.ms??0)>6000||(c.failCount??0)>0)
+  })
+  if(qualitySkip.length){
+   const skipSet=new Set(qualitySkip.map(s=>s.file))
+   const kept=targets.filter(s=>!skipSet.has(s.file))
+   targets.splice(0,targets.length,...kept)
+   pushDiag('优质源过滤：跳过 '+String(qualitySkip.length)+' 个连通性差的源（上次耗时>6s 或失败过），实际搜索 '+String(targets.length)+' 个')
+  }
   const rank=(s:Source)=>{const c=caps[s.file];if(!c)return 1;if(c.searchable===true)return 0;if(c.failCount)return 2;return 1}
-  targets.sort((a,b)=>rank(a)-rank(b))
+  targets.sort((a,b)=>rank(a)-rank(b)||((caps[a.file]?.ms??99999)-(caps[b.file]?.ms??99999))) // 同档按上次耗时升序，快的先跑
   // 首败的「内容哈希」在一轮里出现几次 —— 这个数才是判据：
   //   ×N 且只有一个路径 = 同一个文件被搜了 N 遍（排批/切片的问题）；
   //   ×N 而 N 个不同路径 = N 份**内容完全相同**的副本（前端判重没拦住，得看读盘）。
@@ -1866,8 +2545,8 @@ async function crossSearch(force=false){
   const hashCount=new Map<string,{n:number,paths:Set<string>}>()
   const skipped=sources.length-targets.length
   if(!targets.length){
-   setNotice('所有源都被标记为「不可搜索」：到「源库 → 整理 → 重置标记」清除后重试')
-   pushDiag('所有源都已标记为不可搜索，请到「源库 → 整理 → 重置标记」清除标记')
+   setNotice('所有源都被标记为「不可搜索」：到源库展开「全部源」后点「重置」清除后重试')
+   pushDiag('所有源都已标记为不可搜索，请到源库展开「全部源」后点「重置」清除标记')
    putItems([]);setPage(1);setPageCount(1);setTitle('全源搜索：'+key)
    return
   }
@@ -1913,10 +2592,10 @@ async function crossSearch(force=false){
   // 不再设降档安全值：diag.log 证明 48 源降到 24 并发后要跑两轮，单源预算仍是 12s，
   // 真机加载慢时第二轮大批源在截止前返回不了 → 整批全灭（降一次就再起不来，
   // 每批补测则耗时翻倍）。失败就记失败，全程保持 48 并发——这是真机唯一通 47/48 的配置。
-  const PER_SOURCE=12 // 单源预算（秒），与 runtime.py 的 _SEARCH_SOURCE_BUDGET 对齐
+  const PER_SOURCE=8 // 单源预算（秒），与 runtime.py 的 _SEARCH_SOURCE_BUDGET 对齐；9s 足够慢站首响，尾部不再拖整批
   // 流式先出仍然默认关闭：批耗时减半后，首屏从「一批 10s」变成「一批 6s」，
   // 流式能再省下的那几秒不值得再冒一次「整批无输出」的风险。
-  const LIVE_ON=false
+  const LIVE_ON=true // 流式先出：源一完成就上屏，首屏不等整批；通道不通时自动退回整批渲染
   // 一批的预算：轮数 × 单源预算 + 进程启动/收尾余量（按实际并发算轮数）。
   // 轮数不能用「请求的 48 并发」算：diag.log 里同一次搜索前几批起线程 48/48 → 通 47，
   // 线程被前面的批次耗掉后只剩 24/48、25/48、5/48，一批 48 源得分 2–10 轮跑，
@@ -1930,7 +2609,7 @@ async function crossSearch(force=false){
    return Math.ceil(n/eff)*PER_SOURCE+4
   }
   // 流式文件是过程产物：搜索前后各扫一次，别让它们长期堆着
-  // （一批一个文件，一次全源搜索十个左右）。目录改成 Documents/VideoHub/live，
+  // （一批一个文件，一次全源搜索十个左右）。目录改成 Documents/VideoHub-Demo/live，
   // 与脚本容器分开 —— 早先写在 Script.directory 里，真机上整批无输出。
   const clearLive=async()=>{
    if(!LIVE_ON)return
@@ -1951,7 +2630,6 @@ async function crossSearch(force=false){
   await clearLive()
   // 熄屏/切后台会让整个 App 被系统挂起：真机 diag.log 里批次 3 正好撞上熄屏，
   // 整批源全被判「预算超时」，通 0。开跑前先向系统要一份后台运行时间。
-  await keeperStart()
   // retry=true 表示这是「失败源改用代理」的第二轮：失败不再累计 failCount，
   // 否则一次直连失败 + 一次代理失败会让好源被误标成不可搜。
   const absorb=(idx:number,s:Source,res:{ok:boolean;data?:any;error?:string},retry=false)=>{
@@ -1972,7 +2650,7 @@ async function crossSearch(force=false){
     const fatal=/SyntaxError|IndentationError|TabError|invalid character|invalid syntax/i.test(String(res.error??''))
     // 本地预算到点（「单源预算 12s 内未返回」）不是网络失败：它是这批没跑完，
     // 换出口也没用。记进 failCount 会把好源标成不可搜，日志还会误报「网络 N 个」。
-    const localBudget=/单源预算\s*\d+s\s*内未返回/.test(String(res.error??''))
+    const localBudget=/单源预算\s*\d+s\s*内未返回|EarlyCutoff/.test(String(res.error??''))
     if(proto){
      // 什么都不记：下一轮还要重搜（源文件、能力标记都保持原样）。
     }else if(localBudget){
@@ -2015,7 +2693,7 @@ async function crossSearch(force=false){
       items.push({...v,__sourceName:s.name,__sourceFile:s.file,__sourceMs:sMs})
      }
      entry={ok:true,items,ms:sMs}
-     caps[s.file]={searchable:true,checkedAt:Date.now(),failCount:0}
+     caps[s.file]={searchable:true,checkedAt:Date.now(),failCount:0,ms:sMs?Math.round((caps[s.file]?.ms??sMs)*0.6+sMs*0.4):caps[s.file]?.ms,playOk:caps[s.file]?.playOk,playBad:caps[s.file]?.playBad}
     }
    }
    per[idx]=entry
@@ -2031,12 +2709,16 @@ async function crossSearch(force=false){
   //      收尾那次 pump 取到全部行，日志里「流式 0/48」能一眼看出没生效；
   //   ② 每个源只 absorb 一次（got），整批返回后只补没到过的，进度不会重复累加；
   //   ③ 读到的不再是上次内容的前缀（同名旧行 / 文件被重写）就整段重来，序号去重兜住。
-  const refreshResult=()=>{
+  let lastRefresh=0
+  const refreshResult=(force=false)=>{
    if(token!==_gsToken)return
+   const nowMs=Date.now()
+   if(!force&&nowMs-lastRefresh<1200)return
+   lastRefresh=nowMs
    const m:CrossItem[]=[]
    for(const p of per){if(p&&p.ok)m.push(...p.items)}
-   putItems(thaw(mergeCross(m)),true)
-   setProgress(Math.round((doneCount/targets.length)*100))
+   putItems(thaw(mergeCross(m,key)),true)
+   setProgress(Math.min(100,Math.round((doneCount/Math.max(1,targets.length))*100)))
    setProgressLabel('全源搜索 '+String(doneCount)+'/'+String(targets.length))
   }
   // retry=true 表示这是失败源的重搜（现已不用降档；留着这个参数供流式通道兜底）：
@@ -2084,11 +2766,11 @@ async function crossSearch(force=false){
     }finally{pumping=false}
    }
    // 流式关闭时不建定时器：这条路径与不开流式时完全一致（只是多传了一个空 tag）。
-   const iv=file?setInterval(()=>{void pump()},260):null
+   const iv=file?setInterval(()=>{void pump()},400):null
    let results:Array<{ok:boolean;data?:any;error?:string}>|null=null
    let err=''
    try{
-    results=await searchMany(paths.map(s=>sourcePath(s.file)),key,Math.min(conc,paths.length),undefined,batchBudget(paths.length,conc),tag||undefined)
+    results=await searchMany(paths.map(s=>sourcePath(s.file)),key,Math.min(conc,paths.length),undefined,batchBudget(paths.length,conc),file||undefined)
    }catch(e){
     err=String(e).slice(0,120)
    }
@@ -2120,6 +2802,7 @@ async function crossSearch(force=false){
   let stopped=false
   for(let b=0;b<targets.length;b+=BATCH){
    if(token!==_gsToken)return
+   while(pauseRef.current&&!stopRef.current&&token===_gsToken)await new Promise(r=>setTimeout(r,300))
    if(stopRef.current){stopped=true;break}
    const slice=targets.slice(b,b+BATCH)
    // 面包屑：崩在搜索里时，下次启动能看到死在「第几批、第几个源」。
@@ -2137,6 +2820,7 @@ async function crossSearch(force=false){
    // diag.log 证明降到 24 后 48 源要分两轮、单源预算仍是 12s，真机加载慢时
    // 第二轮大批源在截止前没返回 → 整批全灭；补测只是把同样的失败再跑一遍、耗时翻倍。
    // 与停止信号 race：按键一停就返回，已到的流式结果保留（Python 那批会在自己的预算内结束）。
+   if(keeperOn){try{await (globalThis as any).BackgroundKeeper?.keepAlive?.()}catch(e){}}
    const st=await Promise.race([streamBatch(idxAll,Math.min(CONC,slice.length)),stopSig.then(()=>null)])
    if(token!==_gsToken)return
    if(!st||stopRef.current){stopped=true;break}
@@ -2148,12 +2832,20 @@ async function crossSearch(force=false){
     liveWarned=true
     pushDiag('流式未生效（本批 0 命中，标记 '+(st.mark||'无')+'），已按整批结果渲染；不影响搜索结果')
    }
-   refreshResult()
+   refreshResult(true)
    batchNo++
+   // 宿主授权失效（覆盖安装后旧实例还在跑等）：整批瞬间协议异常，
+   // 继续跑完剩余批次只是刷日志，直接停并提示重开脚本。
+   if(protoBad>=slice.length&&per.some(x=>x&&/no longer authorized/i.test(String(x.err??'')))){
+    pushDiag('宿主授权已失效（Script execution is no longer authorized）：请完全退出脚本后重新打开再搜')
+    setNotice('脚本授权已失效，请退出脚本重新打开后再搜索')
+    stopped=true
+    break
+   }
    if(batchNo===1&&lastSearchChannel()!=='shell')pushDiag('子进程通道未生效（Shell 里跑不起 python），已回退内嵌解释器')
    // 耗时构成：真机上一批固定 10s、并发翻倍也不变 —— 只看总时长没法判断
    // 是「起线程卡住」「源加载吃满 GIL」还是「网络尾延迟」。前几批各记一行明细，
-   // 后面用一行汇总，别把诊断页刷满。
+   // 后面用一行汇总，别把诊断日志刷满。
    try{
     const bt:any=lastBatchStats()
     if(bt){
@@ -2215,12 +2907,12 @@ async function crossSearch(force=false){
     if(parts.length)kindsStr='（'+parts.join(' / ')+'）'
    }catch(e){}
    const okNow=idxAll.filter(i=>per[i]?.ok).length
-   // 整批 0 通 + 耗时明显超预算：典型是熄屏被挂起（真机 09:54 批次 3，44.9s / 通 0）。
-   // 这种情况源没被真正搜过，别当失败处理 —— 结尾的兜底复搜会把它们再确认一遍。
+   // 整批 0 通 + 耗时明显超预算：典型是熄屏被挂起（真机实测批次 44.9s / 通 0）。
+   // 这种情况源没被真正搜过，别当失败处理 —— 它们本轮会记为失败。
    if(!pauseWarned&&okNow===0&&cost>batchBudget(slice.length,Math.min(CONC,slice.length))+12){
     pauseWarned=true
     pushDiag('本批通 0 且耗时 '+cost.toFixed(0)+'s 超过预算（疑似熄屏/后台被挂起）：'
-     +String(slice.length)+' 个源会在结尾兜底复搜，先不要删源')
+     +String(slice.length)+' 个源本轮记为失败，先不要删源')
    }
    const dupStr=dupNow>0?('，同内容跳过 '+String(dupNow)):''
    pushDiag('批次 '+String(batchNo)+'/'+String(Math.ceil(targets.length/BATCH))+'：'+String(slice.length)+' 源 / 通 '+String(okNow)
@@ -2249,7 +2941,7 @@ async function crossSearch(force=false){
    }
    prevEnd=Date.now()
   }
-  if(synBad)pushDiag('语法错误源 '+String(synBad)+' 个：已直接标记为不可搜（编译失败不是网络问题，重试无意义；源文件修好后到「源库 → 整理 → 重置标记」重新探测）')
+  if(synBad)pushDiag('语法错误源 '+String(synBad)+' 个：已直接标记为不可搜（编译失败不是网络问题，重试无意义；源文件修好后到源库展开「全部源」点「重置」重新探测）')
   if(protoBad)pushDiag('桥协议异常 '+String(protoBad)+' 个：这次拿回来的不是搜索结果的 payload（源标记未被改动，重搜即可）')
   // 一行汇总：加载合计 vs 批耗时。加载占比高 = 慢在源加载（GIL 串行，加并发没用）；
   // 批耗时明显大于加载 = 慢在网络尾延迟（少几个极慢的源就能翻倍提速）。
@@ -2272,74 +2964,8 @@ async function crossSearch(force=false){
     pushDiag('超时构成（共 '+String(tot)+' 个）：'+parts.join(' / ')+(smp?'（'+smp+'）':''))
    }
   }
-  // ===== 兜底复搜：批次结束后，只把「没真正跑完」的失败源再确认一遍 =====
-  // 两道保险里的第二道（第一道是开跑前的后台保活）。熄屏/切后台被系统挂起、某一批
-  // 正好撞上截止、线程不够只起了几个，都会把源记成失败但源本身没被搜过；这里单独
-  // 再跑一轮：成功即恢复，失败也不累计失败次数（retry=true），不会把好源标成不可搜。
-  // 但有两类失败不值得再跑（重试也只会白等 12s 占一个并发位）：
-  // ① 网络不通：连不上 / SSL / 403,451,5xx / 真超时 —— 后面「代理重试」那一段会用代理
-  //    再搜一轮，兜底复搜再跑一遍等于同一个源搜两次；
-  // ② 不支持搜索：已知不可搜（仅详情站 / 编译不过）、或源自己抛「该源不支持关键词搜索」。
-  // 只有「本地预算到点 / 线程起不来」这种没跑完的，才留给这一轮。
-  // 并发与主搜索一致（48）：24 并发下勉强跑通的源，真去播也大概率播不出来，没有意义。
-  const localBudget=/单源预算\s*\d+s\s*内未返回|线程起不来/
-  const netDead=(m:string)=>!localBudget.test(m)
-   &&/URLError|HTTPError|SSL|Connection|socket|gaierror|abort|网络|连接|超时|Timeout|40[13]|45[12]|5\d\d/i.test(m)
-  const noSearch=(m:string)=>/不支持.{0,6}搜索|仅详情|searchable|未实现/i.test(m)
-  let rescueOk=0
-  {
-   const badIdx:number[]=[]
-   let skipNet=0
-   let skipNo=0
-   for(let i=0;i<per.length;i++){
-    const p=per[i]
-    if(!p||p.ok)continue
-    // 已知不可搜（仅详情站 / 语法编译不过）：与关键词无关，重试没有意义。
-    if(caps[targets[i].file]?.searchable===false){skipNo++;continue}
-    const e=String(p.err??'')
-    // 源自己声明不支持关键词搜索：换并发、换出口、换一百次都是同一句话。
-    if(noSearch(e)){skipNo++;continue}
-    // 网络不通：交给结尾的代理重试（直连失败改走代理再搜一轮）。
-    if(netDead(e)){skipNet++;continue}
-    badIdx.push(i)
-   }
-   const skips=skipNet||skipNo
-    ?('（跳过 '+String(skipNet)+' 个网络不通、'+String(skipNo)+' 个不支持搜索）'):''
-   if(!badIdx.length){
-    if(skips&&token===_gsToken)pushDiag('兜底复搜：没有需要确认的源'+skips)
-   }else if(token===_gsToken&&!stopRef.current){
-    const t1=Date.now()
-    pushDiag('兜底复搜：'+String(badIdx.length)+' 个源待确认'+skips
-     +'（'+String(CONC)+' 并发，不累计失败次数）')
-    const STEP=CONC
-    for(let b=0;b<badIdx.length;b+=STEP){
-     if(token!==_gsToken||stopRef.current)break
-     const slice=badIdx.slice(b,b+STEP)
-     setProgressLabel('兜底复搜 '+String(Math.min(b+slice.length,badIdx.length))+'/'+String(badIdx.length))
-     let rr:Array<{ok:boolean;data?:any;error?:string}>
-     try{
-      // 同样与停止信号 race：复搜一轮也要几秒，按了停止就别再等它。
-      const got=await Promise.race([searchMany(slice.map(i=>sourcePath(targets[i].file)),key,Math.min(CONC,slice.length),
-       undefined,batchBudget(slice.length,Math.min(CONC,slice.length))),stopSig.then(()=>null)])
-      rr=got??slice.map(()=>({ok:false,error:'已停止'}))
-     }catch(e){
-      rr=slice.map(()=>({ok:false,error:String(e).slice(0,120)}))
-     }
-     if(token!==_gsToken||stopRef.current)break
-     for(let i=0;i<slice.length;i++){
-      const idx=slice[i]
-      const wasOk=per[idx]?.ok===true
-      absorb(idx,targets[idx],rr[i]??{ok:false,error:'无结果'},true)
-      if(!wasOk&&per[idx]?.ok)rescueOk++
-     }
-     const after:CrossItem[]=[]
-     for(const p of per){if(p&&p.ok)after.push(...p.items)}
-     putItems(thaw(mergeCross(after)),true)
-    }
-    if(token===_gsToken)pushDiag('兜底复搜完成：'+String(badIdx.length)+' 个源里 '+String(rescueOk)
-     +' 个恢复（用时 '+((Date.now()-t1)/1000).toFixed(1)+'s）')
-   }
-  }
+  // 兜底复搜已下架：复搜才通的源播放大概率也卡，不值得再花 20s+。
+  const rescueOk=0
   // 直连失败的源改用代理再搜一轮。实测同一订阅：直连 18 条 / 代理 43 条，
   // 差的正是这批「直连被墙、或劫持后返回空页」的源——它们在单个请求层面换腿
   // 检测不出来（状态码仍是 200），只能整源换出口重跑。
@@ -2371,14 +2997,14 @@ async function crossSearch(force=false){
     if(token!==_gsToken)return
     const after:CrossItem[]=[]
     for(const p of per){if(p&&p.ok)after.push(...p.items)}
-    putItems(thaw(mergeCross(after)),true)
+    putItems(thaw(mergeCross(after,key)),true)
    }
   }
   saveCaps(caps)
   // 最终汇总
   const merged:CrossItem[]=[]
   for(const p of per){if(p&&p.ok)merged.push(...p.items)}
-  const mergedView=mergeCross(merged)
+  const mergedView=mergeCross(merged,key)
   // 收尾也保留当前页：搜完不该把正在看第 3 页的人弹回第 1 页。
   putItems(thaw(mergedView),true);setPage(1);setPageCount(1)
   // 存进短时记忆：下次同一个关键词直接拿这份结果（含每条的来源与源站列表）。
@@ -2410,7 +3036,7 @@ async function crossSearch(force=false){
    pushDiag('不可搜 '+String(unsearchable)+' 个的构成：仅详情站（源没给搜索接口）'+String(byWhy.detail)
     +' / 编译不过 '+String(byWhy.syntax)+' / 网络失败 '+String(byWhy.net)
     +(byWhy.other?' / 旧标记 '+String(byWhy.other):'')
-    +(byWhy.syntax?'；编译不过的可到「源库 → 坏源」一键删掉'
+    +(byWhy.syntax?'；编译不过的可到源库展开「全部源」后点「坏源」一键删掉'
      :'；仅详情站仍能在首页浏览、点开看详情，只是不支持关键词搜索（与早期实现同口径）'))
   }
   void clearLive()
@@ -2429,8 +3055,8 @@ async function crossSearch(force=false){
   // 中途停下不算「0 命中失败」：没跑到的源根本没搜过，别报成源的问题。
   if(!merged.length&&!stopped){
    const pathBad=/不在允许的源目录|No such file|FileNotFoundError|PermissionError/i.test(String(errTop[0]?.[0]??''))
-   setNotice(pathBad?'0 条命中：源文件路径失效（源库有条目但文件读不到），到「诊断」看失败原因，重新导入一次即可'
-    :stillFail?'0 条命中：'+String(stillFail)+' 个源搜索失败，到「诊断」看失败原因 TOP3，必要时到「请求」页填代理'
+   setNotice(pathBad?'0 条命中：源文件路径失效（源库有条目但文件读不到），到「设置」看诊断日志，重新导入一次即可'
+    :stillFail?'0 条命中：'+String(stillFail)+' 个源搜索失败，到「设置」看诊断日志，检查系统代理（TUN）开关与节点后重试'
     :'0 条命中：换个关键词试试，或确认源本身有这部资源')
   }
   // 停止后的可见反馈：说明停在第几批、已跑完的源结果都留着，再点一次全源搜索会重新遍历。
@@ -2458,7 +3084,7 @@ async function crossSearch(force=false){
   }catch(e){}
   setProgress(null);setProgressLabel('')
   // 搜索结束（含被停止）就把「停止中…」还原，下次搜索按钮回到「停止」。
-  stopRef.current=false;setStopping(false)
+  stopRef.current=false;setStopping(false);pauseRef.current=false;setSearchPaused(false)
   // 搜索结束就把后台运行时间还回去：保活靠后台音频，长时间占着会白耗电。
   void keeperStop()
   crumbDone()
@@ -2509,6 +3135,7 @@ async function crossSearch(force=false){
   else pushDiag(String(v.vod_remarks??'')||('目录 '+String(eps.length)+' 集'))
   // 已经在详情页里换源/点源站时不要再压一层返回栈：否则「← 返回」要按两次才回到列表。
   if(stage!=='detail')go('detail')
+  return true
  }
 // 用户点了某个源站：只有这时才真正请求这个源（此前一个源都不碰）。
 async function openVariant(v:any){
@@ -2525,7 +3152,8 @@ async function openVariant(v:any){
  if(!await detailFrom(src,String(v?.item?.vod_id??'')))return
  setEpFocus(true)
  // List 没有 ScrollViewReader，换 key 让列表从顶部重建 —— 顶部现在正好是选集。
- setListEpoch(listEpoch+1)
+ // 必须等 epFocus 的新布局先挂上再重建，同 tick 重建会落在旧布局的位置。
+ /* 不重建列表：靠 epFocus 收起上方布局让选集进第一屏 */
 }
 // 源站列表：详情页的「换源」与播放中的「换源」共用同一套排序与重名标号。
 // ① 用户置顶的源（★）无条件排最前，置顶之间的先后按置顶顺序；
@@ -2544,9 +3172,10 @@ function srcStations():Array<{v:any,nm:string,ms:number}>{
  // 站名去掉 .py 后缀与「[动漫]」这类分组前缀；同名站补序号，否则一排「360 资源」分不清。
  const base=(v:any)=>String(v.name??'').replace(/\.(py|json|js)$/i,'').replace(/^\s*\[[^\]]*\]\s*/,'').trim()||'未命名'
  const pinOf=(v:any)=>pinRank(String(v?.file??''))
+ const playRank=(v:any)=>{const c=capsAll[v.file];if(!c)return 1;if((c.playBad??0)>(c.playOk??0))return 2;if((c.playOk??0)>0)return 0;return 1}
  const list:Array<{v:any,nm:string,ms:number}>=[]
  const seen:Record<string,number>={}
- for(const v of [...variants].sort((a,b)=>pinOf(a)-pinOf(b)||msOf(a)-msOf(b)||rank(a)-rank(b)||base(a).localeCompare(base(b)))){
+ for(const v of [...variants].sort((a,b)=>pinOf(a)-pinOf(b)||playRank(a)-playRank(b)||msOf(a)-msOf(b)||rank(a)-rank(b)||base(a).localeCompare(base(b)))){
   const key=base(v).slice(0,9)
   seen[key]=(seen[key]??0)+1
   const nm=seen[key]>1?key+'·'+String(seen[key]):key
@@ -2560,6 +3189,9 @@ function srcStations():Array<{v:any,nm:string,ms:number}>{
 // 找不到同名集就按原序号夹到新源的范围里。
 async function switchSource(v:any){
  const file=String(v?.file??'')
+ const tried=((globalThis as any).__vhTriedFiles??=((globalThis as any).__vhTriedFiles=new Set<string>())) as Set<string>
+ if(active.current)tried.add(active.current.source.file)
+ tried.add(file)
  const src=sources.find(s=>s.file===file)
  if(!src)throw new SourceError('source','该源已不存在（'+file+'），请到源库重新导入后重搜')
  const a=active.current
@@ -2581,6 +3213,7 @@ async function switchSource(v:any){
  await play(src,eps,ni,String(vv.vod_name??''),0,vodId)
 }
  async function open(item:any){
+  pauseSearch()
   // 全源结果的详情必须走它自己的源：结果来自几十个源，若仍用当前源
   // （常见是内置源）去请求别人的 vod_id，会直接抛「目录不可用」。
   const ownFile=String((item as CrossItem).__sourceFile??'')
@@ -2637,12 +3270,12 @@ async function switchSource(v:any){
  async function checkSourceFiles(){
   const paths=sources.filter(s=>s.file!==bi.file).map(s=>sourcePath(s.file))
   const r=await checkSources(paths)
-  if(!r.bad.length){pushDiag('源文件自检：'+String(r.checked)+' 个全部可读（源目录 '+srcDirNow()+'）');return}
+  if(!r.bad.length){pushDiag('源文件自检：'+String(r.checked)+' 个全部可读（源目录 '+srcDirNow()+'）');setNotice('源文件检查通过：'+String(r.checked)+' 个全部可读');return}
   pushDiag('源文件自检：'+String(r.checked)+' 个中 '+String(r.bad.length)+' 个读不到')
   for(const b of r.bad.slice(0,6))pushDiag('  ✗ '+String(b.path).split('/').pop()+'：'+b.reason)
   if(r.bad.length>6)pushDiag('  …其余 '+(r.bad.length-6)+' 个同类问题')
   pushDiag('Python 允许的源目录：'+r.roots.join('  ,  '))
-  setNotice('有 '+String(r.bad.length)+' 个源文件读不到，按「诊断」列出的原因处理（多半重新导入即可）')
+  setNotice('有 '+String(r.bad.length)+' 个源文件读不到，原因见设置页诊断日志（多半重新导入即可）')
  }
  async function selfCheck(){
   const steps:string[]=[]
@@ -2664,7 +3297,7 @@ async function switchSource(v:any){
     list=cat?.list??[]
     steps.push('分类「'+String(c.type_name??c.type_id)+'」'+String(list.length)+' 条')
    }
-   if(!list.length)throw new Error('首页推荐和分类都没有可测内容（看「Python 日志」里的 [diag]：若显示 403/超时/SSLError，说明站点被墙或反爬，请到「请求」页配置代理后重试）')
+   if(!list.length)throw new Error('首页推荐和分类都没有可测内容（看设置页诊断日志里的 [diag]：若显示 403/超时/SSLError，说明站点被墙或反爬，请检查系统代理（TUN）后重试）')
    const d=await req(source,'detail',[[String(list[0].vod_id)]])
    const v=d?.list?.[0];if(!v)throw new Error('详情为空')
    const eps=parseEpisodes(v)
@@ -2674,9 +3307,11 @@ async function switchSource(v:any){
    const pl=await req(source,'play',[eps[0].flag,eps[0].id,[]])
    steps.push(Number(pl?.parse??0)!==0?'取流 需二次解析':('取流 '+(pl?.url?'OK':'失败')))
    pushDiag('自检通过：'+steps.join(' · '))
+   setNotice('自检通过：'+steps.join(' · '))
   }catch(e){
    const done=steps.length?'（已通过：'+steps.join(' · ')+'）':''
    pushDiag('自检在「'+step+'」失败：'+String(e)+done)
+   setNotice('自检在「'+step+'」失败：'+String((e as any)?.message??e))
   }
  }
 // 线路按「直链比例」排序：直链线路不用再解析播放页，播放成功率高得多，先摆上来。
@@ -2688,6 +3323,23 @@ const flags=[...flagsAll].sort((a,b)=>flagStat[b].r-flagStat[a].r)
 const usable=episodes.filter(e=>!!e.id)
 const epNoUrl=episodes.length-usable.length
 const shown=usable.filter(e=>e.flag===line)
+ // 手动切换线路：只改选集列表不算生效——正在播放时要把当前集换到新线路接着播
+ // （同名集优先，找不到按该线路内序号），并保留播放位置。
+ const switchLine=(f:string)=>{
+  setLine(f);setEpPage(1)
+  pushDiag('手动切换线路：'+f)
+  const a=active.current
+  if(!playing||!a||a.source.file!==detailSource.file)return
+  const cur=a.episodes[a.index]
+  if(!cur||cur.flag===f)return
+  const inLine=usable.filter(e=>e.flag===f)
+  if(!inLine.length)return
+  const ordinal=a.episodes.filter(e=>e.flag===cur.flag).indexOf(cur)
+  const target=inLine.find(e=>e.name===cur.name)??inLine[Math.min(Math.max(ordinal,0),inLine.length-1)]
+  const pos=playPosition()
+  pushDiag('切换线路续播：'+cur.name+' → '+f+' 的 '+target.name+'，位置 '+String(Math.floor(pos))+' 秒')
+  void task('play',()=>play(detailSource,usable,usable.indexOf(target),String(detail?.vod_name??a.title),pos,String(detail?.vod_id??a.vodId)))
+ }
 const curStat=flagStat[line]??{ok:0,total:0,r:0}
  const epPageCount=Math.max(1,Math.ceil(shown.length/EP_PAGE))
  // 集数变少（切线路/换剧）时页码可能越界，夹到合法范围，避免翻出空白页。
@@ -2701,18 +3353,23 @@ const curStat=flagStat[line]??{ok:0,total:0,r:0}
  // 置顶的源排最前（稳定排序，其余保持源库原顺序）：几百条里置顶的那几个要一眼能找到。
 const filteredSources=(libFilter.trim()?sources.filter(s=>s.name.toLowerCase().indexOf(libFilter.trim().toLowerCase())>=0):sources)
  .slice().sort((a,b)=>pinRank(a.file)-pinRank(b.file))
- // 源库一次最多画 200 行：几百条时每行两个 Button，List 一次全渲染会吃爆内存
- // （真机在源库页闪退过一次）。超出的靠上面的过滤框缩小范围。
- const LIB_MAX=200
- const libShown=filteredSources.slice(0,LIB_MAX)
+ // 全部源翻页：每页 50 条。几百条一次全渲染会吃爆内存（真机在源库页闪退过），
+ // 翻页后每页只画 50 行，过滤/置顶顺序不变。
+ const LIB_PAGE=50
+ const libPages=Math.max(1,Math.ceil(filteredSources.length/LIB_PAGE))
+ const libPageCur=Math.min(libPage,libPages-1)
+ const libShown=filteredSources.slice(libPageCur*LIB_PAGE,libPageCur*LIB_PAGE+LIB_PAGE)
+ const libPager=libPages>1?<HStack spacing={6}>
+  <Button title="上一页" buttonStyle="bordered" controlSize="small" disabled={libPageCur<=0} action={()=>setLibPage(libPageCur-1)}/>
+  <Text font="caption" foregroundStyle="systemGray">{'第 '+String(libPageCur+1)+' / '+String(libPages)+' 页 · 共 '+String(filteredSources.length)+' 条'}</Text>
+  <Spacer/>
+  <Button title="下一页" buttonStyle="bordered" controlSize="small" disabled={libPageCur>=libPages-1} action={()=>setLibPage(libPageCur+1)}/>
+ </HStack>:null
 // 只统计「还在源库里」的置顶：删掉的源不必把标题上的数字撑大。
 const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
- const libMore=filteredSources.length-libShown.length
- // 「搜索」段里就地换源：点开就把**全部**源摊出来（按源库顺序），不截断 ——
- // 截断到一屏反而要用户猜「剩下的去哪儿找」。几百个源确实要画一会儿，
- // 但旁边的过滤框就在第一行，输入两个字立刻收窄。
- const homePickShown=filteredSources
-// 源库首页只标「当前源」：具体切哪个源统一在「▶全部源」展开后的列表里点。
+  // 「搜索」段就地换源与源库全部源共用同一套翻页（每页 50 条）与过滤。
+ const homePickShown=libShown
+// 源库首页只标「当前源」：具体切哪个源统一在「全部源」展开后的列表里点。
 // （早先在这里摆过一排源名按钮，与展开列表重复，已经删掉。）
  // 用户自己导入的源数（不含内置示例源）：全删只清这批，按钮的文案与是否可点都用它。
  const userSourceCount=sources.filter(s=>s.file!==bi.file).length
@@ -2723,11 +3380,11 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
  // 播放器里「换源」按钮的文案：单源结果时不该摆一个点不动的按钮，多源时显示源站数。
  const swTitle=variants.length>1?(swOpen?'收起换源':'换源 '+String(variants.length)):'换源'
  const playingView=playing?[
-  <Section title="正在播放">
+  <Section>
    {/* controller 模式（官方 3.2.2 文档默认推荐写法）：
        原生播放控件直接浮在视频上（播放/暂停/±10s/进度条/倍速/PiP/全屏），
        自带全屏转换与 PiP（切后台自动进入），不需要 pictureInPictureController。 */}
-   <AVPlayerView player={player} pipStatus={pipStatus} renderingMode="controller" showsPlaybackControls canStartPictureInPictureAutomaticallyFromInline frame={{height:280}}/>
+   {advOn&&advRef.current?(()=>{const AdvView=advClasses().V;return <AdvView controller={advRef.current} title={playEp||'正在播放'} language="zh" gestures={false} showFullscreenButton={true} frame={{height:280}} onError={(e:any)=>pushDiag('高级播放器错误：'+String(e?.message??e))}/>})():<AVPlayerView player={player} pipStatus={pipStatus} renderingMode="controller" showsPlaybackControls canStartPictureInPictureAutomaticallyFromInline frame={{height:280}}/>}
    {/* 四个按钮同一行：上一集 / 下一集 / 换源 / 收起。
        这里不再放「← 返回」：全源结果常驻之后「收起」就是回列表，两个键做的事几乎一样。 */}
    <HStack spacing={6}>
@@ -2737,7 +3394,7 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
     <Button title="收起" buttonStyle="bordered" controlSize="small" action={()=>{
      // 「收起」= 结束这次观看：停播并回到列表。搜索结果不在这里清 ——
      // 除非用户再搜一次，全源结果要一直留着，回来还能接着点别的剧。
-     player.pause();save();setPlaying(false);setSwOpen(false);setPlayErr('');setPlayEp('')
+     pausePlayback();save();setPlaying(false);setSwOpen(false);setPlayErr('');setPlayEp('')
      const keep=homeTab==='result'&&items.length>0
      if(keep){setDetail(null);setEpisodes([]);setHistory([]);setStage('home')}
      else{
@@ -2775,26 +3432,20 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
  const browseView=[
   // 顶部分段控件：四个模块一键切换，不再堆叠要上下滑。
   // 搜索/分类有结果时自动切到 result 段（search/crossSearch/openCategory 里 setHomeTab('result')）。
-  <Section title="工作台">
+  <Section>
    <Picker title="模块" pickerStyle="segmented" value={homeTab} onChanged={setHomeTab}>
     <Text tag="home">搜索</Text>
-    <Text tag="category">分类{categories.length?String(categories.length):''}</Text>
-    <Text tag="result">结果{items.length?String(items.length):''}</Text>
-    <Text tag="history">历史{historyList.length?String(historyList.length):''}</Text>
+    <Text tag="category">分类</Text>
+    <Text tag="result">结果</Text>
+    <Text tag="history">历史</Text>
    </Picker>
    {/* 提示与进度挂在顶部分段下面：全源搜索会把当前段切到「结果」，
        进度如果只放在「首页」段，用户切走后完全看不见，看起来就是「点了没反应」。 */}
    {notice?<Text font="caption" foregroundStyle="systemRed">{notice}</Text>:null}
    {/* 按下后的即时反馈：详情/播放要等 Python 子进程回包（几百毫秒起），
        这期间界面上什么都不变，看着就像「没按上」。这里先给一行状态。 */}
-   {busy.detail?<Text font="caption2" foregroundStyle="systemOrange">⏳ 正在打开详情、取选集…</Text>:null}
-   {busy.play?<Text font="caption2" foregroundStyle="systemOrange">⏳ 正在解析播放地址…</Text>:null}
-   {/* 同步进度：覆盖安装后要把几百个源补进运行目录，这几秒里目录是空的。
-        不给提示的话，用户点下去就是「所有源都失败」，以为源坏了。 */}
-   {syncProg?<VStack alignment="leading" spacing={3}>
-    <Text font="caption" foregroundStyle="systemOrange">{'⏳ 正在同步源文件 '+String(syncProg.done)+'/'+String(syncProg.total)+'（'+String(Math.round((syncProg.done/Math.max(1,syncProg.total))*100))+'%）'}</Text>
-    <Text font="caption2" foregroundStyle="systemGray">{'正在把源文件补进运行目录。同步完成前请先不要搜索：这会儿目录里可能还没有文件，搜了会全部失败。'}</Text>
-   </VStack>:null}
+   {busy.detail?<Text font="caption2" foregroundStyle="systemOrange">正在打开详情、取选集…</Text>:null}
+   {busy.play?<Text font="caption2" foregroundStyle="systemOrange">正在解析播放地址…</Text>:null}
    {/* 搜索进度 + 停止：放在这个「工作台」段里，四段（首页/分类/结果/历史）都能看见。
         以前它挂在「首页」段，可搜索一开就自动跳到「结果」段，结果是：进度和停止键
         跟着首页一起消失，用户只看到结果页一片空白 —— 看起来就是「点了没反应」。
@@ -2802,9 +3453,9 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
         并把列表重建回顶部，光标处正好是搜索框。 */}
    {busy.result?(function(){
     const pct=progress!==null?String(progress)+'%':''
-    const label=stopping?'正在停止…':((progressLabel||'搜索中…')+(pct&&!stopping?'  '+pct:''))
+    const label=stopping?'正在停止…':searchPaused?'搜索已暂停（返回结果列表后继续）':((progressLabel||'搜索中…')+(pct&&!stopping?'  '+pct:''))
     return <HStack spacing={8}>
-     <Text font="caption" foregroundStyle="systemOrange">{'⏳ '+label}</Text>
+     <Text font="caption" foregroundStyle="systemOrange">{label}</Text>
      <Spacer/>
      <Button title={stopping?'停止中…':'停止'} buttonStyle="bordered" role="destructive" disabled={stopping} action={()=>{
       // 同一帧做三件事：亮「停止中…」、置标记、放掉「等批次返回」的 await。
@@ -2812,7 +3463,7 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
       if(stopSignalRef.current)stopSignalRef.current()
       // 停止即回「首页」段（工作台里的分段 Picker，用 setHomeTab 就能切，底部 Tab 才切不动），
       // 并让 List 重建回顶部 —— 顶部第二块就是「搜索」段，搜索框就在那里。
-      setHomeTab('home');setListEpoch(listEpoch+1)
+      setHomeTab('home');jumpTop()
      }}/>
     </HStack>
    })():null}
@@ -2824,54 +3475,56 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
   </Section>,
   homeTab==='home'?<Section title="搜索">
    <HStack spacing={8}>
-    <TextField title="🔍 搜索关键词" value={query} onChanged={setQuery}/>
+    <TextField title="搜索剧名" value={query} onChanged={setQuery}/>
     {/* ✕ = 放弃当前搜索：清关键词、清模式、回到「搜索」段。 */}
     <Button title="✕" buttonStyle="bordered" action={()=>{setQuery('');setMode(null);setNotice('');setHomePick(false);setHomeTab('home')}}/>
    </HStack>
    {/* 搜索进行中：刷新 / 搜索 / 全源搜索 / 换源 四个键整体消失（进度与停止在顶部「工作台」段，
         四段都能看见）。这四个键在搜索期间本来全是 disabled，摆着只会让人反复去点。 */}
+   {busy.result?null:<Picker title="搜索范围" pickerStyle="menu" value={searchScope} onChanged={(v:string)=>{setSearchScope(v);Storage.set('vhScope',v)}}>
+    <Text tag="quality">优质源</Text>
+    <Text tag="all">所有源</Text>
+   </Picker>}
    {busy.result?null:<HStack spacing={8}>
     {/* 刷新 = 丢掉当前搜索上下文，重新拉首页分类。 */}
-    <Button title="🔄 刷新" buttonStyle="bordered" disabled={busy.browse||!!syncProg} action={()=>{setMode(null);setNotice('');setHomeTab('home');void task('browse',browse)}}/>
-    {/* 同步源文件期间这四个键一律灰掉，一律显示自己的名字。
-        以前写成「同步中…」×3：三个一模一样的按钮并排，既看不出哪个是搜索、也像是坏了。
-        为什么在等，顶上那行「⏳ 正在同步源文件 408/689」已经说清楚了。 */}
-    <Button title="搜索" buttonStyle="bordered" disabled={!!syncProg} action={()=>{setHomePick(false);void task('result',search)}}/>
-    <Button title="全源搜索" buttonStyle="bordered" disabled={!!syncProg} action={()=>{setHomePick(false);void task('result',crossSearch)}}/>
+    <Button title="刷新" buttonStyle="bordered" disabled={busy.browse} action={()=>{setMode(null);setNotice('');setHomeTab('home');void task('browse',browse)}}/>
+    <Button title="搜当前源" buttonStyle="bordered" action={()=>{setHomePick(false);void task('result',search)}}/>
+    <Button title="全源搜索" buttonStyle="borderedProminent" action={()=>{setHomePick(false);void task('result',crossSearch)}}/>
     {/* 换源：不切 Tab —— TabView 的选中在按钮动作里改不动（赋 tabSel 无效，
         再试 setStage + tabSel 也无效，真机表现是「没跳过去，但列表被展开了」）。
         那就把源列表就地摊在这一段里：点完不用换页，选完就地收起，人还在原来的搜索框上。 */}
-    <Button title={homePick?'收起':'换源'} buttonStyle="bordered" disabled={!!syncProg} action={()=>{
+    <Button title={homePick?'收起':'换源'} buttonStyle="bordered" action={()=>{
      setLibFilter('')
      setHomePick(!homePick)
      pushDiag(homePick?'换源：收起源列表':'换源：在「搜索」段就地展开源列表')
     }}/>
    </HStack>}
-   {/* 就地换源列表：全部源一次摊开（点「换源」就是要挑，截断反而要人猜剩下在哪）。
-        几百个源会先画一会儿，但过滤框就在第一行，输两个字立刻收窄。 */}
+   {/* 就地换源列表：与源库全部源共用每页 50 条翻页，过滤框在第一行。 */}
    {homePick&&!busy.result?<VStack alignment="leading" spacing={6}>
     <Text font="caption2" foregroundStyle="systemGray">{'当前源：'+source.name}</Text>
-    <TextField title="按名称过滤源" value={libFilter} onChanged={setLibFilter}/>
+    <TextField title="按名称过滤源" value={libFilter} onChanged={(v:string)=>{setLibFilter(v);setLibPage(0)}}/>
+    {libPager}
     {homePickShown.map(s=><Button key={s.file} title={(source.file===s.file?'✓ ':'')+s.name} buttonStyle="bordered" disabled={busy.lib} action={()=>pickHomeSource(s)}/>)}
     <Text font="caption2" foregroundStyle="systemGray">
      {'共 '+String(filteredSources.length)+' 个源'+(libFilter.trim()?'（已按「'+libFilter.trim()+'」过滤）':'，点名字即切换')}
     </Text>
+    {libPager}
    </VStack>:null}
   </Section>:null,
-  homeTab==='history'?<Section title={'⏱ 观看历史（'+String(historyList.length)+'）'}>
+  homeTab==='history'?<Section title={'观看历史'}>
    {historyList.length?<HStack spacing={8}>
-    <Button title="🗑 清空历史" buttonStyle="bordered" role="destructive" action={()=>{Storage.set('history',[]);setHistoryList([]);pushDiag('观看历史已清空')}}/>
+    <Button title="清空历史" buttonStyle="bordered" role="destructive" action={()=>{Storage.set('history',[]);setHistoryList([]);pushDiag('观看历史已清空')}}/>
    </HStack>:null}
    {historyList.length?historyList.slice(0,10).map(h=><HStack key={h.vodId+'-'+String(h.updatedAt)}>
     <Button title={h.title+' · 第'+String(h.epIndex+1)+'集《'+h.epName+'》'} buttonStyle="bordered" disabled={busy.play} action={()=>void task('play',()=>resumeFrom(h))}/>
    </HStack>):<Text font="footnote" foregroundStyle="systemGray">暂无历史记录。</Text>}
   </Section>:null,
-  homeTab==='category'?<Section title={'📂 分类（'+String(categories.length)+'）'}>
+  homeTab==='category'?<Section title={'分类'}>
    {categories.length?<VStack alignment="leading" spacing={8}>
     {chunk(categories,3).map((row,ri)=><HStack key={String(ri)} spacing={8}>
      {row.map((c,ci)=><Button key={String(c.type_id??ci)} buttonStyle="bordered" title={String(c.type_name??'')} disabled={busy.result} action={()=>void task('result',()=>openCategory(c))}/>)}
     </HStack>)}
-   </VStack>:<Text font="footnote" foregroundStyle="systemGray">分类为空：先点「🔄 刷新」加载；还不行就到「诊断 → 自检当前源 / 检查源文件」确认源文件是否损毁。</Text>}
+   </VStack>:<Text font="footnote" foregroundStyle="systemGray">分类为空：先到「搜索」段点「刷新」加载当前源分类；还不行就到源库展开「全部源」，用「自检 / 检查」确认源文件是否损毁。</Text>}
   </Section>:null,
   homeTab==='result'?(function(){
    // 两种翻页分工，界面上永远只有一套：
@@ -2887,7 +3540,12 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
    const rows=chunk(local?items.slice((cur-1)*RES_PAGE,cur*RES_PAGE):items,2)
    const srcBusy=busy.result&&!local
    const down=srcBusy||(local?cur>=total:cur>=pageCount)
-   return <Section title={title+'（'+String(items.length)+'）'}>
+   return <Section>
+   <HStack spacing={8}>
+    <Text font="headline">{title+'（'+String(items.length)+'）'}</Text>
+    <Spacer/>
+    {gsKey?<Button title="重搜" buttonStyle="bordered" controlSize="small" disabled={busy.result} action={()=>void task('result',()=>crossSearch(true))}/>:null}
+   </HStack>
    {items.length?<VStack alignment="leading" spacing={12}>
     {rows.map((row,ri)=><HStack key={String(cur)+'-'+String(ri)} alignment="top" spacing={16}>
      {row.map((v,ci)=>{
@@ -2913,20 +3571,19 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
     {/* 只有一页就不显示翻页条：点了没反应的分页比没有更让人困惑。 */}
     {total>1?<HStack spacing={8}>
      <Button title="上一页" buttonStyle="bordered" controlSize="small" disabled={srcBusy||cur<=1} action={()=>{
+      jumpTop()
       if(local)setResPage(cur-1)
       else void task('result',()=>loadPage(page-1))
      }}/>
      <Text font="caption" foregroundStyle="systemGray">{'第 '+String(cur)+' / '+String(total)+' 页'}</Text>
      <Button title="下一页" buttonStyle="bordered" controlSize="small" disabled={down} action={()=>{
+      jumpTop()
       if(local)setResPage(cur+1)
       else void task('result',()=>loadPage(page+1))
      }}/>
     </HStack>:null}
-   </VStack>:<Text font="footnote" foregroundStyle="systemGray">暂无结果：切到「首页」段搜索，或切到「分类」段选分类。</Text>}
-   {gsKey?<VStack alignment="leading" spacing={4}>
-    <Text font="caption2" foregroundStyle="systemGray">{'上次全源搜索 '+hhmm(gsAt)+'（同关键词 10 分钟内直接复用，不会再遍历源；结果只在重新搜索时才替换）'}</Text>
-    <Button title="🔄 重新搜索（忽略缓存）" buttonStyle="bordered" controlSize="small" disabled={busy.result} action={()=>void task('result',()=>crossSearch(true))}/>
-   </VStack>:null}
+   </VStack>:<Text font="footnote" foregroundStyle="systemGray">暂无结果：切到「搜索」段搜索，或切到「分类」段选分类。</Text>}
+
   </Section>
    })():null
  ]
@@ -2934,13 +3591,15 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
   // 播放时隐藏详情（剧名/简介/返回键），但选集仍显示方便切集；播放器里只剩「收起」负责回列表。
   // 选完源（epFocus）后只留一行「返回 + 剧名」：简介有十几行，留着它选集就得往下滑两屏，
   // 返回入口也不能丢（不然想退回列表只能先点展开换源）。
-  !playing&&epFocus?<Section title="详情">
+  !playing&&epFocus?<Section>
    <HStack spacing={8}>
     <Button title="← 返回" buttonStyle="bordered" controlSize="small" action={back}/>
     <Text font="headline">{String(detail?.vod_name??'')}</Text>
+    <Spacer/>
+    {variants.length>1?<Button title="换源" buttonStyle="bordered" controlSize="small" disabled={busy.play} action={()=>setEpFocus(false)}/>:null}
    </HStack>
   </Section>:null,
-  !playing&&!epFocus?<Section title="详情">
+  !playing&&!epFocus?<Section>
    <Button title="← 返回" buttonStyle="bordered" action={back}/>
    <HStack>
     {detail&&detail.vod_pic?<Image imageUrl={String(detail.vod_pic)} resizable scaleToFit frame={{width:96,height:132}}/>:null}
@@ -2955,12 +3614,7 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
   // 选过之后变成「换源」；✓ 标出当前正在用的源站。默认只露 8 个 + 折叠展开，
   // 全量平铺会占满整屏、把选集挤到看不见。播放中隐藏（换源等于换一条流）。
   // 选完源进入「看选集」状态后，源站列表收成一行：想换源再点一下就展开。
-  !playing&&epFocus&&variants.length>1?<Section title="换源">
-   <HStack spacing={8}>
-    <Text font="caption" foregroundStyle="systemGray">{'当前：'+String(detailSource.name??'')+'（'+String(variants.length)+' 个源站）'}</Text>
-    <Button title="展开换源" buttonStyle="bordered" controlSize="small" disabled={busy.play} action={()=>setEpFocus(false)}/>
-   </HStack>
-  </Section>:null,
+
   !playing&&!epFocus&&variants.length>1?(function(){
    const keyOf=(v:any)=>String(v.file)+'|'+String(v.item?.vod_id)
    // 待选源站时一个源都还没用过：不能拿上一个页面残留的 detailSource 冒充「当前」。
@@ -2971,6 +3625,8 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
     <Text font="caption" foregroundStyle="systemGray">{pickPending
       ?'点一个源站，才去它那里取详情和选集（★ 是置顶源，排最前；其余按上次搜索的连通速度排序）。等着的那个迟迟不回，直接点下一个就行，不用等它超时。'
       :'当前：'+String(detailSource.name??'')+'（★ 是置顶源，排最前；其余按上次搜索的连通速度排序）。'}</Text>
+    {pickPending&&notice?<Text font="caption" foregroundStyle="systemRed">{notice}</Text>:null}
+    {pickPending&&detailErr?<Text font="footnote" foregroundStyle="systemRed">{detailErr}</Text>:null}
     <VStack alignment="leading" spacing={6}>
      {chunk(shown,2).map((row,ri)=><HStack key={'vs'+String(ri)} spacing={8}>
       {row.map(x=>{
@@ -2990,16 +3646,17 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
    </Section>
   })():null,
   pickPending?null:<Section title={'选集'+(playEp?' · 当前播放：'+playEp:'')}>
+   {notice?<Text font="caption" foregroundStyle="systemRed">{notice}</Text>:null}
    {/* 详情超时/失败直接写在选集区顶上：这里正是用户等着出选集的地方。
         12 秒只给橙色「仍在等待」，30 秒才转红报超时。 */}
    {!detailErr&&detailWait?<Text font="footnote" foregroundStyle="systemOrange">{detailWait}</Text>:null}
    {detailErr?<Text font="footnote" foregroundStyle="systemRed">{detailErr}</Text>:null}
-   {!detailErr&&!episodes.length?<Text font="footnote" foregroundStyle="systemRed">该源没有返回选集，无法播放。换一个来源的同一部剧，或到「诊断」看详情日志。</Text>:null}
+   {!detailErr&&!episodes.length?(busy.detail||detailWait?<Text font="footnote" foregroundStyle="systemGray">正在加载选集…</Text>:<Text font="footnote" foregroundStyle="systemRed">该源没有返回选集，无法播放。换一个来源的同一部剧，或到「设置」看诊断日志。</Text>):null}
    {/* 线路选择：只有 1 条时不占一整行按钮，改一行说明；多条时 3 列定宽，选中态高亮。 */}
    {flags.length>1?<VStack alignment="leading" spacing={6}>
     <Text font="caption" foregroundStyle="systemGray">播放线路（直链的排在前面，点选切换）</Text>
     {chunk(flags,3).map((row,ri)=><HStack key={'line'+String(ri)} spacing={8}>
-     {row.map(f=><Button key={f} title={(f===line?'✓ ':'')+lineLabel(f,flags.indexOf(f))+(flagStat[f]?.r===1?' 直链':'')} buttonStyle="bordered" controlSize="small" frame={{width:104}} disabled={busy.play} action={()=>{setLine(f);setEpPage(1)}}/>)}
+     {row.map(f=><Button key={f} title={(f===line?'✓ ':'')+lineLabel(f,flags.indexOf(f))+(flagStat[f]?.r===1?' 直链':'')} buttonStyle="bordered" controlSize="small" frame={{width:104}} disabled={busy.play} action={()=>switchLine(f)}/>)}
     </HStack>)}
     {/* 当前线路成色：直链比例低说明这条线路得靠源站现场解析，最容易「点开没反应」。 */}
     {curStat.total>0?<Text font="caption2" foregroundStyle={curStat.r>=1?'systemGreen':'systemGray'}>
@@ -3015,9 +3672,7 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
      {row.map((e,ci)=><Button key={e.flag+'-'+String(ri*EP_COLS+ci)} buttonStyle="bordered" controlSize="small" title={shownLabels[ri*EP_COLS+ci]} frame={{width:EP_W}} disabled={busy.play} action={()=>{
       // 传整条可用列表：播放时才能在几条线路之间对照同一集。
       void task('play',()=>play(detailSource,usable,usable.indexOf(e),String(detail?.vod_name??''),0,String(detail?.vod_id??'')))
-      // 集数多时选集在很下面，播起来后画面在顶部看不到 —— 点击像没反应。
-      // List 没有 ScrollViewReader，换 key 重建即回到顶部（正好是播放器）。
-      setListEpoch(listEpoch+1)
+      // 不重建列表跳顶部：高级播放器表面拆重挂疑似崩溃，播放器在顶部 section。
      }}/>)}
      {/* 末行补位：最后一行少几集时不让剩下的按钮被拉宽，整列保持对齐。 */}
      {Array.from({length:EP_COLS-row.length}).map((_,k)=><Text key={'pad'+String(ri)+'_'+String(k)} font="caption" frame={{width:EP_W}}>{' '}</Text>)}
@@ -3039,14 +3694,18 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
    setProgress(Math.round((done/total)*100))
    setProgressLabel('读取 '+String(done)+'/'+String(total)+'（'+name+'）')
   })
-  if(!picked.length){setProgress(null);setProgressLabel('');pushDiag('没有选中可导入的源文件（.py/.js/.json）');return}
+  if(!picked.length){setProgress(null);setProgressLabel('');setNotice('没有选中可导入的文件（.py/.js/.json 源，或 .m3u/.txt 直播源）');pushDiag('没有选中可导入的文件（.py/.js/.json/.m3u/.txt）');return}
   // .py / .js 原样落盘；.json 订阅先展开（一份文件可能含上百个站点）。
   const entries:any[]=[]
   let jsonFiles=0
   let jsonEntryCount=0
   let expanded=0
+  let liveTotal=0
   for(const f of picked){
-   if(/\.json$/i.test(f.name)){
+   if(/\.(m3u8?|txt)$/i.test(f.name)||isLivePlaylistText(f.body)){
+    setProgressLabel('导入直播源（'+f.name+'）…')
+    liveTotal+=await importLiveText(f.name.replace(/\.(m3u8?|txt)$/i,'')||'直播源','',f.body)
+   }else if(/\.json$/i.test(f.name)){
     jsonFiles++
     setProgressLabel('展开 JSON 订阅（'+f.name+'）…')
     const list=await jsonEntries(f.name,f.body)
@@ -3056,30 +3715,97 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
    }else entries.push(f)
   }
   setProgressLabel('比对并写入 '+String(entries.length)+' 个源…')
-  const st=await saveSources(entries,(d,t)=>{setProgress(Math.round((d/Math.max(1,t))*100));setProgressLabel('比对并写入 '+String(d)+'/'+String(t)+' 个源…')})
+  const st=entries.length?await saveSources(entries,(d,t)=>{setProgress(Math.round((d/Math.max(1,t))*100));setProgressLabel('比对并写入 '+String(d)+'/'+String(t)+' 个源…')}):{added:0,updated:0,skipped:0,files:[] as Source[]}
   setProgress(100)
-  setProgressLabel('完成：'+importSummary(st))
+  setProgressLabel('完成：'+importSummary(st)+(liveTotal?'，直播 '+String(liveTotal)+' 个频道（在「直播」Tab）':''))
   if(st.files.length)setSource(st.files[st.files.length-1])
   setTimeout(()=>{setProgress(null);setProgressLabel('')},1500)
-  pushDiag('导入完成：'+importSummary(st))
+  pushDiag('导入完成：'+importSummary(st)+(liveTotal?'，直播 '+String(liveTotal)+' 个频道':''))
   pushDiag('源已就绪，可直接浏览首页或搜索')
   if(jsonFiles)pushDiag('JSON 订阅：'+String(jsonFiles)+' 份文件解析出 '+String(jsonEntryCount)+' 个条目'+(expanded?'（展开为 '+String(expanded)+' 个源）':''))
  }
- // 链接输入框的自动导入：输入/粘贴停下 1.2 秒、且每一段都像 http 链接，
- // 就直接开始导入（不用再点按钮）。不像链接时什么都不做，让用户继续填。
- const onLinkChange=(v:string)=>{
-  setImportUrl(v)
-  if(linkTimer.current)clearTimeout(linkTimer.current)
-  const text=String(v??'').trim()
-  if(!text)return
-  linkTimer.current=setTimeout(()=>{
-   const parts=text.split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean)
-   const ok=parts.length>0&&parts.every(p=>/^https?:\/\/\S+\.\S+/i.test(p))
-   if(!ok)return
-   setLinkOpen(false)
-   setImportUrl('')
-   void task('lib',()=>importFromLinks(parts))
-  },1200)
+ // 链接导入：填好后点「确认」才开始（粘贴不再自动导入）；
+ // 确认时校验每一段都像 http 链接，不像就就地提示、保留输入。
+ const onLinkChange=(v:string)=>{setImportUrl(v)}
+ const confirmLinkImport=()=>{
+  const parts=String(importUrl??'').trim().split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean)
+  const ok=parts.length>0&&parts.every(p=>/^https?:\/\/\S+\.\S+/i.test(p))
+  if(!ok){setNotice('链接格式不对：填 http 开头的订阅/源链接，可多行');return}
+  setLinkOpen(false);setImportUrl('')
+  void task('lib',()=>importFromLinks(parts))
+ }
+ // —— 分享源库（只走文件分享）——
+ // 以源库清单（_index.json 登记的文件）为准打包，与源库显示同口径：
+ // 同名源重新导入时旧文件留作孤儿在存档目录里，扫目录打包会把孤儿也算进去，
+ // 分享数就比源库多（库里与分享计数不一致）。未登记的孤儿文件不打包、日志注明跳过数；
+ // 清单读不到才回退目录扫描并明说。
+ // 导出文件落 App 根目录 Documents/VideoHub-Demo/share/（不在 iCloud，源库文件本身不动），
+ // 再用系统分享面板把文件发出去；对方用「导入源文件」选它即可导入全部源。
+ const vaultSourceFiles=async():Promise<string[]>=>{
+  const gone=new Set<string>(thaw(Storage.get<string[]>('srcDeleted')??[]))
+  try{
+   const raw:any=await FileManager.readDirectory(srcDirNow())
+   return (Array.isArray(raw)?raw:[]).map((n:any)=>String(typeof n==='string'?n:(n&&n.name)||''))
+    .filter(n=>/\.(py|js|json)$/i.test(n)&&n!==INDEX_FILE&&n!==bi.file&&!gone.has(n)).sort()
+  }catch(e){return []}
+ }
+ // 预打包：确认弹窗的计数与实际分享的是同一份 bundle（同名已按源名合并，
+ // 计数与源库显示、对方导入结果一致）。
+ const collectShareBundle=async()=>{
+  const dirFiles=await vaultSourceFiles()
+  // 清单读得到（哪怕是空数组）就以清单为准；读不到/解析失败才回退目录扫描。
+  let indexEntries:any[]|null=null
+  try{
+   const arr=JSON.parse(await FileManager.readAsString(Path.join(srcDirNow(),INDEX_FILE)))
+   if(Array.isArray(arr))indexEntries=arr
+  }catch(e){indexEntries=null}
+  const plan=planShareFiles(indexEntries,dirFiles,bi.file)
+  const entries=plan.entries
+  const nameOf=new Map(sources.map(x=>[x.file,x.name]))
+  const items:any[]=[]
+  let missing=0
+  for(let i=0;i<entries.length;i++){
+   const file=entries[i].file
+   const body=await FileManager.readAsString(Path.join(srcDirNow(),file)).catch(()=>'')
+   if(body&&body.trim())items.push({name:entries[i].name||nameOf.get(file)||file.replace(/\.(py|js|json)$/i,''),ext:(file.match(/\.(py|js|json)$/i)?.[1]??'json'),body})
+   else missing++
+   if(i%24===0){setProgress(Math.round((i/Math.max(1,entries.length))*100));setProgressLabel('打包源库 '+String(i)+'/'+String(entries.length))}
+  }
+  return {files:entries.map(e=>e.file),items,missing,orphans:plan.orphans.length,fromIndex:plan.fromIndex,bundle:buildShareBundle(items,new Date().toISOString())}
+ }
+ const askShareLibrary=async()=>{
+  setProgress(0);setProgressLabel('打包源库…')
+  const pending=await collectShareBundle()
+  setProgress(null);setProgressLabel('')
+  if(!pending.bundle.count){setNotice('源库里还没有导入的源，先导入再分享');return}
+  sharePendingRef.current=pending
+  setShareCount(pending.bundle.count);setShareConfirm(true)
+ }
+ const shareLibrary=async()=>{
+  const pending=sharePendingRef.current||await collectShareBundle()
+  sharePendingRef.current=null
+  const {files,items,missing,orphans,fromIndex,bundle}=pending
+  if(!bundle.count){setNotice('源库里还没有导入的源，先导入再分享');return}
+  const text=JSON.stringify(bundle)
+  const docs=String((FileManager as any).documentsDirectory??'')
+  const dir=docs?Path.join(docs,'VideoHub-Demo','share'):''
+  const file=dir?Path.join(dir,'videohub-sources.json'):''
+  if(dir){await FileManager.createDirectory(dir,true);await FileManager.writeAsString(file,text)}
+  // 对账：清单源数 vs 打包源数，与源库显示一致；目录里未登记的孤儿文件
+  // （同名重导入留下的旧文件）不打包，跳过数单独注明。
+  pushDiag('分享源库：'+(fromIndex?'源库清单 '+String(files.length)+' 个源':'清单读不到，回退目录扫描 '+String(files.length)+' 个源文件')
+   +'，打包 '+String(bundle.count)+' 个源'
+   +(bundle.merged?'（同名合并 '+String(bundle.merged)+' 份）':'')
+   +(orphans?'，跳过 '+String(orphans)+' 个未登记的孤儿文件':'')
+   +(missing?'，'+String(missing)+' 个读不到/为空未打包':'，无遗漏')+'，导出文件 '+(file||'未落盘'))
+  setProgress(100)
+  const SS=(globalThis as any).ShareSheet??(ScriptingNS as any).ShareSheet
+  let shared=false
+  if(SS&&file){try{shared=await SS.present([file])}catch(e){pushDiag('分享源库：系统分享面板失败（'+String(e).slice(0,80)+'）')}}
+  const warn=missing?'注意：'+String(missing)+' 个源文件读不到/为空未打包。':''
+  setNotice(warn+(shared?'已分享导出文件（共 '+String(bundle.count)+' 个源），对方在源库「导入源文件」选它即可导入全部源'
+   :'导出文件已生成（共 '+String(bundle.count)+' 个源，文件 App → Scripting → Documents → VideoHub-Demo → share → videohub-sources.json），发给对方后在源库「导入源文件」选它即可'))
+  setTimeout(()=>{setProgress(null);setProgressLabel('')},1500)
  }
  // 切换当前源（源库页里点源名）：留在源库，只把列表收起来。
  // 不切 Tab：TabView 的选中在按钮动作里改不动，别假装切了。
@@ -3087,7 +3813,7 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
   setSource(s);setHistory([]);clearList();setMode(null)
   // 选完就收起「全部源」列表：勾完还留在一屏源名里，得再找一次列表在哪。
   setLibExpanded(false)
-  setNotice('已切到 '+s.name+'。点「搜索」或「全源搜索」就能搜这个源')
+  setNotice('已切到 '+s.name+'。点「搜当前源」或「全源搜索」就能搜这个源')
   pushDiag('已切到 '+s.name)
  }
  // 「搜索」段就地换源：选完立刻收起列表，再重建 List 回顶部 ——
@@ -3095,108 +3821,175 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
  function pickHomeSource(s:Source){
   setSource(s);setHistory([]);clearList();setMode(null)
   setHomePick(false);setLibFilter('')
-  setHomeTab('home');setListEpoch(listEpoch+1)
+  setHomeTab('home');jumpTop()
   setNotice('已切到 '+s.name+'。填关键词就能搜这个源')
   pushDiag('已切到 '+s.name+'（搜索段就地换源）')
  }
+ // —— 直播 Tab（单独一页，排在源库后、设置前）——
+ const liveSel=livePlaylists.find(p=>p.id===liveSelId)??livePlaylists[0]??null
+ const liveGroupList=liveSel?liveGroups(liveSel.channels):[]
+ const liveShownAll=liveSel?liveSel.channels.filter(ch=>{
+  if(liveGroup==='收藏'&&!liveFavs.includes(liveChannelKey(ch)))return false
+  if(liveGroup!=='全部'&&liveGroup!=='收藏'&&ch.group!==liveGroup)return false
+  const q=liveFilter.trim().toLowerCase()
+  return !q||ch.name.toLowerCase().indexOf(q)>=0||ch.group.toLowerCase().indexOf(q)>=0
+ }):[]
+ // 全部频道翻页：每页 50 条，与全部源同一套翻页样式。
+ const LIVE_PAGE=50
+ const livePages=Math.max(1,Math.ceil(liveShownAll.length/LIVE_PAGE))
+ const livePageCur=Math.min(livePage,livePages-1)
+ const liveShown=liveShownAll.slice(livePageCur*LIVE_PAGE,livePageCur*LIVE_PAGE+LIVE_PAGE)
+ const livePager=livePages>1?<HStack spacing={6}>
+  <Button title="上一页" buttonStyle="bordered" controlSize="small" disabled={livePageCur<=0} action={()=>setLivePage(livePageCur-1)}/>
+  <Text font="caption" foregroundStyle="systemGray">{'第 '+String(livePageCur+1)+' / '+String(livePages)+' 页 · 共 '+String(liveShownAll.length)+' 条'}</Text>
+  <Spacer/>
+  <Button title="下一页" buttonStyle="bordered" controlSize="small" disabled={livePageCur>=livePages-1} action={()=>setLivePage(livePageCur+1)}/>
+ </HStack>:null
+ const confirmLiveLink=()=>{
+  const parts=String(liveUrl??'').trim().split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean)
+  const ok=parts.length>0&&parts.every(p=>/^https?:\/\/\S+\.\S+/i.test(p))
+  if(!ok){setLiveNotice('链接格式不对：填 http 开头的直播源链接（.m3u/.txt），可多行');return}
+  setLiveLinkOpen(false);setLiveUrl('')
+  void task('lib',()=>importLiveFromLinks(parts))
+ }
+ const liveView=[
+  livePlaying?<Section>
+   {advOn&&advRef.current?(()=>{const AdvView=advClasses().V;return <AdvView controller={advRef.current} title={liveCur?.channel.name||'直播'} language="zh" gestures={false} showFullscreenButton={true} frame={{height:280}} onError={(e:any)=>pushDiag('直播高级播放器错误：'+String(e?.message??e))}/>})():<AVPlayerView player={player} pipStatus={pipStatus} renderingMode="controller" showsPlaybackControls canStartPictureInPictureAutomaticallyFromInline frame={{height:280}}/>}
+   <HStack spacing={6}>
+    <Text font="caption">{liveCur?liveCur.channel.name+' · 线路'+String(liveCur.lineIndex+1)+'/'+String(liveCur.channel.lines.length):''}</Text>
+    <Spacer/>
+    {liveCur?<Button title={liveFavs.includes(liveChannelKey(liveCur.channel))?'★ 已收藏':'☆ 收藏'} buttonStyle="bordered" controlSize="small" action={()=>toggleLiveFav(liveChannelKey(liveCur.channel))}/>:null}
+    <Button title="收起" buttonStyle="bordered" controlSize="small" action={stopLive}/>
+   </HStack>
+   {liveCur&&liveCur.channel.lines.length>1?<HStack spacing={6}>
+    {liveCur.channel.lines.map((l,i)=><Button key={'ll'+String(i)} title={(i===liveCur.lineIndex?'✓ ':'')+'线路'+String(i+1)} buttonStyle="bordered" controlSize="small" disabled={busy.play} action={()=>void task('play',()=>playLive(liveCur.playlistId,liveCur.channel,i))}/>)}
+   </HStack>:null}
+   {!liveErr&&liveWait?<Text font="caption" foregroundStyle="systemOrange">{liveWait}</Text>:null}
+   {liveErr?<Text font="caption" foregroundStyle="systemRed">{liveErr}</Text>:null}
+  </Section>:null,
+  // 直播播放时不显示直播源模块（导入/播放列表/频道列表全收起），只留播放器与线路切换。
+  livePlaying?null:<Section title={'直播源（'+String(livePlaylists.length)+' 份）'}>
+   {liveNotice?<Text font="caption" foregroundStyle="systemRed">{liveNotice}</Text>:null}
+   {!livePlaying&&liveWait?<Text font="caption" foregroundStyle="systemOrange">{liveWait}</Text>:null}
+   {!livePlaying&&liveErr?<Text font="caption" foregroundStyle="systemRed">{liveErr}</Text>:null}
+   <HStack spacing={6}>
+    <Button title="导入直播文件" buttonStyle="borderedProminent" disabled={busy.lib} action={()=>{setLiveLinkOpen(false);void task('lib',importLivePickedFiles)}}/>
+    <Button title="导入直播链接" buttonStyle="bordered" disabled={busy.lib} action={()=>{setLiveUrl('');setLiveLinkOpen(!liveLinkOpen)}}/>
+   </HStack>
+   {liveLinkOpen?<VStack spacing={4}>
+    <TextField title="直播源链接（.m3u/.txt，可多行）" value={liveUrl} onChanged={setLiveUrl}/>
+    <HStack spacing={6}>
+     <Text font="caption2" foregroundStyle="systemGray">填好后点确认开始导入</Text>
+     <Spacer/>
+     <Button title="确认" buttonStyle="borderedProminent" disabled={busy.lib} action={confirmLiveLink}/>
+    </HStack>
+   </VStack>:null}
+   {livePlaylists.length>1?<Picker title="播放列表" pickerStyle="menu" value={liveSel?liveSel.id:''} onChanged={(v:string)=>{setLiveSelId(v);setLiveGroup('全部');setLivePage(0)}}>
+    {livePlaylists.map(p=><Text key={p.id} tag={p.id}>{p.name+'（'+String(p.channels.length)+'）'}</Text>)}
+   </Picker>:null}
+   {liveSel?<HStack spacing={6}>
+    <Text font="caption" foregroundStyle="systemGray">{liveSel.name+' · '+String(liveSel.channels.length)+' 个频道 · '+String(liveGroupList.length)+' 个分组'}</Text>
+    <Spacer/>
+    {/^https?:\/\//i.test(liveSel.source)?<Button title="刷新" buttonStyle="bordered" controlSize="small" disabled={busy.lib} action={()=>void task('lib',()=>importLiveFromLinks([liveSel.source]))}/>:null}
+    <Button title="删除" buttonStyle="bordered" controlSize="small" role="destructive" disabled={busy.lib} action={()=>void task('lib',()=>deleteLivePlaylist(liveSel.id))}/>
+   </HStack>:<Text font="footnote" foregroundStyle="systemGray">还没有直播源：导入 .m3u/.txt 直播文件或链接，频道会按分组列在这里，点频道直接播放。站点合集里带的直播引用也会自动进这里。</Text>}
+  </Section>,
+  livePlaying?null:liveSel?<Section title="频道">
+   <TextField title="搜索频道" value={liveFilter} onChanged={(v:string)=>{setLiveFilter(v);setLivePage(0)}}/>
+   <VStack alignment="leading" spacing={6}>
+    {chunk(['全部','收藏',...liveGroupList.map(g=>g.name)],3).map((row,ri)=><HStack key={'lg'+String(ri)} spacing={6}>
+     {row.map(g=><Button key={g} title={(g===liveGroup?'✓ ':'')+g} buttonStyle="bordered" controlSize="small" frame={{width:104}} action={()=>{setLiveGroup(g);setLivePage(0)}}/>)}
+    </HStack>)}
+   </VStack>
+   {livePager}
+   {liveShown.length?liveShown.map(ch=>{
+    const key=liveChannelKey(ch)
+    const cur=livePlaying&&liveCur?.channel.name===ch.name&&liveCur?.channel.group===ch.group
+    return <HStack key={key} spacing={6}>
+     <Button title={liveFavs.includes(key)?'★':'☆'} buttonStyle="bordered" controlSize="small" frame={{width:36}} action={()=>toggleLiveFav(key)}/>
+     <Button title={(cur?'▶ ':'')+ch.name+(ch.lines.length>1?'（'+String(ch.lines.length)+' 线路）':'')} buttonStyle="bordered" disabled={busy.play} action={()=>void task('play',()=>playLive(liveSel.id,ch))}/>
+     <Text font="caption2" foregroundStyle="systemGray">{ch.group}</Text>
+    </HStack>
+   }):<Text font="footnote" foregroundStyle="systemGray">{liveGroup==='收藏'?'还没有收藏频道：点频道旁边的 ☆ 收藏。':'这个分组/搜索下没有频道。'}</Text>}
+   {livePager}
+  </Section>:null
+ ]
  const libView=[
   <Section title={'源库（'+String(sources.length)+'）'+(pinsLive?'· 置顶 '+String(pinsLive):'')}>
-   {/* 一排七个按钮会挤成两行、还让「全删」和「展开」长得很像。现在只留三件事：
-        导入（最常用）、列表展开、整理（低频与破坏性操作全收进去）。 */}
-   <HStack spacing={6}>
-    <Button title="导入" buttonStyle="bordered" disabled={busy.lib} action={()=>setImportMenu(true)}/>
-    <Button title={libExpanded?'▼收起列表':'▶全部源'} buttonStyle="bordered" action={()=>setLibExpanded(!libExpanded)}/>
-    <Button title={libTools?'▲整理':'▼整理'} buttonStyle="bordered" action={()=>setLibTools(!libTools)}/>
-   </HStack>
-   {/* 只留「当前源」一行：切换源统一走「▶全部源」展开后的列表。
-        这里原来还摆 8 个源名按钮 + 一句说明，和展开列表是两份一样的源名，
-        还把这页顶得很长 —— 删掉，选源只有一处入口。 */}
+   {notice?<Text font="caption" foregroundStyle="systemRed">{notice}</Text>:null}
    <Text font="caption" foregroundStyle="systemGray">{'当前源：'+source.name}</Text>
+   <HStack spacing={6}>
+    <Button title="导入源" buttonStyle="borderedProminent" disabled={busy.lib} action={()=>{setLinkOpen(false);setImportMenu(!importMenu)}}/>
+    <Button title={libExpanded?'收起列表':'全部源'} buttonStyle="bordered" action={()=>{setLinkOpen(false);setLibExpanded(!libExpanded)}}/>
+    <Button title="分享源库" buttonStyle="bordered" disabled={busy.lib} action={()=>void task('lib',askShareLibrary)}/>
+   </HStack>
+   {importMenu?<VStack alignment="leading" spacing={6}>
+    <Button title="导入源文件（.py/.js/.json/.m3u/.txt）" buttonStyle="bordered" disabled={busy.lib} action={()=>{setImportMenu(false);void task('lib',importPickedFiles)}}/>
+    <Button title="导入链接（订阅/合集/直播）" buttonStyle="bordered" disabled={busy.lib} action={()=>{setImportMenu(false);setImportUrl('');setLinkOpen(true)}}/>
+   </VStack>:null}
    {/* 导入/清理的进度贴在按钮下面：原先只挂在列表末尾，源一多就得滑到底才看得见，
         导入时等于「点了没反应」。这里给到具体步骤：读到第几个文件、展开到第几条、写入几个源。
         只认 busy.lib：搜索进度归「工作台」段里那一行，跑到源库页不该冒出搜索进度。 */}
    {progress!==null&&busy.lib?<VStack alignment="leading" spacing={2}>
-    <Text font="caption" foregroundStyle="systemOrange">{'⏳ '+progressLabel}</Text>
+    <Text font="caption" foregroundStyle="systemOrange">{progressLabel}</Text>
     <Text font="caption2" foregroundStyle="systemGray">{String(progress)+'%'}</Text>
    </VStack>:null}
    {/* 整理：去重 / 重置标记 / 全删。全是低频且不可逆的操作，
         平时收起来，展开后每个都还是走确认弹窗。
         以前拆成两行（第二行只有「全删」），看着像漏了一个按钮；现在挤成一行 ——
         文案压到 2-4 字一行放得下。 */}
-   {libTools?<HStack spacing={6}>
+   {libExpanded?<HStack spacing={4}>
+    <Button title={busy.lib?'自检中':'自检'} buttonStyle="bordered" controlSize="small" disabled={busy.lib} action={()=>void task('lib',selfCheck)}/>
+    <Button title={busy.lib?'检查中':'检查'} buttonStyle="bordered" controlSize="small" disabled={busy.lib} action={()=>void task('lib',checkSourceFiles)}/>
     {/* 坏源入口从顶部行内挪到这里：顶上只留三键，清理类的都收进「整理」。 */}
-    {badSrcCount>0?<Button title={'坏源'+String(badSrcCount)} buttonStyle="bordered" role="destructive" disabled={busy.lib} action={()=>setDelBad(true)}/>:null}
-    {userSourceCount>1?<Button title="去重" buttonStyle="bordered" role="destructive" disabled={busy.lib} action={()=>setDelDup(true)}/>:null}
-    <Button title="重置标记" buttonStyle="bordered" disabled={busy.lib} action={()=>{
-     saveCaps({});crumbDone();pushDiag('已重置所有源的可搜性标记')
+    {badSrcCount>0?<Button title={'坏源'+String(badSrcCount)} buttonStyle="bordered" controlSize="small" role="destructive" disabled={busy.lib} action={()=>setDelBad(true)}/>:null}
+    {userSourceCount>1?<Button title="去重" buttonStyle="bordered" controlSize="small" role="destructive" disabled={busy.lib} action={()=>setDelDup(true)}/>:null}
+    <Button title="重置" buttonStyle="bordered" controlSize="small" disabled={busy.lib} action={()=>{
+     resetAllCaps();crumbDone()
     }}/>
-    {userSourceCount>0?<Button title="全删" buttonStyle="bordered" role="destructive" disabled={busy.lib} action={()=>setDelAll(true)}/>:null}
+    {userSourceCount>0?<Button title="全删" buttonStyle="bordered" controlSize="small" role="destructive" disabled={busy.lib} action={()=>setDelAll(true)}/>:null}
    </HStack>:null}
-   {/* 链接导入：只在点了「导入 → 导入链接」后才出现输入框，填完自动导入，
+   {/* 链接导入：只在点了「导入源 → 导入链接」后才出现输入框，填完点确认导入，
         平时不占位置。订阅地址、CMS 订阅直链、单份 v2 .json 地址都能填，
         多行 = 一次导入多个。 */}
    {linkOpen?<VStack spacing={4}>
-    <TextField title="订阅/源链接（可多行）" value={importUrl} onChanged={onLinkChange}/>
+    <TextField title="订阅/合集/直播链接（可多行）" value={importUrl} onChanged={onLinkChange}/>
     <HStack spacing={6}>
-     <Text font="caption2" foregroundStyle="systemGray">填好后自动开始导入，不用再点按钮</Text>
+     <Text font="caption2" foregroundStyle="systemGray">填好后点确认开始导入</Text>
      <Spacer/>
-     <Button title="取消" buttonStyle="bordered" action={()=>{if(linkTimer.current)clearTimeout(linkTimer.current);setLinkOpen(false);setImportUrl('')}}/>
+     <Button title="确认" buttonStyle="borderedProminent" disabled={busy.lib} action={confirmLinkImport}/>
     </HStack>
    </VStack>:null}
-   {libExpanded?<VStack spacing={4}>
-    <TextField title="按名称过滤源" value={libFilter} onChanged={setLibFilter}/>
+   {libExpanded?<VStack alignment="leading" spacing={4}>
+    <TextField title="按名称过滤源" value={libFilter} onChanged={(v:string)=>{setLibFilter(v);setLibPage(0)}}/>
+    {libPager}
     {/* 置顶是「多选」：点一次置顶、再点取消，置顶的排到列表最前并带 ★。
         放在最左边，因为它比「删除」更常用、误触也不会丢东西。 */}
-    {libShown.map(s=><HStack key={s.file}>
+    {libShown.map(s=><HStack key={s.file} spacing={6}>
      <Button title={pinRank(s.file)<999?'★':'☆'} buttonStyle="bordered" controlSize="small" frame={{width:36}} disabled={busy.lib} action={()=>togglePin(s.file)}/>
      <Button title={(source.file===s.file?'✓ ':'')+s.name+(capsView[s.file]?.searchable===false?(capsView[s.file]?.why==='detail'?'（仅详情）':'（不可搜）'):'')} buttonStyle="bordered" disabled={busy.lib} action={()=>pickSource(s)}/>
+     <Spacer/>
      <Button title="删除" buttonStyle="bordered" role="destructive" disabled={busy.lib} action={()=>setDelTarget(s)}/>
     </HStack>)}
-    {libMore>0?<Text font="caption" foregroundStyle="systemGray">{'还有 '+String(libMore)+' 条未显示（一次最多列 '+String(LIB_MAX)+' 条），用上面的过滤框缩小范围'}</Text>:null}
+    {libPager}
     <Text font="caption" foregroundStyle="systemGray">{'★ = 置顶（可置顶多个，按置顶先后排）：全源搜索会先搜它们，结果里的源站列表也把它们排最前。'}</Text>
     <Text font="caption" foregroundStyle="systemGray">{'当前：'+source.name+'。导入的 .py / .js 会在本机执行，.json 订阅会展开成多个源，仅导入可信文件。'}</Text>
    </VStack>:null}
   </Section>
  ]
- // 请求头模块：独立页面，底部导航进入。
- // 请求头与代理本来分成两节，可保存按钮只在第二节 —— 改完 UA 不点下面的「保存设置」
- // 等于没改，而第一节又没有任何可点的东西。合成一节，一个按钮保存全部。
- const reqView=[
-  <Section title="请求与代理">
-   <Picker title="代理策略" pickerStyle="segmented" value={proxyMode} onChanged={setProxyMode}>
-    <Text tag="auto">自动</Text>
-    <Text tag="direct">直连</Text>
-    <Text tag="proxy">代理</Text>
-   </Picker>
-   <TextField title="代理地址（如 http://127.0.0.1:1087）" value={proxyUrl} onChanged={setProxyUrl}/>
-   <TextField title="User-Agent（留空用源默认）" value={ua} onChanged={setUa}/>
-   <TextField title="Referer（留空用源默认）" value={referer} onChanged={setReferer}/>
-   <Button title="保存设置" buttonStyle="bordered" action={()=>{
-    Storage.set('http',{ua:ua.trim(),referer:referer.trim(),proxyUrl:proxyUrl.trim(),proxyMode})
-    pushDiag('设置已保存：代理 '+proxyMode+(proxyUrl.trim()?'（'+proxyUrl.trim()+'）':'（未填地址）'))
-   }}/>
-   <Text font="caption2" foregroundStyle="systemGray">「自动」= 先直连，直连失败的源再用代理补一轮；改完记得点保存。</Text>
-  </Section>
- ]
+ // 请求与代理模块已下架：iOS 代理只有 TUN 模式，脚本内代理设置无意义，流量分流交给系统代理。
  // 诊断模块：所有运行日志（操作记录 + 自检 + Python 日志）集中在这里。
  const diagView=[
-  <Section title="诊断">
-   <Text font="caption" foregroundStyle="systemGray">{'当前源：'+source.name}</Text>
-   <HStack spacing={8}>
-    <Button title={busy.lib?'自检中…':'自检当前源'} buttonStyle="bordered" disabled={busy.lib} action={()=>void task('lib',selfCheck)}/>
-    <Button title={busy.lib?'检查中…':'检查源文件'} buttonStyle="bordered" disabled={busy.lib} action={()=>void task('lib',checkSourceFiles)}/>
-   </HStack>
-  </Section>,
-  <Section title="运行日志">
+  <Section title="诊断日志">
    {/* 界面只留「最近几条关键记录」当个进度感；批次明细、耗时构成、Python 调用这些细节
         一律只进日志文件 —— 手机上翻几十行日志既看不懂也占屏。 */}
    <HStack spacing={8}>
     <Button title={logTip?'收起位置':'日志位置'} buttonStyle="bordered" action={()=>{setLogTip(!logTip);showLogPath()}}/>
     <Button title="清空" buttonStyle="bordered" role="destructive" disabled={!diagAll.length} action={clearDiag}/>
    </HStack>
-   {/* 只给「主界面怎么点进去」：沙盒绝对路径（/var/mobile/Containers/...）用户根本走不到，
+   {/* 只给「主界面怎么点进去」：沙盒绝对路径用户根本走不到，
         写在界面上只会让人以为要去输地址。 */}
-   {logTip?<Text font="caption">Scripting 主界面 → 更多 → 浏览应用文件 → App 根目录 → Documents → VideoHub → logs</Text>:null}
+   {logTip?<Text font="caption">Scripting 主界面 → 更多 → 浏览应用文件 → App 根目录 → Documents → VideoHub-Demo → logs</Text>:null}
    {diagLog.slice(0,4).map((l,i)=>{
     // 错误/失败/超时这类用红色，其余常规条目保持默认色。
     const bad=/错误|失败|异常|超时|Error|Exception|timeout|403|502/i.test(l)
@@ -3206,83 +3999,83 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
    })}
    {!diagLog.length?<Text font="caption" foregroundStyle="systemGray">（最近没有需要留意的记录；完整日志在文件里）</Text>:null}
   </Section>,
-  <Section title="版本">
-   <Text font="caption">{'VideoHub 工作台 '+VER_TAG}</Text>
+ ]
+ const aboutView=[
+  <Section title="关于">
+   <Text font="caption">{'VideoHub-Demo '+VER_TAG}</Text>
    {/* 版本页只写本版改动，历史看 CHANGELOG。
         注意：JSX 文本里的 { } 是表达式容器，说明文字一律放进字符串里，
         否则首屏会去求值不存在的变量、整页黑屏（真机）。 */}
    <VStack alignment="leading" spacing={3}>
-    <Text font="caption2" foregroundStyle="systemGray">· 首版：第一个对外发布版本，版本号 1.0.0。</Text>
-    <Text font="caption2" foregroundStyle="systemGray">· 能做什么：导入源；按当前源搜索、全源搜索（同名剧合并成一条，可展开换源）；选集与原生播放；代理与请求头；诊断与运行日志</Text>
-    <Text font="caption2" foregroundStyle="systemGray">· 怎么上手：用法见下方「使用说明」；装好先看一遍「开始前请先看这一段」，遇到问题看「诊断」的最近记录，完整日志点「日志位置」</Text>
+    <Text font="caption2" foregroundStyle="systemGray">· 本版 1.0.2：后台保活与高级播放器被拒后 7 天内不再反复弹升级提示；播放中手动切换线路续播当前集；当前播放集数按所在线路显示。</Text>
+    <Text font="caption2" foregroundStyle="systemGray">· 能做什么：导入源与站点合集、直播源；当前源搜索与全源搜索（同名剧合并、相关性排序、流式出结果）；选源站、选集、直播频道与高级播放器播放；源标记按网络路线隔离；诊断日志</Text>
+    <Text font="caption2" foregroundStyle="systemGray">· 怎么上手：用法见下方「使用说明」；遇到问题看上方诊断日志的最近记录，完整日志点「日志位置」</Text>
    </VStack>
   </Section>,
   <Section title="使用说明">
-   <Text font="caption">· 导入：源库「导入」→ 文件或链接（订阅会展开成多个源）。覆盖安装不丢。</Text>
-   <Text font="caption">· 换源：搜索段点「换源」，点名字即切换、选完自动收起（✓ 是当前源）；也可在源库「▶全部源」里点。</Text>
-   <Text font="caption">· 搜索：「搜索」只搜当前这一个源；「全源搜索」跑全部源并合并同名剧（源库点 ☆ 置顶的源会先搜、源站列表也排最前）。搜索时可点「停止」；同关键词 10 分钟内秒回。</Text>
-   <Text font="caption">· 播放：点剧名 → 勾选源站 → 选集；慢源会先提示「仍在等待」，迟迟不出才报超时。</Text>
-   <Text font="caption">· 代理：请求页填地址，策略「自动」= 直连失败再走代理。排查用诊断页自检，详细日志点「日志位置」。</Text>
+   <Text font="caption">· 导入：源库点「导入源」展开抽屉，选导入源文件或导入链接（链接填好后点「确认」，订阅/站点合集会展开成多个源，合集带的直播引用进「直播」Tab）。直播源也可在「直播」Tab（源库后、设置前）导入 .m3u/.txt 文件或链接，按分组列频道、☆ 收藏、多线路可切换；全部源与全部频道都是每页 50 条翻页。源与直播频道表都存在 App 根目录，覆盖安装不丢，也不会进 iCloud。分享：源库点「分享源库」把全部源打包成文件并用系统分享面板发出去，对方用「导入源文件」选它导入。</Text>
+   <Text font="caption">· 换源：搜索段点「换源」，点名字即切换、选完自动收起（✓ 是当前源）；也可在源库「全部源」列表里点（每页 50 条翻页，可按名称过滤）。源库顶部显示当前源。每个页面顶部都有「关闭」按钮，点它返回 Scripting。</Text>
+   <Text font="caption">· 搜索：首页顶部分段（搜索/分类/结果/历史）可点选，也可左右滑屏切换。「搜当前源」只搜当前这一个源；「全源搜索」跑全部源并合并同名剧，结果按与关键词的相关性排。搜索范围可选优质源（连通快且能播，默认）或所有源；源库点 ☆ 置顶的源会先搜、源站列表也排最前。搜索中点进剧名会暂停搜索，返回结果列表自动继续；也可点「停止」；同关键词 10 分钟内秒回，结果页「重搜」强制重跑。</Text>
+   <Text font="caption">· 播放：点剧名 → 选源站（按连通速度和播放记录排序）→ 选集，自动跳到选集处；播放中可换源接着播同一集。直播点频道直接播，播放时直播源模块与频道列表自动收起，多线路在播放器下方切换，点「收起」回到频道列表。10 秒未缓冲会在播放器下方提示手动换源/换线路。</Text>
+   <Text font="caption">· 源库工具：展开「全部源」后顶部一行五个按钮——「自检」检查当前源能否搜索/取详情；「检查」核对源文件是否齐全可读；「去重」按内容比对删掉重复副本（每组留一条）；「重置」清掉全部网络路线的源标记，下次搜索重新探测；「全删」删除全部用户源文件。有编译不过的源时还会多一个「坏源」按钮，一键清掉。</Text>
+   <Text font="caption">· 标记与路线：源的连通/播放标记按网络出口分开记，直连和代理各一套，互不污染；换代理节点会继承上一条路线的标记打底，负面结论重新探测。</Text>
+   <Text font="caption">· 代理：iOS 上代理为 TUN 模式，流量在系统层分流，脚本内无需也无法再设代理；源连不上时先检查系统代理开关与节点。</Text>
+   <Text font="caption">· 排查：先看本页上方诊断日志的最近记录，完整日志点「日志位置」；源搜不到先在源库「全部源」里自检/检查。</Text>
   </Section>,
- ]
- // 首次安装 / 每次覆盖更新后的提醒页：只讲一件最容易被卡住的事 ——
- // 启动时如果出现「正在下载文件」，不要等，重启 Scripting 后把 sources 文件夹删掉再打开。
- // 默认盖住「首页」模块（不挡详情/播放），点「我知道了」按版本记一次；
- // 点「稍后」不写标记，下次启动还会出现。
- const guideView=[
-  <Section title="开始前请先看这一段">
-   <Text font="headline">{'首次安装，以及每次覆盖更新后，都会出现这一页'}</Text>
-   <Text font="caption">{'打开脚本后如果看到「正在下载文件」的提示：不要等它下载完。按下面四步处理，源不会丢。'}</Text>
-   <VStack alignment="leading" spacing={5}>
-    <Text font="caption">{'1. 直接重启 Scripting 软件（从后台划掉，再重新打开）。'}</Text>
-    <Text font="caption">{'2. 打开 更多 → 浏览应用文件 → iCloud → Documents → Scripts → VideoHub-Demo。'}</Text>
-    <Text font="caption">{'3. 把里面的 sources 文件夹删除。'}</Text>
-    <Text font="caption">{'4. 重新打开本脚本，就正常了（源会自动补回来，不用重新导入）。'}</Text>
-   </VStack>
-   <Text font="caption2" foregroundStyle="systemGray">{'为什么要这样：覆盖更新后 Scripting 会尝试重新下载脚本目录里的文件，卡在下载时源文件是缺的，搜索会全部失败。删掉 sources 再打开，脚本会从自己的存档把源同步回去。'}</Text>
-   {syncProg?<Text font="caption" foregroundStyle="systemOrange">{'⏳ 启动同步：'+String(syncProg.done)+'/'+String(syncProg.total)+'（这一步在本脚本内完成，与上面的下载提示无关）'}</Text>:null}
-   <HStack spacing={8}>
-    <Button title="我知道了" buttonStyle="bordered" action={()=>{
-     try{Storage.set('seenVer',VER)}catch(e){}
-     setGuideOn(false)
-     pushDiag('已阅读更新提醒（'+VER_TAG+'）')
-    }}/>
-    <Button title="稍后（下次启动再提示）" buttonStyle="bordered" action={()=>{setGuideOn(false);pushDiag('更新提醒：用户选择稍后，下次启动再提示')}}/>
-   </HStack>
-  </Section>
  ]
  // TabView 选中用 useObservable（Scripting 官方推荐给 TabView 的方式，.value 赋值会触发刷新）。
  const tabSel=useObservable<string>(stage==='detail'?'home':stage)
  // stage 变化时同步 TabView 选中。detail 不是独立 tab（详情/播放在 home tab 内渲染），
  // 映射回 home，否则 tabSel='detail' 找不到 Tab，AVPlayerView 被卸载、PiP 失效。
  useEffect(()=>{try{tabSel.value=stage==='detail'?'home':stage}catch(e){}},[stage])
+ // 返回结果列表（详情清空）时恢复被暂停的搜索。
+ useEffect(()=>{if(!detail)resumeSearch()},[detail])
+ useEffect(()=>{if(stage!=='detail'&&!playing&&!livePlaying)resumeSearch()},[stage,playing,livePlaying])
  const topJump=homeTab==='result'&&stage==='home'&&!playing&&items.length>8
+ // 返回 Scripting 的「关闭」按钮每个页面常驻，不只在首页。
+ const closeToolbar={cancellationAction:<Button title="关闭" buttonStyle="bordered" action={dismiss}/>}
+ // 首页四段（搜索/分类/结果/历史）左右滑屏切换：左滑下一段、右滑上一段，两端不循环。
+ // 用 simultaneousGesture 与列表纵向滚动共存；只认明显横向的滑动（横移>60 且压过纵移），
+ // 播放/详情时不切。DragGesture 不存在的旧版宿主直接不挂手势，分段控件照常可用。
+ const HOME_TABS=['home','category','result','history']
+ const homeSwipe=(typeof DragGesture==='function'&&stage==='home'&&!playing)?DragGesture({minDistance:30}).onEnded((d:any)=>{
+  const dx=Number(d?.translation?.width??0),dy=Number(d?.translation?.height??0)
+  if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return
+  const i=HOME_TABS.indexOf(homeTab),j=i+(dx<0?1:-1)
+  if(j>=0&&j<HOME_TABS.length)setHomeTab(HOME_TABS[j] as HomeTab)
+ }):undefined
  return <TabView selection={tabSel}>
   <Tab title="首页" systemImage="house" value="home">
    <NavigationStack>
    <ZStack alignment="bottomTrailing">
-    <List key={'vhList'+String(listEpoch)} navigationTitle="VideoHub 工作台" navigationBarTitleDisplayMode="inline" toolbar={{cancellationAction:<Button title="关闭" buttonStyle="bordered" action={dismiss}/>}}>
+    <List key={'vhList'+String(listEpoch)} navigationTitle="VideoHub-Demo" navigationBarTitleDisplayMode="inline" toolbar={closeToolbar} simultaneousGesture={homeSwipe}>
      {playingView}
      {/* detailView 内部已处理：播放时只显示选集、隐藏详情。 */}
-     {stage==='detail'?detailView:(guideOn?guideView:browseView)}
+     {stage==='detail'?detailView:browseView}
     </List>
     {/* 结果一多就要一路滑回顶部；右下角常驻一个浮钮，点它重建 List 直接回到最上方。 */}
     {topJump?<VStack alignment="trailing" padding={16}>
-     <Button title="▲ 顶部" buttonStyle="bordered" controlSize="small" action={()=>setListEpoch(listEpoch+1)}/>
+     <Button title="回顶部" buttonStyle="bordered" controlSize="small" action={()=>jumpTop()}/>
     </VStack>:null}
    </ZStack>
    </NavigationStack>
   </Tab>
   <Tab title="源库" systemImage="square.stack.3d.up" value="lib">
    <NavigationStack>
-   <List navigationTitle="源库" navigationBarTitleDisplayMode="inline"
+   <List navigationTitle="源库" navigationBarTitleDisplayMode="inline" toolbar={closeToolbar}
      confirmationDialog={{
       // 一个 List 只能挂一个 confirmationDialog：导入 / 删一个 / 全删 / 清重复共用它，
       // 由 delTarget、delAll、delDup 决定这次是哪一个（Scripting 没有多弹窗叠加）。
-      title:delBad?'清理坏源':(delDup?'清理重复源':(delAll?'彻底删除全部源':(delTarget?'彻底删除源':'导入源'))),
-      isPresented:importMenu||delTarget!==null||delAll||delDup||delBad,
-      onChanged:(v:boolean)=>{if(!v){setImportMenu(false);setDelTarget(null);setDelAll(false);setDelDup(false);setDelBad(false)}},
-      actions:delBad?
+      title:shareConfirm?'分享全部源':(delBad?'清理坏源':(delDup?'清理重复源':(delAll?'彻底删除全部源':'彻底删除源'))),
+      isPresented:delTarget!==null||delAll||delDup||delBad||shareConfirm,
+      onChanged:(v:boolean)=>{if(!v){setDelTarget(null);setDelAll(false);setDelDup(false);setDelBad(false);setShareConfirm(false)}},
+      actions:shareConfirm?
+       <VStack spacing={8}>
+        <Text font="caption">{'将分享源库全部 '+String(shareCount)+' 个源（含源站地址与脚本正文），拿到文件的人都能导入。确认分享？'}</Text>
+        <Button title="确认分享" buttonStyle="borderedProminent" action={()=>{setShareConfirm(false);void task('lib',shareLibrary)}}/>
+        <Button title="取消" buttonStyle="bordered" action={()=>{sharePendingRef.current=null;setShareConfirm(false)}}/>
+       </VStack>
+       :delBad?
        <VStack spacing={8}>
         <Button title={'删除 '+String(badSrcCount)+' 个编译不过的源（连文件一起）'} buttonStyle="bordered" role="destructive" action={()=>{
          setDelBad(false);void task('lib',purgeBadSources)
@@ -3298,44 +4091,39 @@ const pinsLive=pins.filter(f=>sources.some(s=>s.file===f)).length
        </VStack>
        :delAll?
        <VStack spacing={8}>
-        <Button title={'删除全部 '+String(userSourceCount)+' 个源的文件与备份'} buttonStyle="bordered" role="destructive" action={()=>{
+        <Button title={'删除全部 '+String(userSourceCount)+' 个源的文件'} buttonStyle="bordered" role="destructive" action={()=>{
          setDelAll(false);void task('lib',purgeAllSources)
         }}/>
         <Button title="取消" buttonStyle="bordered" action={()=>setDelAll(false)}/>
        </VStack>
        :delTarget?
        <VStack spacing={8}>
-        <Button title={'删除「'+String(delTarget.name)+'」的文件与备份'} buttonStyle="bordered" role="destructive" action={()=>{
+        <Button title={'删除「'+String(delTarget.name)+'」的文件'} buttonStyle="bordered" role="destructive" action={()=>{
          const t=delTarget;setDelTarget(null);if(t)void task('lib',()=>purgeSource(t))
         }}/>
         <Button title="取消" buttonStyle="bordered" action={()=>setDelTarget(null)}/>
        </VStack>
        :
        <VStack spacing={8}>
-        <Button title="导入源文件（.py/.js/.json）" buttonStyle="bordered" action={()=>{setImportMenu(false);void task('lib',importPickedFiles)}}/>
-        <Button title="导入链接（订阅/v2 源）" buttonStyle="bordered" action={()=>{
-         setImportMenu(false)
-         // 这里只负责把输入框呼出来：链接填好后由 onLinkChange 自动开始导入。
-         setImportUrl('')
-         setLinkOpen(true)
-        }}/>
+        <Button title="取消" buttonStyle="bordered" action={()=>setDelTarget(null)}/>
        </VStack>
      }}>
     {libView}
    </List>
    </NavigationStack>
   </Tab>
-  <Tab title="请求" systemImage="globe" value="req">
+  <Tab title="直播" systemImage="tv" value="live">
    <NavigationStack>
-   <List navigationTitle="请求头" navigationBarTitleDisplayMode="inline">
-    {reqView}
+   <List navigationTitle="直播" navigationBarTitleDisplayMode="inline" toolbar={closeToolbar}>
+    {liveView}
    </List>
    </NavigationStack>
   </Tab>
-  <Tab title="诊断" systemImage="stethoscope" value="diag">
+  <Tab title="设置" systemImage="gearshape" value="settings">
    <NavigationStack>
-   <List navigationTitle="诊断" navigationBarTitleDisplayMode="inline">
+   <List navigationTitle="设置" navigationBarTitleDisplayMode="inline" toolbar={closeToolbar}>
     {diagView}
+    {aboutView}
    </List>
    </NavigationStack>
   </Tab>

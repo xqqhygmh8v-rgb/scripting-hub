@@ -2,8 +2,8 @@
   "icon" : "wrench.and.screwdriver.fill",
   "author" : {
     "email" : null,
-    "homepage" : "https:\/\/github.com\/ios151",
-    "name" : "ios151"
+    "homepage" : "https:\/\/github.com\/BlackCCCat\/Scripting-Scripts",
+    "name" : "BlackCCCat"
   },
   "entry" : "index.tsx",
   "remoteResource" : {
@@ -13,7 +13,7 @@
   },
   "iconImage" : "",
   "permissions" : [
-    "localDevVPN"
+    ""
   ],
   "remoteDefinitionId" : null,
   "intentInputTypes" : [
@@ -38,15 +38,17 @@
       "email" : null
     }
   ],
-  "version" : "2.1.4",
+  "version" : "2.4.0",
   "localizedNames" : {
     "en" : "Device Toolbox",
-    "zh" : "设备工具箱"
+    "zh" : "设备工具箱",
+    "zh-Hant" : "裝置工具箱"
   },
-  "description" : "用苹果开发者通道管理本机：设备信息、电池健康、主屏布局、应用管理、配置描述文件、签名检查与到期、实时性能、系统事件、硬件规格、通话录音提示音，以及重启 \/ 关机",
+  "description" : "通过 Loopback 连接本机，在首页查看电池健康、已用存储和实时性能。按 CPU 或内存占用排序，搜索进程并查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。",
   "color" : "rgba(88, 86, 214, 1)",
   "localizedDescriptions" : {
-    "en" : "Manage this iPhone via Apple developer services: device info, battery health, Home Screen layout, apps, configuration profiles, code-signing diagnosis, live CPU\/memory, system events, hardware specs, call-recording chime, restart \/ shut down",
-    "zh" : "用苹果开发者通道管理本机：设备信息、电池健康、主屏布局、应用管理、配置描述文件、签名检查与到期、实时性能、系统事件、硬件规格、通话录音提示音，以及重启 \/ 关机"
+    "en" : "Connect through Loopback to monitor battery health, storage and live performance. Search processes, sort by CPU or memory usage and view live charts for each process. Tap the storage card to manage apps and see which ones are growing fastest. Chart charging automatically, filter system logs, review crash reports, check developer images and signatures, and manage AFC files, Home Screen layouts and profiles. Customize favorites and follow the system language or choose English, Simplified Chinese or Traditional Chinese.",
+    "zh" : "通过 Loopback 连接本机，在首页查看电池健康、已用存储和实时性能。按 CPU 或内存占用排序，搜索进程并查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。",
+    "zh-Hant" : "透過 Loopback 連線至本機，在首頁查看電池健康度、已用儲存空間與即時效能。依 CPU 或記憶體用量排序，搜尋程序並查看單一程序的即時曲線。點一下儲存空間卡片即可管理 App、查看儲存空間成長排行。支援自動記錄充電曲線、篩選系統記錄、查看當機報告、檢查開發者映像檔與簽名，以及管理 AFC 檔案、主畫面佈局和描述檔。可自訂常用工具，介面預設跟隨系統，支援簡體中文、繁體中文和英文。"
   }
 }
