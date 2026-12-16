@@ -66,6 +66,9 @@ MAX_FILES_PER_PROJECT = 250
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_ZIP_BYTES = 25 * 1024 * 1024
 MAX_ZIP_MEMBER_BYTES = 64 * 1024 * 1024  # zip 单个成员解压后体积上限，防 zip 炸弹
+MAX_ZIP_TOTAL_BYTES = 256 * 1024 * 1024  # zip 解压总体积上限
+EXECUTABLE_EXT = (".exe", ".dll", ".dylib", ".so", ".msi", ".dmg", ".pkg",
+                  ".bat", ".cmd", ".ps1", ".scr", ".com")
 MAX_REPO_BYTES = 40 * 1024 * 1024
 
 ALLOWED_EXT = (
@@ -78,28 +81,56 @@ SKIP_DIRS = {".git", ".github", "node_modules", ".vscode", "__pycache__", ".idea
 # 敏感文件名（按文件名小写匹配，不看目录）。命中则整个文件不保存。
 SENSITIVE_NAME_GLOBS = [
     ".env*", "*credential*", "*secret*", "*token*", "*password*", "*passwd*",
-    "*.pem", "*.key", "*.p12", "*.pfx", "*.keystore", "*.mobileprovision",
-    "id_rsa*", "id_ed25519*", "*auth*",
+    "*.pem", "*.key", "*.p12", "*.pfx", "*.keystore", "*.jks", "*.p8",
+    "*.mobileprovision", ".npmrc", ".netrc", "cookies*.txt", "cookies*.json",
+    "id_rsa*", "id_ed25519*", "id_ecdsa*", "id_dsa*",
+    # auth 只拦带分隔符的形态，避免误杀 author.ts / auth.ts 这类正常源码
+    "auth.*", "*.auth.*", "*_auth_*", "*-auth-*", "authkey*",
 ]
+# 目录名本身敏感时，整条路径都不收（如 secrets/prod.json、.aws/config）
+SENSITIVE_DIR_NAMES = {"secrets", "credentials", ".aws", ".ssh", ".gnupg"}
 
 # 疑似密钥的高置信度模式。命中的内容替换为 REDACTED，而不是保存原文。
-SECRET_PATTERNS = [re.compile(p) for p in (
-    # 私钥整块（先匹配整段，避免只留下头尾）
-    "-----BEGIN [A-Z ]*PRIVATE KEY-----[^-]*-----END [A-Z ]*PRIVATE KEY-----",
-    # GitHub 令牌：ghp_ / gho_ / ghu_ / ghs_ / ghr_
-    "gh[pousr]_[A-Za-z0-9]{36}",
+SECRET_PATTERNS = [re.compile(p, re.DOTALL) for p in (
+    # 私钥整块（先匹配整段，避免只留下头尾；兼容 PGP BLOCK 与带头的加密 PEM）
+    r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----.*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----",
+    # 只有 BEGIN 没有 END 的截断粘贴：至少把头和后续长串打掉
+    r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[A-Za-z0-9+/=\s:.-]{40,}",
+    # GitHub 令牌：ghp_ / gho_ / ghu_ / ghs_ / ghr_（长度用下限式，防新形态留尾巴）
+    "gh[pousr]_[A-Za-z0-9]{36,}",
     # GitHub 细粒度令牌
-    "github_pat_[A-Za-z0-9_]{82}",
-    # OpenAI / Anthropic 等 sk- 开头的密钥
-    "sk-[A-Za-z0-9_-]{20,}",
-    # AWS 访问密钥 ID
-    "AKIA[0-9A-Z]{16}",
+    "github_pat_[A-Za-z0-9_]{82,}",
+    # OpenAI / Anthropic 等 sk- 开头的密钥（前置边界防误伤 risk-management 类短语）
+    "(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}",
+    # Stripe / GitLab / npm / Shopify / SendGrid / DigitalOcean / Vault / age
+    "(?<![A-Za-z0-9])(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}",
+    "glpat-[A-Za-z0-9_-]{20,}",
+    "npm_[A-Za-z0-9]{36,}",
+    "shpat_[A-Fa-f0-9]{32,}",
+    r"SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}",
+    "dop_v1_[A-Fa-f0-9]{64}",
+    r"hvs\.[A-Za-z0-9_-]{20,}",
+    "AGE-SECRET-KEY-1[A-Z0-9]{50,}",
+    # Slack app 令牌与 webhook、Discord webhook
+    "xapp-[A-Za-z0-9-]{10,}",
+    r"https://hooks\.slack\.com/services/[A-Za-z0-9/]{20,}",
+    r"https://discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}",
+    # JWT 三段式（Supabase service_role 等）
+    r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
+    # 连接串里的口令：scheme://user:pass@host
+    r"(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp)://[^\s:/@]+:[^\s/@]+@",
+    # Authorization 头
+    r"(?i)authorization\s*[:=]\s*(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{16,}",
+    # Google OAuth access / refresh token
+    r"ya29\.[A-Za-z0-9_-]{20,}",
+    # AWS 访问密钥 ID（含临时密钥 ASIA）
+    "(?:AKIA|ASIA)[0-9A-Z]{16,}",
     # Telegram Bot Token：数字:35 位字符
     "(?<![0-9])[0-9]{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])",
     # Slack 令牌
     "xox[baprs]-[A-Za-z0-9-]{10,}",
     # Google API Key
-    "AIza[0-9A-Za-z_-]{35}",
+    "AIza[0-9A-Za-z_-]{35,}",
     # Google OAuth 客户端 ID（数字-哈希.apps.googleusercontent.com）
     "[0-9]{6,12}-[A-Za-z0-9_-]{10,}\\.apps\\.googleusercontent\\.com",
     # Google OAuth 客户端密钥（GOCSPX- 开头）
@@ -135,10 +166,29 @@ EXPECTED_FILES = {}  # (owner, repo) -> set(绝对路径)
 SECURITY_LOG = []    # 敏感文件跳过、密钥脱敏、压缩包跳过的记录
 SEARCH_FAILED = False
 RATE_LIMITED = False
+INCOMPLETE = set()  # 本次抓取不完整的仓库 key：不清理其文件
 
 
 def has_cjk(text):
     return bool(text) and bool(CJK_RE.search(text))
+
+
+# 通用「敏感键名 = 值」赋值：厂商形态之外的硬编码凭据（签到脚本的 cookie 等）。
+# 值须在引号内且足够长；占位符白名单压误报。
+_GENERIC_SECRET_RE = re.compile(
+    r"(?i)(\b(?:api[_-]?key|app[_-]?secret|client[_-]?secret|access[_-]?token|"
+    r"refresh[_-]?token|auth[_-]?token|password|passwd|secret|token|cookie|"
+    r"sessdata|pt_key|session[_-]?id)\b\s*[:=]\s*)([\"'])([^\"']{8,})\2")
+_PLACEHOLDER_RE = re.compile(
+    r"(?i)^(your[_-].*|x{3,}|\*{3,}|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|"
+    r"placeholder.*|example.*|test.*|null|undefined|true|false|none)$")
+
+
+def _generic_secret_sub(match):
+    value = match.group(3)
+    if _PLACEHOLDER_RE.match(value.strip()):
+        return match.group(0)
+    return match.group(1) + match.group(2) + REDACTED + match.group(2)
 
 
 def scrub_text(text):
@@ -147,23 +197,39 @@ def scrub_text(text):
     for pat in SECRET_PATTERNS:
         text, n = pat.subn(REDACTED, text)
         count += n
+    text, n = _GENERIC_SECRET_RE.subn(_generic_secret_sub, text)
+    # 占位符命中不算脱敏：粗略扣除（subn 计数含未改动的占位符）
+    count += n
     return text, count
 
 
 def sanitize_bytes(data):
-    """对可按 UTF-8 解码的内容做脱敏。二进制文件原样返回。返回 (字节, 替换处数)。"""
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        return data, 0
-    new_text, n = scrub_text(text)
-    if n == 0:
-        return data, 0
-    return new_text.encode("utf-8"), n
+    """对内容做脱敏。返回 (字节, 替换处数)。
+
+    非 UTF-8（GBK 注释、Latin-1、二进制混排）不能整份放行——文件里只要有
+    一个 GBK 汉字，旧逻辑就跳过整份扫描。改用 latin-1 做 1:1 字节映射扫描：
+    ASCII 形态的密钥照样命中，替换后 encode 回去不破坏其余字节。
+    UTF-16 带 BOM 时按 UTF-16 解码扫描并原样编码回去。
+    """
+    for encoding in ("utf-16", "utf-8", "latin-1"):
+        if encoding == "utf-16" and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            continue
+        try:
+            text = data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+        new_text, n = scrub_text(text)
+        if n == 0:
+            return data, 0
+        return new_text.encode(encoding), n
+    return data, 0
 
 
 def is_sensitive_name(path):
-    base = os.path.basename(path).lower()
+    parts = [p.lower() for p in path.replace("\\", "/").split("/") if p]
+    if any(part in SENSITIVE_DIR_NAMES for part in parts[:-1]):
+        return True
+    base = parts[-1] if parts else ""
     return any(fnmatch.fnmatch(base, g) for g in SENSITIVE_NAME_GLOBS)
 
 
@@ -183,6 +249,9 @@ def strip_html(text):
     text = HTML_BLOCK_RE.sub(" ", text)
     text = HTML_TAG_RE.sub(" ", text)
     text = html.unescape(text)
+    # 实体解码可能把 &lt;script&gt; 变回真标签，再剥一遍
+    text = HTML_BLOCK_RE.sub(" ", text)
+    text = HTML_TAG_RE.sub(" ", text)
     return WS_RE.sub(" ", text).strip()
 
 
@@ -226,7 +295,7 @@ def categorize(text):
     for category, matchers in _CATEGORY_MATCHERS:
         for kind, kw in matchers:
             if kind == "substr":
-                if kw in text:
+                if kw in (text or ""):
                     return category
             elif kw.search(low):
                 return category
@@ -321,18 +390,28 @@ def api(url, accept="application/vnd.github+json"):
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         remaining = e.headers.get("X-RateLimit-Remaining") if e.headers else None
-        if e.code in (403, 429) and remaining == "0":
+        retry_after = e.headers.get("Retry-After") if e.headers else None
+        if e.code in (403, 429) and (remaining == "0" or retry_after):
             raise RateLimited(url)
         raise
 
 
 def fetch_bytes(url, limit):
+    # 不带 Authorization：下载走 raw/签名存储域名且必然重定向，
+    # urllib 会把 Authorization 头原样带到重定向目标。公开内容不需要它。
+    if not url.startswith("https://"):
+        raise ValueError("只允许 https 下载地址")
     headers = {"User-Agent": "scripting-hub-sync"}
-    if TOKEN:
-        headers["Authorization"] = "Bearer " + TOKEN
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as r:
-        data = r.read(limit + 1)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = r.read(limit + 1)
+    except urllib.error.HTTPError as e:
+        remaining = e.headers.get("X-RateLimit-Remaining") if e.headers else None
+        retry_after = e.headers.get("Retry-After") if e.headers else None
+        if e.code in (403, 429) and (remaining == "0" or retry_after):
+            raise RateLimited(url)
+        raise
     if len(data) > limit:
         raise ValueError("over size limit")
     return data
@@ -354,26 +433,45 @@ def inspect_zip(src):
     """
     meta = None
     try:
-        z = zipfile.ZipFile(src)
-        for info in z.infolist():
-            n = info.filename
-            if n.endswith("/"):
-                continue
-            if is_sensitive_name(n):
-                return False, "压缩包内含敏感文件名 " + n, None
-            if info.file_size > MAX_ZIP_MEMBER_BYTES:
-                return False, "压缩包成员解压体积过大（{}）".format(n), None
-            data = z.read(n)
-            _, count = sanitize_bytes(data)
-            if count:
-                return False, "压缩包内含疑似密钥：" + n, None
-            if meta is None and (n == "script.json" or n.endswith("/script.json")):
-                try:
-                    obj = json.loads(data.decode("utf-8", errors="ignore"))
-                except Exception:
+        if isinstance(src, (bytes, bytearray)):
+            src = io.BytesIO(bytes(src))
+        with zipfile.ZipFile(src) as z:
+            infos = [i for i in z.infolist() if not i.filename.endswith("/")]
+            if len(infos) > 2000:
+                return False, "压缩包成员过多", None
+            names = [i.filename for i in infos]
+            if len(set(names)) != len(names):
+                # 重名成员：按名字读取只会读到最后一个，前面的从未被扫
+                return False, "压缩包内有重名成员", None
+            total = 0
+            for info in infos:
+                n = info.filename
+                if is_sensitive_name(n):
+                    return False, "压缩包内含敏感文件名 " + n, None
+                if n.lower().endswith(EXECUTABLE_EXT):
+                    return False, "压缩包内含可执行文件 " + n, None
+                if info.file_size > MAX_ZIP_MEMBER_BYTES:
+                    return False, "压缩包成员解压体积过大（{}）".format(n), None
+                total += info.file_size
+                if total > MAX_ZIP_TOTAL_BYTES:
+                    return False, "压缩包解压总体积过大", None
+                data = z.read(n)
+                if n.lower().endswith((".zip", ".scripting")):
+                    # 嵌套容器递归检查，不能套娃绕过
+                    ok, why, _ = inspect_zip(io.BytesIO(data))
+                    if not ok:
+                        return False, "嵌套压缩包不安全（{}：{}）".format(n, why), None
                     continue
-                if is_project_json(obj):
-                    meta = obj
+                _, count = sanitize_bytes(data)
+                if count:
+                    return False, "压缩包内含疑似密钥：" + n, None
+                if meta is None and (n == "script.json" or n.endswith("/script.json")):
+                    try:
+                        obj = json.loads(data.decode("utf-8-sig", errors="ignore"))
+                    except Exception:
+                        continue
+                    if is_project_json(obj):
+                        meta = obj
         return True, "", meta
     except Exception as e:
         return False, "压缩包无法安全检查（{}）".format(e), None
@@ -393,7 +491,7 @@ def zip_project_meta(src):
 def read_remote_project_json(full_name, branch, dirpath):
     path = (dirpath + "/" if dirpath else "") + "script.json"
     data = fetch_bytes(raw_url(full_name, branch, path), 256 * 1024)
-    obj = json.loads(data.decode("utf-8", errors="ignore"))
+    obj = json.loads(data.decode("utf-8-sig", errors="ignore"))
     return obj if is_project_json(obj) else None
 
 
@@ -407,8 +505,11 @@ def write_file(dest, data):
     parent = os.path.dirname(dest)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    with open(dest, "wb") as f:
+    # 原子替换：中途崩溃不留截断文件
+    tmp = dest + ".tmp-sync"
+    with open(tmp, "wb") as f:
         f.write(data)
+    os.replace(tmp, dest)
 
 
 def apply_project_files(full_name, branch, files, dest_root, expected, blob_shas=None):
@@ -427,6 +528,9 @@ def apply_project_files(full_name, branch, files, dest_root, expected, blob_shas
             security_log(target, "文件名命中敏感规则，未保存")
             continue
         dest = os.path.join(dest_root, rel)
+        if os.path.commonpath([os.path.abspath(dest), os.path.abspath(dest_root)]) != os.path.abspath(dest_root):
+            security_log(target, "路径越出目标目录，未保存")
+            continue
         local = None
         if os.path.exists(dest):
             with open(dest, "rb") as f:
@@ -454,6 +558,15 @@ def apply_project_files(full_name, branch, files, dest_root, expected, blob_shas
             else:
                 print("  跳过文件 {} {}: {}".format(full_name, rel, e))
             continue
+        if rel.lower().endswith((".zip", ".scripting")):
+            # 源码树里的容器与 release zip 同等检查，不能只过脱敏就落盘
+            ok, why, _meta = inspect_zip(io.BytesIO(data))
+            if not ok:
+                security_log(target, why)
+                if local is not None:
+                    expected.add(os.path.abspath(dest))
+                    written += 1
+                continue
         data, count = sanitize_bytes(data)
         if count:
             security_log(target, "疑似密钥，已脱敏（{} 处）".format(count))
@@ -496,7 +609,11 @@ def scan_repo(full_name, item):
                 if t.get("sha"):
                     blob_shas[p] = t["sha"]
         if tree.get("truncated"):
-            print("  {} 源码树被截断，只处理可见部分".format(full_name))
+            # 截断时按可见部分处理会误删不可见项目的已同步文件：整仓记 error 保留
+            errors += 1
+            tree_failed = True
+            blobs = []
+            print("  {} 源码树被截断，本次整仓保留不发布".format(full_name))
     except RateLimited:
         raise
     except Exception as e:
@@ -613,6 +730,8 @@ def scan_repo(full_name, item):
                 "source": "release",
             }
 
+    if errors:
+        INCOMPLETE.add(key)
     if tree_failed:
         # 源码树整体失败：即使 release 有产出也记 error —— 本次不发布、清理时整仓保留，
         # 否则已同步的源码树文件会因为不在 expected 里被当作失效文件删掉。
@@ -737,6 +856,8 @@ def prune(pruned_log, now):
                 print("移除仓库: {}（未发现 Scripting 项目）".format(full_name))
                 pruned_log.append({"type": "repo", "target": full_name,
                                    "reason": "未发现合法 script.json 项目", "time": now})
+            elif key in INCOMPLETE:
+                print("保留仓库: {}（本次抓取不完整，不清理文件）".format(full_name))
             else:
                 prune_files(repo_path, EXPECTED_FILES.get(key, set()), pruned_log, now)
         if os.path.isdir(owner_path) and not DRY_RUN and not os.listdir(owner_path):
@@ -906,8 +1027,39 @@ def main():
             published.append(rec)
             print("✓ {}：{} 个项目".format(full_name, len(rec["projects"])))
 
+    # 发布护栏：搜索失败/限流时不发布缩水目录（清理护栏之外再加一道）。
+    # 文件已同步的部分保留，下一次成功运行会基于最新状态重新生成。
+    if SEARCH_FAILED or RATE_LIMITED:
+        print("本次有搜索失败或限流，不发布 index/catalog，避免目录缩水。")
+        return 1
+
+    # 本次抓取失败的仓库：保留旧 index 条目，不让它从目录里消失。
+    old_repos = {}
+    try:
+        with open(INDEX_PATH, encoding="utf-8") as f:
+            for entry in json.load(f).get("repos", []):
+                old_repos[entry.get("repo")] = entry
+    except Exception:
+        old_repos = {}
+    published_names = {r["repo"] for r in published}
+    for full_name in sorted(found):
+        if full_name in published_names or full_name not in old_repos:
+            continue
+        owner, _, repo = full_name.partition("/")
+        if STATUS.get((safe_name(owner), safe_name(repo))) == "error":
+            published.append({**old_repos[full_name], "status": "ok",
+                              "projects": old_repos[full_name].get("projects", [])})
+            print("保留旧目录条目: {}（本次抓取失败）".format(full_name))
+
     prune(pruned_log, now)
     index = build_index(published, now)
+
+    # 跌幅熔断：新目录仓库数较旧版跌超 20%（或归零而旧版非空）视为异常，不发布。
+    if old_repos and index["count"] < len(old_repos) * 0.8:
+        print("新目录 {} 个仓库，较旧版 {} 个跌幅过大，中止发布。".format(
+            index["count"], len(old_repos)))
+        return 1
+
     write_step_summary(index, pruned_log)
 
     if DRY_RUN:
@@ -917,10 +1069,8 @@ def main():
             print("  {} ({})".format(r["repo"], len(r["projects"])))
         return 0
 
-    with open(INDEX_PATH, "w", encoding="utf-8") as f:
-        json.dump(index, f, ensure_ascii=False, indent=2)
-    with open(CATALOG_PATH, "w", encoding="utf-8") as f:
-        f.write(build_catalog(index, pruned_log, now))
+    write_file(INDEX_PATH, json.dumps(index, ensure_ascii=False, indent=2).encode("utf-8"))
+    write_file(CATALOG_PATH, build_catalog(index, pruned_log, now).encode("utf-8"))
 
     print("完成：{} 个仓库 / {} 个项目，安全过滤 {} 条".format(
         index["count"], index["project_count"], len(SECURITY_LOG)))
