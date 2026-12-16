@@ -229,7 +229,7 @@ export class LocalDnsServer {
             forceIPv4: false,
             tls: {
               p12: p12Path,
-              password: 'localdns',
+              password: '[REDACTED_SECRET]',
               minVersion: '1.2',
               maxVersion: '1.3',
             },
@@ -275,7 +275,7 @@ export class LocalDnsServer {
           forceIPv4: false,
           tls: {
             p12: p12Path,
-            password: 'localdns',
+            password: '[REDACTED_SECRET]',
             minVersion: '1.2',
             maxVersion: '1.3',
           },

@@ -1197,7 +1197,7 @@ namespace ClaudeOAuth {
 // Claude Code public OAuth protocol (official @anthropic-ai/claude-code 2.1.295; readable 2.1.80 cross-check).
 // All browser state/PKCE/code stays in memory; only completed credentials go to this separate Keychain key.
 const CLIENT = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
-const TOKEN = "https://platform.claude.com/v1/oauth/token"
+const TOKEN = "[REDACTED_SECRET]"
 const MANUAL = "https://platform.claude.com/oauth/code/callback"
 const API = "https://api.anthropic.com/api/oauth"
 // Official 2.1.295 base Claude subscription scopes (r); exclude optional plugins/projects and org API-key scope.
@@ -2552,7 +2552,7 @@ const KEY = "ai_usage_antigravity_oauth_v1"
 const CLIENT = "1[REDACTED_SECRET]"
 // Public installed-client secret, not a user credential.
 const SECRET = "[REDACTED_SECRET]"
-const TOKEN = "https://oauth2.googleapis.com/token", BASE = "https://cloudcode-pa.googleapis.com/v1internal:"
+const TOKEN = "[REDACTED_SECRET]", BASE = "https://cloudcode-pa.googleapis.com/v1internal:"
 // Same-account live comparison: production summary omits Argon, daily returns all
 // three groups. Keep loadCodeAssist on production for project/tier discovery.
 const QUOTA_BASE = "https://daily-cloudcode-pa.googleapis.com/v1internal:"

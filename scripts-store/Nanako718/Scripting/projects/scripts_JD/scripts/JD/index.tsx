@@ -40,7 +40,7 @@ async function getUserInfo(cookie: string) {
 
 async function getJingxiangValue(cookie: string) {
   const body = encodeURIComponent(JSON.stringify({
-    paramData: { token: 'a243ca12-6642-4754-bc5e-0ff012681710' }
+    paramData: { token: '[REDACTED_SECRET]' }
   }))
   const res = await fetch(`https://api.m.jd.com/?functionId=pg_channel_page_data&appid=vip_h5&body=${body}`, {
     headers: { 'Cookie': cookie, 'User-Agent': UA },

@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-15T13:49:57+00:00",
-  "count": 27,
-  "project_count": 101,
+  "updated_at": "2026-12-16T08:27:25+00:00",
+  "count": 26,
+  "project_count": 100,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -17,7 +17,7 @@
           "description": "整合 Codex、Grok、Claude、Antigravity、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 多账号用量。支持可配置的普通和多账号主屏幕小组件，以及需要 Scripting Pro 的可选主页常驻入口。",
           "dir": "scripts-store/StarYunLee/Scripting/projects/AI Usage",
           "entry": "index.tsx",
-          "files": 212,
+          "files": 231,
           "icon": "chart.bar.doc.horizontal.fill",
           "source": "tree"
         },
@@ -77,7 +77,7 @@
           "description": "纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard",
           "entry": "index.tsx",
-          "files": 242,
+          "files": 243,
           "icon": "chart.bar.doc.horizontal.fill",
           "source": "tree"
         },
@@ -97,7 +97,7 @@
           "description": "登录哔哩哔哩并查看关注 UP 主的视频动态",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Archive_BiliFavor",
           "entry": "index.tsx",
-          "files": 16,
+          "files": 17,
           "icon": "play.square.stack.fill",
           "source": "tree"
         },
@@ -387,7 +387,7 @@
           "description": "多组件看板套件：同一后台配置管理，支持方案A桌面参数切换多种看板",
           "dir": "scripts-store/SylvanRoe/Scripting/projects/DashBoard-Kit",
           "entry": "index.tsx",
-          "files": 33,
+          "files": 34,
           "icon": "rectangle.3.group.fill",
           "source": "tree"
         },
@@ -704,26 +704,6 @@
       ]
     },
     {
-      "repo": "tourist723/VideoHub-Demo",
-      "url": "https://github.com/tourist723/VideoHub-Demo",
-      "stars": 3,
-      "language": "Python",
-      "branch": "main",
-      "category": "模板与示例",
-      "projects": [
-        {
-          "name": "VideoHub-Demo",
-          "version": "1.0.2",
-          "description": "后台保活与高级播放器提示修复、切线续播",
-          "dir": "scripts-store/tourist723/VideoHub-Demo/projects/VideoHub-Demo",
-          "entry": "index.tsx",
-          "files": 14,
-          "icon": "play.rectangle.on.rectangle.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "bmqy/Scripting-Scripts",
       "url": "https://github.com/bmqy/Scripting-Scripts",
       "stars": 1,
@@ -927,7 +907,7 @@
           "description": "通过代理客户端抓取联通凭据，读取 Zayia BoxJS 变量并查询联通余量。",
           "dir": "scripts-store/Timkeltis/ChinaUnicom-Scripting/projects/ChinaUnicom-Scripting",
           "entry": "index.tsx",
-          "files": 40,
+          "files": 41,
           "icon": "antenna.radiowaves.left.and.right",
           "source": "tree"
         }

@@ -142,7 +142,7 @@ export const STORAGE_KEYS = {
     当信箱、两头轮询的做法，现在交给 `ScriptSession` 了。旧键不必迁移也不必
     清理：没有代码再读它们，下次装新版就是多三个没人管的值。
   */
-  sessionID: "wloc_session_id",
+  sessionID: "[REDACTED_SECRET]",
 } as const;
 
 /** 地图图层可选项（id → 显示名） */

@@ -7650,14 +7650,7 @@ module.exports = {
             commonCookie.push(`${k}=${commonCookieData[k] || ''}`);
           }
           options.header.Cookie = options.header.Cookie ? `${options.header.Cookie};${commonCookie.join(';')}` : commonCookie.join(';');
-          console.debug(`request ${cgiUrl} params:`, options.data, 'cookie:', options.header.cookie);
-          let startTime = null;
-          let retCode = null;
-          function getMonitorOptions() {
-            // 默认上报一些额外的参数
-            const options = [];
-            if (useCache) {
-              options.push('useCache=1');
+          console.debug(`request ${cgiUrl} params:`, options.data, 'cookie:'[REDACTED_SECRET]'useCache=1');
             }
             if (isCached) {
               options.push('isCached=1');
@@ -11518,7 +11511,7 @@ module.exports = {
     function (module, exports) {
       module.exports = {
         key: '017902b7-2d10-4264-ae82-ed35c5abc60f',
-        token: 'cDwLQbwQSUc='
+        token: '[REDACTED_SECRET]'
       };
 
       /***/

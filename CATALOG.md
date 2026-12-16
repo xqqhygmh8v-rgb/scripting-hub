@@ -1,8 +1,8 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-15T13:49:57+00:00
+最近同步时间：2026-12-16T08:27:25+00:00
 
-收录 27 个仓库 / 101 个可导入的 Scripting 项目。
+收录 26 个仓库 / 100 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
@@ -111,21 +111,6 @@
 | AWS EC2 流量监控 | 1.1.2 | 仅查询 AWS EC2 的 CloudWatch NetworkOut 月度用量；不启动、停止、重启或修改任何 AWS 资源。 | [ZTTYBB/AWSEC2Monitor](https://github.com/ZTTYBB/AWSEC2Monitor) | 0 | tree |
 | 阿里云 CDT 监控 | 1.8.0 | 阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。 | [ZTTYBB/scripting-aliyun-cdt](https://github.com/ZTTYBB/scripting-aliyun-cdt) | 0 | tree |
 
-### 模板与示例（1）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| VideoHub-Demo | 1.0.2 | 后台保活与高级播放器提示修复、切线续播 | [tourist723/VideoHub-Demo](https://github.com/tourist723/VideoHub-Demo) | 3 | tree |
-
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-15T13:49:57+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox/Device-Toolbox/core/dtx.ts | 已不在任何有效项目中 |
-| 2026-12-15T13:49:57+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox/Device-Toolbox/core/keyed_archive.ts | 已不在任何有效项目中 |
-| 2026-12-15T13:49:57+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox/Device-Toolbox/pages/CacheSection.tsx | 已不在任何有效项目中 |
-| 2026-12-15T13:49:57+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox/Device-Toolbox/pages/PowerSection.tsx | 已不在任何有效项目中 |
-| 2026-12-15T13:49:57+00:00 | file | scripts-store/Crack22/scripting/releases/widgets-2026.12.14-2/DiscordPrism-latest.zip | 已不在任何有效项目中 |
-| 2026-12-15T13:49:57+00:00 | file | scripts-store/Crack22/scripting/releases/widgets-2026.12.14-2/LDStatus-latest.zip | 已不在任何有效项目中 |
-| 2026-12-15T13:49:57+00:00 | repo | ios151/Scripting | 仓库已删除（404） |
-| 2026-12-15T13:49:57+00:00 | file | scripts-store/tourist723/VideoHub-Demo/projects/VideoHub-Demo/verify.ts | 已不在任何有效项目中 |
+本次没有需要清理的内容。

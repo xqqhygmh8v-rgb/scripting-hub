@@ -94,7 +94,7 @@ export const STORAGE_KEYS = {
   recents: "reloc_recents_v1",
   interrupted: "reloc_interrupted_v1",
   lastLocation: "reloc_last_location_v1",
-  sessionID: "reloc_session_id_v1",
+  sessionID: "[REDACTED_SECRET]",
   changelogHash: "reloc_changelog_hash_v1",
 } as const;
 

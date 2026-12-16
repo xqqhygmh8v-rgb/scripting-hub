@@ -40,7 +40,7 @@ export type ModelLock = { uid: string; model: string; until: number; reason: str
 
 const ACCOUNTS = "wb2api.local.accounts"
 const RECORDS = "wb2api.local.requests"
-const SECRET = "wb2api.local.account."
+const SECRET = "[REDACTED_SECRET]"
 const SERVICE = "wb2api.local.service"
 const SERVICE_KEEP_ALIVE = "wb2api.local.service-keep-alive"
 const SERVICE_IDLE = "wb2api.local.service-idle-minutes"
