@@ -12,5 +12,11 @@ export type State = {
   ac: boolean
   battery: string
   remaining: number | null
-  sources: string
+  sources: SleepSource[]
+}
+export type SleepSource = {
+  pid: number
+  name: string
+  sampledAt: number
+  requests: string[]
 }

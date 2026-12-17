@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T05:34:01+00:00",
+  "updated_at": "2026-12-17T12:47:31+00:00",
   "count": 27,
   "project_count": 102,
   "repos": [
@@ -93,11 +93,11 @@
         },
         {
           "name": "Awake",
-          "version": "2.0.1",
+          "version": "2.2.0",
           "description": "从菜单栏和 iPhone 管理 Mac 唤醒会话",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Awake",
           "entry": "index.tsx",
-          "files": 33,
+          "files": 39,
           "icon": "cup.and.saucer.fill",
           "source": "tree"
         },
@@ -113,11 +113,11 @@
         },
         {
           "name": "CAIS",
-          "version": "3.2.9",
+          "version": "3.3.0",
           "description": "Clipboard all in Scripting",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/CAIS",
           "entry": "index.tsx",
-          "files": 50,
+          "files": 58,
           "icon": "doc.on.clipboard.fill",
           "source": "tree"
         },
@@ -773,11 +773,11 @@
       "projects": [
         {
           "name": "LocalDNS",
-          "version": "1.15.39",
-          "description": "本地 DNS 与安全服务系统，v1.15.39 修复境外解析双点失效与代理节点全灭死锁：Unified Hub 编译时保护解析器自身上游域名并过滤模块带入的 DOMAIN,dns.google,REJECT 规则；google_doh 改为 IP 型 8.8.4.4 端点摆脱 dns.google 域名依赖；cp.cloudflare.com 静态引导解析，Surge 节点测速不再依赖境外上游；境外回落步超时提至 4s 并新增直连 TCP DNS 应急回落与 IP 型境外备用…",
+          "version": "1.15.47",
+          "description": "本地 DNS 与安全服务系统，v1.15.47 完成 Egern 第二三批兼容：HTTP 抓包声明映射 Surge HTTP Capture API；ctx.ssh 本地桥接 Scripting SSHClient（回环+令牌鉴权、exec/SFTP）；Egern widgets 小组件渲染（widget.tsx + /api/v1/egern/widget/render 沙箱 + DSL 渲染与快照）；模块 env 精确优先级与适配器 v3；构建号 20261217。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/LocalDNS",
           "entry": "index.tsx",
-          "files": 135,
+          "files": 147,
           "icon": "shield.lefthalf.filled",
           "source": "tree"
         },
@@ -1074,21 +1074,21 @@
       ]
     },
     {
-      "repo": "mrc991/AI-Usage",
-      "url": "https://github.com/mrc991/AI-Usage",
+      "repo": "lhsll/youyixia",
+      "url": "https://github.com/lhsll/youyixia",
       "stars": 0,
       "language": "TypeScript",
       "branch": "main",
-      "category": "小组件",
+      "category": "AI 与翻译",
       "projects": [
         {
-          "name": "AI Usage",
-          "version": "1.9.4",
-          "description": "整合 Codex、Grok、Claude、Antigravity（经 Tailscale 直连 Magpie 内置只读网关）、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 多账号用量。支持可配置的普通和多账号主屏幕小组件，以及需要 Scripting Pro 的可选主页常驻入口。",
-          "dir": "scripts-store/mrc991/AI-Usage/projects/AI-Usage",
+          "name": "邮一下",
+          "version": "1.0.0",
+          "description": "基于 NodeSeek Mail 公开 API 的原生邮件客户端。",
+          "dir": "scripts-store/lhsll/youyixia/projects/youyixia",
           "entry": "index.tsx",
-          "files": 230,
-          "icon": "chart.bar.doc.horizontal.fill",
+          "files": 250,
+          "icon": "envelope.fill",
           "source": "tree"
         }
       ]

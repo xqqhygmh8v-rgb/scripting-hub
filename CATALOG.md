@@ -1,12 +1,18 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-17T05:34:01+00:00
+最近同步时间：2026-12-17T12:47:31+00:00
 
 收录 27 个仓库 / 102 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（102）
+### AI 与翻译（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| 邮一下 | 1.0.0 | 基于 NodeSeek Mail 公开 API 的原生邮件客户端。 | [lhsll/youyixia](https://github.com/lhsll/youyixia) | 0 | tree |
+
+### 小组件（101）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -17,9 +23,9 @@
 | Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 95 | tree |
 | AI 额度看板 | 2.3.6 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
 | API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
-| Awake | 2.0.1 | 从菜单栏和 iPhone 管理 Mac 唤醒会话 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
+| Awake | 2.2.0 | 从菜单栏和 iPhone 管理 Mac 唤醒会话 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
 | BiliFavor | 3.0.0 | 登录哔哩哔哩并查看关注 UP 主的视频动态 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
-| CAIS | 3.2.9 | Clipboard all in Scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
+| CAIS | 3.3.0 | Clipboard all in Scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
 | Calendar Pomodoro | 3.0.6 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
 | FileStore | 3.1.1 | File Store, 文件挂载、预览各种文件类型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
 | Fonts Installer | 3.0.1 | 批量导入、验证、预览并通过 iOS 配置描述文件逐个安装 TrueType 与 OpenType 字体。支持私有字体历史，以及从快捷指令或分享表单直接传入单个字体文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 62 | tree |
@@ -79,7 +85,7 @@
 | RefreshSideStore | 1.0.7 | SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore | [dompling/Scripting](https://github.com/dompling/Scripting) | 2 | tree |
 | RSS 阅读 | 1.1.0 | 显示 Google Reader 兼容 RSS 平台的未读数与最新文章，支持 FreshRSS；也可从本地或线上 OPML 读取订阅源，并可在 App、主屏组件与 Scripting 主页默认 UI 中阅读文章。 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | 限号 | 1.0.0 | 根据当前位置自动查询所在城市机动车尾号限行信息 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
-| LocalDNS | 1.15.39 | 本地 DNS 与安全服务系统，v1.15.39 修复境外解析双点失效与代理节点全灭死锁：Unified Hub 编译时保护解析器自身上游域名并过滤模块带入的 DOMAIN,dns.google,REJECT 规则；google_doh 改为 IP 型 8.8.4.4 端点摆脱 dns.google 域名依赖；cp.cloudflare.com 静态引导解析，Surge 节点测速不再依赖境外上游；境外回落步超时提至 4s 并新增直连 TCP DNS 应急回落与 IP 型境外备用… | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
+| LocalDNS | 1.15.47 | 本地 DNS 与安全服务系统，v1.15.47 完成 Egern 第二三批兼容：HTTP 抓包声明映射 Surge HTTP Capture API；ctx.ssh 本地桥接 Scripting SSHClient（回环+令牌鉴权、exec/SFTP）；Egern widgets 小组件渲染（widget.tsx + /api/v1/egern/widget/render 沙箱 + DSL 渲染与快照）；模块 env 精确优先级与适配器 v3；构建号 20261217。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | ZakoProxy（AI 代理中转） | 1.4.3 | 基于 ckldy/ZakoProxyCLI 深度移植的自托管 AI API 中转代理。原生运行于 Scripting，具备 LocalDNS 风格的流光毛玻璃 Web 控制台（支持全屏 WebViewController/Safari/局域网）、OpenAI / Claude / Responses 多协议、36 款针对性提示词预设与 Astra 通用执行策略、多账号优先级故障转移与熔断、AES-256 本地加密存储及原生 iOS 控制台。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 台风路径 | 2.3.1 | 实时台风路径与多机构预报路径地图（数据源: 四创科技）；大号小组件地图需高德 Web服务 Key，可在小组件参数或主程序「更多」中填写 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
 | 寒霜注入工具 | 1.2.12 | 本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 1 | tree |
@@ -101,7 +107,6 @@
 | 小组件车联 | 3.10.10 | 自动识别奥智联与奥捷智行 Token，统一车辆小组件与控车功能 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | AI 额度面板 | 0.8.0 | 桌面与锁屏小组件，汇总各家 AI 服务的剩余额度：Claude 订阅用量窗口、OpenRouter、DeepSeek、硅基流动、Moonshot、OpenAI 兼容中转站，或任意 JSON 接口。可扩展：一个文件一个服务商。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
 | 住宅代理控制 | 0.1.0 | 测试版。选择地区并更换住宅代理出口 IP。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
-| AI Usage | 1.9.4 | 整合 Codex、Grok、Claude、Antigravity（经 Tailscale 直连 Magpie 内置只读网关）、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 多账号用量。支持可配置的普通和多账号主屏幕小组件，以及需要 Scripting Pro 的可选主页常驻入口。 | [mrc991/AI-Usage](https://github.com/mrc991/AI-Usage) | 0 | tree |
 | 日历 | 1.2.1 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |

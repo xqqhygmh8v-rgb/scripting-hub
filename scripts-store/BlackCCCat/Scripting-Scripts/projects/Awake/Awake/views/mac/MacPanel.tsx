@@ -1,3 +1,5 @@
+import CloudControl from '../../components/CloudControl'
+import SleepSources from '../../components/SleepSources'
 import {
   ScrollView,
   Text,
@@ -33,7 +35,7 @@ export default function MacPanel({
           </Text>
           <Spacer />
           {busy ? (
-            <Text font="caption" foregroundStyle="secondary">
+            <Text font="caption" foregroundStyle="secondaryLabel">
               {busy === 'install' ? '等待系统授权…' : '同步中…'}
             </Text>
           ) : null}
@@ -53,9 +55,10 @@ export default function MacPanel({
             </Button>
           }
         </HStack>
+        {!compact?<CloudControl/>:null}
         <StatusCard pair={pairInfo} small={compact} s={s} setup={false} />
         {!s ? (
-          <Text font="caption" foregroundStyle="secondary">
+          <Text font="caption" foregroundStyle="secondaryLabel">
             {busy ? '合盖组件 · 检查中…' : '合盖组件 · 状态未知，请刷新'}
           </Text>
         ) : null}
@@ -81,23 +84,19 @@ export default function MacPanel({
                 onChanged={(v) => run(v ? 'screen' : 'idle', active)}
               />
               <HStack>
-                <Text font="caption" foregroundStyle="secondary">
+                <Text font="caption" foregroundStyle="secondaryLabel">
                   {s.timer ? '下次开启时长' : '唤醒与合盖时长'}
                 </Text>
                 <Spacer />
-                <Image systemName="timer" foregroundStyle="secondary" />
+                <Image systemName="timer" foregroundStyle="secondaryLabel" />
               </HStack>
               <DurationPicker duration={duration} run={run} compact={compact} />
             </VStack>
             <LidControl model={model} />
-            <HStack padding={10} background={surface} clipShape={round}>
-              <Image systemName="waveform.path.ecg" />
-              <Text font="caption">{`防休眠来源  ${s.sources || '无'}`}</Text>
-              <Spacer />
-            </HStack>
+            <SleepSources sources={s.sources} host={s.host} />
 
             {!compact ? (
-              <Text font="caption" foregroundStyle="secondary">
+              <Text font="caption" foregroundStyle="secondaryLabel">
                 电池供电且电量 ≤ 15% 时自动结束普通会话。
               </Text>
             ) : null}
