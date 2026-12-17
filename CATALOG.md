@@ -1,16 +1,10 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-17T12:47:31+00:00
+最近同步时间：2026-12-17T21:56:59+00:00
 
-收录 27 个仓库 / 102 个可导入的 Scripting 项目。
+收录 26 个仓库 / 101 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
-
-### AI 与翻译（1）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| 邮一下 | 1.0.0 | 基于 NodeSeek Mail 公开 API 的原生邮件客户端。 | [lhsll/youyixia](https://github.com/lhsll/youyixia) | 0 | tree |
 
 ### 小组件（101）
 

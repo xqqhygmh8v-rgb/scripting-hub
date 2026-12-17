@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-17T12:47:31+00:00",
-  "count": 27,
-  "project_count": 102,
+  "updated_at": "2026-12-17T21:56:59+00:00",
+  "count": 26,
+  "project_count": 101,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -1069,26 +1069,6 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "network.badge.shield.half.filled",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "lhsll/youyixia",
-      "url": "https://github.com/lhsll/youyixia",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "AI 与翻译",
-      "projects": [
-        {
-          "name": "邮一下",
-          "version": "1.0.0",
-          "description": "基于 NodeSeek Mail 公开 API 的原生邮件客户端。",
-          "dir": "scripts-store/lhsll/youyixia/projects/youyixia",
-          "entry": "index.tsx",
-          "files": 250,
-          "icon": "envelope.fill",
           "source": "tree"
         }
       ]
