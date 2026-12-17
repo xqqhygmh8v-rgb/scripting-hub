@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-16T20:58:03+00:00",
-  "count": 25,
-  "project_count": 70,
+  "updated_at": "2026-12-17T05:34:01+00:00",
+  "count": 27,
+  "project_count": 102,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -64,6 +64,366 @@
       ]
     },
     {
+      "repo": "BlackCCCat/Scripting-Scripts",
+      "url": "https://github.com/BlackCCCat/Scripting-Scripts",
+      "stars": 62,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "AI 额度看板",
+          "version": "2.3.6",
+          "description": "纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard",
+          "entry": "index.tsx",
+          "files": 243,
+          "icon": "chart.bar.doc.horizontal.fill",
+          "source": "tree"
+        },
+        {
+          "name": "API Manager",
+          "version": "",
+          "description": "管理New API相关的 API 地址与 Key，并检测地址状态和可用模型",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Archive_API-Manager",
+          "entry": "index.tsx",
+          "files": 14,
+          "icon": "key.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Awake",
+          "version": "2.0.1",
+          "description": "从菜单栏和 iPhone 管理 Mac 唤醒会话",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Awake",
+          "entry": "index.tsx",
+          "files": 33,
+          "icon": "cup.and.saucer.fill",
+          "source": "tree"
+        },
+        {
+          "name": "BiliFavor",
+          "version": "3.0.0",
+          "description": "登录哔哩哔哩并查看关注 UP 主的视频动态",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Archive_BiliFavor",
+          "entry": "index.tsx",
+          "files": 17,
+          "icon": "play.square.stack.fill",
+          "source": "tree"
+        },
+        {
+          "name": "CAIS",
+          "version": "3.2.9",
+          "description": "Clipboard all in Scripting",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/CAIS",
+          "entry": "index.tsx",
+          "files": 50,
+          "icon": "doc.on.clipboard.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Calendar Pomodoro",
+          "version": "3.0.6",
+          "description": "",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro",
+          "entry": "index.tsx",
+          "files": 28,
+          "icon": "calendar.badge.clock",
+          "source": "tree"
+        },
+        {
+          "name": "FileStore",
+          "version": "3.1.1",
+          "description": "File Store, 文件挂载、预览各种文件类型",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/FileStore",
+          "entry": "index.tsx",
+          "files": 59,
+          "icon": "folder.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Fonts Installer",
+          "version": "3.0.1",
+          "description": "批量导入、验证、预览并通过 iOS 配置描述文件逐个安装 TrueType 与 OpenType 字体。支持私有字体历史，以及从快捷指令或分享表单直接传入单个字体文件。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Fonts-Installer",
+          "entry": "index.tsx",
+          "files": 17,
+          "icon": "textformat",
+          "source": "tree"
+        },
+        {
+          "name": "PDFHelper",
+          "version": "3.0.6",
+          "description": "图片转PDF、PDF按页选择合并",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/PDFHelper",
+          "entry": "index.tsx",
+          "files": 14,
+          "icon": "doc.text",
+          "source": "tree"
+        },
+        {
+          "name": "PhotoSlide",
+          "version": "3.0.4",
+          "description": "卡片式照片整理工具，支持全部照片、相簿和截图筛选，左右滑切换照片，上下滑待删、收藏标记和移动到相簿。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/PhotoSlide",
+          "entry": "index.tsx",
+          "files": 11,
+          "icon": "photo.on.rectangle",
+          "source": "tree"
+        },
+        {
+          "name": "Regex Tester",
+          "version": "3.0.2",
+          "description": "",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Regex-Tester",
+          "entry": "index.tsx",
+          "files": 17,
+          "icon": "square.2.layers.3d.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Reloc in Scripting",
+          "version": "1.5.1",
+          "description": "支持本机虚拟外设与 Loopback 两种连接方式，使用本地 MFi 凭据和 iAP2 模拟定位。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Reloc-in-Scripting",
+          "entry": "index.tsx",
+          "files": 55,
+          "icon": "mappin.and.ellipse",
+          "source": "tree"
+        },
+        {
+          "name": "Scripting Rime Keyboard",
+          "version": "4.2.0",
+          "description": "",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Scripting-Rime-Keyboard",
+          "entry": "index.tsx",
+          "files": 22,
+          "icon": "keyboard.fill",
+          "source": "tree"
+        },
+        {
+          "name": "ScriptingPort",
+          "version": "1.3.1",
+          "description": "从 iPhone 连接 Mac 上的 Teleport，选点、模拟和恢复设备位置。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/ScriptingPort",
+          "entry": "index.tsx",
+          "files": 20,
+          "icon": "location.viewfinder",
+          "source": "tree"
+        },
+        {
+          "name": "Surge模块管理",
+          "version": "3.1.4",
+          "description": "Surge 模块管理：管理、分类、下载/更新 Surge .sgmodule 模块，支持递归子文件夹、链接格式识别、本地模块、并发更新和 HTTP 远程开关控制。 快捷指令：可用 Scripting 的“运行脚本”调用本脚本来更新模块。 参数示例： 1. 不传参数，或传 all / 全部：更新全部远程模块。 2. 传分类名，例如 广告拦截：只更新该分类。 3. 传 JSON：{\"category\":\"广告拦截\",\"dir\":\"子文件夹名称\",\"name\":\"模块名称\"} 4.…",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Surge-Module-Manager",
+          "entry": "index.tsx",
+          "files": 76,
+          "icon": "square.grid.2x2.fill",
+          "source": "tree"
+        },
+        {
+          "name": "TG 贴纸键盘",
+          "version": "3.0.3",
+          "description": "导入 Telegram 贴纸包，在自定义键盘中按分组使用。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/TG-Stickers-Keyboard",
+          "entry": "index.tsx",
+          "files": 13,
+          "icon": "face.smiling",
+          "source": "tree"
+        },
+        {
+          "name": "Vision OCR",
+          "version": "",
+          "description": "图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Archive_Vision-OCR",
+          "entry": "index.tsx",
+          "files": 4,
+          "icon": "eye.fill",
+          "source": "tree"
+        },
+        {
+          "name": "WLOC 虚拟定位",
+          "version": "2.8.0",
+          "description": "通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/WLOC",
+          "entry": "index.tsx",
+          "files": 41,
+          "icon": "location.fill",
+          "source": "tree"
+        },
+        {
+          "name": "WorkBuddy2API",
+          "version": "2.0.9",
+          "description": "",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Workbuddy2API",
+          "entry": "index.tsx",
+          "files": 44,
+          "icon": "slider.horizontal.3",
+          "source": "tree"
+        },
+        {
+          "name": "万象方案助手",
+          "version": "3.0.4",
+          "description": "万象方案下载更新",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Rime-Wanxiang-Updater",
+          "entry": "index.tsx",
+          "files": 24,
+          "icon": "keyboard.fill",
+          "source": "tree"
+        },
+        {
+          "name": "今日油价",
+          "version": "3.0.4",
+          "description": "",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Gas-Info",
+          "entry": "index.tsx",
+          "files": 21,
+          "icon": "fuelpump.fill",
+          "source": "tree"
+        },
+        {
+          "name": "回环",
+          "version": "2.4.3",
+          "description": "共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
+          "entry": "index.tsx",
+          "files": 105,
+          "icon": "point.3.connected.trianglepath.dotted",
+          "source": "tree"
+        },
+        {
+          "name": "媒体下载",
+          "version": "3.1.1",
+          "description": "从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Media-Downloader",
+          "entry": "index.tsx",
+          "files": 16,
+          "icon": "square.and.arrow.down",
+          "source": "tree"
+        },
+        {
+          "name": "密码生成器",
+          "version": "3.0.1",
+          "description": "支持 App 与自定义键盘的密码生成器",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Password-Generator",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "lock.circle.fill",
+          "source": "tree"
+        },
+        {
+          "name": "快递小助手",
+          "version": "3.0.0",
+          "description": "修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Package-Helper",
+          "entry": "index.tsx",
+          "files": 20,
+          "icon": "shippingbox.circle.fill",
+          "source": "tree"
+        },
+        {
+          "name": "时光纪念",
+          "version": "3.0.1",
+          "description": "记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Memory-Days",
+          "entry": "index.tsx",
+          "files": 26,
+          "icon": "heart.text.square.fill",
+          "source": "tree"
+        },
+        {
+          "name": "汉典",
+          "version": "3.0.2",
+          "description": "汉典",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/ZDict",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "book.closed.fill",
+          "source": "tree"
+        },
+        {
+          "name": "睡眠追踪",
+          "version": "3.0.0",
+          "description": "读取健康中的睡眠数据，展示趋势统计和小组件。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Sleep-Tracker",
+          "entry": "index.tsx",
+          "files": 18,
+          "icon": "moon",
+          "source": "tree"
+        },
+        {
+          "name": "翻译器",
+          "version": "3.1.6",
+          "description": "一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Translator",
+          "entry": "index.tsx",
+          "files": 56,
+          "icon": "translate",
+          "source": "tree"
+        },
+        {
+          "name": "自定义闹钟",
+          "version": "3.1.0",
+          "description": "创建和管理单次、每日、每周的自定义闹钟。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Custom-Alarm",
+          "entry": "index.tsx",
+          "files": 24,
+          "icon": "clock",
+          "source": "tree"
+        },
+        {
+          "name": "设备工具箱",
+          "version": "2.4.0",
+          "description": "通过 Loopback 连接本机，在首页查看电池健康、已用存储和实时性能。按 CPU 或内存占用排序，搜索进程并查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox",
+          "entry": "index.tsx",
+          "files": 146,
+          "icon": "wrench.and.screwdriver.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "your98k/Stash-Panel",
+      "url": "https://github.com/your98k/Stash-Panel",
+      "stars": 40,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "SNTP 订阅面板",
+          "version": "1.0.0",
+          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "chart.pie.fill",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 网络诊断雷达",
+          "version": "1.0.5",
+          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
+          "entry": "index.tsx",
+          "files": 15,
+          "icon": "dot.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "Stash 面板",
+          "version": "1.1.7",
+          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
+          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
+          "entry": "index.tsx",
+          "files": 21,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "SylvanRoe/Scripting",
       "url": "https://github.com/SylvanRoe/Scripting",
       "stars": 38,
@@ -119,46 +479,6 @@
           "entry": "index.tsx",
           "files": 10,
           "icon": "bolt.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "your98k/Stash-Panel",
-      "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 37,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "SNTP 订阅面板",
-          "version": "1.0.0",
-          "description": "展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_sntp-panel_src",
-          "entry": "index.tsx",
-          "files": 9,
-          "icon": "chart.pie.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 网络诊断雷达",
-          "version": "1.0.5",
-          "description": "出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_network-radar",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "dot.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "Stash 面板",
-          "version": "1.1.7",
-          "description": "Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。",
-          "dir": "scripts-store/your98k/Stash-Panel/projects/panels_stash-panel_src",
-          "entry": "index.tsx",
-          "files": 21,
-          "icon": "gauge.with.dots.needle.67percent",
           "source": "tree"
         }
       ]
@@ -394,6 +714,26 @@
       ]
     },
     {
+      "repo": "dompling/Scripting",
+      "url": "https://github.com/dompling/Scripting",
+      "stars": 2,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "RefreshSideStore",
+          "version": "1.0.7",
+          "description": "SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore",
+          "dir": "scripts-store/dompling/Scripting/projects/RefreshSideStore_src",
+          "entry": "index.tsx",
+          "files": 56,
+          "icon": "arrow.trianglehead.2.clockwise.rotate.90",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "bmqy/Scripting-Scripts",
       "url": "https://github.com/bmqy/Scripting-Scripts",
       "stars": 1,
@@ -564,26 +904,6 @@
       ]
     },
     {
-      "repo": "dompling/Scripting",
-      "url": "https://github.com/dompling/Scripting",
-      "stars": 1,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "RefreshSideStore",
-          "version": "1.0.7",
-          "description": "SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore",
-          "dir": "scripts-store/dompling/Scripting/projects/RefreshSideStore_src",
-          "entry": "index.tsx",
-          "files": 56,
-          "icon": "arrow.trianglehead.2.clockwise.rotate.90",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Timkeltis/ChinaUnicom-Scripting",
       "url": "https://github.com/Timkeltis/ChinaUnicom-Scripting",
       "stars": 1,
@@ -749,6 +1069,26 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "network.badge.shield.half.filled",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "mrc991/AI-Usage",
+      "url": "https://github.com/mrc991/AI-Usage",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "AI Usage",
+          "version": "1.9.4",
+          "description": "整合 Codex、Grok、Claude、Antigravity（经 Tailscale 直连 Magpie 内置只读网关）、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 多账号用量。支持可配置的普通和多账号主屏幕小组件，以及需要 Scripting Pro 的可选主页常驻入口。",
+          "dir": "scripts-store/mrc991/AI-Usage/projects/AI-Usage",
+          "entry": "index.tsx",
+          "files": 230,
+          "icon": "chart.bar.doc.horizontal.fill",
           "source": "tree"
         }
       ]
