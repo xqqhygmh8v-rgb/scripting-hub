@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T04:57:57+00:00",
+  "updated_at": "2026-12-18T12:26:52+00:00",
   "count": 26,
   "project_count": 101,
   "repos": [
@@ -93,7 +93,7 @@
         },
         {
           "name": "Awake",
-          "version": "2.2.0",
+          "version": "2.2.1",
           "description": "从菜单栏和 iPhone 管理 Mac 唤醒会话",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Awake",
           "entry": "index.tsx",
@@ -283,11 +283,11 @@
         },
         {
           "name": "回环",
-          "version": "2.4.3",
+          "version": "2.5.10",
           "description": "共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
           "entry": "index.tsx",
-          "files": 105,
+          "files": 108,
           "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
@@ -373,11 +373,11 @@
         },
         {
           "name": "设备工具箱",
-          "version": "2.4.0",
+          "version": "2.4.1",
           "description": "通过 Loopback 连接本机，在首页查看电池健康、已用存储和实时性能。按 CPU 或内存占用排序，搜索进程并查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox",
           "entry": "index.tsx",
-          "files": 146,
+          "files": 147,
           "icon": "wrench.and.screwdriver.fill",
           "source": "tree"
         }
@@ -813,11 +813,11 @@
         },
         {
           "name": "小果影视",
-          "version": "1.0.12",
-          "description": "支持模块化 JS 站源、在线模块商店、分类榜单与按分类搜索、追剧更新、观看记录、按剧跳过片头片尾、弹幕屏蔽与表情映射、4K 硬件解码、压缩 WebDAV 同步与 Keychain 安全存储。",
+          "version": "1.0.15",
+          "description": "支持模块化 JS 站源、在线模块商店、分类榜单与按分类搜索、追剧更新、观看记录、按剧跳过片头片尾、站源/弹幕 API 弹幕与屏蔽设置、字幕与音轨切换、4K 硬件解码、压缩 WebDAV 同步与 Keychain 安全存储。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
           "entry": "index.tsx",
-          "files": 29,
+          "files": 31,
           "icon": "play.tv.fill",
           "source": "tree"
         },

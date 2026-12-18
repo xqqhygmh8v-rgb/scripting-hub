@@ -16,14 +16,17 @@ import LidControl from '../../components/LidControl'
 import { useAwake } from '../../hooks/useAwake'
 import { Row } from '../../components/LidControl'
 import { surface, round } from '../../shared/theme'
+import type { State } from '../../shared/types'
 export default function MacPanel({
+  initial,
   changed,
   compact = false,
 }: {
-  changed?: () => void
+  initial?: State | null
+  changed?: (data: State) => void
   compact?: boolean
 }) {
-  const model = useAwake(changed)
+  const model = useAwake(changed, initial)
   const { pairInfo, s, busy, err, active, duration, run } = model
   const gap = compact ? 10 : 16
   return (
@@ -55,7 +58,6 @@ export default function MacPanel({
             </Button>
           }
         </HStack>
-        {!compact?<CloudControl/>:null}
         <StatusCard pair={pairInfo} small={compact} s={s} setup={false} />
         {!s ? (
           <Text font="caption" foregroundStyle="secondaryLabel">
@@ -102,6 +104,7 @@ export default function MacPanel({
             ) : null}
           </VStack>
         ) : null}
+        {!compact ? <CloudControl /> : null}
       </VStack>
     </ScrollView>
   )

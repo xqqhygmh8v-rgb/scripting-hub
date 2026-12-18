@@ -122,7 +122,8 @@ export interface DanmakuCommentItem {
   id?: string
   time: number
   text: string
-  mode?: "scroll" | "reverse" | "top" | "bottom"
+  mode?: "scroll" | "reverse" | "top" | "bottom" | "animated"
+  animation?: readonly VideoDanmakuKeyframe[]
   color?: string
   fontSize?: number
   author?: string
@@ -267,9 +268,12 @@ export interface AppSettings {
   danmakuArea: number
   danmakuBlockedWords: string
   danmakuBlockEnabled: boolean
+  danmakuApiUrl: string
+  danmakuApiAutoLoad: boolean
   incognitoMode: IncognitoMode
   filterHlsAds: boolean
   playerDecodeMode: PlayerDecodeMode
+  playerGestures: boolean
   playerVolume: number
   playerMuted: boolean
   videoGravity: VideoGravityMode
