@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T21:56:59+00:00",
+  "updated_at": "2026-12-18T04:57:57+00:00",
   "count": 26,
   "project_count": 101,
   "repos": [
@@ -386,7 +386,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 40,
+      "stars": 41,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -813,11 +813,11 @@
         },
         {
           "name": "小果影视",
-          "version": "1.0.11",
-          "description": "支持模块化 JS 站源、在线模块商店、分类榜单、剧集搜索、追剧更新、观看记录、4K 硬件解码、弹幕播放、WebDAV 同步与 Keychain 安全存储。",
+          "version": "1.0.12",
+          "description": "支持模块化 JS 站源、在线模块商店、分类榜单与按分类搜索、追剧更新、观看记录、按剧跳过片头片尾、弹幕屏蔽与表情映射、4K 硬件解码、压缩 WebDAV 同步与 Keychain 安全存储。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
           "entry": "index.tsx",
-          "files": 28,
+          "files": 29,
           "icon": "play.tv.fill",
           "source": "tree"
         },
