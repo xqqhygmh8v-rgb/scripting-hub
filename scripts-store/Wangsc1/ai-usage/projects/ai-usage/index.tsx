@@ -3,7 +3,7 @@ import {
   SecureField, SVG, Image, Text, TextField, Widget, WebView, VStack, ZStack, useState, useEffect,
   ScrollView, LazyVGrid, ReorderableForEach, Rectangle, RoundedRectangle, modifiers, useObservable,
 } from "scripting"
-import { VERSION, Account, inspectResetCards, ResetExpiry, ResetNotice, Metric, DataSource, StatisticsSource, REFRESH_OPTIONS, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, DEEPSEEK_SVG, antigravityBrandImage, workBuddyBrandImage, getSource, saveSource, getStatisticsSource, saveStatisticsSource, getRefreshMinutes, saveRefreshMinutes, getConfig, validateParrotConfig, saveConfig, getSub2APIConfig, saveSub2APIConfig, clearSub2APIConfig, loadUsage, refreshAccount, requestLocalWidgetProjection, accountScope, accountIdentityRevision, cachedAccounts, cachedDashboardOverview, managementAccounts, sortAccounts, saveAccountOrder, saveVisibleAccountOrder, hiddenAccountIds, hideAccount, restoreHiddenAccounts, getWidgetName, getWidgetNames, saveWidgetName, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd } from "./api"
+import { VERSION, Account, isWeeklyOnly, inspectResetCards, ResetExpiry, ResetNotice, Metric, DataSource, StatisticsSource, REFRESH_OPTIONS, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, DEEPSEEK_SVG, antigravityBrandImage, workBuddyBrandImage, getSource, saveSource, getStatisticsSource, saveStatisticsSource, getRefreshMinutes, saveRefreshMinutes, getConfig, validateParrotConfig, saveConfig, getSub2APIConfig, saveSub2APIConfig, clearSub2APIConfig, loadUsage, refreshAccount, requestLocalWidgetProjection, accountScope, accountIdentityRevision, cachedAccounts, cachedDashboardOverview, managementAccounts, sortAccounts, saveAccountOrder, saveVisibleAccountOrder, hiddenAccountIds, hideAccount, restoreHiddenAccounts, getWidgetName, getWidgetNames, saveWidgetName, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd } from "./api"
 import { officialAccounts, logoutOfficial, addDeepSeekAccount, ANTIGRAVITY_MODES, AntigravityMode, getAntigravityMode, saveAntigravityMode, projectAntigravityAccount, antigravityModeHint, requestAntigravityWidgetProjection, AntigravityLogin, beginAntigravityLogin, finishAntigravityLogin, cancelAntigravityLogin, CodexBrowserLogin, beginCodexBrowserLogin, finishCodexBrowserLogin, cancelCodexBrowserLogin, WorkBuddyLogin, beginWorkBuddyLogin, finishWorkBuddyLogin, cancelWorkBuddyLogin, ClaudeLogin, beginClaudeLogin, finishClaudeLogin, cancelClaudeLogin, claudeCooldownUntil, claudeCooldownMessage, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyUsed, fmtWorkBuddyCheckin } from "./api"
 
 // Modern ForEach uses Observable data + builder + editActions="move" (views/for_each).
@@ -182,7 +182,7 @@ function ProviderMark({ provider, size = ICON_SIZE }: { provider: string; size?:
 }
 function MiniQuotaBlock({ label, remaining, resetsAt, fmt, muted = false }: { label: string; remaining: number | null; resetsAt: string | null; fmt: (iso: string | null) => string; muted?: boolean }) {
   const countdown = fmt(resetsAt)
-  const showReset = countdown !== "--" && countdown !== "--:--"
+  const showReset = countdown !== "--"
   return <VStack alignment="leading" spacing={4} frame={{ maxWidth: "infinity", alignment: "leading" as any }}>
     <HStack spacing={3}>
       <Text font={11} fontWeight="semibold" monospaced foregroundStyle={SUB} lineLimit={1}>{label}</Text>
@@ -237,7 +237,7 @@ function AccountDashboardMeta({ acc }: { acc?: Account }) {
   if (acc && (acc.fiveHour?.remainingPercent != null || acc.sevenDay?.remainingPercent != null)) {
     return <VStack alignment="leading" spacing={4}>
       <HStack spacing={14}>
-        <MiniQuotaBlock label="5h" remaining={acc.fiveHour?.remainingPercent ?? null} resetsAt={acc.fiveHour?.resetsAt ?? null} fmt={fmtReset} muted={exhausted} />
+        {!isWeeklyOnly(acc) ? <MiniQuotaBlock label="5h" remaining={acc.fiveHour?.remainingPercent ?? null} resetsAt={acc.fiveHour?.resetsAt ?? null} fmt={fmtReset} muted={exhausted} /> : null}
         <MiniQuotaBlock label="7d" remaining={acc.sevenDay?.remainingPercent ?? null} resetsAt={acc.sevenDay?.resetsAt ?? null} fmt={fmtResetDays} muted={exhausted} />
       </HStack>
       {acc.readError ? <Text font={11} foregroundStyle={ORANGE} lineLimit={1}>{acc.readError}</Text> : null}
@@ -624,6 +624,8 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
   }
   const percent = (v: number | null | undefined) => typeof v === "number" && Number.isFinite(v) ? `${account.provider === "antigravity" ? Math.round(v) : Number(v.toPrecision(12))}%` : "未提供"
   const err = refreshError || account.readError
+  const diagnostic = source === "official" && (account.provider === "openai" || account.provider === "codex") &&
+    account.fiveHour?.remainingPercent == null && account.sevenDay?.remainingPercent == null ? account.codexDiagnostic : undefined
   const hasCards = typeof account.resetCredits === "number" && Number.isFinite(account.resetCredits) && account.resetCredits >= 0
   const cardCount = hasCards ? account.resetCredits! : 0
   // Sub2API Claude counts redeemable uses, but also lists held, currently blocked grants.
@@ -633,11 +635,20 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
   return <>
     {identityHeader}
     {err ? <Section>{warningRow(err)}</Section> : null}
+    {diagnostic ? <Section header={<Text>额度诊断</Text>}>
+      <DetailKV label="接口套餐" value={diagnostic.plan} />
+      <DetailKV label="采集时间" value={iso(diagnostic.at)} mono />
+      <Text font={13} foregroundStyle={ORANGE} fixedSize={{ horizontal: false, vertical: true }}>{diagnostic.reason}</Text>
+      {diagnostic.windows.map(row => <VStack key={row.label} alignment="leading" spacing={4}>
+        <Text font={12} foregroundStyle={SUB}>{row.label}</Text>
+        <Text font={14} foregroundStyle={FG} monospacedDigit fixedSize={{ horizontal: false, vertical: true }}>{row.summary}</Text>
+      </VStack>)}
+    </Section> : null}
     <Section header={<Text>额度窗口</Text>}>
-      {([["5 h", account.fiveHour, fmtReset], ["7 d", account.sevenDay, fmtResetDays]] as const).map(([label, w, fmtCountdown]) => {
+      {([["5 h", account.fiveHour, fmtReset], ["7 d", account.sevenDay, fmtResetDays]] as const).slice(isWeeklyOnly(account) ? 1 : 0).map(([label, w, fmtCountdown]) => {
         const remaining = typeof w?.remainingPercent === "number" && Number.isFinite(w.remainingPercent) ? w.remainingPercent : null
         const countdown = fmtCountdown(w?.resetsAt ?? null)
-        const showCountdown = countdown !== "--" && countdown !== "--:--"
+        const showCountdown = countdown !== "--"
         return <VStack key={label} alignment="leading" spacing={6} padding={{ vertical: 4 }}>
           <HStack spacing={8}>
             <Pill text={label} color={FG} bg={MUTED_PILL_BG} />

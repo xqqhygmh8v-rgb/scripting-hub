@@ -1,0 +1,20 @@
+{
+  "name": "StatusMetro",
+  "version": "0.2.0",
+  "description": "AI 服务状态地铁线路图（简/繁/英/日）：把各家服务画成地铁站，绿正常/黄降级/红故障/灰维护。",
+  "icon": "tram.fill",
+  "color": "rgba(47, 158, 107, 1)",
+  "localizedNames": {
+    "zh": "StatusMetro",
+    "en": "StatusMetro"
+  },
+  "localizedDescriptions": {
+    "zh": "AI 服务状态地铁线路图（简/繁/英/日）：把各家服务画成地铁站，绿正常/黄降级/红故障/灰维护。",
+    "zh-Hant": "AI 服務狀態地鐵路線圖（簡/繁/英/日）：把各家服務畫成地鐵站，綠正常/黃降級/紅故障/灰維護。",
+    "en": "AI service status as a metro map (zh-Hans/zh-Hant/en/ja): each service is a station.",
+    "ja": "AI サービス状態を地下鉄路線図に（簡体・繁体・英語・日本語対応）。各サービスが駅。"
+  },
+  "author": {
+    "name": "StatusMetro"
+  }
+}

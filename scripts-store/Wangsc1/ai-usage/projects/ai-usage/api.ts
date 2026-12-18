@@ -1,7 +1,7 @@
 // Parrot 管理接口数据层（Scripting 中 fetch / Keychain / Storage 为全局对象）
 
 
-export const VERSION = "1.93"
+export const VERSION = "1.99"
 export type DataSource = "parrot" | "official" | "sub2api"
 export function getSource(): DataSource { const s = Storage.get<string>("ai_usage_source_v1"); return s === "official" || s === "sub2api" ? s : "parrot" }
 let officialRenewalScope = 0
@@ -92,7 +92,13 @@ export type QuotaWindow = {
   resetsAt: string | null
 }
 
+type CodexQuotaDiagnostic = {
+  plan: string; at: number; reason: string
+  windows: { label: string; summary: string }[]
+}
+
 export type Account = {
+  codexDiagnostic?: CodexQuotaDiagnostic
   antigravity?: AntigravityQuota
   readError?: string
   balance?: DeepSeekBalance
@@ -742,30 +748,31 @@ export function fmtUsd(n: number): string {
   return "$" + rounded.toFixed(1)
 }
 
+// Shared by the App and widgets. A missing snapshot is not a weekly-only plan;
+// even a zero percentage or a reset timestamp is evidence of a 5h window.
+export function isWeeklyOnly(a: Account): boolean {
+  const five = a.fiveHour
+  return (a.provider === "openai" || a.provider === "codex" || a.provider === "claude" || a.provider === "antigravity") &&
+    Number.isFinite(a.sevenDay?.remainingPercent) && five?.remainingPercent == null &&
+    five?.usedPercent == null && five?.resetsAt == null
+}
+
 export function fmtPct(v: number | null): string {
   return v == null ? "--" : Math.round(v) + "%"
 }
 
-// 7d 额度倒计时：满 1 天显示“Nd HH:MM”，不足 1 天按 HH:MM
-export function fmtResetDays(iso: string | null): string {
-  if (!iso) return "--"
-  const ms = new Date(iso).getTime() - Date.now()
-  if (!(ms > 0)) return "--"
-  return fmtReset(iso)
-}
-
-// 重置倒计时：01:36 / 3d 04:48；未知或已过期显示 --:--
+// 额度重置倒计时：36m / 1h 05m / 3d 4h 48m。具体时刻仍由 fmtTime 等格式化。
 export function fmtReset(iso: string | null): string {
-  if (!iso) return "--:--"
-  const ms = new Date(iso).getTime() - Date.now()
-  if (!(ms > 0)) return "--:--"
+  const ms = iso ? Date.parse(iso) - Date.now() : NaN
+  if (!(ms > 0)) return "--"
   const totalMin = Math.floor(ms / 60000)
   const d = Math.floor(totalMin / 1440)
   const h = Math.floor((totalMin % 1440) / 60)
   const m = totalMin % 60
-  const p = (x: number) => String(x).padStart(2, "0")
-  return d > 0 ? `${d}d ${p(h)}:${p(m)}` : `${p(h)}:${p(m)}`
+  if (totalMin < 60) return `${m}m`
+  return `${d ? `${d}d ` : ""}${h}h ${String(m).padStart(2, "0")}m`
 }
+export const fmtResetDays = fmtReset
 
 export function fmtTime(ts: number): string {
   if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return "--:--"
@@ -1123,16 +1130,64 @@ export function resetCount(b: any): number | null {
   const n = b?.available_count
   return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : null
 }
-export function mapOfficialUsage(b: any) {
-  let fiveHour = emptyWindow(), sevenDay = emptyWindow()
-  for (const [name, w] of Object.entries(b?.rate_limit ?? {}) as [string, any][]) {
-    if (name !== "primary_window" && name !== "secondary_window") continue
-    const seconds = w?.limit_window_seconds
-    // Use declared duration, not ordering. Do not mislabel monthly/custom windows.
-    if (seconds === 18000 || (seconds == null && name === "primary_window")) fiveHour = windowOf(w)
-    if (seconds === 604800 || (seconds == null && name === "secondary_window")) sevenDay = windowOf(w)
+// Derived from the usage response only. Never copy arbitrary group names, error
+// messages, IDs, headers or raw windows into Storage or the diagnostic view.
+const codexPlans = new Set([
+  "guest", "free", "go", "plus", "pro", "prolite", "promax", "free_workspace", "team",
+  "self_serve_business_prolite", "self_serve_business_usage_based", "business", "ent26",
+  "hc_consumption", "law", "finserv", "enterprise_cbp_automation", "enterprise_cbp_usage_based",
+  "education", "quorum", "k12", "enterprise", "edu", "edu_plus", "edu_pro", "sci", "sci_plus",
+])
+function codexQuotaDiagnostic(b: any): CodexQuotaDiagnostic {
+  const plan = b?.plan_type == null ? "未提供" : codexPlans.has(b.plan_type) ? b.plan_type : "未识别"
+  const windows: CodexQuotaDiagnostic["windows"] = []
+  const duration = (s: number) => s % 86400 === 0 ? `${s / 86400} 天` : s % 3600 === 0 ? `${s / 3600} 小时`
+    : s % 60 === 0 ? `${s / 60} 分钟` : `${s} 秒`
+  const addGroup = (group: any, label: string) => {
+    for (const [field, slot] of [["primary_window", "主窗口"], ["secondary_window", "次窗口"]]) {
+      const w = group?.[field]
+      if (w == null) continue
+      const s = w.limit_window_seconds, pct = w.used_percent
+      const period = s == null ? "未提供周期" : Number.isSafeInteger(s) && s > 0 ? duration(s)
+        : typeof s === "string" ? "周期为文本" : "周期格式异常"
+      const used = pct == null ? "未提供已用比例" : Number.isFinite(pct) && pct >= 0 && pct <= 100 ? `已用 ${pct}%`
+        : typeof pct === "string" ? "已用比例为文本" : "已用比例异常"
+      windows.push({ label: `${label} · ${slot}`, summary: `${period} · ${used}` })
+    }
   }
-  return { fiveHour, sevenDay, resetCredits: resetCount(b?.rate_limit_reset_credits),
+  const main = b?.rate_limit
+  addGroup(main, "主额度")
+  const standard = [main?.primary_window, main?.secondary_window].some(w => w != null &&
+    (w.limit_window_seconds == null || w.limit_window_seconds === 18000 || w.limit_window_seconds === 604800))
+  let reason = main == null ? "接口未返回主额度。" : !windows.length ? "主额度未提供主窗口或次窗口。"
+    : !standard ? "主额度的窗口周期不匹配 5 小时或 7 天。" : "主额度未能解析出有效的已用比例。"
+  const extra = b?.additional_rate_limits
+  if (Array.isArray(extra) && extra.length) {
+    extra.slice(0, 12).forEach((item, i) => {
+      const before = windows.length
+      addGroup(item?.rate_limit, `额外额度 ${i + 1}`)
+      if (windows.length === before) windows.push({ label: `额外额度 ${i + 1}`, summary: "未识别到窗口" })
+    })
+    reason += "额外额度不作为主额度显示。"
+    if (extra.length > 12) reason += `共 ${extra.length} 组，仅列出前 12 组。`
+  } else if (extra != null && !Array.isArray(extra)) reason += "额外额度格式异常。"
+  return { plan, at: Date.now(), reason, windows }
+}
+export function mapOfficialUsage(b: any) {
+  const primary = b?.rate_limit?.primary_window, secondary = b?.rate_limit?.secondary_window
+  // A weekly-only account may put 7d in primary and return a null secondary.
+  // Match by duration first; use position only for a window without a duration.
+  const select = (seconds: number, preferred: any, other: any) => {
+    const candidates = [preferred, other].filter(w => w?.limit_window_seconds === seconds)
+    if (preferred != null && preferred.limit_window_seconds == null) candidates.push(preferred)
+    return windowOf(candidates.find(w => Number.isFinite(w.used_percent)) ?? candidates[0])
+  }
+  const fiveHour = select(18000, primary, secondary)
+  const sevenDay = select(604800, secondary, primary)
+  // Explicit undefined clears a prior diagnostic on the single-account merge.
+  const codexDiagnostic = fiveHour.remainingPercent == null && sevenDay.remainingPercent == null
+    ? codexQuotaDiagnostic(b) : undefined
+  return { fiveHour, sevenDay, codexDiagnostic, resetCredits: resetCount(b?.rate_limit_reset_credits),
     resetExpiries: resetExpiries(cardInventory(b?.rate_limit_reset_credits, "official", false)) }
 }
 async function fetchAccount(item: Credential, index: number, observed?: (value: unknown) => void): Promise<Account> {

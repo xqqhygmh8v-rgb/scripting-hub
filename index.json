@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-18T12:26:52+00:00",
+  "updated_at": "2026-12-18T21:49:11+00:00",
   "count": 26,
-  "project_count": 101,
+  "project_count": 102,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,7 +66,7 @@
     {
       "repo": "BlackCCCat/Scripting-Scripts",
       "url": "https://github.com/BlackCCCat/Scripting-Scripts",
-      "stars": 62,
+      "stars": 63,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -373,11 +373,11 @@
         },
         {
           "name": "设备工具箱",
-          "version": "2.4.1",
-          "description": "通过 Loopback 连接本机，在首页查看电池健康、已用存储和实时性能。按 CPU 或内存占用排序，搜索进程并查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。",
+          "version": "2.4.2",
+          "description": "通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox",
           "entry": "index.tsx",
-          "files": 147,
+          "files": 150,
           "icon": "wrench.and.screwdriver.fill",
           "source": "tree"
         }
@@ -892,6 +892,16 @@
           "source": "tree"
         },
         {
+          "name": "StatusMetro",
+          "version": "0.2.0",
+          "description": "AI 服务状态地铁线路图（简/繁/英/日）：把各家服务画成地铁站，绿正常/黄降级/红故障/灰维护。",
+          "dir": "scripts-store/Crack22/scripting/projects/widgets_StatusMetro",
+          "entry": "index.tsx",
+          "files": 13,
+          "icon": "tram.fill",
+          "source": "tree"
+        },
+        {
           "name": "Steam Pulse",
           "version": "0.1.5",
           "description": "",
@@ -1163,7 +1173,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "1.93",
+          "version": "1.99",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
