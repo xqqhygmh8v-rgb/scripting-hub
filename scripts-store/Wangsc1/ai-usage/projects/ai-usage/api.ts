@@ -1,7 +1,7 @@
 // Parrot 管理接口数据层（Scripting 中 fetch / Keychain / Storage 为全局对象）
 
 
-export const VERSION = "1.99"
+export const VERSION = "2.01"
 export type DataSource = "parrot" | "official" | "sub2api"
 export function getSource(): DataSource { const s = Storage.get<string>("ai_usage_source_v1"); return s === "official" || s === "sub2api" ? s : "parrot" }
 let officialRenewalScope = 0
@@ -33,6 +33,69 @@ export function saveSub2APIConfig(baseUrl: string, adminKey: string, timezone: s
   Keychain.set(KEY_SUB_URL, url); Keychain.set(KEY_SUB_KEY, key); Keychain.set(KEY_SUB_TZ, tz)
 }
 export function clearSub2APIConfig() { resetRemoteAccountScope("sub2api"); Keychain.remove(KEY_SUB_URL); Keychain.remove(KEY_SUB_KEY); Keychain.remove(KEY_SUB_TZ); Storage.remove(KEY_SUB_STATS); Storage.remove(KEY_SUB_CACHE); Storage.remove(KEY_SUB_CARDS); Storage.remove(orderKey("sub2api")); Storage.remove(widgetNameKey("sub2api")) }
+
+// Never persist an arbitrary provider field as an alias. Only recognized plan
+// identifiers become labels; account names, workspace names and quota sizes are not plans.
+// Codex TUI SubscriptionDisplay::Status (not Analytics). Keys are normalized wire IDs.
+const codexPlanNames = new Map<string, string>([
+  ["free", "Free"], ["go", "Go"], ["plus", "Plus"], ["prolite", "Pro 100"], ["pro", "Pro 200"], ["promax", "Pro 500"],
+  ["team", "Business"], ["selfservebusinessusagebased", "Business"], ["selfservebusinessprolite", "Business Premium"],
+  ["business", "Enterprise"], ["enterprise", "Enterprise"], ["ent26", "Enterprise"],
+  ["enterprisecbpusagebased", "Enterprise"], ["enterprisecbpautomation", "Enterprise (Automation)"],
+  ["hcconsumption", "Enterprise"], ["law", "Enterprise"], ["finserv", "Enterprise"],
+  ["edu", "Edu"], ["education", "Edu"], ["eduplus", "Edu Plus"], ["edupro", "Edu Pro"],
+  ["sci", "Academic Researchers"], ["sciplus", "Academic Researchers Plus"],
+  ["guest", "Unknown"], ["freeworkspace", "Unknown"], ["quorum", "Unknown"], ["k12", "Unknown"], ["unknown", "Unknown"],
+])
+const claudePlanNames = new Map<string, string>([
+  ["free", "Free"], ["pro", "Pro"], ["max", "Max"], ["max5x", "Max"], ["max20x", "Ultra"], ["ultra", "Ultra"],
+  ["team", "Team"], ["enterprise", "Enterprise"], ["defaultclaudeai", "Free"],
+  ["defaultclaudepro", "Pro"], ["defaultclaudemax5x", "Max"], ["defaultclaudemax20x", "Ultra"], ["defaultclaudeultra", "Ultra"],
+])
+function planKey(value: unknown): string {
+  return typeof value === "string" && value.length <= 64 ? value.toLowerCase().replace(/[ _-]/g, "").replace(/×/g, "x") : ""
+}
+// Display strings are not wire IDs: the label Business is already the result for team.
+const codexLabels = new Map(Array.from(codexPlanNames.values(), name => [planKey(name), name] as const))
+function codexPlan(value: unknown, display = false) {
+  const key = planKey(value).replace(/^chatgpt/, "")
+  if (display && key === "businessprolite") return "Business Premium"
+  return display ? codexLabels.get(key) ?? codexPlanNames.get(key) : codexPlanNames.get(key) ?? codexLabels.get(key)
+}
+function claudePlan(value: unknown, tier?: unknown) {
+  // Organization plans take precedence over a member's personal usage multiplier.
+  const key = planKey(value).replace(/^claude/, "")
+  const parts = /^(max|pro|ultra|team|enterprise)\((max5x|max20x|ultra|pro|team|enterprise|max)\)$/.exec(key)
+  const plan = claudePlanNames.get(parts?.[1] ?? key)
+  if (plan === "Team" || plan === "Enterprise" || plan === "Ultra") return plan
+  return claudePlanNames.get(planKey(tier)) ?? claudePlanNames.get(parts?.[2] ?? "") ?? plan
+}
+const googleTiers = new Map<string, string>([
+  ["pro", "Google AI Pro"], ["googleaipro", "Google AI Pro"], ["g1protier", "Google AI Pro"],
+  ["ultra", "Google AI Ultra"], ["googleaiultra", "Google AI Ultra"], ["g1ultratier", "Google AI Ultra"],
+  ["plus", "Google AI Plus"], ["googleaiplus", "Google AI Plus"],
+  ["free", "Individual"], ["freetier", "Individual"], ["免费档", "Individual"],
+])
+function tierLabel(raw: unknown) {
+  if (typeof raw !== "string") return undefined
+  const tier = raw.trim()
+  if (!tier || tier.length > 40 || /[@:/\\\x00-\x1f]|^(?:unknown|none|null|未提供|未知|[-?]+)$/i.test(tier)) return undefined
+  return googleTiers.get(planKey(tier)) ?? (/-tier$/i.test(tier) ? undefined : tier)
+}
+function parrotPlan(provider: string, detail: any, summary?: any) {
+  const facts = detail?.plan ?? detail?.account?.card?.plan ?? summary?.card?.plan
+  if (provider === "antigravity") return tierLabel(facts?.tier) ?? tierLabel(facts?.label)
+  if (provider === "claude") return claudePlan(facts?.label) ?? claudePlan(detail?.planType)
+  if (provider === "openai" || provider === "codex") return codexPlan(detail?.planType) ?? codexPlan(facts?.label, true)
+  return undefined
+}
+// Plan data belongs to the quota snapshot, never to the user's override store.
+export function accountPlan(a?: Account): string {
+  if (a?.provider === "openai" || a?.provider === "codex") return codexPlan(a.planName, true) ?? ""
+  if (a?.provider === "claude") return claudePlan(a.planName) ?? ""
+  if (a?.provider === "antigravity") return tierLabel(a.planName) ?? tierLabel(a.antigravity?.tier) ?? ""
+  return ""
+}
 
 // Local widget-only names: stable account ID within the explicitly separate data source.
 const widgetNameKey = (source: DataSource) => `ai_usage_widget_names_${source}_v1`
@@ -98,6 +161,7 @@ type CodexQuotaDiagnostic = {
 }
 
 export type Account = {
+  planName?: string
   codexDiagnostic?: CodexQuotaDiagnostic
   antigravity?: AntigravityQuota
   readError?: string
@@ -367,7 +431,7 @@ async function fetchAll(baseUrl: string, cred: string): Promise<UsageData> {
         id: a.accountId,
         enabled: !!a.enabled,
         resetCredits: a.provider === "workbuddy" ? null : typeof rc === "number" ? rc : null,
-        provider: a.provider,
+        provider: a.provider, planName: parrotPlan(a.provider, d, a),
         name: String(a.displayName ?? a.identity ?? a.accountId),
         available: !!a.available,
         fiveHour: a.provider === "workbuddy" ? emptyWindow() : toWindow(d?.usageWindows, "fiveHour"),
@@ -528,6 +592,7 @@ export function mapSub2APIAccount(row: any, usage: any, credits: any): Account {
   }
   return { id: `sub2api:${row.id}`, name: String(row.name ?? row.id), provider: codex ? "openai" : "claude",
     enabled: row.status !== "disabled", available: row.status === "active" && row.schedulable !== false && usage?.is_forbidden !== true,
+    planName: codex ? codexPlan(usage?.plan_type) : claudePlan(usage?.subscription_type),
     fiveHour: codex ? codexWindow(18000) : sub2Window(usage?.five_hour), sevenDay: codex ? codexWindow(604800) : sub2Window(usage?.seven_day),
     resetCredits: sub2Count(codex ? usage?.rate_limit_reset_credits?.available_count : credits?.available_count),
     resetUnsupported: row.type === "setup-token",
@@ -568,7 +633,7 @@ async function loadSub2APIQuota(): Promise<LoadResult> {
       }
       const account = mapSub2APIAccount(row, usage, credits)
       if (row.platform === "antigravity" && (quotaFailed || usage?.error_code || usage?.error || usage?.needs_reauth)) { account.readError = "Sub2API Antigravity额度读取失败，可重试"; if (old) account.antigravity = old.antigravity; if (!quotaFailed) errors.push(`${id}额度：Antigravity管理接口返回降级状态`) }
-      if (quotaFailed && old) { account.fiveHour = old.fiveHour; account.sevenDay = old.sevenDay; if (row.platform === "openai") { account.resetCredits = old.resetCredits; account.resetExpiries = old.resetExpiries } }
+      if (quotaFailed && old) { account.planName = old.planName; account.fiveHour = old.fiveHour; account.sevenDay = old.sevenDay; if (row.platform === "openai") { account.resetCredits = old.resetCredits; account.resetExpiries = old.resetExpiries } }
       keepResetDates(account, old)
       accounts.push(account)
     }
@@ -640,7 +705,7 @@ export async function refreshAccount(id: string, source: DataSource, scope = acc
         Keychain.remove(KEY_SESSION); cred = await login(pc.baseUrl, pc.managementKey); detail = await get()
       }
       const rc = detail?.plan?.resetCreditCount ?? detail?.resetCreditCount ?? detail?.openai?.resetCreditCount
-      account = { ...old, fiveHour: old.provider === "workbuddy" ? emptyWindow() : toWindow(detail?.usageWindows, "fiveHour"),
+      account = { ...old, planName: parrotPlan(old.provider, detail), fiveHour: old.provider === "workbuddy" ? emptyWindow() : toWindow(detail?.usageWindows, "fiveHour"),
         sevenDay: old.provider === "workbuddy" ? emptyWindow() : toWindow(detail?.usageWindows, "sevenDay"), resetCredits: old.provider === "workbuddy" ? null : typeof rc === "number" ? rc : null,
         ...(old.provider === "workbuddy" ? { credits: WorkBuddyCN.parrot(detail?.workbuddy, old.credits) } : {}) }
       delete account.readError
@@ -1187,7 +1252,7 @@ export function mapOfficialUsage(b: any) {
   // Explicit undefined clears a prior diagnostic on the single-account merge.
   const codexDiagnostic = fiveHour.remainingPercent == null && sevenDay.remainingPercent == null
     ? codexQuotaDiagnostic(b) : undefined
-  return { fiveHour, sevenDay, codexDiagnostic, resetCredits: resetCount(b?.rate_limit_reset_credits),
+  return { fiveHour, sevenDay, planName: codexPlan(b?.plan_type), codexDiagnostic, resetCredits: resetCount(b?.rate_limit_reset_credits),
     resetExpiries: resetExpiries(cardInventory(b?.rate_limit_reset_credits, "official", false)) }
 }
 async function fetchAccount(item: Credential, index: number, observed?: (value: unknown) => void): Promise<Account> {
@@ -1321,7 +1386,7 @@ function startSnapshot(value: unknown, server: any, returned: boolean): string {
   const ipv4 = read(() => { const v = server.isIPv4; return typeof v === "boolean" ? String(v) : "未知" })
   return `${result};state=${state};port有效=${port};IPv4=${ipv4}`
 }
-type Credential = { id: string; accountId: string; organizationId: string; email: string; access: string; refresh: string; expiresAt: number; scope: string }
+type Credential = { id: string; accountId: string; organizationId: string; planName?: string; email: string; access: string; refresh: string; expiresAt: number; scope: string }
 export type ClaudeLogin = {
   url: string; redirect: string; manual: boolean; fallback: string | null
   verifier: string; state: string; expiresAt: number; cancelled: boolean; consumed: boolean
@@ -1476,6 +1541,7 @@ export async function finishClaudeLogin(d: ClaudeLogin, pasted = "", stillActive
       throw new Error("Claude账号资料缺少真实身份，请重新开始")
     const id = `claude:${p.account.uuid}:${p.organization.uuid}`
     const item: Credential = { id, accountId: p.account.uuid, organizationId: p.organization.uuid,
+      planName: claudePlan(p.organization.organization_type, p.organization.rate_limit_tier),
       email: typeof p.account.email === "string" && p.account.email.includes("@") ? p.account.email : "", ...tokens }
     active(d); if (!stillActive()) throw new Error("Claude本次授权已取消")
     loginProgress(d, "正在保存Claude账号到本机")
@@ -1676,7 +1742,7 @@ async function loadClaudeAccount(item: Credential, observed?: (value: unknown) =
     check()
     if (!mapped.resetExpiries && cached && mapped.resetCredits === cached.count) mapped.resetExpiries = cached.expiries
     if (!credentials().some(a => a.id === item.id)) throw new Error("该Claude账号已退出")
-    return { id: current.id, name: current.email || "Claude账号（邮箱未提供）", provider: "claude", enabled: true, available: true, ...mapped }
+    return { id: current.id, name: current.email || "Claude账号（邮箱未提供）", provider: "claude", planName: claudePlan(current.planName), enabled: true, available: true, ...mapped }
   }
 }
 }
@@ -2599,7 +2665,7 @@ export function mapSub2Antigravity(row: any, usage: any): Account {
     return { name: String(usage?.antigravity_quota_details?.[id]?.display_name || id), buckets: [{ name: id, window: "model", remainingPercent: used != null && used <= 100 ? 100 - used : null, resetsAt: agTime(value?.reset_time) }] }
   })
   return { id: `sub2api:${row.id}`, name: String(row.name ?? row.id), provider: "antigravity", enabled: row.status !== "disabled", available: row.status === "active" && row.schedulable !== false && usage?.is_forbidden !== true,
-    fiveHour: emptyWindow(), sevenDay: emptyWindow(), resetCredits: null, antigravity: { tier: typeof usage?.subscription_tier_raw === "string" ? usage.subscription_tier_raw : null, creditAmount: agNumber(credits?.amount), minimumCreditAmount: agNumber(credits?.minimum_balance), groups } }
+    fiveHour: emptyWindow(), sevenDay: emptyWindow(), resetCredits: null, antigravity: { tier: tierLabel(usage?.subscription_tier_raw) ?? googleTiers.get(planKey(usage?.subscription_tier)) ?? null, creditAmount: agNumber(credits?.amount), minimumCreditAmount: agNumber(credits?.minimum_balance), groups } }
 }
 // Public installed-client protocol from Parrot oauth/antigravity.py. No shared credentials.
 namespace Antigravity {

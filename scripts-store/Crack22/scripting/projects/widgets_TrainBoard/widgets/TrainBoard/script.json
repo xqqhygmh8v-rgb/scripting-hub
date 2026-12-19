@@ -1,0 +1,7 @@
+{
+  "name": "TrainBoard",
+  "icon": "tram.fill",
+  "color": "rgba(255, 178, 26, 1)",
+  "version": "0.1.3",
+  "description": "12306 余票大屏：小号 LED 牌显示下一趟车倒计时与余票，中号 3 趟翻牌行，大号站台大屏。数据由主脚本页同步，不登录不下单。"
+}

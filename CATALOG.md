@@ -1,12 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-18T21:49:11+00:00
+最近同步时间：2026-12-19T04:51:33+00:00
 
-收录 26 个仓库 / 102 个可导入的 Scripting 项目。
+收录 26 个仓库 / 111 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（102）
+### 小组件（111）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -45,7 +45,7 @@
 | 睡眠追踪 | 3.0.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 63 | tree |
 | 翻译器 | 3.1.6 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 63 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 63 | tree |
-| 设备工具箱 | 2.4.2 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，支持简体中文、繁体中文和英文。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 63 | tree |
+| 设备工具箱 | 2.4.3 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 63 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
 | Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
 | Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
@@ -92,9 +92,9 @@
 | LDStatus | 0.2.3 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 1 | tree |
 | StatusMetro | 0.2.0 | AI 服务状态地铁线路图（简/繁/英/日）：把各家服务画成地铁站，绿正常/黄降级/红故障/灰维护。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 1 | tree |
 | Steam Pulse | 0.1.5 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 1 | tree |
+| TrainBoard | 0.1.3 | 12306 余票大屏：小号 LED 牌显示下一趟车倒计时与余票，中号 3 趟翻牌行，大号站台大屏。数据由主脚本页同步，不登录不下单。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 1 | tree |
 | 中国联通 | 1.1.0 | 通过代理客户端抓取联通凭据，读取 Zayia BoxJS 变量并查询联通余量。 | [Timkeltis/ChinaUnicom-Scripting](https://github.com/Timkeltis/ChinaUnicom-Scripting) | 1 | tree |
-| 日历 | 1.8.36 | 农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
-| WLinker | 0.1.0 | Wuling vehicle status widget built on the official SGMW open API. | [zy5120/WLinker](https://github.com/zy5120/WLinker) | 1 | tree |
+| 日历 | 1.8.43 | 农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | Konachan 动漫图 | 9.0.2 | Konachan 随机动漫壁纸小组件，支持分级、标签、时段与画幅筛选。 | [a13609y/scripting-widgets](https://github.com/a13609y/scripting-widgets) | 0 | tree |
 | 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
 | 小组件奥捷智行 | 3.0.2 | 小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
@@ -102,11 +102,20 @@
 | 小组件车联 | 3.10.10 | 自动识别奥智联与奥捷智行 Token，统一车辆小组件与控车功能 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | AI 额度面板 | 0.8.0 | 桌面与锁屏小组件，汇总各家 AI 服务的剩余额度：Claude 订阅用量窗口、OpenRouter、DeepSeek、硅基流动、Moonshot、OpenAI 兼容中转站，或任意 JSON 接口。可扩展：一个文件一个服务商。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
 | 住宅代理控制 | 0.1.0 | 测试版。选择地区并更换住宅代理出口 IP。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
+| AGY Panel | 1.2.0 | 在 iPhone 主屏幕显示 macrouter 远程更新的 AGY 额度。 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| Codex Panel | — | — | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| DeepSeek Panel | — | DeepSeek 余额与今日开销小组件 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| OpenCode Panel | — | OpenCode Go 订阅限额面板：应用内列表 + 桌面小组件 + 手表圆形小组件，实时监控 Rolling（5 小时）、Weekly（1 周）、Monthly（1 月）三个限额窗口的剩余百分比、状态与重置时间，超出限额红色高亮；配合刷新动作，深色/浅色界面均适配官方图标。首次使用在设置页填入从 OpenCode API 管理页（opencode.ai/auth）获取的 API Key（sk- 开头）。 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| Surge 日志分析器 | 1.0.0 | 分析 Surge 日志，查看内存曲线图和日志详情 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| Surge规则Github托管 | 1.0.0 | 直接在已有规则文件基础上，添加新规则 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| ZCode Panel | — | 智谱 ZCode 账户余额与今日开销小组件 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| 图标搜索 | 1.0.0 | 搜索并预览图标，支持复制图标链接 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
+| 规则搜索 | 1.0.0 | 搜索 blackmatrix7/ios_rule_script 仓库中的代理规则 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
 | 日历 | 1.2.1 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
 | 启动台 | 1.7.4 | 启动台：把常用 App、链接和自定义脚本放到桌面小组件上，一点直达（汉化版）。 | [vaeann/scripting-widgets](https://github.com/vaeann/scripting-widgets) | 0 | tree |
-| AI 用量 | 1.99 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
+| AI 用量 | 2.01 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.7.4 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
 | 国网电费 | 1.0.7 | 网上国网余额、用电和阶梯小组件。只在本机直连国网接口，不经过任何第三方服务器。 | [YePiXpert/scripting-scripts](https://github.com/YePiXpert/scripting-scripts) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
@@ -115,4 +124,9 @@
 
 ## 清理记录
 
-本次没有需要清理的内容。
+| 时间 | 类型 | 对象 | 原因 |
+|---|---|---|---|
+| 2026-12-19T04:51:33+00:00 | file | scripts-store/Crack22/scripting/releases/widgets-2026.12.15/DiscordPrism-latest.zip | 已不在任何有效项目中 |
+| 2026-12-19T04:51:33+00:00 | file | scripts-store/Crack22/scripting/releases/widgets-2026.12.15/SteamPulse-latest.zip | 已不在任何有效项目中 |
+| 2026-12-19T04:51:33+00:00 | file | scripts-store/Crack22/scripting/releases/widgets-2026.12.15/GitHubPulse-latest.zip | 已不在任何有效项目中 |
+| 2026-12-19T04:51:33+00:00 | file | scripts-store/Crack22/scripting/releases/widgets-2026.12.15/LDStatus-latest.zip | 已不在任何有效项目中 |
