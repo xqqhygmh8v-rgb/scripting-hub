@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-19T11:49:10+00:00",
+  "updated_at": "2026-12-19T16:53:05+00:00",
   "count": 26,
   "project_count": 113,
   "repos": [
@@ -724,59 +724,9 @@
       ]
     },
     {
-      "repo": "dompling/Scripting",
-      "url": "https://github.com/dompling/Scripting",
-      "stars": 2,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "RefreshSideStore",
-          "version": "1.0.7",
-          "description": "SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore",
-          "dir": "scripts-store/dompling/Scripting/projects/RefreshSideStore_src",
-          "entry": "index.tsx",
-          "files": 56,
-          "icon": "arrow.trianglehead.2.clockwise.rotate.90",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "bmqy/Scripting-Scripts",
-      "url": "https://github.com/bmqy/Scripting-Scripts",
-      "stars": 1,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "RSS 阅读",
-          "version": "1.1.0",
-          "description": "显示 Google Reader 兼容 RSS 平台的未读数与最新文章，支持 FreshRSS；也可从本地或线上 OPML 读取订阅源，并可在 App、主屏组件与 Scripting 主页默认 UI 中阅读文章。",
-          "dir": "scripts-store/bmqy/Scripting-Scripts/projects/scripts_RSS阅读",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "dot.radiowaves.left.and.right",
-          "source": "tree"
-        },
-        {
-          "name": "限号",
-          "version": "1.0.0",
-          "description": "根据当前位置自动查询所在城市机动车尾号限行信息",
-          "dir": "scripts-store/bmqy/Scripting-Scripts/projects/scripts_限号",
-          "entry": "index.tsx",
-          "files": 3,
-          "icon": "car.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "ckldy/scripting-scripts",
       "url": "https://github.com/ckldy/scripting-scripts",
-      "stars": 1,
+      "stars": 2,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -823,11 +773,11 @@
         },
         {
           "name": "小果影视",
-          "version": "1.0.15",
+          "version": "1.0.16",
           "description": "支持模块化 JS 站源、在线模块商店、分类榜单与按分类搜索、追剧更新、观看记录、按剧跳过片头片尾、站源/弹幕 API 弹幕与屏蔽设置、字幕与音轨切换、4K 硬件解码、压缩 WebDAV 同步与 Keychain 安全存储。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
           "entry": "index.tsx",
-          "files": 31,
+          "files": 32,
           "icon": "play.tv.fill",
           "source": "tree"
         },
@@ -859,6 +809,56 @@
           "entry": "index.tsx",
           "files": 43,
           "icon": "play.rectangle.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "dompling/Scripting",
+      "url": "https://github.com/dompling/Scripting",
+      "stars": 2,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "RefreshSideStore",
+          "version": "1.0.7",
+          "description": "SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore",
+          "dir": "scripts-store/dompling/Scripting/projects/RefreshSideStore_src",
+          "entry": "index.tsx",
+          "files": 56,
+          "icon": "arrow.trianglehead.2.clockwise.rotate.90",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "bmqy/Scripting-Scripts",
+      "url": "https://github.com/bmqy/Scripting-Scripts",
+      "stars": 1,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "RSS 阅读",
+          "version": "1.1.0",
+          "description": "显示 Google Reader 兼容 RSS 平台的未读数与最新文章，支持 FreshRSS；也可从本地或线上 OPML 读取订阅源，并可在 App、主屏组件与 Scripting 主页默认 UI 中阅读文章。",
+          "dir": "scripts-store/bmqy/Scripting-Scripts/projects/scripts_RSS阅读",
+          "entry": "index.tsx",
+          "files": 7,
+          "icon": "dot.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "限号",
+          "version": "1.0.0",
+          "description": "根据当前位置自动查询所在城市机动车尾号限行信息",
+          "dir": "scripts-store/bmqy/Scripting-Scripts/projects/scripts_限号",
+          "entry": "index.tsx",
+          "files": 3,
+          "icon": "car.fill",
           "source": "tree"
         }
       ]
@@ -973,7 +973,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.48",
+          "version": "1.8.51",
           "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
