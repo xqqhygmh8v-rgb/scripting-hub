@@ -1,6 +1,6 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-19T16:53:05+00:00
+最近同步时间：2026-12-19T21:07:50+00:00
 
 收录 26 个仓库 / 113 个可导入的 Scripting 项目。
 
@@ -126,21 +126,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/TG-Stickers-Keyboard.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Custom-Alarm.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/ZDict.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Sleep-Tracker.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Translator.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Scripting-Rime-Keyboard.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Fonts-Installer.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Surge-Module-Manager.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Rime-Wanxiang-Updater.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Regex-Tester.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Media-Downloader.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/WLOC-Helper.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Calendar-Pomodoro.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Gas-Info.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Package-Helper.zip | 已不在任何有效项目中 |
-| 2026-12-19T16:53:05+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/releases/v3.0.0/Memory-Days.zip | 已不在任何有效项目中 |
+本次没有需要清理的内容。
