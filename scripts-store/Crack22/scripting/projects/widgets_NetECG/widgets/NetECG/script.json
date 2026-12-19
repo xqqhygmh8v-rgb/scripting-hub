@@ -1,0 +1,7 @@
+{
+  "name": "NetECG",
+  "icon": "waveform.path.ecg",
+  "color": "rgba(3, 16, 12, 1)",
+  "version": "0.1.2",
+  "runInApp": true
+}

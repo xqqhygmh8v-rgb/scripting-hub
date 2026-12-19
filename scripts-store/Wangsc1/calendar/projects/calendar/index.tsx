@@ -1,7 +1,7 @@
-import { Button, Capsule, Circle, GeometryReader, HStack, Image, Navigation, NavigationLink, NavigationStack, Rectangle, RoundedRectangle, Script, ScrollView, Spacer, Text, VStack, ZStack, useEffect, useMemo, useObservable, useState } from 'scripting'
-import type { Observable, VirtualNode } from 'scripting'
+import { Button, Capsule, Circle, GeometryReader, HStack, Image, Navigation, NavigationLink, NavigationStack, Rectangle, RoundedRectangle, Script, ScrollView, Spacer, Text, VStack, ZStack, useEffect, useMemo, useState } from 'scripting'
+import type { VirtualNode } from 'scripting'
 import { Appearance, CivilDate, WEEKDAY_NAMES, addDays, chinaToday, clampCalendarDate, dateKey, dayInfo, inCalendarRange, isWeekend, monthGrid, readAppearance, weekOrder } from './calendar'
-import { HolidayResult, holidayOn } from './holidays'
+import { HolidayResult, holidayOn, holidayYears } from './holidays'
 import { useHomeHolidays } from './home-holidays'
 import { requestWidgetRefresh } from './widget-refresh'
 import { DateDetail } from './date-detail'
@@ -46,56 +46,74 @@ const shiftMonth = (d: CivilDate, n: number): CivilDate => {
 }
 const canSlide = typeof Animation !== 'undefined' && typeof Animation.easeOut === 'function'
   && typeof Transition !== 'undefined'
+const TURN_SECONDS = 0.20
 const ROW_GAP = 4
 const GRID_HEIGHT = 6 * HOME_CELL_HEIGHT + 5 * ROW_GAP
 
-type TodayPreview = { date: CivilDate; index: number }
+type PagePreview = { date: CivilDate; index: number; selectToday: boolean }
+type Departure = { date: CivilDate; index: number; selected: CivilDate }
 function useMonthPage(initial: CivilDate) {
   // 预备帧不改变当前标题、选中日期和动画序号。
   const [cursor] = useState({ current: {
     view: { ...initial, day: 1 }, selected: initial, turn: 0,
-    index: 0, origin: initial, originSelection: initial, duration: 0.20,
-    preview: null as TodayPreview | null,
+    index: 0, origin: initial,
+    preview: null as PagePreview | null, departure: null as Departure | null,
   } })
   const [page, setPage] = useState(cursor.current)
   const update = (patch: Partial<typeof page>) => {
     cursor.current = { ...cursor.current, preview: null, ...patch }
     setPage(cursor.current)
   }
-  const showMonth = (target: CivilDate, select = false, animate = true, progress = 0) => {
+  const showMonth = (target: CivilDate, select = false, animate = true) => {
     if (!inCalendarRange(target)) return
     const { view, selected, turn, index } = cursor.current
     const delta = (target.year - view.year) * 12 + target.month - view.month
     if (!delta) {
       if (select && dateKey(selected) !== dateKey(target)) {
         // 同月只让日期区的选中标记消退，详情文字不创建第二个副本。
-        update({ selected: target, turn: animate ? turn + 1 : turn, duration: 0.20 })
-      }
+        update({ selected: target, turn: animate ? turn + 1 : turn })
+      } else if (cursor.current.preview) update({})
       return
     }
     update({
       view: { ...target, day: 1 }, selected: select ? target : selected,
       // 只修改同一条轨道的目标位置。即使远距回今天，也只跨一格。
-      index: index + Math.sign(delta), origin: view, originSelection: selected, turn: animate ? turn + 1 : turn,
-      duration: 0.20 - 0.10 * Math.min(1, progress),
+      index: index + Math.sign(delta), origin: view, turn: animate ? turn + 1 : turn,
+      // 远距返回时，出发月不一定是本月的相邻月。保留移出页原有内容，
+      // 不在动画过程中把它换成另一个月，也不在动画结束时再回写坐标。
+      departure: (select || Math.abs(delta) > 1) && animate && canSlide ? { date: view, index, selected } : null,
     })
   }
-  const move = (step: 1 | -1, progress = 0) => showMonth(shiftMonth(cursor.current.view, step), false, true, progress)
-  const animation = useMemo(() => canSlide ? Animation.easeOut(page.duration) : undefined, [page.duration])
+  // 手势松手和箭头走同一条路径：一次只提交一页，始终播放完整的减速动画。
+  const move = (step: 1 | -1) => {
+    const { view, index, departure, preview } = cursor.current
+    const pending = preview?.selectToday === false ? preview.date : null
+    const target = shiftMonth(pending ?? view, step)
+    if (!inCalendarRange(target)) return
+    const delta = (target.year - view.year) * 12 + target.month - view.month
+    // 返回后的第一次反向翻月才可能用到保留的旧槽位，先在屏外恢复真正邻月。
+    if (delta && (pending || (departure?.index === index + step &&
+        (departure.date.year !== target.year || departure.date.month !== target.month)))) {
+      update({ preview: { date: target, index: index + Math.sign(delta), selectToday: false } })
+      return
+    }
+    showMonth(target)
+  }
+  const animation = useMemo(() => canSlide ? Animation.easeOut(TURN_SECONDS) : undefined, [])
   const returnToday = (date: CivilDate, animate = true) => {
     const { view, index, preview } = cursor.current
     const direction = Math.sign((date.year - view.year) * 12 + date.month - view.month)
-    if (!direction || !animate || !canSlide || typeof useObservable !== 'function') {
+    if (!direction || !animate || !canSlide) {
       showMonth(date, true, animate)
-    } else if (!preview || dateKey(preview.date) !== dateKey(date)) {
+    } else if (!preview?.selectToday || dateKey(preview.date) !== dateKey(date)) {
       // 远距返回时，先把目标位置的邻月替换为今天所在月，再单独移动轨道。
-      update({ preview: { date, index: index + direction } })
+      update({ preview: { date, index: index + direction, selectToday: true } })
     }
   }
   const commitPreview = useMemo(() => {
     const request = page.preview
     return () => {
-      if (request && cursor.current.preview === request) showMonth(request.date, true)
+      if (request && cursor.current.preview === request) showMonth(request.date, request.selectToday)
     }
   }, [page.preview])
   return {
@@ -106,7 +124,7 @@ function useMonthPage(initial: CivilDate) {
     },
     returnToday, move, preview: page.preview, commitPreview,
     cancelPreview: () => { if (cursor.current.preview) update({}) },
-    index: page.index, origin: page.origin, originSelection: page.originSelection,
+    index: page.index, origin: page.origin, departure: page.departure,
     slide: animation ? { animation, value: page.turn } : undefined,
   }
 }
@@ -114,7 +132,9 @@ function useMonthPage(initial: CivilDate) {
 // 翻页结束后分小批填充已有农历缓存；不预取假日、不写入存储、不触发页面刷新。
 function useNearbyDays(view: CivilDate, weekStart: number) {
   useEffect(() => {
-    const queue = [-1, 1].map(n => shiftMonth(view, n)).filter(inCalendarRange)
+    // 轨道已有相邻两页，预热真正需要补入的下一对月份。
+    const radius = canSlide ? 2 : 1
+    const queue = [-radius, radius].map(n => shiftMonth(view, n)).filter(inCalendarRange)
       .flatMap(month => monthGrid(month, weekStart)).filter(inCalendarRange)
     let index = 0
     const warm = () => {
@@ -170,97 +190,84 @@ function DayCell({ g, d, month, today, selected, holidays, settings, shifts, onS
     : null}
   </ZStack>
 }
-type Pan = { translation: { width: number; height: number } }
-type Motion = { view: CivilDate; x: number; reset: number }
+type SwipeEnd = {
+  time?: number
+  translation: { width: number; height: number }
+  predictedEndTranslation: { width: number; height?: number }
+}
+const MIN_SWIPE = 24
+function swipeDirection({ translation, predictedEndTranslation }: SwipeEnd): -1 | 0 | 1 {
+  const x = translation.width, dx = predictedEndTranslation.width
+  // 允许短而明确的横向甩动，忽略轻触、斜向滚动和松手前已反向的手势。
+  if (!Number.isFinite(x) || !Number.isFinite(dx) || x * dx <= 0 ||
+      Math.abs(x) < MIN_SWIPE || Math.abs(dx) < 50 ||
+      Math.abs(x) < Math.abs(translation.height) * 1.5 ||
+      Math.abs(dx) < Math.abs(predictedEndTranslation.height ?? translation.height) * 1.5) return 0
+  return dx < 0 ? 1 : -1
+}
 type Pager = ReturnType<typeof useMonthPage>
 
-// 只有这一层订阅手指位置，GeometryReader、星期栏和日期行不订阅。
-// 三页共用一个 offset，原生插值期间相邻页始终相距整整一页，不叠加 pushFrom 过渡。
-function MonthRail({ pager, motion, width, anchor, children }: {
-  pager: Pager; motion: Observable<Motion>; width: number; anchor: number; children: VirtualNode
+// 轨道的目标位置只取整页，拖动中不向 JS 发送位置，也不更新日期格。
+function MonthRail({ pager, width, children }: {
+  pager: Pager; width: number; children: VirtualNode
 }) {
-  const { view, slide, index, preview, commitPreview } = pager
-  // 从轨道挂载预备内容后再计时，不让首页计算和首次测宽占用这次等待。
+  const { slide, index, preview, commitPreview } = pager
+  const frame = { width, height: GRID_HEIGHT }
+  // 屏外内容挂载后，像点击箭头一样一次性提交标题、选中日和整页目标。
+  // 不再另起 withAnimation，也不等待完成回调来补最后一段位移。
   useEffect(() => {
     if (!preview) return
-    const timer = setTimeout(commitPreview, 16)
-    return () => clearTimeout(timer)
+    const guard = setTimeout(commitPreview, 900) // 仅兜底宿主未报告挂载
+    return () => clearTimeout(guard)
   }, [preview, commitPreview])
-  const pan = motion.value
-  const x = pan.view === view ? Math.max(-width, Math.min(width, pan.x)) : 0
-  const springBack = useMemo(() => canSlide ? Animation.easeOut(0.15) : undefined, [])
-  const returning = pan.view === view && pan.reset > 0 && pan.x === 0
-  const frame = { width, height: GRID_HEIGHT }
-  const settle = slide ? {
-    animation: returning && springBack ? springBack : slide.animation, value: slide.value + pan.reset,
-  } : undefined
-  return <ZStack clipped frame={frame} animation={settle}>
-    <VStack frame={frame} spacing={0} offset={{ x: x - (index - anchor) * width, y: 0 }}>{children}</VStack>
+  return <ZStack clipped frame={frame} animation={slide}
+    overlay={preview ? <Rectangle key={`${preview.index}-${dateKey(preview.date)}`} fill="clear"
+      frame={{ width: 1, height: 1 }} onAppear={commitPreview} /> : undefined}>
+    <VStack frame={frame} spacing={0} offset={{ x: 0 - index * width, y: 0 }}>{children}</VStack>
   </ZStack>
 }
-
-// 旧宿主保留直接翻月，避免在没有 useObservable 时整页无法挂载。
-const usePan = typeof useObservable === 'function'
-  ? (view: CivilDate) => useObservable<Motion>(() => ({ view, x: 0, reset: 0 }))
-  : (_view: CivilDate) => null
 
 function MonthBody({ pager, days, today, selected, holidays, settings, shifts }: {
   pager: Pager; days: CivilDate[]; today: string; selected: string
   holidays: HolidayResult[]; settings: Appearance; shifts: ShiftSettings
 }) {
   const { view, move, slide, index, select } = pager
-  const [finger] = useState({ view, x: 0, width: 0, reset: 0 })
-  const motion = usePan(view)
-  const snapBack = () => {
-    if (!finger.x) return
-    finger.x = 0
-    motion?.setValue({ view: finger.view, x: 0, reset: ++finger.reset })
+  // 隐藏/后台时作废已绑定的松手回调，回来再绑定新一代，不需要跟踪手指位置。
+  const [gate] = useState({ active: true, visible: true, generation: 0, lastTime: -Infinity })
+  const [generation, rebind] = useState(0)
+  const interrupt = () => {
+    gate.generation++
+    pager.cancelPreview()
   }
   useEffect(() => {
     const events = typeof AppEvents !== 'undefined' ? AppEvents?.scenePhase : undefined
-    const cancel = (phase: string) => { if (phase !== 'active') snapBack() }
-    events?.addListener?.(cancel)
-    return () => events?.removeListener?.(cancel)
+    const onPhase = (phase: string) => {
+      const active = phase === 'active'
+      if (gate.active === active) return
+      gate.active = active
+      if (!active) interrupt()
+      else if (gate.visible) rebind(gate.generation)
+    }
+    events?.addListener?.(onPhase)
+    return () => { gate.visible = false; events?.removeListener?.(onPhase) }
   }, [])
-  // 旧页与目标页在动画期间不替换。其余页在轨道停止以后再回收。
-  const target = useMemo(() => ({ view, index }), [view, index])
-  const [rest, setRest] = useState(target)
-  useEffect(() => {
-    if (rest === target) return
-    const timer = setTimeout(() => setRest(target), 230)
-    return () => clearTimeout(timer)
-  }, [target, rest])
   const instant = useMemo(() => canSlide && typeof Transition.identity === 'function' ? Transition.identity() : undefined, [])
   const drag = {
-    minDistance: 12,
-    onChanged: ({ translation: { width: dx, height: dy } }: Pan) => {
-      if (!slide || !motion || finger.width <= 0) return
-      if (!dx || Math.abs(dx) < Math.abs(dy) * 1.5) return snapBack()
-      if (!inCalendarRange(shiftMonth(view, dx < 0 ? 1 : -1))) return snapBack()
-      const x = Math.round(Math.max(-finger.width, Math.min(finger.width, dx)))
-      if (finger.view === view && finger.x === x) return
-      if (pager.preview) pager.cancelPreview()
-      if (rest !== target) setRest(target) // 连续手势早于回收定时器
-      finger.view = view
-      finger.x = x
-      motion.setValue({ view, x, reset: finger.reset })
-    },
-    onEnded: ({ predictedEndTranslation, translation }: Pan & { predictedEndTranslation: { width: number } }) => {
-      const dx = predictedEndTranslation.width, x = translation.width, y = Math.abs(translation.height)
-      if (Math.abs(dx) < 50 || Math.abs(dx) < y * 1.5 || Math.abs(x) < y * 1.5 || x * dx <= 0) return snapBack()
-      const step = dx < 0 ? 1 : -1
-      if (!inCalendarRange(shiftMonth(view, step))) return snapBack()
-      const progress = finger.view === view && finger.x * dx > 0 && finger.width > 0
-        ? Math.abs(finger.x) / finger.width : 0
-      finger.x = 0
-      move(step, progress)
+    minDistance: MIN_SWIPE,
+    onEnded: (event: SwipeEnd) => {
+      if (!gate.active || !gate.visible || generation !== gate.generation) return
+      const { time } = event
+      if (typeof time === 'number' && Number.isFinite(time)) {
+        if (time <= gate.lastTime) return
+        gate.lastTime = time
+      }
+      const step = swipeDirection(event)
+      if (step) move(step)
     },
   }
   type Page = { node: VirtualNode; dates: CivilDate[]; signature: string }
   const cache = useMemo(() => new Map<string, Page>(), [today, settings, shifts])
-  const marks = useMemo(() => holidays.flatMap(h => h.data?.days ?? []), [holidays])
   const grid = (width: number) => {
-    finger.width = width
     const frame = { width, height: GRID_HEIGHT }
     const g = homeCellLayout(width / 7)
     function sheet(month: CivilDate, selection: string) {
@@ -272,8 +279,10 @@ function MonthBody({ pager, days, today, selected, holidays, settings, shifts }:
       // 切换年份时，只更新本页 42 格真正显示的选中标记及休班数据。
       const first = dateKey(dates[0]), last = dateKey(dates[41])
       const visible = (date: string) => date >= first && date <= last
-      const signature = [visible(selection) ? selection : '', ...marks.filter(m => visible(m.date))
-        .map(m => `${m.date}:${m.isOffDay}`)].join('|')
+      const signature = (visible(selection) ? selection : '') + '|' + dates.map(d => {
+        const mark = holidayOn(d, holidays)
+        return mark ? (mark.isOffDay ? '休' : '班') : '-'
+      }).join('')
       if (cached?.signature === signature) return cached.node
       const node = <VStack key={id} spacing={ROW_GAP} frame={frame} transition={instant} background={CARD_BG}>
         {Array.from({ length: 6 }, (_, i) => <HStack spacing={0}>
@@ -281,34 +290,36 @@ function MonthBody({ pager, days, today, selected, holidays, settings, shifts }:
             holidays={holidays} settings={settings} shifts={shifts} onSelect={date => select(month, date)} />)}
         </HStack>)}
       </VStack>
-      if (motion && slide) cache.set(key, { dates, node, signature })
+      if (slide) cache.set(key, { dates, node, signature })
       return node
     }
-    if (!motion || !slide) return <ZStack clipped frame={frame}>{sheet(view, selected)}</ZStack>
-    const delta = (view.year - pager.origin.year) * 12 + view.month - pager.origin.month
-    const back = !pager.preview && rest !== target ? -Math.sign(delta) : 0
+    if (!slide) return <ZStack clipped frame={frame}>{sheet(view, selected)}</ZStack>
     const keep = new Set<string>()
     const slots = [0, 1, 2].map(slot => {
-      // 收尾期间仍以出发页为中心，不在动画首帧构建更远的月份。
-      const center = index + back
-      const position = center + ((slot - center + 1) % 3 + 3) % 3 - 1
-      const prepared = pager.preview?.index === position ? pager.preview.date : null
-      const month = prepared ?? (position === index ? view : shiftMonth(back ? pager.origin : view, position - center))
-      // 离场页沿用点击前的选中标记；入场页从预备帧开始就显示今天。
-      const selection = prepared ? dateKey(prepared)
-        : back && position === center ? dateKey(pager.originSelection) : selected
+      // 每次提交后立即备齐目标月的左右页。保留共用位置的 key 和坐标，
+      // 只在远端换掉已移出视口的一格；下一次起滑无需等待回收或临时换页。
+      const step = ((slot - index + 1) % 3 + 3) % 3 - 1
+      const position = index + step
+      const prepared = pager.preview?.index === position ? pager.preview : null
+      const outgoing = !prepared && pager.departure?.index === position ? pager.departure : null
+      const month = prepared?.date ?? outgoing?.date ?? (step === 0 ? view : shiftMonth(view, step))
+      const selection = prepared?.selectToday ? dateKey(prepared.date) : outgoing ? dateKey(outgoing.selected) : selected
       keep.add(`${month.year}-${month.month}/${width}`)
       return <VStack key={`rail-${position}`} spacing={0} frame={frame} transition={instant}
-        offset={{ x: (position - rest.index) * width, y: 0 }}>
+        offset={{ x: position * width, y: 0 }}>
         {sheet(month, selection)}
       </VStack>
     })
     for (const key of cache.keys()) if (!keep.has(key)) cache.delete(key)
-    return <MonthRail pager={pager} motion={motion} width={width} anchor={rest.index}>
+    return <MonthRail pager={pager} width={width}>
       <ZStack frame={frame}>{slots}</ZStack>
     </MonthRail>
   }
-  return <VStack spacing={6} contentShape="rect" onDragGesture={drag} onDisappear={snapBack}>
+  return <VStack spacing={6} contentShape="rect" onDragGesture={drag}
+    onAppear={() => {
+      gate.visible = true
+      if (gate.active && generation !== gate.generation) rebind(gate.generation)
+    }} onDisappear={() => { gate.visible = false; interrupt() }}>
     <HStack spacing={0}>
       {weekOrder(settings.weekStart).map(day => <Text font={13} fontWeight="medium" frame={{ maxWidth: 'infinity' }}
         foregroundStyle={isWeekend(day) ? 'tertiaryLabel' : 'secondaryLabel'}>{`周${WEEKDAY_NAMES[day]}`}</Text>)}
@@ -378,8 +389,14 @@ function HomePage({ initialSettings, initialShifts, initialEditor }: {
   }, [])
 
   const days = useMemo(() => monthGrid(view, settings.weekStart), [view.year, view.month, settings.weekStart])
-  const viewYears = useMemo(() => Array.from(new Set(days.filter(inCalendarRange).map(d => d.year))), [days])
-  const { holidays, refreshHolidays, clearHolidays } = useHomeHolidays(viewYears, settings.weekStart)
+  const viewYears = useMemo(() => holidayYears(days), [days])
+  const displayYears = useMemo(() => {
+    const visible = pager.preview ? [view, pager.preview.date] : [view]
+    const local = visible.flatMap(m => [-1, 0, 1].flatMap(n => monthGrid(shiftMonth(m, n), settings.weekStart)))
+    if (pager.departure) local.push(...monthGrid(pager.departure.date, settings.weekStart))
+    return [...new Set([...viewYears, ...holidayYears([selected, ...local])])]
+  }, [viewYears, view, pager.preview, pager.departure, selected, settings.weekStart])
+  const { holidays, refreshHolidays, clearHolidays } = useHomeHolidays(viewYears, settings.weekStart, displayYears)
   const jumpToday = () => {
     const now = chinaToday(), current = clampCalendarDate(now)
     if (dateKey(now) !== todayKey) setToday(now)

@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-19T04:51:33+00:00",
+  "updated_at": "2026-12-19T11:49:10+00:00",
   "count": 26,
-  "project_count": 111,
+  "project_count": 113,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,7 +66,7 @@
     {
       "repo": "BlackCCCat/Scripting-Scripts",
       "url": "https://github.com/BlackCCCat/Scripting-Scripts",
-      "stars": 63,
+      "stars": 64,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -219,6 +219,16 @@
           "entry": "index.tsx",
           "files": 76,
           "icon": "square.grid.2x2.fill",
+          "source": "tree"
+        },
+        {
+          "name": "SysInfo",
+          "version": "1.0.0",
+          "description": "macOS 系统监视器 · 实时性能、传感器与设备详情",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/SysInfo",
+          "entry": "index.tsx",
+          "files": 14,
+          "icon": "gauge.with.dots.needle.67percent",
           "source": "tree"
         },
         {
@@ -773,8 +783,8 @@
       "projects": [
         {
           "name": "LocalDNS",
-          "version": "1.15.47",
-          "description": "本地 DNS 与安全服务系统，v1.15.47 完成 Egern 第二三批兼容：HTTP 抓包声明映射 Surge HTTP Capture API；ctx.ssh 本地桥接 Scripting SSHClient（回环+令牌鉴权、exec/SFTP）；Egern widgets 小组件渲染（widget.tsx + /api/v1/egern/widget/render 沙箱 + DSL 渲染与快照）；模块 env 精确优先级与适配器 v3；构建号 20261217。",
+          "version": "1.15.48",
+          "description": "本地 DNS 与安全服务系统，v1.15.48 修复位置后台保活不生效：守护巡检改按 requestedMode/activeModes/modeStates 判定并支持音频/位置/音频+位置模式与宿主模式采纳，位置模式前台申请定位权限并暴露失败原因；构建号 20261219。",
           "dir": "scripts-store/ckldy/scripting-scripts/projects/LocalDNS",
           "entry": "index.tsx",
           "files": 147,
@@ -892,6 +902,16 @@
           "source": "tree"
         },
         {
+          "name": "NetECG",
+          "version": "0.1.2",
+          "description": "",
+          "dir": "scripts-store/Crack22/scripting/projects/widgets_NetECG",
+          "entry": "index.tsx",
+          "files": 16,
+          "icon": "waveform.path.ecg",
+          "source": "tree"
+        },
+        {
           "name": "StatusMetro",
           "version": "0.2.0",
           "description": "AI 服务状态地铁线路图（简/繁/英/日）：把各家服务画成地铁站，绿正常/黄降级/红故障/灰维护。",
@@ -953,7 +973,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.43",
+          "version": "1.8.48",
           "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
