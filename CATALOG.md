@@ -1,10 +1,16 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-19T21:07:50+00:00
+最近同步时间：2026-12-20T04:40:38+00:00
 
-收录 26 个仓库 / 113 个可导入的 Scripting 项目。
+收录 27 个仓库 / 114 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
+
+### 其他（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| scanner | 1.8.1 | 主页高清缩放、自动去桌面并拉正文稿、纸面提白、连续拍照，支持导入图片、四角校正、旋转、十种本地滤镜和点按或长按对比。导出多页 PDF，识别并校对中英文，复制单页或全文。 | [Wangsc1/scanner](https://github.com/Wangsc1/scanner) | 0 | tree |
 
 ### 小组件（113）
 
@@ -46,7 +52,7 @@
 | 睡眠追踪 | 3.0.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 64 | tree |
 | 翻译器 | 3.1.6 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 64 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 64 | tree |
-| 设备工具箱 | 2.4.3 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 64 | tree |
+| 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 64 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
 | Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
 | Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
@@ -118,7 +124,7 @@
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
 | 启动台 | 1.7.4 | 启动台：把常用 App、链接和自定义脚本放到桌面小组件上，一点直达（汉化版）。 | [vaeann/scripting-widgets](https://github.com/vaeann/scripting-widgets) | 0 | tree |
 | AI 用量 | 2.01 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
-| 中国电信 | 1.7.4 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
+| 中国电信 | 1.8.0 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
 | 国网电费 | 1.0.7 | 网上国网余额、用电和阶梯小组件。只在本机直连国网接口，不经过任何第三方服务器。 | [YePiXpert/scripting-scripts](https://github.com/YePiXpert/scripting-scripts) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
 | AWS EC2 流量监控 | 1.1.2 | 仅查询 AWS EC2 的 CloudWatch NetworkOut 月度用量；不启动、停止、重启或修改任何 AWS 资源。 | [ZTTYBB/AWSEC2Monitor](https://github.com/ZTTYBB/AWSEC2Monitor) | 0 | tree |

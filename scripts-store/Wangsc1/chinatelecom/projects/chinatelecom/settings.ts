@@ -1,6 +1,7 @@
 // settings.ts — 多账号管理（密码存 Keychain）、UI 与缓存设置读写及旧版平滑迁移
 
 import {
+  readStoredObject,
   safeGetBoolean,
   safeGetObject,
   safeKeychainGet,
@@ -11,7 +12,7 @@ import {
   safeSetObject,
 } from "./storage"
 
-export const APP_VERSION = "1.7.4"
+export const APP_VERSION = "1.8.0"
 
 const SETTINGS_KEY = "china_telecom"
 const ACCOUNTS_KEY = `${SETTINGS_KEY}:accounts`
@@ -48,6 +49,8 @@ export function sanitizeMobile(raw: unknown): string {
 // ==================== 类型定义 ====================
 
 type TelecomAccountMeta = {
+  secretId?: string
+  revision?: string
   id: string
   mobile: string
   name: string
@@ -169,7 +172,7 @@ export function saveChinaTelecomSettings(next: ChinaTelecomSettings) {
     refreshInterval,
     cache: normalizeCacheConfig(next.cache, refreshInterval),
   }
-  safeSetObject(SETTINGS_KEY, normalized)
+  if (!safeSetObject(SETTINGS_KEY, normalized)) throw new Error("设置保存失败，请重试")
 }
 
 export function readFullscreenPref(defaultValue = true): boolean {
@@ -198,6 +201,8 @@ function sanitizeAccountMetaList(raw: unknown): TelecomAccountMeta[] {
     seen.add(id)
     out.push({
       id,
+      secretId: String(item.secretId || id),
+      revision: String(item.revision || ""),
       mobile,
       name: String((item as any).name ?? "").trim(),
       deviceID: String((item as any).deviceID ?? "").trim(),
@@ -206,99 +211,99 @@ function sanitizeAccountMetaList(raw: unknown): TelecomAccountMeta[] {
   return out
 }
 
-/** 自动将 v1.0～v1.5 存在 Storage 里的单账号平滑迁移至多账号 + Keychain，清除明文密码残留 */
+function writeAccounts(list: TelecomAccountMeta[]) {
+  if (!safeSetObject(ACCOUNTS_KEY, list)) throw new Error("账号列表写入失败，请重试")
+  const stored = readStoredObject(ACCOUNTS_KEY)
+  if (!Array.isArray(stored) || stored.length !== list.length || list.some((a, i) => {
+    const b = stored[i]
+    return !b || b.id !== a.id || b.mobile !== a.mobile || b.name !== a.name || b.deviceID !== a.deviceID ||
+      b.secretId !== a.secretId || b.revision !== a.revision
+  })) throw new Error("无法确认账号已保存，请重新打开设置检查")
+}
+
 function ensureMigratedAccounts(): TelecomAccountMeta[] {
-  const stored = safeGetObject<unknown>(ACCOUNTS_KEY, null)
-  if (Array.isArray(stored)) {
-    return sanitizeAccountMetaList(stored)
+  const stored = readStoredObject(ACCOUNTS_KEY)
+  if (stored != null && !Array.isArray(stored)) throw new Error("账号列表异常，未覆盖原有数据")
+  const list = sanitizeAccountMetaList(stored)
+  if (Array.isArray(stored) && list.length !== stored.length) throw new Error("账号列表不完整，未覆盖原有数据")
+  const raw = readStoredObject(SETTINGS_KEY) as Record<string, unknown> | null
+  const mobile = sanitizeMobile(raw?.mobile)
+  const password = String(raw?.password ?? "").trim()
+  if (!mobile && !password) return list
+  if (!mobile) throw new Error("旧版账号缺少手机号码，已保留原配置")
+
+  const existing = list.find((a) => a.mobile === mobile)
+  const id = existing?.id ?? (list.some((a) => a.id === "acct_1") ? generateAccountId() : "acct_1")
+  const key = passwordKeyForAccount(existing?.secretId || id)
+  const savedPassword = safeKeychainGet(key)
+  if (password && savedPassword && savedPassword !== password) {
+    throw new Error("新旧凭据不一致，已保留原配置，请先核对账号")
   }
-
-  const rawSettings = safeGetObject<Record<string, any> | null>(SETTINGS_KEY, null)
-  const legacyMobile = sanitizeMobile(rawSettings?.mobile)
-  const legacyPassword = String(rawSettings?.password ?? "").trim()
-  const legacyDeviceID = String(rawSettings?.deviceID ?? "").trim()
-
-  const migrated: TelecomAccountMeta[] = []
-  if (legacyMobile) {
-    const id = "acct_1"
-    migrated.push({
-      id,
-      mobile: legacyMobile,
-      name: "",
-      deviceID: legacyDeviceID,
-    })
-    if (legacyPassword) {
-      safeKeychainSet(passwordKeyForAccount(id), legacyPassword)
-    }
+  if (password && !savedPassword && !safeKeychainSet(key, password)) {
+    throw new Error("Keychain 暂不可用，旧版账号已保留，请解锁后重试")
   }
-
-  safeSetObject(ACCOUNTS_KEY, migrated)
-
-  // 清除旧版 Storage 明文账号字段与未绑定账号的登录态
-  if (
-    rawSettings &&
-    ("mobile" in rawSettings ||
-      "password" in rawSettings ||
-      "deviceID" in rawSettings ||
-      "cacheScopeKey" in rawSettings)
-  ) {
-    saveChinaTelecomSettings(loadChinaTelecomSettings())
+  if (!existing) {
+    list.push({ id, mobile, name: "", deviceID: String(raw?.deviceID ?? "").trim() })
+    writeAccounts(list)
   }
+  if (password && safeKeychainGet(key) !== password) throw new Error("凭据核验失败，已保留原配置")
+  if (!safeSetObject(SETTINGS_KEY, loadChinaTelecomSettings())) throw new Error("旧版账号迁移未完成，请重试")
   safeRemove(LEGACY_AUTH_KEY)
-
-  return migrated
+  return list
 }
 
 export function loadTelecomAccounts(): TelecomAccount[] {
-  const list = ensureMigratedAccounts()
-  return list.map((meta) => ({
+  return ensureMigratedAccounts().map((meta) => ({
     ...meta,
-    password: safeKeychainGet(passwordKeyForAccount(meta.id)),
+    password: safeKeychainGet(passwordKeyForAccount(meta.secretId || meta.id)),
   }))
 }
 
-export function upsertTelecomAccount(input: {
-  id?: string
-  mobile: string
-  password: string
-  name?: string
-  deviceID?: string
-}): { account: TelecomAccount; credentialChanged: boolean } {
-  const list = ensureMigratedAccounts()
-  const mobile = sanitizeMobile(input.mobile)
-  const password = String(input.password ?? "").trim()
-  const name = String(input.name ?? "").trim()
-  const deviceID = String(input.deviceID ?? "").trim()
-
-  const existingIdx = input.id ? list.findIndex((a) => a.id === input.id) : -1
-  const existing = existingIdx >= 0 ? list[existingIdx] : undefined
-  const id = existing ? existing.id : generateAccountId()
-  const prevPassword = existing ? safeKeychainGet(passwordKeyForAccount(id)) : ""
-
-  const credentialChanged =
-    !existing ||
-    existing.mobile !== mobile ||
-    existing.deviceID !== deviceID ||
-    prevPassword !== password
-
-  const nextMeta: TelecomAccountMeta = { id, mobile, name, deviceID }
-  const nextList = existingIdx >= 0 ? list.map((a, i) => (i === existingIdx ? nextMeta : a)) : [...list, nextMeta]
-
-  safeKeychainSet(passwordKeyForAccount(id), password)
-  safeSetObject(ACCOUNTS_KEY, nextList)
-
-  return {
-    account: { ...nextMeta, password },
-    credentialChanged,
-  }
+export function isCurrentAccount(account: TelecomAccount): boolean {
+  const list = sanitizeAccountMetaList(safeGetObject(ACCOUNTS_KEY, null))
+  return list.some((a) => a.id === account.id && a.mobile === account.mobile &&
+    (a.revision || "") === (account.revision || ""))
 }
 
-export function removeTelecomAccount(id: string) {
-  const list = ensureMigratedAccounts().filter((a) => a.id !== id)
-  safeSetObject(ACCOUNTS_KEY, list)
-  safeKeychainRemove(passwordKeyForAccount(id))
-  safeKeychainRemove(authKeyForAccount(id))
-  safeRemove(dataCacheKeyForAccount(id))
+export function invalidateAccountRequests() {
+  const list = ensureMigratedAccounts()
+  writeAccounts(list.map((a) => ({ ...a, revision: generateAccountId() })))
+}
+
+export function saveVerifiedAccount(input: TelecomAccount): TelecomAccount {
+  const list = ensureMigratedAccounts()
+  const existing = list.find((a) => a.id === input.id)
+  if (input.id && (!existing || (existing.revision || "") !== (input.revision || ""))) {
+    throw new Error("账号已经变更，请返回列表重试")
+  }
+  if (list.some((a) => a.mobile === input.mobile && a.id !== input.id)) throw new Error("该手机号码已存在")
+  const id = existing?.id || generateAccountId()
+  const previous = existing?.secretId || id
+  // 先写入独立凭据，索引保存成功前不修改旧密码。
+  const secretId = existing ? generateAccountId() : id
+  if (!safeKeychainSet(passwordKeyForAccount(secretId), input.password)) {
+    throw new Error("无法安全保存服务密码，请解锁设备后重试")
+  }
+  const meta = { id, secretId, revision: generateAccountId(), mobile: input.mobile, name: input.name, deviceID: input.deviceID }
+  const next = existing ? list.map((a) => a.id === id ? meta : a) : [...list, meta]
+  try {
+    writeAccounts(next)
+  } catch (e) {
+    const stored = safeGetObject<TelecomAccountMeta[] | null>(ACCOUNTS_KEY, null)
+    if (Array.isArray(stored) && !stored.some((a) => (a.secretId || a.id) === secretId)) {
+      safeKeychainRemove(passwordKeyForAccount(secretId))
+    }
+    throw e
+  }
+  if (existing) safeKeychainRemove(passwordKeyForAccount(previous))
+  return { ...meta, password: input.password }
+}
+
+export function removeTelecomAccount(account: TelecomAccount) {
+  const list = ensureMigratedAccounts()
+  if (!isCurrentAccount(account)) throw new Error("账号已经变更，请重新打开设置")
+  writeAccounts(list.filter((a) => a.id !== account.id))
+  safeKeychainRemove(passwordKeyForAccount(account.secretId || account.id))
 }
 
 /**
@@ -310,7 +315,7 @@ export function removeTelecomAccount(id: string) {
 export function resolveAccountForWidget(
   accounts: TelecomAccount[],
   rawParam?: string | null,
-): { account: TelecomAccount | null; reason: "ok" | "empty" | "not_found" } {
+): { account: TelecomAccount | null; reason: "ok" | "empty" | "not_found" | "ambiguous" } {
   if (!accounts.length) {
     return { account: null, reason: "empty" }
   }
@@ -340,12 +345,14 @@ export function resolveAccountForWidget(
 
   // 3) 备注名匹配（不区分大小写）
   const lower = normalized.toLowerCase()
-  const byName = accounts.find((a) => a.name && a.name.toLowerCase() === lower)
-  if (byName) return { account: byName, reason: "ok" }
+  const byName = accounts.filter((a) => a.name && a.name.toLowerCase() === lower)
+  if (byName.length > 1) return { account: null, reason: "ambiguous" }
+  if (byName.length === 1) return { account: byName[0], reason: "ok" }
 
   // 4) 手机号后 4 位尾号匹配（唯一命中时生效）
   if (/^\d{4}$/.test(cleanedMobile)) {
     const tailMatches = accounts.filter((a) => sanitizeMobile(a.mobile).endsWith(cleanedMobile))
+    if (tailMatches.length > 1) return { account: null, reason: "ambiguous" }
     if (tailMatches.length === 1) return { account: tailMatches[0], reason: "ok" }
   }
 

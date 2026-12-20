@@ -38,7 +38,6 @@ import {
   sanitizeMobile,
   saveChinaTelecomSettings,
   saveFullscreenPref,
-  upsertTelecomAccount,
   type CacheConfig,
   type CacheMode,
   type ChinaTelecomSettings,
@@ -49,7 +48,7 @@ import { errToString, formatDuration } from "./storage"
 import {
   clearAccountCache,
   clearAllTelecomCache,
-  loadAccountCarrierData,
+  verifyAndSaveAccount,
   maskMobile,
   refreshAllAccounts,
 } from "./telecomApi"
@@ -217,6 +216,26 @@ function LabeledInputRow(props: {
 
 // ==================== 二级页面：添加 / 编辑电信账号 ====================
 
+async function confirmDelete(account: TelecomAccount, active: () => boolean, onChanged: () => void) {
+  try {
+    const confirmed = await Dialog.confirm({
+      title: "删除电信账号",
+      message: `确认删除账号 ${maskMobile(account.mobile)} 吗？将同时清除该账号在 Keychain 中的密码与本地缓存。`,
+      confirmLabel: "删除",
+      cancelLabel: "取消",
+    })
+    if (confirmed !== true || !active()) return false
+    removeTelecomAccount(account)
+    clearAccountCache(account.id, true)
+    onChanged()
+    reloadWidgetsSafely()
+    return true
+  } catch (e) {
+    try { await Dialog.alert({ title: "删除未完成", message: errToString(e) }) } catch {}
+    return false
+  }
+}
+
 function AccountEditPage(props: {
   account?: TelecomAccount
   onChanged: () => void
@@ -263,36 +282,26 @@ function AccountEditPage(props: {
       return
     }
 
-    const dup = loadTelecomAccounts().find((a) => sanitizeMobile(a.mobile) === m && a.id !== props.account?.id)
-    if (dup) {
-      setErr("该手机号已存在，请直接编辑原账号")
-      return
-    }
-
     setSaving(true)
     setErr("")
     try {
-      const { account, credentialChanged } = upsertTelecomAccount({
-        id: props.account?.id,
+      const accounts = loadTelecomAccounts()
+      if (accounts.some((a) => a.mobile === m && a.id !== props.account?.id)) {
+        setErr("该手机号已存在，请直接编辑原账号")
+        return
+      }
+      const warning = await verifyAndSaveAccount({
+        id: props.account?.id ?? "",
+        revision: props.account?.revision,
         mobile: m,
         password: p,
         name: n,
         deviceID: d,
-      })
-      if (credentialChanged) {
-        clearAccountCache(account.id, true)
-      }
+      }, () => aliveRef.current)
       props.onChanged()
-
-      const res = await loadAccountCarrierData(account, { forceRefresh: true })
       reloadWidgetsSafely()
-      if (!aliveRef.current) return
-
-      if (res.data) {
-        dismiss()
-      } else {
-        setErr(res.error || "账号已保存，但登录或查询失败，请核对手机号与服务密码")
-      }
+      if (warning) await Dialog.alert({ title: "账号已保存", message: warning })
+      if (aliveRef.current) dismiss()
     } catch (e) {
       if (aliveRef.current) setErr(errToString(e))
     } finally {
@@ -302,20 +311,8 @@ function AccountEditPage(props: {
 
   async function handleDelete() {
     if (!props.account || saving) return
-    try {
-      const ok = await Dialog?.confirm?.({
-        title: "删除电信账号",
-        message: `确认删除账号 ${maskMobile(props.account.mobile)} 吗？将同时清除该账号在 Keychain 中的密码与本地缓存。`,
-        confirmLabel: "删除",
-        cancelLabel: "取消",
-      })
-      if (!ok || !aliveRef.current) return
-    } catch {}
-    clearAccountCache(props.account.id, true)
-    removeTelecomAccount(props.account.id)
-    props.onChanged()
-    reloadWidgetsSafely()
-    if (aliveRef.current) dismiss()
+    const deleted = await confirmDelete(props.account, () => aliveRef.current, props.onChanged)
+    if (deleted && aliveRef.current) dismiss()
   }
 
   return (
@@ -393,6 +390,7 @@ const TTL_FIXED_OPTIONS = [
 const STALE_OPTIONS = [
   { label: "1 小时", value: 60 },
   { label: "2 小时", value: 120 },
+  { label: "3 小时", value: 180 },
   { label: "4 小时", value: 240 },
   { label: "6 小时", value: 360 },
   { label: "12 小时", value: 720 },
@@ -409,12 +407,23 @@ function AdvancedSettingsPage(props: { onChanged: (next: ChinaTelecomSettings) =
   const latestRefresh = loadChinaTelecomSettings().refreshInterval
   const ttlActualMinutes = computeEffectiveTtlMinutes(cache, latestRefresh)
 
+  const staleOptions = STALE_OPTIONS.filter((opt) => opt.value >= ttlActualMinutes)
+  if (!staleOptions.some((opt) => opt.value === cache.maxStaleMinutes)) {
+    staleOptions.push({ value: cache.maxStaleMinutes, label: formatDuration(cache.maxStaleMinutes) })
+  }
+  staleOptions.sort((a, b) => a.value - b.value)
+
   function patchCache(patch: Partial<CacheConfig>) {
     const latest = loadChinaTelecomSettings()
     const merged = normalizeCacheConfig({ ...cache, ...patch }, latest.refreshInterval)
-    setCache(merged)
     const next: ChinaTelecomSettings = { ...latest, cache: merged }
-    saveChinaTelecomSettings(next)
+    try {
+      saveChinaTelecomSettings(next)
+    } catch (e) {
+      void Dialog.alert({ title: "设置未保存", message: errToString(e) })
+      return
+    }
+    setCache(merged)
     props.onChanged(next)
     reloadWidgetsSafely()
   }
@@ -428,10 +437,16 @@ function AdvancedSettingsPage(props: { onChanged: (next: ChinaTelecomSettings) =
           confirmLabel: "确认重置",
           cancelLabel: "取消",
         })
-        if (!ok) return
-      } catch {}
+        if (ok !== true) return
+      } catch { return }
     }
-    clearAllTelecomCache(includeAuth)
+    try {
+      clearAllTelecomCache(includeAuth)
+      props.onChanged(loadChinaTelecomSettings())
+    } catch (e) {
+      await Dialog.alert({ title: "清理未完成", message: errToString(e) })
+      return
+    }
     reloadWidgetsSafely()
     try {
       await Dialog?.alert?.({
@@ -560,7 +575,7 @@ function AdvancedSettingsPage(props: { onChanged: (next: ChinaTelecomSettings) =
                 pickerStyle="menu"
                 onChanged={(v: number) => patchCache({ maxStaleMinutes: Number(v) })}
               >
-                {STALE_OPTIONS.map((opt) => (
+                {staleOptions.map((opt) => (
                   <Text key={String(opt.value)} tag={opt.value as any}>
                     {opt.label}
                   </Text>
@@ -639,32 +654,45 @@ function SettingsView() {
   function patchUi(patch: Partial<ChinaTelecomSettings>) {
     const latest = loadChinaTelecomSettings()
     const next: ChinaTelecomSettings = { ...latest, ...patch }
-    setSettings(next)
-    saveChinaTelecomSettings(next)
+    try {
+      saveChinaTelecomSettings(next)
+    } catch (e) {
+      void Dialog.alert({ title: "设置未保存", message: errToString(e) })
+      return
+    }
+    setSettings(loadChinaTelecomSettings())
     reloadWidgetsSafely()
   }
 
-  async function refreshNow() {
+  async function refreshNow(showResult = false) {
     if (busy) return
-    const currentAccounts = loadTelecomAccounts()
-    if (!currentAccounts.length) {
-      try {
-        await Dialog?.alert?.({
+    setBusy(true)
+    try {
+      const currentAccounts = loadTelecomAccounts()
+      if (!currentAccounts.length) {
+        await Dialog.alert({
           title: "尚未添加账号",
           message: "请先点击「添加电信账号」配置手机号与服务密码。",
           buttonLabel: "知道了",
         })
-      } catch {}
-      return
-    }
-    setBusy(true)
-    try {
-      const summary = await refreshAllAccounts()
+        return
+      }
+      const { cache } = loadChinaTelecomSettings()
+      if (!cache.enabled) {
+        reloadWidgetsSafely()
+        await Dialog.alert({ title: "已请求重载", message: "缓存已关闭，桌面小组件将在系统重载时直接查询余量。" })
+        return
+      }
+      const summary = await refreshAllAccounts(currentAccounts)
       reloadWidgetsSafely()
-      if (summary.errors.length > 0) {
-        await Dialog?.alert?.({
-          title: summary.okCount > 0 ? "部分账号刷新异常" : "刷新失败",
-          message: summary.errors.join("\n"),
+      const cacheOnly = cache.mode === "cache_only"
+      if (showResult || cacheOnly || summary.errors.length) {
+        const title = cacheOnly ? "仅缓存 · 未联网" : summary.okCount === 0 ? "网络刷新失败"
+          : summary.errors.length ? "刷新有提示" : "查询完成，已请求重载"
+        const counts = `联网成功 ${summary.okCount}，缓存 ${summary.cachedCount}，过期或兜底 ${summary.staleCount}，失败 ${summary.failedCount}`
+        await Dialog.alert({
+          title,
+          message: [counts, ...summary.snapshots, ...summary.errors].join("\n"),
           buttonLabel: "知道了",
         })
       }
@@ -703,45 +731,6 @@ function SettingsView() {
     }
   }
 
-  async function handleReloadWidgets() {
-    if (busy) return
-    const currentAccounts = loadTelecomAccounts()
-    if (!currentAccounts.length) {
-      reloadWidgetsSafely()
-      try {
-        await Dialog?.alert?.({
-          title: "尚未添加账号",
-          message: "请先点击「添加电信账号」配置手机号与服务密码。",
-          buttonLabel: "知道了",
-        })
-      } catch {}
-      return
-    }
-    setBusy(true)
-    try {
-      const summary = await refreshAllAccounts()
-      reloadWidgetsSafely()
-      await Dialog?.alert?.({
-        title: summary.errors.length === 0 ? "刷新完成" : summary.okCount > 0 ? "部分账号刷新完成" : "刷新失败",
-        message:
-          summary.errors.length === 0
-            ? `已同步全部 ${summary.total} 个账号的最新余量至桌面小组件。`
-            : `成功 ${summary.okCount}/${summary.total}：\n${summary.errors.join("\n")}`,
-        buttonLabel: "好",
-      })
-    } catch (e) {
-      try {
-        await Dialog?.alert?.({
-          title: "刷新异常",
-          message: errToString(e),
-          buttonLabel: "知道了",
-        })
-      } catch {}
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const cacheSummary = !settings.cache.enabled
     ? "已关闭"
     : settings.cache.mode === "network_only"
@@ -762,7 +751,7 @@ function SettingsView() {
               title={busy ? "刷新中…" : "刷新"}
               systemImage="arrow.clockwise"
               disabled={busy}
-              action={refreshNow}
+              action={() => void refreshNow()}
             />
           ),
         }}
@@ -798,25 +787,7 @@ function SettingsView() {
                     title="删除"
                     role="destructive"
                     disabled={busy}
-                    action={() => {
-                      void (async () => {
-                        try {
-                          if (typeof Dialog?.confirm === "function") {
-                            const ok = await Dialog.confirm({
-                              title: "删除电信账号",
-                              message: `确认删除账号 ${maskMobile(acc.mobile)} 吗？将同时清除该账号在 Keychain 中的密码与本地缓存。`,
-                              confirmLabel: "删除",
-                              cancelLabel: "取消",
-                            })
-                            if (!ok) return
-                          }
-                        } catch {}
-                        clearAccountCache(acc.id, true)
-                        removeTelecomAccount(acc.id)
-                        syncAccounts()
-                        reloadWidgetsSafely()
-                      })()
-                    }}
+                    action={() => void confirmDelete(acc, () => !busy, syncAccounts)}
                   />,
                 ],
               }}
@@ -855,7 +826,7 @@ function SettingsView() {
 
           <NavigationLink
             destination={
-              <AdvancedSettingsPage onChanged={(next) => setSettings(next)} />
+              <AdvancedSettingsPage onChanged={(next) => { setSettings(next); syncAccounts() }} />
             }
           >
             <SettingIconRow
@@ -923,12 +894,13 @@ function SettingsView() {
             buttonStyle="plain"
             contentShape={{ kind: "interaction", shape: "rect" }}
             disabled={busy}
-            action={() => void handleReloadWidgets()}
+            action={() => void refreshNow(true)}
           >
             <SettingIconRow
               icon="arrow.clockwise.circle.fill"
               title={busy ? "正在刷新全部账号…" : "立即刷新桌面小组件"}
-              subtitle="并发拉取所有账号最新余量并同步到桌面"
+              subtitle={!settings.cache.enabled ? "请求系统重载，由小组件直接联网查询" : settings.cache.mode === "cache_only"
+                ? "仅重新加载本地快照，不联网" : "并发查询所有账号余量并请求桌面重载"}
               fgColor={GREEN}
               bgColor={ICON_BG.green}
             />

@@ -39,7 +39,9 @@ async function render() {
           message={
             isEmpty
               ? "请打开脚本添加中国电信手机号与服务密码"
-              : `请检查小组件参数（可填序号 1～${accounts.length}、手机号或备注名）`
+              : resolved.reason === "ambiguous"
+                ? "匹配到多个账号，请改用完整手机号码或唯一备注名"
+                : `请检查小组件参数（可填序号 1～${accounts.length}、手机号或备注名）`
           }
           isError={!isEmpty}
         />,
@@ -72,10 +74,12 @@ async function render() {
 
     // 非「仅缓存」模式下，若命中过期兜底缓存或网络请求失败，将下次唤醒缩短至 15 分钟以便网络恢复后自愈
     const shouldQuickRetry =
-      !isCacheOnly && (result.stale || (!result.data && !result.unconfigured))
-    const nextMinutes = shouldQuickRetry
-      ? Math.min(refreshMinutes, RETRY_ON_TRANSIENT_ERROR_MINUTES)
-      : refreshMinutes
+      !isCacheOnly && result.retryable !== false && (result.stale || (!result.data && !result.unconfigured))
+    let nextMinutes = shouldQuickRetry ? RETRY_ON_TRANSIENT_ERROR_MINUTES : refreshMinutes
+    if (!isCacheOnly && !result.stale && result.data?.updatedAt && settings.cache.ttlPolicy === "auto") {
+      const age = Math.max(0, Date.now() - result.data.updatedAt)
+      nextMinutes = Math.max(1, refreshMinutes - age / 60000)
+    }
 
     if (result.data) {
       Widget.present(<WidgetRoot data={result.data} ui={ui} />, {
@@ -95,7 +99,7 @@ async function render() {
   } catch (e) {
     Widget.present(
       <WidgetStatusCard title="渲染异常" message={errToString(e)} isError />,
-      { reloadPolicy: buildReloadPolicy(Math.min(refreshMinutes, RETRY_ON_TRANSIENT_ERROR_MINUTES)) },
+      { reloadPolicy: buildReloadPolicy() },
     )
   }
 }

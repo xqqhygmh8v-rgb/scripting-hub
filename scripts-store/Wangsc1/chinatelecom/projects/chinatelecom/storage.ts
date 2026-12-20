@@ -1,4 +1,4 @@
-// storage.ts — 跨沙盒安全存储（Storage + Keychain + App Group 原子文件缓存）
+// storage.ts — 跨沙盒安全存储（Storage + Keychain + App Group 双槽文件缓存）
 
 declare const Storage: any
 declare const Keychain: any
@@ -60,15 +60,19 @@ export function safeGetObject<T>(key: string, fallback: T): T {
   }
 }
 
-export function safeSetObject(key: string, value: unknown) {
+export function safeSetObject(key: string, value: unknown): boolean {
   try {
-    if (!hasStorage()) return
-    Storage.set(key, value ?? null)
+    return hasStorage() && Storage.set(key, value ?? null) !== false
   } catch {
-    try {
-      Storage?.set?.(key, JSON.stringify(value ?? null))
-    } catch {}
+    return false
   }
+}
+
+// 账号索引的读取失败不能当作首次安装，否则可能覆盖已有列表。
+export function readStoredObject(key: string): unknown {
+  if (!hasStorage()) throw new Error("暂时无法访问本地存储")
+  const raw = Storage.get(key)
+  return typeof raw === "string" ? JSON.parse(raw) : raw
 }
 
 // ==================== Keychain 封装（按脚本沙盒隔离） ====================
@@ -76,29 +80,31 @@ export function safeSetObject(key: string, value: unknown) {
 const KC_FALLBACK_PREFIX = "china_telecom:kc_fallback:"
 
 function hasKeychain(): boolean {
-  return !!Keychain && typeof Keychain.get === "function" && typeof Keychain.set === "function"
+  return typeof Keychain !== "undefined" && typeof Keychain.get === "function" && typeof Keychain.set === "function"
 }
 
 export function safeKeychainGet(key: string): string {
   try {
-    if (hasKeychain()) {
-      const v = Keychain.get(key)
-      return typeof v === "string" ? v : ""
+    if (!hasKeychain()) return ""
+    const value = Keychain.get(key)
+    const legacy = safeGet(KC_FALLBACK_PREFIX + key)
+    if (typeof value === "string" && value) {
+      if (legacy === value) safeRemove(KC_FALLBACK_PREFIX + key)
+      return value
     }
+    if (typeof legacy === "string" && legacy && safeKeychainSet(key, legacy)) return legacy
   } catch {}
-  const fb = safeGet(`${KC_FALLBACK_PREFIX}${key}`)
-  return typeof fb === "string" ? fb : ""
+  return ""
 }
 
 export function safeKeychainSet(key: string, value: string): boolean {
-  const str = String(value ?? "")
   try {
-    if (hasKeychain()) {
-      return !!Keychain.set(key, str)
-    }
-  } catch {}
-  safeSet(`${KC_FALLBACK_PREFIX}${key}`, str)
-  return true
+    if (!hasKeychain() || !Keychain.set(key, value) || Keychain.get(key) !== value) return false
+    safeRemove(KC_FALLBACK_PREFIX + key)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function safeKeychainRemove(key: string) {
@@ -190,55 +196,38 @@ function removeFileSync(path: string) {
   } catch {}
 }
 
-export function readSharedJsonFile<T>(fileName: string, backupFileName?: string): T | null {
+export function readSharedJsonFile(fileName: string): unknown {
   const dir = getSharedCacheDirPath()
   if (!dir) return null
-  const primary = joinPath(dir, fileName)
-  const rawPrimary = readTextSync(primary)
-  if (rawPrimary) {
-    try {
-      const parsed = JSON.parse(rawPrimary)
-      if (parsed != null) return parsed as T
-    } catch {}
+  try {
+    const text = readTextSync(joinPath(dir, fileName))
+    return text ? JSON.parse(text) : null
+  } catch {
+    return null
   }
-  if (backupFileName) {
-    const rawBak = readTextSync(joinPath(dir, backupFileName))
-    if (rawBak) {
-      try {
-        const parsed = JSON.parse(rawBak)
-        if (parsed != null) return parsed as T
-      } catch {}
-    }
-  }
-  return null
 }
 
-export function writeSharedJsonFileAtomic(fileName: string, data: unknown, backupFileName?: string): boolean {
+// 只替换较旧的槽位；即使宿主不支持覆盖式 rename，另一个有效槽位仍可读取。
+export function writeCacheSlot(fileName: string, data: unknown): boolean {
   const dir = getSharedCacheDirPath()
   if (!dir) return false
-  let text = ""
+  const target = joinPath(dir, fileName)
+  const tmp = `${target}.${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`
   try {
-    text = JSON.stringify(data)
+    const text = JSON.stringify(data)
+    if (!writeTextSync(tmp, text) || readTextSync(tmp) !== text) return false
+    if (typeof FileManager.renameSync === "function") {
+      try {
+        FileManager.renameSync(tmp, target)
+        if (readTextSync(target) === text) return true
+      } catch {}
+    }
+    return writeTextSync(target, text) && readTextSync(target) === text
   } catch {
     return false
+  } finally {
+    removeFileSync(tmp)
   }
-  const primary = joinPath(dir, fileName)
-  if (backupFileName && fileExists(primary)) {
-    const existing = readTextSync(primary)
-    if (existing) writeTextSync(joinPath(dir, backupFileName), existing)
-  }
-  const tmp = joinPath(dir, `${fileName}.tmp`)
-  if (!writeTextSync(tmp, text)) return writeTextSync(primary, text)
-  try {
-    if (typeof FileManager.moveSync === "function") {
-      if (fileExists(primary)) removeFileSync(primary)
-      FileManager.moveSync(tmp, primary)
-      return true
-    }
-  } catch {}
-  const ok = writeTextSync(primary, text)
-  removeFileSync(tmp)
-  return ok
 }
 
 export function removeSharedJsonFile(fileName: string, backupFileName?: string) {

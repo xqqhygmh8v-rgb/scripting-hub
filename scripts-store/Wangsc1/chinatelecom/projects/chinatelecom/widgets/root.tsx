@@ -59,14 +59,15 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
 
   // 语音统计
   const voiceStat = buildUsageStat(data.voice.total, data.voice.used, showRemainRatio)
-  const voiceUnit = data.voice.unit || "分钟"
+  const voiceUnit = data.voice.unavailable ? "" : data.voice.unit || "分钟"
+  const voiceValue = data.voice.unavailable ? "—" : voiceStat.display.toFixed(0)
   const voiceTitle = showRemainRatio ? "剩余语音" : "已用语音"
-  const voiceValueText = `${voiceStat.display.toFixed(0)}${voiceUnit}`
+  const voiceValueText = `${voiceValue}${voiceUnit}`
   const voiceTotalText = voiceStat.total > 0 ? `/ ${voiceStat.total.toFixed(0)}${voiceUnit}` : ""
 
   // 通用流量统计
   const flowStat = buildUsageStat(data.flow.total, data.flow.used, showRemainRatio)
-  const flowFmt = formatFlowMB(flowStat.display)
+  const flowFmt = data.flow.unavailable ? { balance: "—", unit: "" } : formatFlowMB(flowStat.display)
   const flowTotalFmt = formatFlowMB(flowStat.total)
   const flowTitle = showRemainRatio ? "通用流量" : "已用通用"
   const flowValueText = `${flowFmt.balance}${flowFmt.unit}`
@@ -153,7 +154,7 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
         otherFlowUnit={hasOtherFlow ? otherFmt.unit : undefined}
         otherFlowRatio={hasOtherFlow ? otherStat.ratio : undefined}
         voiceLabel={voiceTitle}
-        voiceValue={voiceStat.display.toFixed(0)}
+        voiceValue={voiceValue}
         voiceUnit={voiceUnit}
         voiceRatio={voiceStat.ratio}
       />

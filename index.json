@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-19T21:07:50+00:00",
-  "count": 26,
-  "project_count": 113,
+  "updated_at": "2026-12-20T04:40:38+00:00",
+  "count": 27,
+  "project_count": 114,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -383,7 +383,7 @@
         },
         {
           "name": "设备工具箱",
-          "version": "2.4.3",
+          "version": "2.4.4",
           "description": "通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，…",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Device-Toolbox",
           "entry": "index.tsx",
@@ -1303,12 +1303,32 @@
       "projects": [
         {
           "name": "中国电信",
-          "version": "1.7.4",
+          "version": "1.8.0",
           "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",
-          "files": 15,
+          "files": 16,
           "icon": "antenna.radiowaves.left.and.right",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Wangsc1/scanner",
+      "url": "https://github.com/Wangsc1/scanner",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "scanner",
+          "version": "1.8.1",
+          "description": "主页高清缩放、自动去桌面并拉正文稿、纸面提白、连续拍照，支持导入图片、四角校正、旋转、十种本地滤镜和点按或长按对比。导出多页 PDF，识别并校对中英文，复制单页或全文。",
+          "dir": "scripts-store/Wangsc1/scanner/projects/scanner",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "doc.viewfinder",
           "source": "tree"
         }
       ]
