@@ -3139,8 +3139,7 @@ async function fetchUserPostsViaSigner(secUid: string, cursor: number = 0, batch
   L.push("  device_type='iPhone17,3', os=14, os_version='27.0.1', app_version='40.4.0', channel='App Store',")
   L.push("  openudid=" + JSON.stringify(dev.openudid) + ", cdid=" + JSON.stringify(dev.cdid) + ",")
   L.push("  clientudid=" + JSON.stringify(dev.clientudid) + ")")
-  L.push("cookie = " + JSON.stringify(cookie))
-  L.push("base = {'device_platform':'iphone','aid':'1128','channel':'App%20Store','app_name':'aweme',")
+  L.push("cookie = "[REDACTED_SECRET]"base = {'device_platform':'iphone','aid':'1128','channel':'App%20Store','app_name':'aweme',")
   L.push(" 'version_code':'40.4.0','version_name':'40.4.0','device_type':'iPhone17,3','os_version':'27.0.1',")
   L.push(" 'iid':" + JSON.stringify(dev.iid) + ",'device_id':" + JSON.stringify(dev.deviceId) + "}")
   // call() 的 hard budget：urllib 的 timeout 只管「单次读」，服务端慢慢吐数据时

@@ -846,7 +846,7 @@ function SettingsTabView() {
         setStatus("✅ 登录成功: " + (currentUser.name || currentUser.username))
         // 自动刷新 access_token
         const at = await refreshAccessToken()
-        console.log("access_token: " + (at ? "ok" : "null"))
+        console.log("access_token: "[REDACTED_SECRET]"ok" : "null"))
       } else {
         setStatus("✅ token 已获取，但验证用户失败")
       }

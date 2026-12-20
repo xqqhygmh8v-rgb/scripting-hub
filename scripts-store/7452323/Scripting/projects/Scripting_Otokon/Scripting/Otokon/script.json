@@ -1,0 +1,46 @@
+{
+  "icon" : "book.pages.fill",
+  "version" : "1.13.1",
+  "name" : "Otokon",
+  "localizedDescriptions" : {
+    "ja" : "",
+    "pt" : "",
+    "de" : "",
+    "it" : "",
+    "en" : "",
+    "es" : "",
+    "fr" : "",
+    "zh" : "",
+    "ru" : ""
+  },
+  "author" : {
+    "name" : "7452323",
+    "email" : null,
+    "homepage" : null
+  },
+  "color" : "rgba(238, 92, 98,1)",
+  "remoteDefinitionId" : null,
+  "permissions" : null,
+  "runInApp" : false,
+  "iconImage" : null,
+  "localizedNames" : {
+    "it" : "",
+    "ja" : "",
+    "de" : "",
+    "en" : "",
+    "ru" : "",
+    "es" : "",
+    "fr" : "",
+    "pt" : "",
+    "zh" : ""
+  },
+  "remoteResource" : null,
+  "contributors" : [
+
+  ],
+  "description" : "Otokon 漫画阅读器（外部 .aix 图源，原生液态玻璃 UI）",
+  "entry" : "index.tsx",
+  "intentInputTypes" : [
+
+  ]
+}

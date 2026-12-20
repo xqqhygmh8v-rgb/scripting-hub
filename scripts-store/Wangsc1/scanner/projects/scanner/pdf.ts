@@ -33,21 +33,43 @@ function jpegInfo(bytes: Uint8Array) {
 // PDF image streams use the encoded dimensions, not UIImage's orientation-adjusted size.
 function placement(width: number, height: number, orientation: number) {
   const swap = orientation >= 5 && orientation <= 8
-  const w = swap ? height : width, h = swap ? width : height
+  const imageWidth = swap ? height : width, imageHeight = swap ? width : height
+  const landscape = imageWidth > imageHeight
+  const pageWidth = (landscape ? 297 : 210) * 72 / 25.4
+  const pageHeight = (landscape ? 210 : 297) * 72 / 25.4
+  const scale = Math.min(pageWidth / imageWidth, pageHeight / imageHeight)
+  const w = imageWidth * scale, h = imageHeight * scale
   const transforms = [
     [w, 0, 0, h, 0, 0], [-w, 0, 0, h, w, 0], [-w, 0, 0, -h, w, h], [w, 0, 0, -h, 0, h],
     [0, -h, -w, 0, w, h], [0, -h, w, 0, 0, h], [0, h, w, 0, 0, 0], [0, h, -w, 0, w, 0]
   ]
-  return { w, h, matrix: (transforms[orientation - 1] ?? transforms[0]).join(' ') }
+  const matrix = transforms[orientation - 1] ?? transforms[0]
+  matrix[4] += (pageWidth - w) / 2
+  matrix[5] += (pageHeight - h) / 2
+  return {
+    pageWidth: pageWidth.toFixed(5), pageHeight: pageHeight.toFixed(5),
+    matrix: matrix.map(v => v.toFixed(5)).join(' ')
+  }
 }
 
-export async function imagePDF(count: number, getImage: (index: number) => Promise<Data>): Promise<Data> {
+type ImageSource = (index: number) => Promise<Data>
+
+// Keep only the cross-reference table and the current JPEG's metadata in JS.
+export async function writeImagePDF(count: number, getImage: ImageSource, write: (chunk: Data) => Promise<void>) {
   if (!count) throw new Error('请先添加照片。')
-  const pieces: (string | Uint8Array)[] = [], offsets = [0]
-  let size = 0
-  function append(piece: string | Uint8Array) {
-    pieces.push(piece)
-    size += piece.length
+  const offsets = [0]
+  let size = 0, pending = ''
+  function append(text: string) {
+    pending += text
+    size += text.length
+  }
+  async function flush() {
+    const bytes = new Uint8Array(pending.length)
+    for (let i = 0; i < pending.length; i++) bytes[i] = pending.charCodeAt(i)
+    const data = typeof Data.fromUint8Array === 'function' ? Data.fromUint8Array(bytes) : Data.fromArrayBuffer(bytes.buffer)
+    if (!data) throw new Error('无法生成 PDF。')
+    pending = ''
+    await write(data)
   }
   function object(id: number, value: string) {
     offsets[id] = size
@@ -63,10 +85,12 @@ export async function imagePDF(count: number, getImage: (index: number) => Promi
     const info = bytes && jpegInfo(bytes)
     if (!info || !bytes) throw new Error(`第 ${i + 1} 页图像不完整，未导出。`)
     const id = 3 + 3 * i
-    const { w, h, matrix } = placement(info.width, info.height, info.orientation)
-    object(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Photo ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>\nendobj`)
+    const { pageWidth, pageHeight, matrix } = placement(info.width, info.height, info.orientation)
+    object(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Photo ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>\nendobj`)
     object(id + 1, `<< /Type /XObject /Subtype /Image /Width ${info.width} /Height ${info.height} /ColorSpace /${info.space} /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream`)
-    append(bytes)
+    await flush()
+    await write(source)
+    size += bytes.length
     append('\nendstream\nendobj\n')
     const content = `q\n${matrix} cm\n/Photo Do\nQ\n`
     object(id + 2, `<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj`)
@@ -75,17 +99,16 @@ export async function imagePDF(count: number, getImage: (index: number) => Promi
   append(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`)
   for (const n of offsets.slice(1)) append(`${String(n).padStart(10, '0')} 00000 n \n`)
   append(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`)
-  const output = new Uint8Array(size)
-  let position = 0
-  for (const part of pieces) {
-    if (typeof part === 'string') {
-      for (let i = 0; i < part.length; i++) output[position++] = part.charCodeAt(i)
-    } else {
-      output.set(part, position)
-      position += part.length
-    }
-  }
-  const data = typeof Data.fromUint8Array === 'function' ? Data.fromUint8Array(output) : Data.fromArrayBuffer(output.buffer)
-  if (!data) throw new Error('无法生成 PDF。')
-  return data
+  await flush()
+  return size
+}
+
+export async function imagePDF(count: number, getImage: ImageSource): Promise<Data> {
+  let output: Data | undefined
+  await writeImagePDF(count, getImage, async chunk => {
+    if (output) output.append(chunk)
+    else output = chunk
+  })
+  if (!output) throw new Error('无法生成 PDF。')
+  return output
 }

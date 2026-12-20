@@ -165,8 +165,7 @@ async function parseTwitter(url: string): Promise<MediaResult> {
         timeout: 10
       })
       const guestHtml = await guestResp.text()
-      const guestToken = guestHtml.match(/cookie="gt=(\d+)/)?.[1]
-        || guestHtml.match(/"gt=(\d+)/)?.[1]
+      const guestToken = guestHtml.match(/cookie="[REDACTED_SECRET]"gt=(\d+)/)?.[1]
         || guestHtml.match(/gt=(\d+)/)?.[1]
 
       if (guestToken) {

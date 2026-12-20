@@ -1,10 +1,16 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-20T11:55:45+00:00
+最近同步时间：2026-12-20T17:08:59+00:00
 
-收录 27 个仓库 / 114 个可导入的 Scripting 项目。
+收录 29 个仓库 / 151 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
+
+### 其他（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| scanner | 1.17.2 | 主页高清缩放、离线文稿分割、曲边精定位、文字行与表格校正、自动补光、多页拍照预览与重拍、智能高清白底黑字、连续拍照，支持导入图片、四角校正、旋转、十种本地滤镜和点按或长按对比。导出多页 A4 PDF，识别并校对中英文，复制单页或全文。 | [Wangsc1/scanner](https://github.com/Wangsc1/scanner) | 0 | tree |
 
 ### 媒体与下载（1）
 
@@ -12,7 +18,7 @@
 |---|---|---|---|---|---|
 | TG 表情导入 | 1.0.16 | 从系统分享接收 Telegram 贴纸 ZIP，直接把 JPG 和 GIF 导入照片。 | [Wangsc1/tgsticker](https://github.com/Wangsc1/tgsticker) | 0 | tree |
 
-### 小组件（113）
+### 小组件（149）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -21,38 +27,38 @@
 | Icon Library | 1.1.2 | 管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 95 | tree |
 | Itemory | 1.0.0 | 为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 95 | tree |
 | Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 95 | tree |
-| AI 额度看板 | 2.3.6 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Awake | 2.2.1 | 从菜单栏和 iPhone 管理 Mac 唤醒会话 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| BiliFavor | 3.0.0 | 登录哔哩哔哩并查看关注 UP 主的视频动态 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| CAIS | 3.3.0 | Clipboard all in Scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Calendar Pomodoro | 3.0.6 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| FileStore | 3.1.1 | File Store, 文件挂载、预览各种文件类型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Fonts Installer | 3.0.1 | 批量导入、验证、预览并通过 iOS 配置描述文件逐个安装 TrueType 与 OpenType 字体。支持私有字体历史，以及从快捷指令或分享表单直接传入单个字体文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| PDFHelper | 3.0.6 | 图片转PDF、PDF按页选择合并 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| PhotoSlide | 3.0.4 | 卡片式照片整理工具，支持全部照片、相簿和截图筛选，左右滑切换照片，上下滑待删、收藏标记和移动到相簿。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Regex Tester | 3.0.2 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Reloc in Scripting | 1.5.1 | 支持本机虚拟外设与 Loopback 两种连接方式，使用本地 MFi 凭据和 iAP2 模拟定位。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Scripting Rime Keyboard | 4.2.0 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| ScriptingPort | 1.3.1 | 从 iPhone 连接 Mac 上的 Teleport，选点、模拟和恢复设备位置。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Surge模块管理 | 3.1.4 | Surge 模块管理：管理、分类、下载/更新 Surge .sgmodule 模块，支持递归子文件夹、链接格式识别、本地模块、并发更新和 HTTP 远程开关控制。 快捷指令：可用 Scripting 的“运行脚本”调用本脚本来更新模块。 参数示例： 1. 不传参数，或传 all / 全部：更新全部远程模块。 2. 传分类名，例如 广告拦截：只更新该分类。 3. 传 JSON：{"category":"广告拦截","dir":"子文件夹名称","name":"模块名称"} 4.… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| SysInfo | 1.0.0 | macOS 系统监视器 · 实时性能、传感器与设备详情 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| TG 贴纸键盘 | 3.0.3 | 导入 Telegram 贴纸包，在自定义键盘中按分组使用。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| Vision OCR | — | 图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| WLOC 虚拟定位 | 2.8.0 | 通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 回环 | 2.5.10 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 汉典 | 3.0.2 | 汉典 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 睡眠追踪 | 3.0.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 翻译器 | 3.1.6 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
-| 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 67 | tree |
+| AI 额度看板 | 2.3.7 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Awake | 2.2.1 | 从菜单栏和 iPhone 管理 Mac 唤醒会话 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| BiliFavor | 3.0.0 | 登录哔哩哔哩并查看关注 UP 主的视频动态 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| CAIS | 3.3.0 | Clipboard all in Scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Calendar Pomodoro | 3.0.6 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| FileStore | 3.1.1 | File Store, 文件挂载、预览各种文件类型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Fonts Installer | 3.0.1 | 批量导入、验证、预览并通过 iOS 配置描述文件逐个安装 TrueType 与 OpenType 字体。支持私有字体历史，以及从快捷指令或分享表单直接传入单个字体文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| PDFHelper | 3.0.6 | 图片转PDF、PDF按页选择合并 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| PhotoSlide | 3.0.4 | 卡片式照片整理工具，支持全部照片、相簿和截图筛选，左右滑切换照片，上下滑待删、收藏标记和移动到相簿。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Regex Tester | 3.0.2 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Reloc in Scripting | 1.5.1 | 支持本机虚拟外设与 Loopback 两种连接方式，使用本地 MFi 凭据和 iAP2 模拟定位。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Scripting Rime Keyboard | 4.2.0 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| ScriptingPort | 1.3.1 | 从 iPhone 连接 Mac 上的 Teleport，选点、模拟和恢复设备位置。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Surge模块管理 | 3.1.4 | Surge 模块管理：管理、分类、下载/更新 Surge .sgmodule 模块，支持递归子文件夹、链接格式识别、本地模块、并发更新和 HTTP 远程开关控制。 快捷指令：可用 Scripting 的“运行脚本”调用本脚本来更新模块。 参数示例： 1. 不传参数，或传 all / 全部：更新全部远程模块。 2. 传分类名，例如 广告拦截：只更新该分类。 3. 传 JSON：{"category":"广告拦截","dir":"子文件夹名称","name":"模块名称"} 4.… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| SysInfo | 1.0.0 | macOS 系统监视器 · 实时性能、传感器与设备详情 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| TG 贴纸键盘 | 3.0.3 | 导入 Telegram 贴纸包，在自定义键盘中按分组使用。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| Vision OCR | — | 图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| WLOC 虚拟定位 | 2.8.0 | 通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 回环 | 2.5.10 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 汉典 | 3.0.2 | 汉典 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 睡眠追踪 | 3.0.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 翻译器 | 3.1.6 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
+| 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 69 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
 | Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
 | Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 41 | tree |
@@ -61,6 +67,42 @@
 | 喝水记录 | 2.0.0 | 记录饮水和饮品摄入量，支持交互小组件与前台饮水健康同步 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 国家电网 | 1.0.2 | 国家电网电费中号小组件，展示年度/月度电费电量与近日用电。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 网上电网 | 1.2.1 | 网上国网电费中号小组件，全面复刻三栏显示内容自由定制功能，可展示年度/月度电费电量与近日用电/账户余额。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
+| 115获取Cookie | 1.6.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| AI 角色扮演 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| App Store限免 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| App 搜索 | 1.0.0 | 搜索 App Store 应用，查看详情、复制 Bundle ID | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| CF Workers面板 | 1.2.0 | Cloudflare Workers 与 Pages 调用监控面板。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Gist | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Gist客户端 | 1.0.0 | GitHub Gist 私密仓库管理器 - 列出/创建/编辑/删除 Gist | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Github上传 | 1.2.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Hegre | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Inkling | 0.5.0 | Inkling - 微信读书划线回顾。卡片式重温、封面墙书架、大家都在划、阅读统计，支持跳回微信读书原文。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Logoly | 1.0.0 | Pornhub / OnlyFans 风格 Logo 生成器：实时预览、自定义配色与字号、导出 PNG / SVG。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| MediaHub | 0.12.3 | 统一添加源、Safari 登录 Plex、卡片媒体库与首页 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| MoonTVPlua | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| One 每日一言（旧） | 1.0.0 | ONE 每日一言小组件，支持小/中/大尺寸，暗色遮罩自适应，最新内容与手动指定日期模式。 数据来源：v3.wufazhuce.com 致敬韩寒 🫡 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Otokon | 1.13.1 | Otokon 漫画阅读器（外部 .aix 图源，原生液态玻璃 UI） | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| PulseNet | 1.0.0 | 网络测速、设备信息、数据监控与抢票时间工具 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| PureBox | 2.8.1 | 安全整理联系人、照片、日程、本地数据与 Safari 扩展。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Snapisode | 1.75.0 | 多站源短剧 / 短片面板：红果、韩小圈、鬼片、黄豆、野果、黄果、Pornhub 一站切换。全功能播放器（倍速、音轨、字幕、弹幕、画中画、全屏、手势）；自动连播、过半预取、离线下载与边看边缓存；可按国家筛选，收藏 / 历史 / 下载分开管。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| Surge_Pro | 1.5.1 | 原生 Scripting 版 Surge Core 状态、流量与策略组监控面板 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| TG订阅管理 | 1.0.0 | 查看频道粉丝数量的小组件 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| TMP.link | 1.0.0 | 安全、快速的临时文件分享服务，支持局域网内高速传输 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| iwara | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| xbookcn 电子书下载器 | 1.0.0 | 从 blog.xbookcn.net 和 book.xbookcn.net 下载成人情色小说，支持分类浏览、选择下载、导出为文本文件。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 亚洲色吧 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 仙女棒 | 1.0.0 | 这漫漫长夜…… 主人的手指终于落在了这不存在的第七档。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 优雅听书 | 1.3.6 | 优雅听书聚合播放器 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 和风天气 | 1.0.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 抖音 Cookie 获取 | 1.1.0 | 登录抖音并提取经过校验的 Cookie | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 日历 | 3.9.0 | 公历、农历、节气与节日同屏的月历，日程读自系统「日历」，待办读自系统「提醒事项」，另有纪念日倒数与周期进度。全屏呈现，左上角关闭。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 每日图文 | 1.1.0 | 每日图文 — 随机背景图片 + 文字句子，支持小号/中号/大号三种尺寸小组件 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 破壳日 | 1.0.0 | 显示生日倒数、农历、年龄、相识纪念日和每日一言 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 磁力资源预览 | 1.1.0 | 磁力、ED2K 与下载链接资源预览工具。基于 whatslink.info 查询接口，展示资源名称、大小、文件数量、类型和截图，并支持收藏、复制链接、保存预览截图。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 红果短剧 | 1.27.0 | 直连红果短剧 App 协议：X-Gorgon 签名取详情与播放地址，CENC 加密流由本机代理边拉边解，原生播放器起播快、可拖动；分集 + 同名跨季自动连播；可整集解密下载到本机离线观看；首页精选橱窗，发现页按频道 / 题材 / 榜单浏览全部内容。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 视频解析下载 | 1.2.0 | — | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 负一屏低栏 | 1.0.0 | 负一屏底部小组件，显示天气与每日一句。 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
+| 镜花水月 | 3.13.11 | 镜花水月 | [7452323/Scripting](https://github.com/7452323/Scripting) | 25 | tree |
 | BigMe.Pro | 1.0.2 | BigMe.Pro 机场流量小组件，支持两种UI样式，可显示订阅信息、流量使用情况和有效期 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | EdgeOne | 1.0.0 | 腾讯云 EdgeOne：总流量、总请求、带宽峰值、命中率。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | HomeKit 演示 | 1.0.0 | HomeKit 演示脚本：浏览家、配件、服务、特征值与场景，并在脚本里读写控制。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
@@ -132,4 +174,6 @@
 
 ## 清理记录
 
-本次没有需要清理的内容。
+| 时间 | 类型 | 对象 | 原因 |
+|---|---|---|---|
+| 2026-12-20T17:08:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/views/SmallWidgetView.tsx | 已不在任何有效项目中 |
