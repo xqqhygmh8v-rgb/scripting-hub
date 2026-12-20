@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20T04:40:38+00:00",
+  "updated_at": "2026-12-20T11:55:45+00:00",
   "count": 27,
   "project_count": 114,
   "repos": [
@@ -66,7 +66,7 @@
     {
       "repo": "BlackCCCat/Scripting-Scripts",
       "url": "https://github.com/BlackCCCat/Scripting-Scripts",
-      "stars": 64,
+      "stars": 67,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -973,12 +973,12 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.51",
+          "version": "1.8.53",
           "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
-          "files": 26,
-          "icon": "calendar",
+          "files": 28,
+          "icon": "calendar.circle.fill",
           "source": "tree"
         }
       ]
@@ -1283,12 +1283,12 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.01",
+          "version": "2.09",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
-          "files": 12,
-          "icon": "gauge.with.dots.needle.67percent",
+          "files": 14,
+          "icon": "sparkles",
           "source": "tree"
         }
       ]
@@ -1303,32 +1303,32 @@
       "projects": [
         {
           "name": "中国电信",
-          "version": "1.8.0",
+          "version": "1.8.2",
           "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",
-          "files": 16,
-          "icon": "antenna.radiowaves.left.and.right",
+          "files": 17,
+          "icon": "antenna.radiowaves.left.and.right.circle.fill",
           "source": "tree"
         }
       ]
     },
     {
-      "repo": "Wangsc1/scanner",
-      "url": "https://github.com/Wangsc1/scanner",
+      "repo": "Wangsc1/tgsticker",
+      "url": "https://github.com/Wangsc1/tgsticker",
       "stars": 0,
       "language": "TypeScript",
       "branch": "main",
-      "category": "其他",
+      "category": "媒体与下载",
       "projects": [
         {
-          "name": "scanner",
-          "version": "1.8.1",
-          "description": "主页高清缩放、自动去桌面并拉正文稿、纸面提白、连续拍照，支持导入图片、四角校正、旋转、十种本地滤镜和点按或长按对比。导出多页 PDF，识别并校对中英文，复制单页或全文。",
-          "dir": "scripts-store/Wangsc1/scanner/projects/scanner",
+          "name": "TG 表情导入",
+          "version": "1.0.16",
+          "description": "从系统分享接收 Telegram 贴纸 ZIP，直接把 JPG 和 GIF 导入照片。",
+          "dir": "scripts-store/Wangsc1/tgsticker/projects/tgsticker",
           "entry": "index.tsx",
           "files": 8,
-          "icon": "doc.viewfinder",
+          "icon": "face.smiling.inverse",
           "source": "tree"
         }
       ]
