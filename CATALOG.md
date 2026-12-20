@@ -1,16 +1,10 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-20T17:08:59+00:00
+最近同步时间：2026-12-20T21:24:08+00:00
 
-收录 29 个仓库 / 151 个可导入的 Scripting 项目。
+收录 28 个仓库 / 150 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
-
-### 其他（1）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| scanner | 1.17.2 | 主页高清缩放、离线文稿分割、曲边精定位、文字行与表格校正、自动补光、多页拍照预览与重拍、智能高清白底黑字、连续拍照，支持导入图片、四角校正、旋转、十种本地滤镜和点按或长按对比。导出多页 A4 PDF，识别并校对中英文，复制单页或全文。 | [Wangsc1/scanner](https://github.com/Wangsc1/scanner) | 0 | tree |
 
 ### 媒体与下载（1）
 
@@ -174,6 +168,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-20T17:08:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/views/SmallWidgetView.tsx | 已不在任何有效项目中 |
+本次没有需要清理的内容。

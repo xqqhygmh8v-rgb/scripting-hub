@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-20T17:08:59+00:00",
-  "count": 29,
-  "project_count": 151,
+  "updated_at": "2026-12-20T21:24:08+00:00",
+  "count": 28,
+  "project_count": 150,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -1679,26 +1679,6 @@
           "entry": "index.tsx",
           "files": 17,
           "icon": "antenna.radiowaves.left.and.right.circle.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "Wangsc1/scanner",
-      "url": "https://github.com/Wangsc1/scanner",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "其他",
-      "projects": [
-        {
-          "name": "scanner",
-          "version": "1.17.2",
-          "description": "主页高清缩放、离线文稿分割、曲边精定位、文字行与表格校正、自动补光、多页拍照预览与重拍、智能高清白底黑字、连续拍照，支持导入图片、四角校正、旋转、十种本地滤镜和点按或长按对比。导出多页 A4 PDF，识别并校对中英文，复制单页或全文。",
-          "dir": "scripts-store/Wangsc1/scanner/projects/scanner",
-          "entry": "index.tsx",
-          "files": 9,
-          "icon": "doc.viewfinder",
           "source": "tree"
         }
       ]
