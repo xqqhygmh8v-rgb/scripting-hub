@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-20T21:24:08+00:00",
+  "updated_at": "2026-12-21T05:09:25+00:00",
   "count": 28,
-  "project_count": 150,
+  "project_count": 142,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -864,6 +864,26 @@
       ]
     },
     {
+      "repo": "ranzhigg/Scripting-Scripts",
+      "url": "https://github.com/ranzhigg/Scripting-Scripts",
+      "stars": 22,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "媒体与下载",
+      "projects": [
+        {
+          "name": "Surge模块管理",
+          "version": "4.2.29",
+          "description": "Surge 模块管理：在“模块管理”页面管理、分类、刷新和写入 Surge .sgmodule 模块；在 Script-Hub 页面使用上游 Script-Hub 测试版转换核心。支持远程链接、本地文本、格式识别、模块名/文件名/分类/User-Agent/请求头/高级参数、预览、Quantumult X/Loon/Surge/Egern/Shadowrocket/Scripting 平台导入，以及 Surge 模块一键写入。可选下载并本地化 [Script]、RULE-SE…",
+          "dir": "scripts-store/ranzhigg/Scripting-Scripts/projects/Scripting-Scripts",
+          "entry": "index.tsx",
+          "files": 36,
+          "icon": "square.grid.2x2.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Nanako718/Scripting",
       "url": "https://github.com/Nanako718/Scripting",
       "stars": 13,
@@ -1459,106 +1479,6 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "network.badge.shield.half.filled",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "psikent/Scripting",
-      "url": "https://github.com/psikent/Scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "AGY Panel",
-          "version": "1.2.0",
-          "description": "在 iPhone 主屏幕显示 macrouter 远程更新的 AGY 额度。",
-          "dir": "scripts-store/psikent/Scripting/projects/AGY Panel",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "chart.bar.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Codex Panel",
-          "version": "",
-          "description": "",
-          "dir": "scripts-store/psikent/Scripting/projects/Codex-Panel",
-          "entry": "index.tsx",
-          "files": 18,
-          "icon": "bolt.fill",
-          "source": "tree"
-        },
-        {
-          "name": "DeepSeek Panel",
-          "version": "",
-          "description": "DeepSeek 余额与今日开销小组件",
-          "dir": "scripts-store/psikent/Scripting/projects/DeepSeek-Panel",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "wallet.pass.fill",
-          "source": "tree"
-        },
-        {
-          "name": "OpenCode Panel",
-          "version": "",
-          "description": "OpenCode Go 订阅限额面板：应用内列表 + 桌面小组件 + 手表圆形小组件，实时监控 Rolling（5 小时）、Weekly（1 周）、Monthly（1 月）三个限额窗口的剩余百分比、状态与重置时间，超出限额红色高亮；配合刷新动作，深色/浅色界面均适配官方图标。首次使用在设置页填入从 OpenCode API 管理页（opencode.ai/auth）获取的 API Key（sk- 开头）。",
-          "dir": "scripts-store/psikent/Scripting/projects/OpenCode-Panel",
-          "entry": "index.tsx",
-          "files": 14,
-          "icon": "terminal.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Surge 日志分析器",
-          "version": "1.0.0",
-          "description": "分析 Surge 日志，查看内存曲线图和日志详情",
-          "dir": "scripts-store/psikent/Scripting/projects/Surge-log-analyzer",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "chart.line.uptrend.xyaxis",
-          "source": "tree"
-        },
-        {
-          "name": "Surge规则Github托管",
-          "version": "1.0.0",
-          "description": "直接在已有规则文件基础上，添加新规则",
-          "dir": "scripts-store/psikent/Scripting/projects/Surge规则Github托管",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "network",
-          "source": "tree"
-        },
-        {
-          "name": "ZCode Panel",
-          "version": "",
-          "description": "智谱 ZCode 账户余额与今日开销小组件",
-          "dir": "scripts-store/psikent/Scripting/projects/ZCode-Panel",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "wallet.pass.fill",
-          "source": "tree"
-        },
-        {
-          "name": "图标搜索",
-          "version": "1.0.0",
-          "description": "搜索并预览图标，支持复制图标链接",
-          "dir": "scripts-store/psikent/Scripting/projects/Icon-Search",
-          "entry": "index.tsx",
-          "files": 3,
-          "icon": "magnifyingglass",
-          "source": "tree"
-        },
-        {
-          "name": "规则搜索",
-          "version": "1.0.0",
-          "description": "搜索 blackmatrix7/ios_rule_script 仓库中的代理规则",
-          "dir": "scripts-store/psikent/Scripting/projects/Rule-Search",
-          "entry": "index.tsx",
-          "files": 3,
-          "icon": "magnifyingglass",
           "source": "tree"
         }
       ]

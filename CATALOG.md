@@ -1,18 +1,19 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-20T21:24:08+00:00
+最近同步时间：2026-12-21T05:09:25+00:00
 
-收录 28 个仓库 / 150 个可导入的 Scripting 项目。
+收录 28 个仓库 / 142 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 媒体与下载（1）
+### 媒体与下载（2）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
+| Surge模块管理 | 4.2.29 | Surge 模块管理：在“模块管理”页面管理、分类、刷新和写入 Surge .sgmodule 模块；在 Script-Hub 页面使用上游 Script-Hub 测试版转换核心。支持远程链接、本地文本、格式识别、模块名/文件名/分类/User-Agent/请求头/高级参数、预览、Quantumult X/Loon/Surge/Egern/Shadowrocket/Scripting 平台导入，以及 Surge 模块一键写入。可选下载并本地化 [Script]、RULE-SE… | [ranzhigg/Scripting-Scripts](https://github.com/ranzhigg/Scripting-Scripts) | 22 | tree |
 | TG 表情导入 | 1.0.16 | 从系统分享接收 Telegram 贴纸 ZIP，直接把 JPG 和 GIF 导入照片。 | [Wangsc1/tgsticker](https://github.com/Wangsc1/tgsticker) | 0 | tree |
 
-### 小组件（149）
+### 小组件（140）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -146,15 +147,6 @@
 | 小组件车联 | 3.10.10 | 自动识别奥智联与奥捷智行 Token，统一车辆小组件与控车功能 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | AI 额度面板 | 0.8.0 | 桌面与锁屏小组件，汇总各家 AI 服务的剩余额度：Claude 订阅用量窗口、OpenRouter、DeepSeek、硅基流动、Moonshot、OpenAI 兼容中转站，或任意 JSON 接口。可扩展：一个文件一个服务商。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
 | 住宅代理控制 | 0.1.0 | 测试版。选择地区并更换住宅代理出口 IP。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
-| AGY Panel | 1.2.0 | 在 iPhone 主屏幕显示 macrouter 远程更新的 AGY 额度。 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| Codex Panel | — | — | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| DeepSeek Panel | — | DeepSeek 余额与今日开销小组件 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| OpenCode Panel | — | OpenCode Go 订阅限额面板：应用内列表 + 桌面小组件 + 手表圆形小组件，实时监控 Rolling（5 小时）、Weekly（1 周）、Monthly（1 月）三个限额窗口的剩余百分比、状态与重置时间，超出限额红色高亮；配合刷新动作，深色/浅色界面均适配官方图标。首次使用在设置页填入从 OpenCode API 管理页（opencode.ai/auth）获取的 API Key（sk- 开头）。 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| Surge 日志分析器 | 1.0.0 | 分析 Surge 日志，查看内存曲线图和日志详情 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| Surge规则Github托管 | 1.0.0 | 直接在已有规则文件基础上，添加新规则 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| ZCode Panel | — | 智谱 ZCode 账户余额与今日开销小组件 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| 图标搜索 | 1.0.0 | 搜索并预览图标，支持复制图标链接 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
-| 规则搜索 | 1.0.0 | 搜索 blackmatrix7/ios_rule_script 仓库中的代理规则 | [psikent/Scripting](https://github.com/psikent/Scripting) | 0 | tree |
 | 日历 | 1.2.1 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
