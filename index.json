@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-21T14:52:03+00:00",
-  "count": 28,
-  "project_count": 142,
+  "updated_at": "2026-12-22T00:20:53+00:00",
+  "count": 27,
+  "project_count": 134,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -1244,6 +1244,26 @@
       ]
     },
     {
+      "repo": "Trovoy/will-it-rain",
+      "url": "https://github.com/Trovoy/will-it-rain",
+      "stars": 1,
+      "language": "JavaScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "下雨吗？",
+          "version": "1.1.0",
+          "description": "只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。",
+          "dir": "scripts-store/Trovoy/will-it-rain/projects/scripting_scripts_下雨吗",
+          "entry": "index.tsx",
+          "files": 12,
+          "icon": "umbrella.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Wangsc1/calendar",
       "url": "https://github.com/Wangsc1/calendar",
       "stars": 1,
@@ -1434,26 +1454,6 @@
       ]
     },
     {
-      "repo": "Trovoy/will-it-rain",
-      "url": "https://github.com/Trovoy/will-it-rain",
-      "stars": 0,
-      "language": "JavaScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "下雨吗？",
-          "version": "1.1.0",
-          "description": "只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。",
-          "dir": "scripts-store/Trovoy/will-it-rain/projects/scripting_scripts_下雨吗",
-          "entry": "index.tsx",
-          "files": 12,
-          "icon": "umbrella.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "vaeann/scripting-widgets",
       "url": "https://github.com/vaeann/scripting-widgets",
       "stars": 0,
@@ -1569,96 +1569,6 @@
           "entry": "index.tsx",
           "files": 9,
           "icon": "chart.bar.xaxis",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "Yswag/Scripting",
-      "url": "https://github.com/Yswag/Scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "其他",
-      "projects": [
-        {
-          "name": "CIA Dropper",
-          "version": "1.0.0",
-          "description": "透過 FBI 的網路安裝功能，把 CIA / TIK 檔案從 iPhone 傳到 Nintendo 3DS，不需要電腦。",
-          "dir": "scripts-store/Yswag/Scripting/projects/cia-dropper",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "arrow.down.circle.fill",
-          "source": "tree"
-        },
-        {
-          "name": "FairDecrypt",
-          "version": "0.3.2",
-          "description": "在裝置上直接解密 App Store IPA 的 FairPlay 加密。",
-          "dir": "scripts-store/Yswag/Scripting/projects/fairdecrypt",
-          "entry": "index.tsx",
-          "files": 19,
-          "icon": "lock.open.fill",
-          "source": "tree"
-        },
-        {
-          "name": "SideInstaller",
-          "version": "0.4.6",
-          "description": "Sign in with an Apple ID and install SideStore directly on this iPhone. Inspired by SideInstaller by FrizzleM.",
-          "dir": "scripts-store/Yswag/Scripting/projects/sideinstaller",
-          "entry": "index.tsx",
-          "files": 158,
-          "icon": "arrow.down.app.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Vesper",
-          "version": "1.6.0",
-          "description": "支援 Venera 與 Aidoku 漫畫源的 Scripting 漫畫閱讀器",
-          "dir": "scripts-store/Yswag/Scripting/projects/vesper",
-          "entry": "index.tsx",
-          "files": 248,
-          "icon": "book.pages.fill",
-          "source": "tree"
-        },
-        {
-          "name": "Yobi",
-          "version": "1.0.0",
-          "description": "YouTube 與 bilibili 雙來源原生串流播放器：支援 4K、彈幕、SponsorBlock 與子母畫面。",
-          "dir": "scripts-store/Yswag/Scripting/projects/yobi",
-          "entry": "index.tsx",
-          "files": 129,
-          "icon": "play.tv.fill",
-          "source": "tree"
-        },
-        {
-          "name": "rich4",
-          "version": "0.1.0",
-          "description": "大富翁4 重製版",
-          "dir": "scripts-store/Yswag/Scripting/projects/rich4",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "dice.fill",
-          "source": "tree"
-        },
-        {
-          "name": "幫我存",
-          "version": "1.0.0",
-          "description": "把 Telegram 訊息連結轉存到收藏或指定的對話",
-          "dir": "scripts-store/Yswag/Scripting/projects/save-it",
-          "entry": "index.tsx",
-          "files": 52,
-          "icon": "paperplane.fill",
-          "source": "tree"
-        },
-        {
-          "name": "가이섬",
-          "version": "1.0.0",
-          "description": "",
-          "dir": "scripts-store/Yswag/Scripting/projects/guyso",
-          "entry": "index.tsx",
-          "files": 57,
-          "icon": "chart.line.uptrend.xyaxis",
           "source": "tree"
         }
       ]

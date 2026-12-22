@@ -1,23 +1,10 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-21T14:52:03+00:00
+最近同步时间：2026-12-22T00:20:53+00:00
 
-收录 28 个仓库 / 142 个可导入的 Scripting 项目。
+收录 27 个仓库 / 134 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
-
-### 其他（8）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| CIA Dropper | 1.0.0 | 透過 FBI 的網路安裝功能，把 CIA / TIK 檔案從 iPhone 傳到 Nintendo 3DS，不需要電腦。 | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
-| FairDecrypt | 0.3.2 | 在裝置上直接解密 App Store IPA 的 FairPlay 加密。 | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
-| SideInstaller | 0.4.6 | Sign in with an Apple ID and install SideStore directly on this iPhone. Inspired by SideInstaller by FrizzleM. | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
-| Vesper | 1.6.0 | 支援 Venera 與 Aidoku 漫畫源的 Scripting 漫畫閱讀器 | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
-| Yobi | 1.0.0 | YouTube 與 bilibili 雙來源原生串流播放器：支援 4K、彈幕、SponsorBlock 與子母畫面。 | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
-| rich4 | 0.1.0 | 大富翁4 重製版 | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
-| 幫我存 | 1.0.0 | 把 Telegram 訊息連結轉存到收藏或指定的對話 | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
-| 가이섬 | 1.0.0 | — | [Yswag/Scripting](https://github.com/Yswag/Scripting) | 0 | tree |
 
 ### 媒体与下载（1）
 
@@ -143,6 +130,7 @@
 | RSS 阅读 | 1.1.0 | 显示 Google Reader 兼容 RSS 平台的未读数与最新文章，支持 FreshRSS；也可从本地或线上 OPML 读取订阅源，并可在 App、主屏组件与 Scripting 主页默认 UI 中阅读文章。 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | 限号 | 1.0.0 | 根据当前位置自动查询所在城市机动车尾号限行信息 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | 中国联通 | 1.1.0 | 通过代理客户端抓取联通凭据，读取 Zayia BoxJS 变量并查询联通余量。 | [Timkeltis/ChinaUnicom-Scripting](https://github.com/Timkeltis/ChinaUnicom-Scripting) | 1 | tree |
+| 下雨吗？ | 1.1.0 | 只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。 | [Trovoy/will-it-rain](https://github.com/Trovoy/will-it-rain) | 1 | tree |
 | 日历 | 1.8.53 | 农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | Konachan 动漫图 | 9.0.2 | Konachan 随机动漫壁纸小组件，支持分级、标签、时段与画幅筛选。 | [a13609y/scripting-widgets](https://github.com/a13609y/scripting-widgets) | 0 | tree |
 | 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
@@ -154,7 +142,6 @@
 | 日历 | 1.2.1 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
-| 下雨吗？ | 1.1.0 | 只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。 | [Trovoy/will-it-rain](https://github.com/Trovoy/will-it-rain) | 0 | tree |
 | 启动台 | 1.7.4 | 启动台：把常用 App、链接和自定义脚本放到桌面小组件上，一点直达（汉化版）。 | [vaeann/scripting-widgets](https://github.com/vaeann/scripting-widgets) | 0 | tree |
 | AI 用量 | 2.13 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.8.2 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
@@ -165,12 +152,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-21T14:52:03+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/views/ExtraLargeWidgetView.tsx | 已不在任何有效项目中 |
-| 2026-12-21T14:52:03+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/views/LargeWidgetView.tsx | 已不在任何有效项目中 |
-| 2026-12-21T14:52:03+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/views/MediumWidgetView.tsx | 已不在任何有效项目中 |
-| 2026-12-21T14:52:03+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/utils.ts | 已不在任何有效项目中 |
-| 2026-12-21T14:52:03+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/types.ts | 已不在任何有效项目中 |
-| 2026-12-21T14:52:03+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/refresh_planner.ts | 已不在任何有效项目中 |
-| 2026-12-21T14:52:03+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/style_sample.ts | 已不在任何有效项目中 |
+本次没有需要清理的内容。
