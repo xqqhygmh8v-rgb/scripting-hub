@@ -3,7 +3,7 @@ export type DateSelection = {
   at: number
 }
 
-export const SELECTION_TTL = 20 * 1000
+export const SELECTION_TTL = 2 * 60 * 1000
 
 const SELECTION_KEY = 'calendar-selected-date'
 

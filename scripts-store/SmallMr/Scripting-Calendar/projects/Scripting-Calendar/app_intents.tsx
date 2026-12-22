@@ -39,14 +39,23 @@ export const SelectDateIntent = AppIntentManager.register<{ key: string }>({
   name: 'CalendarSelectDate',
   protocol: AppIntentProtocol.AppIntent,
   perform: async ({ key }) => {
+    const [year, month] = key.split('-').map(Number)
+    const now = new Date()
+    if (year === now.getFullYear() && month === now.getMonth() + 1) {
+      const day = Number(key.split('-')[2])
+      if (day === now.getDate()) {
+        clearSelection()
+        resetMonthCursor()
+        Widget.reloadAll()
+        return
+      }
+    }
     const current = readSelection()
     if (current && current.key === key && isSelectionActive(current)) {
       clearSelection()
       Widget.reloadAll()
       return
     }
-    const [year, month] = key.split('-').map(Number)
-    const now = new Date()
     if (year === now.getFullYear() && month === now.getMonth() + 1) {
       resetMonthCursor()
     } else {

@@ -1,0 +1,20 @@
+{
+  "name": "A股指数看板",
+  "version": "2.4.0",
+  "entry": "index.tsx",
+  "icon": "chart.xyaxis.line",
+  "color": "rgba(255, 59, 48, 1)",
+  "runInApp": true,
+  "description": "液态玻璃风格 A 股指数看板：六大指数、近 5/10/20/30/60 日走势、涨跌幅、成交额与智能刷新；支持小组件内刷新、切换周期、切换主指数。",
+  "localizedNames": {
+    "zh": "A股指数看板",
+    "en": "A-Share Indices Dashboard"
+  },
+  "localizedDescriptions": {
+    "zh": "液态玻璃风格 A 股指数看板：六大指数、近 5/10/20/30/60 日走势、涨跌幅、成交额与智能刷新；支持小组件内刷新、切换周期、切换主指数。",
+    "en": "A liquid-glass dashboard for six major A-share indices with 5/10/20/30/60-day trends, change, turnover, and smart refresh from interactive widgets."
+  },
+  "author": {
+    "name": "zpiz"
+  }
+}

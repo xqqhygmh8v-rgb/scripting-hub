@@ -1,0 +1,20 @@
+{
+  "name": "家庭设备看板",
+  "version": "2.3.0",
+  "entry": "index.tsx",
+  "icon": "network",
+  "color": "rgba(108, 124, 255, 1)",
+  "runInApp": true,
+  "description": "纯净渐变 + 液态玻璃风格局域网设备看板，支持常规 NAS 多端口探活、自定义设备管理、渐变主题切换与防遮挡紧凑布局。",
+  "localizedNames": {
+    "zh": "家庭设备看板",
+    "en": "HomeLab Dashboard"
+  },
+  "localizedDescriptions": {
+    "zh": "纯净渐变 + 液态玻璃风格局域网设备看板，支持常规 NAS 多端口探活、自定义设备管理、渐变主题切换与防遮挡紧凑布局。",
+    "en": "A liquid-glass LAN device dashboard with multi-port NAS probing, custom device management, gradient themes, and compact widgets."
+  },
+  "author": {
+    "name": "zpiz"
+  }
+}

@@ -93,7 +93,8 @@ function DayCell({
   const w = (base: string) => shiftWeight(base, weightStep)
   const lunarLabel = getLunarDayLabel(cell.lunar)
   const eventLabel = cell.isCurrentMonth ? cell.eventLabel : ''
-  const isActive = cell.isToday || isSelected
+  const isSelectedDay = isSelected && !cell.isToday
+  const isActive = cell.isToday || isSelectedDay
   const subline = eventLabel || lunarLabel
   const isOutside = !cell.isCurrentMonth
   const numberColor = isOutside
@@ -107,7 +108,7 @@ function DayCell({
       ? palette.event
       : palette.faint
   const hasDot = !!eventLabel && !isActive
-  const capsuleColor = isSelected ? palette.selected : palette.red
+  const capsuleColor = isSelectedDay ? palette.selected : palette.red
   const coreWidth = 42 * scale
   const coreHeight = 44 * scale
   const badgeSize = 11.5 * scale
@@ -136,7 +137,7 @@ function DayCell({
               foregroundStyle="rgba(255,255,255,0.78)"
               lineLimit={1}
             >
-              {lunarLabel}
+              {subline}
             </Text>
           </VStack>
         </ZStack>
