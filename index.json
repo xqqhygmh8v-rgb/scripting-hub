@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-22T13:50:00+00:00",
-  "count": 27,
-  "project_count": 100,
+  "updated_at": "2026-12-22T22:55:01+00:00",
+  "count": 30,
+  "project_count": 108,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -724,6 +724,26 @@
       ]
     },
     {
+      "repo": "chaoscard/Scripting",
+      "url": "https://github.com/chaoscard/Scripting",
+      "stars": 3,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "Pix-Scripting",
+          "version": "1.9.0",
+          "description": "液态玻璃风格 Pixiv 客户端",
+          "dir": "scripts-store/chaoscard/Scripting/projects/Pix-Scripting",
+          "entry": "index.tsx",
+          "files": 172,
+          "icon": "paintpalette",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Crack22/scripting",
       "url": "https://github.com/Crack22/scripting",
       "stars": 2,
@@ -934,6 +954,76 @@
       ]
     },
     {
+      "repo": "capbeard/scripting-scripts",
+      "url": "https://github.com/capbeard/scripting-scripts",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Surge 网络诊断雷达",
+          "version": "1.0.3",
+          "description": "出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/surge-radar",
+          "entry": "index.tsx",
+          "files": 250,
+          "icon": "dot.radiowaves.left.and.right",
+          "source": "tree"
+        },
+        {
+          "name": "Surge 面板",
+          "version": "1.0.6",
+          "description": "通过 Surge HTTP API 显示模式、累计流量、内存、出口、DNS 缓存、活跃连接、延迟与服务可达性的桌面小组件。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/surge-panel",
+          "entry": "index.tsx",
+          "files": 11,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        },
+        {
+          "name": "WorkBuddy 模型倍率",
+          "version": "1.0.1",
+          "description": "显示 WorkBuddy 各模型积分倍率，数据由飞牛每小时导出，需 Tailscale 连接。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/workbuddy-rates",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "chart.bar.fill",
+          "source": "tree"
+        },
+        {
+          "name": "日历行程",
+          "version": "1.0.4",
+          "description": "一眼看今天剩余行程和未来 7 天安排，数据来自 iOS 日历。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/calendar-agenda",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "calendar",
+          "source": "tree"
+        },
+        {
+          "name": "机场用量",
+          "version": "1.0.3",
+          "description": "显示三家机场订阅的流量用量、剩余流量和到期倒计时，订阅链接只存本机钥匙串。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/airport-usage",
+          "entry": "index.tsx",
+          "files": 7,
+          "icon": "airplane",
+          "source": "tree"
+        },
+        {
+          "name": "越南盾人民币汇率",
+          "version": "1.0.3",
+          "description": "越南盾与人民币汇率小组件，含常用金额对照，数据每日更新。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/vnd-cny",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "dollarsign.arrow.circlepath",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "condedby/scripting",
       "url": "https://github.com/condedby/scripting",
       "stars": 0,
@@ -989,6 +1079,26 @@
           "entry": "index.tsx",
           "files": 23,
           "icon": "car.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Guanqi-Li/scripting-18mh",
+      "url": "https://github.com/Guanqi-Li/scripting-18mh",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "禁漫天堂",
+          "version": "1.25.8",
+          "description": "按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。",
+          "dir": "scripts-store/Guanqi-Li/scripting-18mh/projects/scripting-18mh",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "book.fill",
           "source": "tree"
         }
       ]

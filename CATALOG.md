@@ -1,10 +1,17 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-22T13:50:00+00:00
+最近同步时间：2026-12-22T22:55:01+00:00
 
-收录 27 个仓库 / 100 个可导入的 Scripting 项目。
+收录 30 个仓库 / 108 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
+
+### 其他（2）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| Pix-Scripting | 1.9.0 | 液态玻璃风格 Pixiv 客户端 | [chaoscard/Scripting](https://github.com/chaoscard/Scripting) | 3 | tree |
+| 禁漫天堂 | 1.25.8 | 按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。 | [Guanqi-Li/scripting-18mh](https://github.com/Guanqi-Li/scripting-18mh) | 0 | tree |
 
 ### 媒体与下载（1）
 
@@ -12,7 +19,7 @@
 |---|---|---|---|---|---|
 | TG 表情导入 | 1.0.16 | 从系统分享接收 Telegram 贴纸 ZIP，直接把 JPG 和 GIF 导入照片。 | [Wangsc1/tgsticker](https://github.com/Wangsc1/tgsticker) | 0 | tree |
 
-### 小组件（99）
+### 小组件（105）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -97,6 +104,12 @@
 | 下雨吗？ | 1.1.1 | 只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。 | [Trovoy/will-it-rain](https://github.com/Trovoy/will-it-rain) | 1 | tree |
 | 日历 | 1.8.53 | 农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | Konachan 动漫图 | 9.0.2 | Konachan 随机动漫壁纸小组件，支持分级、标签、时段与画幅筛选。 | [a13609y/scripting-widgets](https://github.com/a13609y/scripting-widgets) | 0 | tree |
+| Surge 网络诊断雷达 | 1.0.3 | 出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
+| Surge 面板 | 1.0.6 | 通过 Surge HTTP API 显示模式、累计流量、内存、出口、DNS 缓存、活跃连接、延迟与服务可达性的桌面小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
+| WorkBuddy 模型倍率 | 1.0.1 | 显示 WorkBuddy 各模型积分倍率，数据由飞牛每小时导出，需 Tailscale 连接。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
+| 日历行程 | 1.0.4 | 一眼看今天剩余行程和未来 7 天安排，数据来自 iOS 日历。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
+| 机场用量 | 1.0.3 | 显示三家机场订阅的流量用量、剩余流量和到期倒计时，订阅链接只存本机钥匙串。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
+| 越南盾人民币汇率 | 1.0.3 | 越南盾与人民币汇率小组件，含常用金额对照，数据每日更新。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
 | 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
 | 小组件奥捷智行 | 3.0.2 | 小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | 小组件奥智联 | 3.0.2 | 小组件奥智联 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
@@ -118,6 +131,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-22T13:50:00+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/metric_data.ts | 已不在任何有效项目中 |
+本次没有需要清理的内容。
