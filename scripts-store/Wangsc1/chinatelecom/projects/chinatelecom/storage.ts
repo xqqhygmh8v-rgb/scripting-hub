@@ -18,20 +18,16 @@ function safeGet(key: string): unknown {
   }
 }
 
-export function safeSet(key: string, value: unknown) {
-  try {
-    if (!hasStorage()) return
-    Storage.set(key, value)
-  } catch {}
-}
-
 export function safeRemove(key: string) {
   try {
-    if (!Storage) return
+    if (!hasStorage()) return false
+    const exists = () => typeof Storage.contains === "function" ? Storage.contains(key) : Storage.get(key) != null
+    if (!exists()) return true
     if (typeof Storage.remove === "function") Storage.remove(key)
     else if (typeof Storage.delete === "function") Storage.delete(key)
-    else Storage.set?.(key, null)
-  } catch {}
+    else Storage.set(key, null)
+    return !exists()
+  } catch { return false }
 }
 
 export function safeGetBoolean(key: string, fallback: boolean): boolean {
@@ -40,7 +36,7 @@ export function safeGetBoolean(key: string, fallback: boolean): boolean {
 }
 
 export function safeSetBoolean(key: string, value: boolean) {
-  safeSet(key, value === true)
+  return safeSetObject(key, value) && safeGet(key) === value
 }
 
 export function safeGetObject<T>(key: string, fallback: T): T {
@@ -72,6 +68,7 @@ export function safeSetObject(key: string, value: unknown): boolean {
 export function readStoredObject(key: string): unknown {
   if (!hasStorage()) throw new Error("暂时无法访问本地存储")
   const raw = Storage.get(key)
+  if (raw == null && Storage.contains?.(key)) throw new Error("存储读取不完整")
   return typeof raw === "string" ? JSON.parse(raw) : raw
 }
 
@@ -83,16 +80,35 @@ function hasKeychain(): boolean {
   return typeof Keychain !== "undefined" && typeof Keychain.get === "function" && typeof Keychain.set === "function"
 }
 
+function keychainEntryExists(key: string) {
+  return Keychain.contains?.(key) === true || Keychain.get(key) != null
+}
+
+// get 返回空值不一定代表键不存在，迁移时不得覆盖暂不可读的主值。
+export function migrateKeychainValue(key: string, value: string): boolean {
+  try {
+    if (!hasKeychain() || keychainEntryExists(key) || keychainEntryExists(key + ":legacyConflict")) return false
+    return safeKeychainSet(key, value)
+  } catch { return false }
+}
+
 export function safeKeychainGet(key: string): string {
   try {
     if (!hasKeychain()) return ""
     const value = Keychain.get(key)
     const legacy = safeGet(KC_FALLBACK_PREFIX + key)
     if (typeof value === "string" && value) {
-      if (legacy === value) safeRemove(KC_FALLBACK_PREFIX + key)
+      if (typeof legacy === "string" && legacy && legacy !== value) {
+        // 冲突副本隔离到钥匙串，不允许再自动恢复成主凭据。
+        const isolated = key + ":legacyConflict"
+        const previous = Keychain.get(isolated)
+        if ((previous && previous !== legacy) || (!previous && (keychainEntryExists(isolated) || !Keychain.set(isolated, legacy))) ||
+            Keychain.get(isolated) !== legacy) return ""
+      }
+      if (legacy && !safeRemove(KC_FALLBACK_PREFIX + key)) return ""
       return value
     }
-    if (typeof legacy === "string" && legacy && safeKeychainSet(key, legacy)) return legacy
+    if (typeof legacy === "string" && legacy && migrateKeychainValue(key, legacy)) return legacy
   } catch {}
   return ""
 }
@@ -108,12 +124,14 @@ export function safeKeychainSet(key: string, value: string): boolean {
 }
 
 export function safeKeychainRemove(key: string) {
+  if (!safeRemove(KC_FALLBACK_PREFIX + key)) return false
   try {
-    if (hasKeychain() && typeof Keychain.remove === "function") {
-      Keychain.remove(key)
+    if (!hasKeychain() || typeof Keychain.remove !== "function") return false
+    for (const k of [key, key + ":legacyConflict"]) {
+      if (keychainEntryExists(k) && (Keychain.remove(k) === false || keychainEntryExists(k))) return false
     }
-  } catch {}
-  safeRemove(`${KC_FALLBACK_PREFIX}${key}`)
+    return true
+  } catch { return false }
 }
 
 export function safeKeychainGetObject<T>(key: string, fallback: T): T {
@@ -190,10 +208,29 @@ function writeTextSync(path: string, text: string): boolean {
 
 function removeFileSync(path: string) {
   try {
-    if (!FileManager || !fileExists(path)) return
-    if (typeof FileManager.removeSync === "function") FileManager.removeSync(path)
-    else if (typeof FileManager.remove === "function") FileManager.remove(path)
-  } catch {}
+    const exists = () => typeof FileManager.existsSync === "function" ? FileManager.existsSync(path) : FileManager.fileExists(path)
+    if (!exists()) return true
+    if (typeof FileManager.removeSync !== "function") return false
+    FileManager.removeSync(path)
+    return !exists()
+  } catch { return false }
+}
+
+// 只在同步提交期间占用账号锁。扩展被系统中断后仅回收本脚本遗留的空锁目录。
+export function withCacheCommit<T>(fileName: string, commit: () => T): T {
+  const dir = getSharedCacheDirPath()
+  if (!dir || typeof FileManager.createDirectorySync !== "function") return commit()
+  const lock = joinPath(dir, `${fileName}.commit-lock`)
+  if (fileExists(lock)) {
+    const stat = FileManager.statSync(lock)
+    const ts = stat.creationDate < 1e11 ? stat.creationDate * 1000 : stat.creationDate
+    if (stat.type === "directory" && ts > 0 && Date.now() - ts > 60000 && !FileManager.readDirectorySync(lock).length) {
+      removeFileSync(lock)
+    }
+  }
+  try { FileManager.createDirectorySync(lock, false) }
+  catch { throw new Error("另一次刷新正在保存，请稍后重试") }
+  try { return commit() } finally { removeFileSync(lock) }
 }
 
 export function readSharedJsonFile(fileName: string): unknown {
@@ -232,10 +269,10 @@ export function writeCacheSlot(fileName: string, data: unknown): boolean {
 
 export function removeSharedJsonFile(fileName: string, backupFileName?: string) {
   const dir = getSharedCacheDirPath()
-  if (!dir) return
-  removeFileSync(joinPath(dir, fileName))
-  removeFileSync(joinPath(dir, `${fileName}.tmp`))
-  if (backupFileName) removeFileSync(joinPath(dir, backupFileName))
+  if (!dir) return false
+  const files = [fileName, `${fileName}.tmp`]
+  if (backupFileName) files.push(backupFileName)
+  return files.map(name => removeFileSync(joinPath(dir, name))).every(Boolean)
 }
 
 export function formatDuration(minutes: number): string {

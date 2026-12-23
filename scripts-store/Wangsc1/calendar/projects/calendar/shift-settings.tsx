@@ -1,11 +1,14 @@
-import { Button, Capsule, Circle, EditButton, EnvironmentValuesReader, ForEach, HStack, Image, List, Rectangle, RoundedRectangle, Toggle, ScrollView, Section, Spacer, Text, TextField, VStack, ZStack, useMemo, useObservable, useState } from 'scripting'
+import { Button, Capsule, Circle, EditButton, EnvironmentValuesReader, ForEach, GeometryReader, HStack, Image, List, Rectangle, RoundedRectangle, Toggle, ScrollView, Section, Spacer, Text, TextField, VStack, ZStack, useMemo, useObservable, useState } from 'scripting'
 import type { Observable, VirtualNode } from 'scripting'
-import { Shift, ShiftRead, ShiftSettings, ShiftStyle, SHIFT_COLORS, LEGACY_SHIFT_COLORS, MAX_SHIFTS, readShifts, shiftOn } from './shifts'
+import { Shift, ShiftRead, ShiftSettings, ShiftStyle, SHIFT_COLORS, LEGACY_SHIFT_COLORS, MAX_SHIFTS, readShifts, shiftsReady } from './shifts'
 import { requestWidgetRefresh } from './widget-refresh'
-import { addDays, chinaToday, weekday, WEEKDAY_NAMES } from './calendar'
-import { card, cinnabar, ink, jade, paper, secondary, soft } from './theme'
+import { Appearance, addDays, chinaToday, dateKey, weekday } from './calendar'
+import { DayCell, weekdayRow } from './calendar-day'
+import { HOME_CELL_HEIGHT, homeCellLayout } from './home-cell-layout'
+import { HolidayResult, holidayYears, localHoliday, scriptingHolidayIO } from './holidays'
+import { card, ink, jade, paper, rule, secondary, soft } from './theme'
 import { ShiftBadge } from './shift-badge'
-import { ShiftEditor, createShiftEditor, allocateShiftId, commitShiftEditor, orderedShiftDraft, shiftPreview } from './shift-editor'
+import { ShiftEditor, createShiftEditor, refreshShiftEditor, allocateShiftId, commitShiftEditor, orderedShiftDraft, shiftPreview } from './shift-editor'
 
 // 仅合并展示色板：保留新色顺序，再追加未重复的合法旧色；不迁移任何已存颜色。
 const APPEARANCE_COLORS = [...SHIFT_COLORS, ...LEGACY_SHIFT_COLORS].filter((c, i, all) => all.findIndex(x => x.value === c.value) === i)
@@ -30,7 +33,8 @@ function ShiftColorSheet({ shift, onSelect, onClose }: {
 }) {
   return <VStack alignment="leading" spacing={14} padding={{ top: 18, bottom: 16, leading: 16, trailing: 16 }}
     frame={{ maxWidth: 'infinity', maxHeight: 'infinity', alignment: 'leading' }}
-    background={paper}
+    presentationBackground={paper}
+    background={<Rectangle fill={paper} ignoresSafeArea={{ regions: 'container', edges: 'vertical' }} />}
     presentationDetents={[380, 'medium']}
     presentationDragIndicator="visible">
     <HStack spacing={10} frame={{ maxWidth: 'infinity' }}>
@@ -82,19 +86,30 @@ function ShiftAppearance({ shift, onChanged, onOpenPalette, locked }: {
   </HStack>
 }
 
-function RosterWeek({ previous, draft }: { previous: ShiftSettings; draft: ShiftSettings }) {
-  const today = chinaToday()
-  const preview = shiftPreview(previous, draft, today)
-  return <HStack spacing={3} padding={{ top: 4, bottom: 5 }}>
-    {Array.from({ length: 7 }, (_, i) => {
-      const date = addDays(today, i), shift = shiftOn(date, preview)
-      return <VStack spacing={4} frame={{ maxWidth: 'infinity' }}>
-        <Text font={11} foregroundStyle={secondary} lineLimit={1}>{i ? `周${WEEKDAY_NAMES[weekday(date)]}` : '今天'}</Text>
-        <Text font={15} fontWeight="semibold" foregroundStyle={i ? ink : cinnabar}>{String(date.day)}</Text>
-        {shift ? <ShiftBadge shift={shift} font={10} height={18} /> : <Text font={10} foregroundStyle={secondary}>—</Text>}
-      </VStack>
-    })}
-  </HStack>
+type RosterCalendar = { settings: Appearance; holidays: HolidayResult[] }
+function RosterWeek({ previous, draft, startOnSave, settings, holidays }: RosterCalendar & {
+  previous: ShiftSettings; draft: ShiftSettings; startOnSave: boolean
+}) {
+  const today = chinaToday(), todayKey = dateKey(today)
+  const preview = shiftPreview(previous, draft, today, startOnSave)
+  const dates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, i)), [todayKey])
+  // 首页可能正在浏览其他年份。只补预览需要的本地记录，不为编辑和选色发请求。
+  const marks = useMemo(() => holidayYears(dates).map(year =>
+    holidays.find(item => item.data?.year === year) ?? localHoliday(year, scriptingHolidayIO)
+  ), [dates, holidays])
+  return <VStack spacing={6} padding={{ top: 4, bottom: 5 }}>
+    {weekdayRow(dates.map(weekday))}
+    <Rectangle fill={rule} frame={{ maxWidth: 'infinity', height: 0.5 }} />
+    <VStack spacing={0} frame={{ maxWidth: 'infinity', height: HOME_CELL_HEIGHT }}>
+      <GeometryReader>{proxy => {
+        const g = homeCellLayout(proxy.size.width / 7)
+        return <HStack spacing={0}>
+          {dates.map(d => <DayCell g={g} d={d} month={today.month} today={todayKey}
+            holidays={marks} settings={settings} shifts={preview} />)}
+        </HStack>
+      }}</GeometryReader>
+    </VStack>
+  </VStack>
 }
 
 // EditMode是宿主全局，不从scripting导入以免遮蔽它；旧宿主保留真正EditButton。
@@ -146,7 +161,13 @@ function SortList({ render }: SortListProps) {
 
 type DeleteRequest = { shift: Shift; handled: boolean }
 
-export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; onSaved: (value: ShiftRead) => void }) {
+export function ShiftSettingsPage({ editor, onSaved, settings, holidays }: RosterCalendar & {
+  editor: ShiftEditor; onSaved: (value: ShiftRead) => void
+}) {
+  // 每个页面有独立身份，退出、载入新基线或重建后旧输入不再能改动同一个编辑器。
+  const [owner] = useState({})
+  const token = editor.token
+  const live = () => editor.visible && editor.owner === owner && editor.token === token
   const [draft, applyDraft] = useState<ShiftSettings>(editor.draft)
   const [notice, setNotice] = useState(editor.saved.error || '')
   const [deletion] = useState<{ current: DeleteRequest | null; presented: boolean }>({ current: null, presented: false })
@@ -159,13 +180,19 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
   const [sorting] = useState<{ editing: boolean; isolated?: boolean; exit: () => void }>({ editing: false, exit: () => {} })
   // 更新稳定会话后再重绘；旧onDisappear闭包也会读取最新输入，不用effect清理保存。
   const setDraft = (value: ShiftSettings) => {
-    if (editor.storageBroken) return
+    if (!live() || editor.storageBroken) return
     editor.draft = orderedShiftDraft(value)
     applyDraft(editor.draft)
   }
   const [recovery] = useState({ confirming: false })
+  const adopt = (state: ShiftRead, approved = false) => {
+    Object.assign(editor, createShiftEditor(state), { visible: true, rebuildSnapshot: approved ? state.invalidSnapshot : undefined })
+    if (approved) editor.storageBroken = false
+    applyDraft(editor.draft)
+    setNotice(approved ? '已允许重建。修改后返回将覆盖原配置。' : state.error || '')
+  }
   const recover = async (rebuild: boolean) => {
-    if (!editor.visible || !editor.storageBroken || recovery.confirming) return
+    if (!live() || !editor.storageBroken || recovery.confirming) return
     const original = editor.saved
     if (rebuild) {
       if (original.failure !== 'invalid' || !original.invalidSnapshot) return
@@ -173,7 +200,7 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
       try {
         const confirmed = await Dialog.confirm({ title: '使用默认班次重建？',
           message: '修改后返回将替换无法解析的原排班，无法撤销。只查看不会写入。', cancelLabel: '取消', confirmLabel: '重建' })
-        if (!confirmed || !editor.visible || editor.saved !== original) return
+        if (!confirmed || !live() || editor.saved !== original) return
       } catch {
         setNotice('无法确认重建，原排班未改动。请重试读取。')
         return
@@ -185,10 +212,7 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
       return
     }
     const approved = rebuild && state.failure === 'invalid' && state.invalidSnapshot === original.invalidSnapshot
-    Object.assign(editor, createShiftEditor(state), { visible: true, rebuildSnapshot: approved ? state.invalidSnapshot : undefined })
-    if (approved) editor.storageBroken = false
-    applyDraft(editor.draft)
-    setNotice(approved ? '已允许重建。修改后返回将覆盖原配置。' : state.error || '')
+    adopt(state, approved)
     onSaved(state)
   }
   const showPalette = (presented: boolean) => {
@@ -197,12 +221,12 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
     if (!presented) setPaletteShiftId(null)
   }
   const openPalette = (shiftId: string) => {
-    if (!editor.visible || sorting.editing || deletion.presented || palette.presented) return
+    if (!live() || sorting.editing || deletion.presented || palette.presented) return
     setPaletteShiftId(shiftId)
     showPalette(true)
   }
   const moveShifts = (indices: number[], newOffset: number) => {
-    if (!editor.visible || deletion.presented || palette.presented) return
+    if (!live() || deletion.presented || palette.presented) return
     const current = editor.draft.shifts
     if (!indices.length || new Set(indices).size !== indices.length || indices.some(i => !Number.isInteger(i) || i < 0 || i >= current.length) ||
       !Number.isInteger(newOffset) || newOffset < 0 || newOffset > current.length) return
@@ -222,7 +246,7 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
     setDeletePresented(presented)
   }
   const requestDelete = (shift: Shift) => {
-    if (sorting.editing || deletion.presented || palette.presented || !editor.visible || !editor.draft.shifts.includes(shift)) return
+    if (sorting.editing || deletion.presented || palette.presented || !live() || !editor.draft.shifts.includes(shift)) return
     if (editor.draft.shifts.length <= 1) { setNotice('至少需保留一个班次。'); return }
     const request: DeleteRequest = { shift, handled: false }
     deletion.current = request
@@ -231,17 +255,20 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
   }
   const finishDelete = (request: DeleteRequest, confirmed: boolean) => {
     // 动作保留请求快照，不依赖原生onChanged(false)与按钮动作的先后顺序。
-    if (request.handled || deletion.current !== request) return
+    if (!live() || request.handled || deletion.current !== request) return
     request.handled = true
     showDeleteConfirmation(false)
-    if (!confirmed || !editor.visible || !editor.draft.shifts.includes(request.shift)) return
+    if (!confirmed || !editor.draft.shifts.includes(request.shift)) return
     if (editor.draft.shifts.length <= 1) { setNotice('至少需保留一个班次。'); return }
     setDraft({ ...editor.draft, shifts: editor.draft.shifts.filter(s => s.id !== request.shift.id) })
   }
   const leave = () => {
-    if (recovery.confirming || deletion.presented || palette.presented || !editor.visible) return
+    if (recovery.confirming || deletion.presented || palette.presented || editor.owner !== owner || !editor.visible) return
     sorting.exit()
     editor.visible = false
+    editor.owner = undefined
+    editor.adopt = undefined
+    editor.token = {}
     const previous = editor.saved, result = commitShiftEditor(editor)
     if (result.state !== previous) onSaved(result.state)
     if (result.changed && !requestWidgetRefresh()) void Dialog.alert({ title: '倒班设置已保存', message: '未能请求刷新桌面小组件。' })
@@ -275,7 +302,7 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
         return <EnvironmentValuesReader keys={['editMode']}>{env => row(s, i, Boolean(env.editMode?.isEditing))}</EnvironmentValuesReader>
       }} />
     return { normal: build('normal'), locked: build('locked'), system: build('system') }
-  }, [draft.shifts, editor])
+  }, [draft.shifts, editor, token])
   const renderList: SortListProps['render'] = ({ mode, button, editing, exitEditing }) => {
     const readSystemMode = !mode && typeof EnvironmentValuesReader === 'function'
     const isolated = !mode && !readSystemMode
@@ -288,7 +315,7 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
       ? <EnvironmentValuesReader keys={['editMode']}>{env => build(Boolean(env.editMode?.isEditing))}</EnvironmentValuesReader>
       : build(sorting.editing)
     const addButton = (locked: boolean) => <Button listRowBackground={<Rectangle fill={card} />} disabled={locked} opacity={locked ? 0.4 : 1} action={() => {
-      if (locked || sorting.editing || !editor.visible || palette.presented || deletion.presented) return
+      if (locked || sorting.editing || !live() || palette.presented || deletion.presented) return
       if (editor.draft.shifts.length >= MAX_SHIFTS) { void Dialog.alert({ message: '最多12种班次。' }); return }
       const id = allocateShiftId(editor)
       // 新班次使用会话递增ID追加到每日循环，避免同轮删除后再新建复用旧ID导致漏算结构变更。
@@ -302,8 +329,24 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
     return <List
       environments={mode ? { editMode: mode } : undefined}
       navigationTitle="倒班设置" navigationBarTitleDisplayMode="inline" listStyle="insetGroup"
-      scrollContentBackground="hidden" background={paper}
-      onAppear={() => { editor.visible = true; setDraft(editor.draft); setNotice(editor.saved.error || '') }}
+      scrollContentBackground="hidden"
+      ignoresSafeArea={{ regions: 'container', edges: 'bottom' }}
+      background={<Rectangle fill={paper} ignoresSafeArea={{ regions: 'container', edges: 'vertical' }} />}
+      toolbarBackground={{ style: paper, bars: ['navigationBar'] }}
+      toolbarBackgroundVisibility={{ visibility: 'visible', bars: ['navigationBar'] }}
+      onAppear={() => {
+        if (editor.token !== token || editor.visible) return
+        const fresh = refreshShiftEditor(editor)
+        editor.owner = owner
+        editor.visible = true
+        editor.adopt = state => {
+          if (editor.owner !== owner || recovery.confirming || deletion.presented || palette.presented || sorting.editing) return
+          adopt(state)
+        }
+        applyDraft(editor.draft)
+        setNotice(editor.saved.error || '')
+        if (fresh) onSaved(fresh)
+      }}
       onDisappear={() => { if (!sorting.isolated) leave() }}
       // 弹窗绑定在页面 List 上，班次行不再插入内联色板。
       sheet={legacySort ? {
@@ -341,7 +384,16 @@ export function ShiftSettingsPage({ editor, onSaved }: { editor: ShiftEditor; on
           listRowBackground={<Rectangle fill={card} />}
           onChanged={(enabled: boolean) => setDraft({ ...editor.draft, enabled })} />
         {draft.enabled ? <VStack listRowBackground={<Rectangle fill={card} />}>
-          <RosterWeek previous={editor.saved.config} draft={draft} />
+          <RosterWeek previous={editor.saved.config} draft={draft} startOnSave={editor.startOnSave}
+            settings={settings} holidays={holidays} />
+        </VStack> : null}
+        {draft.enabled && !shiftsReady(shiftPreview(editor.saved.config, draft, chinaToday(), editor.startOnSave)) ? <VStack alignment="leading" spacing={6}>
+          <Text font={13} foregroundStyle={secondary}>旧排班缺少起算信息。确认后，返回保存时从当天第一班开始循环。</Text>
+          <Button title="从今天开始循环" disabled={sorting.editing} action={() => {
+            if (!live() || sorting.editing || editor.storageBroken || !editor.draft.enabled) return
+            editor.startOnSave = true
+            setDraft(editor.draft)
+          }} />
         </VStack> : null}
         {notice ? <Text font={13} foregroundStyle="systemOrange">{notice}</Text> : null}
       </Section>}

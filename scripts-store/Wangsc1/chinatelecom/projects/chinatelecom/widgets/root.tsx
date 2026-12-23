@@ -3,14 +3,16 @@
 import { AccessoryWidgetBackground, HStack, Image, Spacer, Text, VStack, Widget, ZStack } from "scripting"
 import type { UiSettings } from "../settings"
 import type { CarrierData } from "../telecomApi"
-import { FG, ORANGE, SUB, TelecomLogo, WIDGET_BG, quotas } from "../theme"
+import { desktopPalette, TelecomLogo, quotas } from "../theme"
 import { LargeLayout, MediumLayout } from "./medium"
+import { RefreshFooter } from "./refreshButton"
 import { SmallLayout } from "./small"
 
 export function WidgetStatusCard(props: {
   title: string
   message: string
   isError?: boolean
+  retryAccountId?: string
 }) {
   const family = String(Widget.family ?? "")
   if (family.startsWith("accessory")) {
@@ -20,45 +22,49 @@ export function WidgetStatusCard(props: {
       </Text>
     )
   }
+  const colors = desktopPalette()
   return (
-    <VStack
-      alignment="center"
-      spacing={6}
-      padding={{ horizontal: 16, vertical: 14 }}
-      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-      widgetBackground={WIDGET_BG}
-    >
-      <Spacer />
-      <HStack alignment="center" spacing={6}>
-        {props.isError ? (
-          <Image systemName="exclamationmark.triangle.fill" font={16} foregroundStyle={ORANGE} />
-        ) : (
-          <TelecomLogo size={20} />
-        )}
-        <Text font={13.5} fontWeight="bold" foregroundStyle={FG} lineLimit={1}>
-          {props.title}
-        </Text>
-      </HStack>
-      <Text
-        font={11.5}
-        foregroundStyle={SUB}
-        lineLimit={3}
-        multilineTextAlignment="center"
-        minScaleFactor={0.8}
+    <ZStack alignment="bottomTrailing" frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={colors.background}>
+      <VStack
+        alignment="center"
+        spacing={6}
+        padding={{ horizontal: 16, vertical: 14 }}
+        frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       >
-        {props.message}
-      </Text>
-      <Spacer />
-    </VStack>
+        <Spacer />
+        <HStack alignment="center" spacing={6}>
+          {props.isError ? (
+            <Image systemName="exclamationmark.triangle.fill" font={16} foregroundStyle={colors.warning} />
+          ) : (
+            <TelecomLogo size={20} />
+          )}
+          <Text font={13.5} fontWeight="bold" foregroundStyle={colors.text} lineLimit={1}>
+            {props.title}
+          </Text>
+        </HStack>
+        <Text
+          font={11.5}
+          foregroundStyle={colors.detail}
+          lineLimit={3}
+          multilineTextAlignment="center"
+          minScaleFactor={0.8}
+        >
+          {props.message}
+        </Text>
+        <Spacer />
+      </VStack>
+      {props.retryAccountId ? <RefreshFooter time="重试" accountId={props.retryAccountId} /> : null}
+    </ZStack>
   )
 }
 
-export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
+export function WidgetRoot(props: { data: CarrierData; ui: UiSettings; refreshStatus?: string; accountLabel?: string }) {
   const { data, ui } = props
   const { showRemainRatio } = ui
 
   const rows = quotas(data, showRemainRatio)
   const family = String(Widget.family ?? "")
+  const accountLabel = props.accountLabel || (family === "systemSmall" ? data.mobileMasked?.slice(-4) : data.mobileMasked)
   const flow = rows[0].value
   const voice = rows[rows.length - 1].value
   const mode = showRemainRatio ? "剩余" : "已用"
@@ -85,7 +91,7 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
       <VStack alignment="leading" spacing={2}>
         <HStack spacing={3}>
           <Text font={12} fontWeight="semibold" monospacedDigit lineLimit={1} minScaleFactor={0.65}>
-            {data.mobileMasked || "电信"}
+            {accountLabel || "电信"}
           </Text>
           <Spacer minLength={1} />
           <Text font={12} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.6} widgetAccentable>
@@ -102,10 +108,17 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
     )
   }
 
-  const propsForSize = { data, rows, remaining: showRemainRatio }
-  if (family === "systemSmall") return <SmallLayout {...propsForSize} />
-  if (family === "systemLarge" || family === "systemExtraLarge") {
-    return <LargeLayout {...propsForSize} wide={family === "systemExtraLarge"} />
-  }
-  return <MediumLayout {...propsForSize} />
+  const colors = desktopPalette()
+  const propsForSize = { data, rows, remaining: showRemainRatio, colors, accountLabel }
+  const large = family === "systemLarge" || family === "systemExtraLarge"
+  return (
+    <ZStack alignment="bottomTrailing" frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={colors.background}>
+      <VStack spacing={0} padding={{ bottom: 14 }} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+        {family === "systemSmall" ? <SmallLayout {...propsForSize} />
+          : large ? <LargeLayout {...propsForSize} wide={family === "systemExtraLarge"} />
+          : <MediumLayout {...propsForSize} />}
+      </VStack>
+      <RefreshFooter time={data.updateTime} status={props.refreshStatus} accountId={data.accountId} />
+    </ZStack>
+  )
 }

@@ -3,8 +3,9 @@
 import {
   Button,
   Capsule,
-  DragGesture,
+  Circle,
   Form,
+  Group,
   HStack,
   Image,
   Navigation,
@@ -14,6 +15,7 @@ import {
   Picker,
   RoundedRectangle,
   Script,
+  ScrollView,
   Section,
   SecureField,
   Spacer,
@@ -50,6 +52,8 @@ import {
 import { errToString, formatDuration } from "./storage"
 import {
   dashboardSnapshot,
+  dashboardReading,
+  compareReadings,
   type LoadCarrierResult,
   clearAccountCache,
   clearAllTelecomCache,
@@ -57,7 +61,7 @@ import {
   maskMobile,
   refreshAllAccounts,
 } from "./telecomApi"
-import { AccountBackdrop, BLUE, FG, GREEN, INDIGO, ORANGE, PILL_BG, RED, SUB, TelecomLogo, Tide, LinearBar, quotas, WIDGET_BG, type DC } from "./theme"
+import { AccountBackdrop, BLUE, FG, GREEN, INDIGO, ORANGE, PILL_BG, RED, SUB, TelecomLogo, LinearBar, quotas, WIDGET_BG, type DC } from "./theme"
 
 declare const Dialog: any
 
@@ -226,12 +230,12 @@ async function confirmDelete(account: TelecomAccount, active: () => boolean, onC
       cancelLabel: "取消",
     })
     if (confirmed !== true || !active()) return false
-    removeTelecomAccount(account)
-    clearAccountCache(account.id, true)
+    removeTelecomAccount(account, () => clearAccountCache(account.id, true))
     onChanged()
     reloadWidgetsSafely()
     return true
   } catch (e) {
+    try { onChanged() } catch {}
     try { await Dialog.alert({ title: "删除未完成", message: errToString(e) }) } catch {}
     return false
   }
@@ -239,8 +243,8 @@ async function confirmDelete(account: TelecomAccount, active: () => boolean, onC
 
 function BlueHeader(props: { title: string; detail: string }) {
   return (
-    <VStack alignment="leading" spacing={7} padding={16} frame={{ maxWidth: "infinity", alignment: "leading" }}
-      background={<Tide />} listRowInsets={0} listRowSeparator="hidden">
+    <VStack alignment="leading" spacing={7} padding={{ vertical: 16, leading: 16, trailing: 84 }}
+      frame={{ maxWidth: "infinity", alignment: "leading" }} background={<AccountBackdrop compact />} listRowInsets={0} listRowSeparator="hidden">
       <HStack spacing={7}>
         <TelecomLogo white size={21} />
         <Text font={16} fontWeight="bold" foregroundStyle="white" lineLimit={1}>{props.title}</Text>
@@ -267,6 +271,11 @@ function AccountEditPage(props: {
   const [showPwd, setShowPwd] = useState<boolean>(false)
   const [saving, setSaving] = useState<boolean>(false)
   const [err, setErr] = useState<string>("")
+  const submitting = useRef(false)
+  const locked = saving || !!props.account?.deleting
+  const edit = (setter: (value: string) => void) => (value: string) => {
+    if (!locked && !submitting.current) setter(value)
+  }
 
   useEffect(() => {
     aliveRef.current = true
@@ -276,7 +285,7 @@ function AccountEditPage(props: {
   }, [])
 
   async function handleSave() {
-    if (saving) return
+    if (locked || submitting.current) return
     const m = sanitizeMobile(mobile)
     const p = password.trim()
     const n = name.trim()
@@ -298,6 +307,7 @@ function AccountEditPage(props: {
       return
     }
 
+    submitting.current = true
     setSaving(true)
     setErr("")
     try {
@@ -321,12 +331,13 @@ function AccountEditPage(props: {
     } catch (e) {
       if (aliveRef.current) setErr(errToString(e))
     } finally {
+      submitting.current = false
       if (aliveRef.current) setSaving(false)
     }
   }
 
   async function handleDelete() {
-    if (!props.account || saving) return
+    if (!props.account || saving || submitting.current) return
     const deleted = await confirmDelete(props.account, () => aliveRef.current, props.onChanged)
     if (deleted && aliveRef.current) closeEditor()
   }
@@ -334,6 +345,7 @@ function AccountEditPage(props: {
   return (
     <Form navigationTitle={isEdit ? "编辑电信账号" : "添加电信账号"} navigationBarTitleDisplayMode="inline">
       <Section
+        disabled={locked}
         header={<Text>登录凭据</Text>}
         footer={
           <Text font="caption2" foregroundStyle="secondaryLabel">
@@ -341,19 +353,20 @@ function AccountEditPage(props: {
           </Text>
         }
       >
-        <LabeledInputRow label="手机号码" value={mobile} prompt="请输入中国电信手机号码" onChanged={setMobile} />
+        <LabeledInputRow label="手机号码" value={mobile} prompt="请输入中国电信手机号码" onChanged={edit(setMobile)} />
         <LabeledInputRow
           label="服务密码"
           value={password}
           prompt="请输入服务密码"
           secure={!showPwd}
-          onToggleSecure={() => setShowPwd((v) => !v)}
-          onChanged={setPassword}
+          onToggleSecure={() => { if (!locked && !submitting.current) setShowPwd((v) => !v) }}
+          onChanged={edit(setPassword)}
         />
-        <LabeledInputRow label="备注名称" value={name} prompt="选填，如：主号 / 副卡" onChanged={setName} />
-        <LabeledInputRow label="设备 ID" value={deviceID} prompt="选填，留空自动生成" onChanged={setDeviceID} />
+        <LabeledInputRow label="备注名称" value={name} prompt="选填，如：主号 / 副卡" onChanged={edit(setName)} />
+        <LabeledInputRow label="设备 ID" value={deviceID} prompt="选填，留空自动生成" onChanged={edit(setDeviceID)} />
       </Section>
 
+      {props.account?.deleting ? <Section><StatusNotice text="账号已停用，清理尚未完成，请再次删除此账号" /></Section> : null}
       {err ? (
         <Section>
           <StatusNotice text={err} icon="exclamationmark.circle.fill" color={RED} />
@@ -366,7 +379,7 @@ function AccountEditPage(props: {
           listRowSeparator="hidden"
           listRowBackground={<RoundedRectangle cornerRadius={16} fill="clear" />}
           contentShape="rect"
-          disabled={saving}
+          disabled={locked}
           action={handleSave}
         >
           <ActionLabel title={saving ? "验证并刷新中…" : "保存并测试连接"} icon="checkmark.shield.fill" primary large />
@@ -471,6 +484,7 @@ function AdvancedSettingsPage(props: { onChanged: (next: ChinaTelecomSettings) =
       clearAllTelecomCache(includeAuth)
       props.onChanged(loadChinaTelecomSettings())
     } catch (e) {
+      try { props.onChanged(loadChinaTelecomSettings()) } catch {}
       await Dialog.alert({ title: "清理未完成", message: errToString(e) })
       return
     }
@@ -603,8 +617,11 @@ function AdvancedSettingsPage(props: { onChanged: (next: ChinaTelecomSettings) =
         <Toggle
           value={fullscreen}
           onChanged={(v: boolean) => {
-            setFullscreen(v)
-            saveFullscreenPref(v)
+            if (saveFullscreenPref(v)) setFullscreen(v)
+            else {
+              setFullscreen(readFullscreenPref(fullscreen))
+              void Dialog.alert({ title: "全屏设置未能确认", message: "请检查本地存储后重试" })
+            }
           }}
         >
           <SettingControlLabel
@@ -659,7 +676,7 @@ function UsagePanel(props: { reading: Reading | null; remaining: boolean; localO
   const { reading, remaining } = props
   const data = reading?.data
   if (!data) {
-    return <StatusNotice text={reading?.error || (props.localOnly ? "仅缓存模式 · 暂无快照" : "暂无快照，轻点下方「立即刷新」查询")} icon="info.circle" color={SUB} />
+    return <StatusNotice text={reading?.error || (props.localOnly ? "仅缓存模式 · 暂无快照" : "暂无快照，轻点下方「立即刷新桌面小组件」查询")} icon="info.circle" color={SUB} />
   }
   return (
     <VStack spacing={13}>
@@ -692,12 +709,61 @@ function ActionLabel(props: { title: string; icon: string; primary?: boolean; la
   )
 }
 
-const canSlide = typeof Animation !== "undefined" && typeof Animation.easeOut === "function" &&
-  typeof Transition !== "undefined" && typeof Transition.pushFrom === "function"
-
-type Selection = { id: string; edge: "leading" | "trailing"; turn: number }
-
 const CARD_SHAPE = { type: "rect", cornerRadius: 20, style: "continuous" } as const
+
+const PREVIEW_SIZES = [
+  ["小号", "systemSmall"], ["中号", "systemMedium"], ["大号", "systemLarge"], ["超大号 · iPad", "systemExtraLarge"],
+  ["锁屏 · 圆形", "accessoryCircular"], ["锁屏 · 矩形", "accessoryRectangular"], ["锁屏 · 单行", "accessoryInline"],
+] as const
+
+const widgetRows = {
+  preview: { icon: "rectangle.split.2x1", fg: { light: "#4175DF", dark: "#8EAFFF" }, bg: { light: "#E8EFFF", dark: "#203858" } },
+  interval: { icon: "clock", fg: { light: "#D47B18", dark: "#F7B564" }, bg: { light: "#FFF0D9", dark: "#49381E" } },
+  refresh: { icon: "arrow.clockwise", fg: { light: "#079988", dark: "#4DDAC0" }, bg: { light: "#E1F6F1", dark: "#153E3D" } },
+} as const
+
+function WidgetSettingLabel(props: { kind: keyof typeof widgetRows; title: string; disabled?: boolean }) {
+  const row = widgetRows[props.kind]
+  const picker = props.kind === "interval"
+  const size = picker ? 28 : 32
+  return (
+    <HStack alignment="center" spacing={picker ? 11 : 12} padding={{ vertical: picker ? 2 : 3 }} opacity={props.disabled ? 0.45 : 1}>
+      <ZStack alignment="center" frame={{ width: size, height: size }} fixedSize
+        background={<RoundedRectangle cornerRadius={picker ? 7.5 : 8.5} fill={row.bg} />}>
+        <Image systemName={row.icon} font={picker ? 12.5 : 14} fontWeight="semibold" foregroundStyle={row.fg} />
+      </ZStack>
+      <Text font={15} fontWeight="medium" foregroundStyle={{ light: "#15272D", dark: "#EDF5F5" }} lineLimit={1}>{props.title}</Text>
+      {!picker ? <Spacer minLength={6} /> : null}
+      {props.kind === "preview" ? <Image systemName="chevron.right" font={11} fontWeight="semibold"
+        foregroundStyle={{ light: "#60737D", dark: "#A7BAC3" }} /> : null}
+    </HStack>
+  )
+}
+
+const dotColor = { light: "#000000", dark: "#FFFFFF" }
+const inactiveDot = { light: "rgba(0,0,0,0.20)", dark: "rgba(255,255,255,0.30)" }
+
+function accountDots(count: number, position: number) {
+  const visible = Math.min(count, 10)
+  const start = Math.max(0, Math.min(position - 5, count - visible))
+  const motion = typeof Animation !== "undefined" && typeof Animation.easeOut === "function"
+    ? { animation: Animation.easeOut(0.18), value: position } : undefined
+  return (
+    <HStack spacing={9.5} frame={{ maxWidth: "infinity", alignment: "center" }} padding={{ top: 3 }}
+      animation={motion} accessibilityLabel={`第 ${position + 1} 个账号，共 ${count} 个`}>
+      {Array.from({ length: visible }, (_, slot) => {
+        const edge = Math.min(start > 0 ? slot : Infinity, start + visible < count ? visible - 1 - slot : Infinity)
+        const size = edge === 0 ? 3.5 : edge === 1 ? 6 : 8
+        // 固定每格宽度，缩小边缘圆点时不挤动相邻页的位置。
+        return (
+          <ZStack key={String(slot)} frame={{ width: 8, height: 8 }}>
+            <Circle fill={start + slot === position ? dotColor : inactiveDot} frame={{ width: size, height: size }} />
+          </ZStack>
+        )
+      })}
+    </HStack>
+  )
+}
 
 function SettingsView() {
   const dismiss = Navigation.useDismiss()
@@ -707,34 +773,23 @@ function SettingsView() {
   const [accounts, setAccounts] = useState<TelecomAccount[]>(() => loadTelecomAccounts())
   const [busy, setBusy] = useState<boolean>(false)
 
-  const [selection, setSelection] = useState<Selection>({ id: "", edge: "trailing", turn: 0 })
-  const selectedId = selection.id
-  const slide = canSlide ? Transition.pushFrom(selection.edge) : undefined
-  const motion = canSlide ? { animation: Animation.easeOut(0.24), value: selection.turn } : undefined
+  const [selectedId, setSelectedId] = useState("")
   const [readings, setReadings] = useState<Record<string, Reading>>({})
   const generation = useRef(0)
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0]
   const position = accounts.indexOf(selected)
-  const snapshot = selected ? dashboardSnapshot(selected, settings.cache, settings.refreshInterval) : null
-  const direct = selected && readings[selected.id]
-  const reading = snapshot && (!direct || (direct.data && (snapshot.data.updatedAt ?? 0) > (direct.data.updatedAt ?? 0)))
-    ? snapshot : direct || null
 
-  function accountSwipe() {
-    if (accounts.length < 2) return {}
-    const options = { minDistance: 12, coordinateSpace: "global" as const }
-    function onEnded({ translation }: { translation: { width: number; height: number } }) {
-      const { width, height } = translation
-      if (Math.abs(width) < 20 || Math.abs(width) < Math.abs(height) * 1.5) return
-      const next = accounts[position + (width < 0 ? 1 : -1)]
-      if (!next) return
-      setSelection({ id: next.id, edge: width < 0 ? "trailing" : "leading", turn: selection.turn + 1 })
-    }
-    // 与表单滚动同时识别，只有松手时横向位移足够才切换一次。
-    if (typeof DragGesture === "function") {
-      return { simultaneousGesture: DragGesture(options).onEnded(onEnded) }
-    }
-    return { onDragGesture: { ...options, onEnded } }
+  function readingFor(account: TelecomAccount): Reading | null {
+    const snapshot = dashboardSnapshot(account, settings.cache, settings.refreshInterval)
+    const direct = readings[account.id]
+    if (account.deleting) return { data: null, stale: false, error: "账号已停用，请点击卡片继续删除" }
+    if (!direct?.data) return snapshot ?? direct ?? null
+    if (snapshot && compareReadings(snapshot.data, direct.data) > 0) return snapshot
+    return dashboardReading(direct.data, settings.cache, settings.refreshInterval, direct.stale)
+  }
+
+  function onPageChanged(id: string | number | null) {
+    if (typeof id === "string" && id !== selected?.id && accounts.some((a) => a.id === id)) setSelectedId(id)
   }
 
   function syncAccounts() {
@@ -744,7 +799,7 @@ function SettingsView() {
     setAccounts(next)
     const added = next.find((a) => !accounts.some((existing) => existing.id === a.id))
     if (added || !next.some((a) => a.id === selectedId)) {
-      setSelection((current) => ({ ...current, id: added?.id ?? "" }))
+      setSelectedId(added?.id ?? "")
     }
   }
 
@@ -774,9 +829,10 @@ function SettingsView() {
         })
         return
       }
-      const { cache } = loadChinaTelecomSettings()
+      const currentSettings = loadChinaTelecomSettings()
+      const { cache } = currentSettings
       const request = generation.current
-      const summary = await refreshAllAccounts(currentAccounts)
+      const summary = await refreshAllAccounts(currentAccounts, undefined, currentSettings)
       if (request !== generation.current) return
       const next: Record<string, Reading> = {}
       currentAccounts.forEach((account, i) => { next[account.id] = summary.results[i] })
@@ -806,22 +862,16 @@ function SettingsView() {
     }
   }
 
-  async function handlePreviewWidget() {
+  async function handlePreviewWidget(family: (typeof PREVIEW_SIZES)[number][1] = "systemSmall") {
+    if (busy) return
     try {
       if (typeof Widget !== "undefined" && typeof Widget.preview === "function") {
-        const sizes = [
-          ["小号", "systemSmall"], ["中号", "systemMedium"], ["大号", "systemLarge"], ["超大号 · iPad", "systemExtraLarge"],
-          ["锁屏 · 圆形", "accessoryCircular"], ["锁屏 · 矩形", "accessoryRectangular"], ["锁屏 · 单行", "accessoryInline"],
-        ] as const
-        const index: number | null = await Dialog.actionSheet({
-          title: "预览小组件", actions: sizes.map(([label]) => ({ label })),
-        })
-        if (index == null || !sizes[index]) return
         const options: Record<string, string> = {}
-        accounts.forEach((account, i) => { options[`${i + 1} · ${maskMobile(account.mobile)}`] = String(i + 1) })
+        const titles = accounts.map((account, i) => `${i + 1} · ${account.name.trim() || maskMobile(account.mobile)}`)
+        titles.forEach((title, i) => { options[title] = String(i + 1) })
         await Widget.preview({
-          family: sizes[index][1],
-          parameters: selected ? { options, default: `${position + 1} · ${maskMobile(selected.mobile)}` } : undefined,
+          family,
+          parameters: selected ? { options, default: titles[position] } : undefined,
         })
         return
       }
@@ -852,7 +902,7 @@ function SettingsView() {
   const accountHeader = (
     <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
       <Text font={13} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.8}>
-        {`${accounts.length} 个电信账号${accounts.length > 1 ? "（滑动切换）" : ""}  ·  v${scriptVersion}`}
+        {`${accounts.length} 个电信账号  ·  v${scriptVersion}`}
       </Text>
       <Spacer />
       {selected ? (
@@ -862,6 +912,8 @@ function SettingsView() {
       ) : null}
     </HStack>
   )
+
+  const pageIndicator = accounts.length > 1 ? accountDots(accounts.length, position) : undefined
 
   return (
     <NavigationStack path={path}>
@@ -884,36 +936,47 @@ function SettingsView() {
         }}
       >
         {selected ? (
-          <Section header={accountHeader}>
+          <Section header={accountHeader} footer={pageIndicator}>
             <VStack spacing={0} listRowInsets={0} listRowSeparator="hidden" frame={{ maxWidth: "infinity" }}
               listRowBackground={<RoundedRectangle cornerRadius={CARD_SHAPE.cornerRadius} fill="clear" />}>
-              <Button buttonStyle="plain" contentShape="rect" frame={{ maxWidth: "infinity" }} action={() => path.setValue([selected.id])}>
-                {/* 固定视口裁剪整个过渡，避免移动的卡片在边缘露出直角。 */}
-                <ZStack frame={{ maxWidth: "infinity" }} animation={motion} clipShape={CARD_SHAPE}>
-                  <VStack key={selected.id} transition={slide} spacing={0} frame={{ maxWidth: "infinity" }} contentShape="rect"
-                    background={<RoundedRectangle cornerRadius={CARD_SHAPE.cornerRadius} fill={WIDGET_BG} />} clipShape={CARD_SHAPE}>
-                    <VStack alignment="leading" spacing={7} foregroundStyle="white" padding={{ horizontal: 18, vertical: 16 }}
-                      frame={{ maxWidth: "infinity", alignment: "leading" }} background={<AccountBackdrop />} contentShape="rect" {...accountSwipe()}>
-                      <HStack spacing={7}>
-                        <TelecomLogo white size={23} />
-                        <Text font={15} fontWeight="semibold" monospacedDigit>{maskMobile(selected.mobile)}</Text>
-                        <Spacer />
-                      </HStack>
-                      <Text font={12}>
-                        {reading?.data?.fee.isArrear ? "账户余额（欠费）" : "剩余话费（元）"}{reading?.stale ? " · 旧快照" : ""}
-                      </Text>
-                      <Text font={37} fontWeight="bold" lineLimit={1} minScaleFactor={0.55} monospacedDigit>
-                        {reading?.data ? `¥${reading.data.fee.balance}` : "—"}
-                      </Text>
-                    </VStack>
-                    <VStack padding={{ horizontal: 18, vertical: 14 }} frame={{ maxWidth: "infinity", alignment: "leading" }}
-                      contentShape="rect" {...accountSwipe()}>
-                      <UsagePanel reading={reading} remaining={settings.showRemainRatio}
-                        localOnly={settings.cache.enabled && settings.cache.mode === "cache_only"} />
-                    </VStack>
-                  </VStack>
-                </ZStack>
-              </Button>
+              {/* 让系统滚动已铺好的整页，不依赖单个子视图替换时的转场。 */}
+              <ScrollView axes="horizontal" scrollIndicator="hidden" scrollTargetBehavior="paging"
+                scrollDisabled={accounts.length < 2} scrollBounceBehavior={{ behavior: "basedOnSize", axes: "horizontal" }}
+                scrollPosition={{ value: selected.id, anchor: "center", onChanged: onPageChanged }}
+                frame={{ maxWidth: "infinity" }} fixedSize={{ horizontal: false, vertical: true }} clipShape={CARD_SHAPE}>
+                <HStack spacing={0} alignment="top" scrollTargetLayout>
+                  {accounts.map((account) => {
+                    const reading = readingFor(account)
+                    return (
+                      <Button key={account.id} buttonStyle="plain" contentShape="rect" action={() => path.setValue([account.id])}
+                        containerRelativeFrame={{ axes: "horizontal", count: 1, span: 1, spacing: 0 }}>
+                        <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }} contentShape="rect"
+                          background={<RoundedRectangle cornerRadius={CARD_SHAPE.cornerRadius} fill={WIDGET_BG} />} clipShape={CARD_SHAPE}>
+                          <VStack alignment="leading" spacing={7} foregroundStyle="white" padding={{ horizontal: 18, vertical: 16 }}
+                            frame={{ maxWidth: "infinity", alignment: "leading" }} background={<AccountBackdrop />} contentShape="rect">
+                            <HStack spacing={7}>
+                              <TelecomLogo white size={23} />
+                              <Text font={15} fontWeight="semibold" monospacedDigit>{maskMobile(account.mobile)}</Text>
+                              <Spacer />
+                            </HStack>
+                            <Text font={12}>
+                              {reading?.data?.fee.isArrear ? "账户余额（欠费）" : "剩余话费（元）"}{reading?.stale ? " · 旧快照" : ""}
+                            </Text>
+                            <Text font={37} fontWeight="bold" lineLimit={1} minScaleFactor={0.55} monospacedDigit>
+                              {reading?.data ? `¥${reading.data.fee.balance}` : "—"}
+                            </Text>
+                          </VStack>
+                          <VStack padding={{ horizontal: 18, vertical: 14 }} frame={{ maxWidth: "infinity", alignment: "leading" }}
+                            contentShape="rect">
+                            <UsagePanel reading={reading} remaining={settings.showRemainRatio}
+                              localOnly={settings.cache.enabled && settings.cache.mode === "cache_only"} />
+                          </VStack>
+                        </VStack>
+                      </Button>
+                    )
+                  })}
+                </HStack>
+              </ScrollView>
             </VStack>
           </Section>
         ) : (
@@ -924,7 +987,35 @@ function SettingsView() {
             </NavigationLink>
           </Section>
         )}
-        <Section header={<Text font={16} fontWeight="bold" foregroundStyle={FG}>桌面小组件</Text>}>
+        <Section header={<Text>桌面小组件</Text>}>
+          <Button buttonStyle="plain" contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy}
+            action={() => void handlePreviewWidget()}
+            contextMenu={busy ? undefined : {
+              menuItems: (
+                <Group>
+                  {PREVIEW_SIZES.map(([label, family]) => (
+                    <Button key={family} title={label} action={() => void handlePreviewWidget(family)} />
+                  ))}
+                </Group>
+              ),
+            }}>
+            <WidgetSettingLabel kind="preview" title="预览桌面小组件" disabled={busy} />
+          </Button>
+          <Picker label={<WidgetSettingLabel kind="interval" title="刷新间隔" />} pickerStyle="menu"
+            value={String(settings.refreshInterval)} disabled={busy}
+            onChanged={(value: string) => {
+              const refreshInterval = Number(value)
+              if (!busy && REFRESH_OPTIONS.some((opt) => opt.value === refreshInterval)) patchUi({ refreshInterval })
+            }}>
+            {REFRESH_OPTIONS.map((opt) => (
+              <Text key={String(opt.value)} tag={String(opt.value)}>{`${opt.value / 60}小时`}</Text>
+            ))}
+          </Picker>
+          <Button buttonStyle="plain" contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy} action={() => void refreshNow(true)}>
+            <WidgetSettingLabel kind="refresh" title={busy ? "正在刷新桌面小组件…" : "立即刷新桌面小组件"} disabled={busy} />
+          </Button>
+        </Section>
+        <Section>
           <HStack spacing={6}>
             <SettingControlLabel icon="chart.pie.fill" title="显示方式" fgColor={INDIGO} bgColor={ICON_BG.indigo} />
             <Spacer minLength={0} />
@@ -934,24 +1025,6 @@ function SettingsView() {
               <Text tag="used">已用</Text>
             </Picker>
           </HStack>
-          <HStack spacing={6} listRowSeparator="hidden">
-            <SettingControlLabel icon="clock" title="刷新间隔" fgColor={BLUE} bgColor={ICON_BG.blue} />
-            <Spacer minLength={0} />
-            <Picker title="刷新间隔" value={settings.refreshInterval} pickerStyle="segmented"
-              onChanged={(v: number) => patchUi({ refreshInterval: Number(v) || 180 })}>
-              {REFRESH_OPTIONS.map((opt) => <Text key={String(opt.value)} tag={opt.value}>{opt.label}</Text>)}
-            </Picker>
-          </HStack>
-          <HStack spacing={10}>
-            <Button buttonStyle="plain" action={() => void handlePreviewWidget()}>
-              <ActionLabel title="预览小组件" icon="square.grid.2x2" />
-            </Button>
-            <Button buttonStyle="plain" disabled={busy} action={() => void refreshNow(true)}>
-              <ActionLabel title={busy ? "刷新中…" : "立即刷新"} icon="arrow.clockwise" primary />
-            </Button>
-          </HStack>
-        </Section>
-        <Section>
           <NavigationLink destination={<AdvancedSettingsPage onChanged={(next) => { setSettings(next); syncAccounts() }} />}>
             <SettingIconRow icon="slider.horizontal.3" title="缓存与高级" trailing={cacheSummary} fgColor={GREEN} bgColor={ICON_BG.green} />
           </NavigationLink>

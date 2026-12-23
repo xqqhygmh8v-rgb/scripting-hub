@@ -1,5 +1,5 @@
 // 蓝潮 · App 与桌面共享的动态颜色和套餐展示模型
-import { Capsule, GeometryReader, Rectangle, SVG, ZStack } from "scripting"
+import { Capsule, GeometryReader, Rectangle, SVG, Widget, ZStack } from "scripting"
 import { buildUsageStat, clamp01, formatFlowMB, type CarrierData } from "./telecomApi"
 
 export type DC = { light: string; dark: string }
@@ -46,55 +46,19 @@ export function quotas(data: CarrierData, remaining: boolean): Quota[] {
       const flow = formatFlowMB(n)
       return `${Number(flow.balance)} ${flow.unit}`
     }
-    const knownTotal = !item.unavailable && stat.total > 0
+    const knownTotal = !item.unavailable && item.remainingOnly == null && stat.total > 0
     rows.push({
       title, icon, tint,
       progressTint: quotaTone(knownTotal ? stat.remain / stat.total : 0),
-      value: item.unavailable ? "—" : display(stat.display),
+      value: item.unavailable || (!remaining && item.remainingOnly != null) ? "—" : display(item.remainingOnly ?? stat.display),
       total: knownTotal ? display(stat.total) : "",
       ratio: knownTotal ? stat.ratio : null,
     })
   }
   add(data.flow, "通用流量", "arrow.up.arrow.down", C("#1C74FB", "#54ACFF"))
-  if (data.otherFlow && data.otherFlow.total > 0) add(data.otherFlow, "定向流量", "sparkles", INDIGO)
+  if (data.otherFlow && !data.otherFlow.unavailable) add(data.otherFlow, "定向流量", "sparkles", INDIGO)
   add(data.voice, "语音", "phone.fill", GREEN, true)
   return rows
-}
-
-// 将弧面留在右侧，避免缩放到短标题栏时遮挡号码和余额。
-function tideSvg(start: string, middle: string, end: string, light: string, glass: string) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="420" viewBox="0 0 350 140" preserveAspectRatio="none">
-    <defs>
-      <linearGradient id="base" x1="0%" y1="0%" x2="100%" y2="36%">
-        <stop offset="0" stop-color="${start}"/><stop offset="0.64" stop-color="${middle}"/>
-        <stop offset="1" stop-color="${end}"/>
-      </linearGradient>
-      <linearGradient id="arc" x1="10%" y1="94%" x2="91%" y2="7%">
-        <stop offset="0" stop-color="${light}" stop-opacity="0.72"/>
-        <stop offset="0.53" stop-color="${glass}" stop-opacity="0.34"/>
-        <stop offset="1" stop-color="${end}" stop-opacity="0.05"/>
-      </linearGradient>
-      <linearGradient id="rim" x1="10%" y1="50%" x2="98%" y2="72%">
-        <stop offset="0" stop-color="${light}" stop-opacity="0.04"/>
-        <stop offset="0.72" stop-color="${glass}" stop-opacity="0.28"/>
-        <stop offset="1" stop-color="${light}" stop-opacity="0.65"/>
-      </linearGradient>
-    </defs>
-    <rect width="350" height="140" fill="url(#base)"/>
-    <path d="M174 151 C180 67 266 -5 375 -9 L375 32 C289 31 230 84 219 151Z" fill="url(#arc)"/>
-    <path d="M174 151 C180 67 266 -5 375 -9" fill="none" stroke="${light}" stroke-opacity="0.28" stroke-width="0.8"/>
-    <path d="M118 160 C226 153 319 87 313 -23 L368 -23 C376 108 275 166 171 174Z" fill="url(#rim)"/>
-    <path d="M118 160 C226 153 319 87 313 -23" fill="none" stroke="${light}" stroke-opacity="0.38" stroke-width="0.8"/>
-  </svg>`
-}
-
-const tide = {
-  light: tideSvg("#102C66", "#164FAA", "#183F95", "#A4ECFF", "#6EAEFF"),
-  dark: tideSvg("#101D39", "#163462", "#11284F", "#559FD5", "#617FDC"),
-}
-
-export function Tide() {
-  return <SVG code={tide} resizable frame={{ maxWidth: "infinity", maxHeight: "infinity" }} />
 }
 
 // 中国电信官方双 C 环徽标精确矢量路径
@@ -130,20 +94,47 @@ const accountBackground = {
   dark: accountGradient("#101D39", "#1B427C"),
 }
 
+function desktopBackground() {
+  // 色卡沿 45° 方向渐变；按显示尺寸换算端点，避免横向组件把斜率拉平。
+  const { width, height } = Widget.displaySize ?? { width: 1, height: 1 }
+  const span = (width + height) / 4
+  const x = width > 0 && height > 0 ? span / width : 0.5
+  const y = width > 0 && height > 0 ? span / height : 0.5
+  const gradient = (start: string, end: string) => ({
+    gradient: [{ color: start, location: 0 }, { color: end, location: 1 }],
+    startPoint: { x: 0.5 - x, y: 0.5 - y }, endPoint: { x: 0.5 + x, y: 0.5 + y },
+  })
+  return {
+    light: gradient("#E7F5FF", "#9CB9D8"),
+    dark: gradient("#244A6E", "#071623"),
+  }
+}
+
+export function desktopPalette() {
+  const transparent = Widget.isTransparentMode || Widget.isBlurMode || Widget.isTransparentBackground
+  return {
+    background: transparent ? undefined : desktopBackground(),
+    text: FG, detail: SUB, warning: ORANGE, arrears: RED,
+    badge: BLUE, badgeFill: PILL_BG,
+    time: C("#60737D", "#A7BAC3"), divider: C(DIVIDER.light, "#404040"),
+  }
+}
+
 const accountMark = buildOfficialTelecomSvg("#FFFFFF", 384)
 
-export function AccountBackdrop() {
+export function AccountBackdrop({ compact = false }: { compact?: boolean } = {}) {
+  const size = compact ? 64 : 122
   return (
     <ZStack alignment="trailing" clipped>
       <Rectangle fill={accountBackground} />
       <SVG code={accountMark} resizable opacity={0.19}
-        frame={{ width: 122, height: 122 }} padding={{ trailing: 12 }} />
+        frame={{ width: size, height: size }} padding={{ trailing: compact ? 16 : 12 }} />
     </ZStack>
   )
 }
 
 export function ThinDivider() {
-  return <Rectangle fill={DIVIDER} frame={{ maxWidth: "infinity", minHeight: 0.5, maxHeight: 0.5 }} />
+  return <Rectangle fill={desktopPalette().divider} frame={{ maxWidth: "infinity", minHeight: 0.5, maxHeight: 0.5 }} />
 }
 
 export function LinearBar(props: { ratio: number; tint: DC }) {
@@ -157,5 +148,16 @@ export function LinearBar(props: { ratio: number; tint: DC }) {
         </ZStack>
       )}
     </GeometryReader>
+  )
+}
+
+// 桌面直接缩放前景条，不依赖扩展在布局阶段回调 JS 取宽度。
+export function WidgetBar({ row, height = 4 }: { row: Quota; height?: number }) {
+  if (row.ratio == null) return null
+  return (
+    <ZStack alignment="leading" frame={{ maxWidth: "infinity", minHeight: height, maxHeight: height }}>
+      <Capsule fill={TRACK} />
+      <Capsule fill={row.progressTint} scaleEffect={{ x: clamp01(row.ratio), y: 1, anchor: "leading" }} />
+    </ZStack>
   )
 }

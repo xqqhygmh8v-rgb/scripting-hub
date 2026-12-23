@@ -9,11 +9,10 @@ import {
   resolveRefreshInterval,
 } from "./settings"
 import { errToString } from "./storage"
-import { loadAccountCarrierData, readFallbackCachedData, type LoadCarrierResult } from "./telecomApi"
+import { loadAccountCarrierData, readFallbackCachedData, RETRY_INTERVAL_MS, type LoadCarrierResult } from "./telecomApi"
 import { WidgetRoot, WidgetStatusCard } from "./widgets/root"
 
 const WIDGET_LOAD_BUDGET_MS = 8000
-const RETRY_ON_TRANSIENT_ERROR_MINUTES = 15
 
 async function render() {
   const settings = loadChinaTelecomSettings()
@@ -40,7 +39,7 @@ async function render() {
             isEmpty
               ? "请打开脚本添加中国电信手机号与服务密码"
               : resolved.reason === "ambiguous"
-                ? "匹配到多个账号，请改用完整手机号码或唯一备注名"
+                ? "匹配到多个账号，请改用序号或唯一的非数字备注名"
                 : `请检查小组件参数（可填序号 1～${accounts.length}、手机号或备注名）`
           }
           isError={!isEmpty}
@@ -60,7 +59,7 @@ async function render() {
         timer = setTimeout(() => resolve(null), WIDGET_LOAD_BUDGET_MS)
       })
       result = await Promise.race([
-        loadAccountCarrierData(account, { budgetMs: WIDGET_LOAD_BUDGET_MS - 400 }),
+        loadAccountCarrierData(account, { settings, budgetMs: WIDGET_LOAD_BUDGET_MS - 400 }),
         deadline,
       ])
       if (result == null) timedOut = true
@@ -75,14 +74,23 @@ async function render() {
     // 非「仅缓存」模式下，若命中过期兜底缓存或网络请求失败，将下次唤醒缩短至 15 分钟以便网络恢复后自愈
     const shouldQuickRetry =
       !isCacheOnly && result.retryable !== false && (result.stale || (!result.data && !result.unconfigured))
-    let nextMinutes = shouldQuickRetry ? RETRY_ON_TRANSIENT_ERROR_MINUTES : refreshMinutes
-    if (!isCacheOnly && !result.stale && result.data?.updatedAt && settings.cache.ttlPolicy === "auto") {
+    let nextMinutes = shouldQuickRetry ? RETRY_INTERVAL_MS / 60000 : refreshMinutes
+    if (result.retryAt) {
+      nextMinutes = Math.max(1, (result.retryAt - Date.now()) / 60000)
+    } else if (!isCacheOnly && !result.stale && result.data?.updatedAt && settings.cache.ttlPolicy === "auto") {
       const age = Math.max(0, Date.now() - result.data.updatedAt)
       nextMinutes = Math.max(1, refreshMinutes - age / 60000)
     }
 
     if (result.data) {
-      Widget.present(<WidgetRoot data={result.data} ui={ui} />, {
+      const refreshStatus = isCacheOnly ? "仅缓存" : result.decision === "credential_unavailable" ? "请解锁" : result.stale ? "失败" : undefined
+      let accountLabel = account.name.trim()
+      if (!accountLabel && Widget.family === "systemSmall") {
+        const tail = account.mobile.slice(-4)
+        accountLabel = accounts.some(a => a.id !== account.id && a.mobile.endsWith(tail))
+          ? `#${accounts.indexOf(account) + 1} · ${tail}` : tail
+      }
+      Widget.present(<WidgetRoot data={result.data} ui={ui} refreshStatus={refreshStatus} accountLabel={accountLabel} />, {
         reloadPolicy: buildReloadPolicy(nextMinutes),
       })
       return
@@ -93,6 +101,7 @@ async function render() {
         title={result.unconfigured ? "尚未配置账号" : "数据暂不可用"}
         message={result.error || "请打开脚本检查中国电信账号配置后刷新"}
         isError={!result.unconfigured}
+        retryAccountId={isCacheOnly ? undefined : account.id}
       />,
       { reloadPolicy: buildReloadPolicy(nextMinutes) },
     )

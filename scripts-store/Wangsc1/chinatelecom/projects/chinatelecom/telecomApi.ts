@@ -18,6 +18,7 @@ import {
   loadTelecomAccounts,
   sanitizeMobile,
   type CacheConfig,
+  type ChinaTelecomSettings,
   type TelecomAccount,
 } from "./settings"
 
@@ -32,10 +33,12 @@ import {
   safeRemove,
   safeSetObject,
   writeCacheSlot,
+  withCacheCommit,
 } from "./storage"
 
 type FlowMetric = {
   unavailable?: boolean
+  remainingOnly?: number
   title: string
   balance: string
   unit: "MB" | "GB"
@@ -45,6 +48,7 @@ type FlowMetric = {
 
 type VoiceMetric = {
   unavailable?: boolean
+  remainingOnly?: number
   title: string
   balance: string
   unit: string
@@ -65,6 +69,8 @@ export type CarrierData = {
   voice: VoiceMetric
   updateTime: string
   updatedAt?: number
+  requestedAt?: number
+  sequence?: number
   mobileMasked?: string
 }
 
@@ -75,10 +81,12 @@ export type LoadCarrierResult = {
   error: string | null
   unconfigured?: boolean
   retryable?: boolean
+  retryAt?: number
   decision: string
 }
 
 type TelecomAuth = {
+  authEpoch?: string
   secretId?: string
   mobile: string
   token: string
@@ -200,7 +208,44 @@ function cacheFileNames(accountId: string) {
   return {
     file: `ct_data_${safeId}.json`,
     bak: `ct_data_${safeId}.bak.json`,
+    failure: `ct_data_${safeId}.failed.json`,
   }
+}
+
+export const RETRY_INTERVAL_MS = 15 * 60 * 1000
+
+// AppIntent 和小组件不共享内存。只记录失败时间和账号版本，不存接口原文或凭据。
+type RefreshFailure = { revision: string; at: number; retryable: boolean; networkOnly?: boolean; finished?: number }
+
+export function noteRefreshFailure(account: TelecomAccount, at: number, retryable: boolean) {
+  const { cache } = loadChinaTelecomSettings()
+  if (!cache.enabled || cache.mode === "cache_only" || !isCurrentAccount(account)) return
+  const now = Date.now()
+  const latest = readAccountCache(account)
+  if (latest && (latest.data.requestedAt ?? latest.updatedAt) > at) return
+  const newer = lastFailure(account, 0, now)
+  if (newer && newer.at > at) return
+  const failure: RefreshFailure = { revision: account.revision || "", at, retryable,
+    finished: now, networkOnly: cache.mode === "network_only" }
+  writeCacheSlot(cacheFileNames(account.id).failure, failure)
+  safeSetObject(`${dataCacheKeyForAccount(account.id)}:failed`, failure)
+}
+
+function clearFailure(id: string) {
+  const file = removeSharedJsonFile(cacheFileNames(id).failure)
+  return safeRemove(`${dataCacheKeyForAccount(id)}:failed`) && file
+}
+
+function lastFailure(account: TelecomAccount, updatedAt: number, now: number) {
+  const candidates = [readSharedJsonFile(cacheFileNames(account.id).failure),
+    safeGetObject(`${dataCacheKeyForAccount(account.id)}:failed`, null)]
+  let latest: RefreshFailure | undefined
+  for (const raw of candidates) {
+    const item = raw as RefreshFailure | null
+    if (!item || item.revision !== (account.revision || "") || typeof item.retryable !== "boolean") continue
+    if (Number.isFinite(item.at) && item.at > updatedAt && item.at <= now && item.at > (latest?.at ?? 0)) latest = item
+  }
+  return latest
 }
 
 function parseCacheEnvelope(raw: any, account: TelecomAccount): AccountCacheEnvelope | null {
@@ -209,8 +254,11 @@ function parseCacheEnvelope(raw: any, account: TelecomAccount): AccountCacheEnve
   if ((raw.revision || "") !== (account.revision || "")) return null
   const updatedAt = raw.updatedAt
   if (!Number.isFinite(updatedAt) || updatedAt <= 0 || updatedAt > Date.now()) return null
+  if (data.requestedAt != null && (!Number.isFinite(data.requestedAt) || data.requestedAt <= 0 || data.requestedAt > updatedAt)) return null
+  if (data.sequence != null && (!Number.isSafeInteger(data.sequence) || data.sequence < 0)) return null
   if (typeof data.fee?.balance !== "string" || !isNumeric(data.fee.balance)) return null
-  const validMetric = (v: any) => Number.isFinite(v?.total) && Number.isFinite(v?.used) && v.total >= 0 && v.used >= 0
+  const validMetric = (v: any) => Number.isFinite(v?.total) && Number.isFinite(v?.used) && v.total >= 0 && v.used >= 0 &&
+    (v.remainingOnly == null || (Number.isFinite(v.remainingOnly) && v.remainingOnly >= 0))
   if (!validMetric(data.voice) || !validMetric(data.flow) || (data.otherFlow != null && !validMetric(data.otherFlow))) return null
   return {
     ...raw,
@@ -218,63 +266,84 @@ function parseCacheEnvelope(raw: any, account: TelecomAccount): AccountCacheEnve
   }
 }
 
+// 用发起时间而非响应到达时间排序；同毫秒内连续提交以已读版本递增。
+export function compareReadings(a: CarrierData, b: CarrierData) {
+  return (a.requestedAt ?? a.updatedAt ?? 0) - (b.requestedAt ?? b.updatedAt ?? 0) ||
+    (a.sequence ?? 0) - (b.sequence ?? 0)
+}
+
+function readingValues(data: CarrierData) {
+  const values = [data.flow, data.otherFlow, data.voice].map(v =>
+    v && [!!v.unavailable, v.remainingOnly, v.total, v.used, v.balance, v.unit])
+  return JSON.stringify([data.fee.balance, !!data.fee.isArrear, values])
+}
+
 function readAccountCache(account: TelecomAccount): AccountCacheEnvelope | null {
   const { file, bak } = cacheFileNames(account.id)
   const snapshots = [readSharedJsonFile(file), readSharedJsonFile(bak), safeGetObject(dataCacheKeyForAccount(account.id), null)]
   let newest: AccountCacheEnvelope | null = null
+  let conflict = false
   for (const raw of snapshots) {
     const hit = parseCacheEnvelope(raw, account)
-    if (hit && (!newest || hit.updatedAt > newest.updatedAt)) newest = hit
+    if (!hit) continue
+    if (!newest || compareReadings(hit.data, newest.data) > 0) {
+      newest = hit
+      conflict = false
+    } else if (compareReadings(hit.data, newest.data) === 0 && readingValues(hit.data) !== readingValues(newest.data)) {
+      conflict = true
+    }
   }
-  return newest
+  return conflict ? null : newest
+}
+
+export function dashboardReading(data: CarrierData, cache: CacheConfig, interval: number, failed = false) {
+  const now = Date.now()
+  const ts = data.updatedAt ?? 0
+  const stale = failed || !isWithin(computeTtlMs(cache, interval), now, ts)
+  if (stale && cache.enabled && cache.mode !== "cache_only" &&
+      (!cache.allowStaleOnError || !isWithin(cache.maxStaleMinutes * 60000, now, ts))) return null
+  return { data, stale }
 }
 
 // 设置页只展示可用快照，打开设置或清理缓存本身不应触发登录。
 export function dashboardSnapshot(account: TelecomAccount, cache: CacheConfig, interval: number) {
-  if (!cache.enabled || cache.mode === "network_only") return null
+  if (account.deleting || !cache.enabled || cache.mode === "network_only") return null
   const hit = readAccountCache(account)
-  if (!hit) return null
-  const now = Date.now()
-  const stale = !isWithin(computeTtlMs(cache, interval), now, hit.updatedAt)
-  if (stale && cache.mode !== "cache_only" &&
-      (!cache.allowStaleOnError || !isWithin(cache.maxStaleMinutes * 60000, now, hit.updatedAt))) return null
-  return { data: hit.data, stale }
+  return hit ? dashboardReading(hit.data, cache, interval) : null
 }
 
 function writeAccountCache(account: TelecomAccount, data: CarrierData, manual: boolean): boolean {
-  if (!isCurrentAccount(account) || !loadChinaTelecomSettings().cache.enabled) return true
+  const settings = loadChinaTelecomSettings()
+  if (!isCurrentAccount(account) || settings.unreadable || (settings.cache.enabled && settings.cache.mode === "cache_only")) return false
+  if (!settings.cache.enabled) return true
   const { file, bak } = cacheFileNames(account.id)
   const first = parseCacheEnvelope(readSharedJsonFile(file), account)
   const second = parseCacheEnvelope(readSharedJsonFile(bak), account)
-  const target = !first || (second && first.updatedAt < second.updatedAt) ? file : bak
+  const target = !first || (second && compareReadings(first.data, second.data) < 0) ? file : bak
   const env: AccountCacheEnvelope = {
     updatedAt: data.updatedAt ?? Date.now(), mobile: account.mobile, revision: account.revision || "", manual, data,
   }
   const written = writeCacheSlot(target, env)
-  return safeSetObject(dataCacheKeyForAccount(account.id), env) || written
+  const saved = safeSetObject(dataCacheKeyForAccount(account.id), env) || written
+  if (saved && !lastFailure(account, data.requestedAt ?? env.updatedAt, Date.now())) clearFailure(account.id)
+  return saved
 }
 
 export function clearAccountCache(accountId: string, includeAuth = false) {
-  safeRemove(dataCacheKeyForAccount(accountId))
   const { file, bak } = cacheFileNames(accountId)
-  removeSharedJsonFile(file, bak)
-  if (includeAuth) {
-    safeKeychainRemove(authKeyForAccount(accountId))
-  }
+  const results = [clearFailure(accountId), safeRemove(dataCacheKeyForAccount(accountId)),
+    removeSharedJsonFile(file, bak), !includeAuth || safeKeychainRemove(authKeyForAccount(accountId))]
+  return results.every(Boolean)
 }
 
 export function clearAllTelecomCache(includeAuth = false) {
   const accounts = loadTelecomAccounts()
-  invalidateAccountRequests()
-  for (const acc of accounts) {
-    clearAccountCache(acc.id, includeAuth)
-  }
-  // 顺带清理旧版遗留缓存文件与键
-  safeRemove(LEGACY_DATA_CACHE_KEY)
-  safeRemove(LEGACY_API_CACHE_KEY)
-  if (includeAuth) safeRemove(LEGACY_AUTH_KEY)
-  removeSharedJsonFile("ct_data.json", "ct_data.bak.json")
-  removeSharedJsonFile("ct_api.json", "ct_api.bak.json")
+  invalidateAccountRequests(includeAuth)
+  const results = accounts.map(acc => clearAccountCache(acc.id, includeAuth))
+  results.push(safeRemove(LEGACY_DATA_CACHE_KEY), safeRemove(LEGACY_API_CACHE_KEY),
+    !includeAuth || safeRemove(LEGACY_AUTH_KEY), removeSharedJsonFile("ct_data.json", "ct_data.bak.json"),
+    removeSharedJsonFile("ct_api.json", "ct_api.bak.json"))
+  if (!results.every(Boolean)) throw new Error("部分存储未能清除，旧快照已停用。请解锁设备后再次执行清理")
 }
 
 /** 供小组件或刷新意图超时预算触发时同步读取本地兜底缓存 */
@@ -320,7 +389,7 @@ class TelecomClient {
   public retryable = true
   private loggedIn = false
 
-  constructor(account: TelecomAccount, verify = false) {
+  constructor(account: TelecomAccount, private readonly mayRequest: () => boolean, verify = false) {
     this.mobile = sanitizeMobile(account.mobile)
     this.password = String(account.password ?? "").trim()
     this.deviceID = String(account.deviceID ?? "").trim()
@@ -328,7 +397,7 @@ class TelecomClient {
     if (verify) return
     const auth = safeKeychainGetObject<TelecomAuth | null>(authKeyForAccount(account.id), null)
     // 严格校验 Token 所属手机号一致，避免旧号残留凭证产生无效请求
-    if (auth && (auth.secretId || account.id) === (account.secretId || account.id) &&
+    if (auth && (auth.authEpoch || "") === (account.authEpoch || "") && (auth.secretId || account.id) === (account.secretId || account.id) &&
         sanitizeMobile(auth.mobile) === this.mobile && typeof auth.token === "string" && auth.token) {
       this.token = String(auth.token)
       this.provinceCode = String(auth.provinceCode ?? "")
@@ -341,6 +410,7 @@ class TelecomClient {
     if (!isCurrentAccount(account)) return false
     const next: TelecomAuth = {
       secretId: account.secretId || account.id,
+      authEpoch: account.authEpoch || "",
       mobile: this.mobile,
       token: this.token,
       provinceCode: this.provinceCode,
@@ -383,6 +453,7 @@ class TelecomClient {
       // 同时包裹响应头与 resp.text() 读取全过程，防止流式响应体半途卡死
       const rawText = await withTimeout(
         (async () => {
+          if (!this.mayRequest()) throw new Error("账号或联网设置已变更，已停止请求")
           const resp = await fetch(url, {
             method: "POST",
             headers: this.headers,
@@ -574,16 +645,39 @@ function isNumeric(value: unknown): boolean {
     Number.isFinite(Number(value))
 }
 
-function parseFlowStrToMB(str?: string | null): number {
-  if (!str) return 0
-  const s = String(str).trim()
-  if (!s) return 0
-  const num = parseFloat(s)
-  if (!Number.isFinite(num)) return 0
-  if (/gb/i.test(s)) return num * 1024
-  if (/mb/i.test(s)) return num
-  if (/kb/i.test(s)) return num / 1024
-  return num
+function quantity(value: unknown): number | undefined {
+  if (typeof value !== "number" && typeof value !== "string") return undefined
+  const text = String(value).trim()
+  if (!/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(text)) return undefined
+  const amount = Number(text.replace(/,/g, ""))
+  return Number.isFinite(amount) ? amount : undefined
+}
+
+function parseFlowStrToMB(value: unknown): number | undefined {
+  const match = /^([\d,.]+)\s*(KB|MB|GB|TB)?$/i.exec(String(value ?? "").trim())
+  if (!match) return undefined
+  const amount = quantity(match[1])
+  const unit = match[2]?.toUpperCase()
+  if (amount == null || (!unit && amount !== 0)) return undefined
+  const mb = amount * (unit === "TB" ? 1048576 : unit === "GB" ? 1024 : unit === "KB" ? 1 / 1024 : 1)
+  return Number.isFinite(mb) ? mb : undefined
+}
+
+// 余额可独立展示；只有足够的有效字段才能推算已用和总量。
+function quotaValues(balance: unknown, used: unknown, total: unknown, divisor = 1) {
+  const left = quantity(balance)
+  const u = quantity(used)
+  const t = quantity(total)
+  if (left == null) {
+    const missing = balance == null || (typeof balance === "string" && ["", "--", "—"].includes(balance.trim()))
+    if (!missing || t == null || u == null || t < u) return null
+    return { left: (t - u) / divisor, used: u / divisor }
+  }
+  if (t != null && (left > t || (u != null && Math.abs(t - u - left) > 1e-6))) {
+    return { left: left / divisor, used: undefined }
+  }
+  const knownUsed = u ?? (t == null ? undefined : t - left)
+  return { left: left / divisor, used: knownUsed == null || !Number.isFinite(left + knownUsed) ? undefined : knownUsed / divisor }
 }
 
 export function convertToCarrierData(raw: any, mobile?: string, updatedAt = Date.now(), accountId?: string): CarrierData {
@@ -601,63 +695,47 @@ export function convertToCarrierData(raw: any, mobile?: string, updatedAt = Date
 
   // 语音
   const v = d?.voiceInfo?.voiceDataInfo
-  if (v != null && ((!isNumeric(v.balance) && !(isNumeric(v.used) && isNumeric(v.total))) ||
-      (v.used != null && !isNumeric(v.used)) || (v.total != null && !isNumeric(v.total)))) {
-    throw new Error("语音数据不完整，未覆盖原有快照")
-  }
-  const voiceTotalRaw = safeNum(v?.total)
-  const voiceUsed = isNumeric(v?.used) ? Number(v.used) : Math.max(0, voiceTotalRaw - safeNum(v?.balance))
-  const voiceRemain = isNumeric(v?.balance) ? Number(v.balance) : Math.max(0, voiceTotalRaw - voiceUsed)
-  const voiceTotal = voiceTotalRaw > 0 ? voiceTotalRaw : voiceRemain + voiceUsed
-
-  // 流量（通用 / 定向）
-  const flowInfo = d?.flowInfo || {}
-  const commonFlow = flowInfo?.commonFlow
-  const specialAmount = flowInfo?.specialAmount
-
-  let commonRemainMB = safeNum(commonFlow?.balance) / 1024
-  let commonUsedMB = safeNum(commonFlow?.used) / 1024
-  let dirRemainMB = safeNum(specialAmount?.balance) / 1024
-  let dirUsedMB = safeNum(specialAmount?.used) / 1024
-
-  for (const metric of [commonFlow, specialAmount]) {
-    if (metric != null && (!isNumeric(metric.balance) || (metric.used != null && !isNumeric(metric.used)))) {
-      throw new Error("流量数据不完整，未覆盖原有快照")
-    }
-  }
-  const hasCommonFromBytes = commonFlow != null
-  const hasDirFromBytes = specialAmount != null
-  let hasCommon = hasCommonFromBytes
-  const flowList: any[] = Array.isArray(flowInfo?.flowList) ? flowInfo.flowList : []
-
-  const COMMON_KEYWORDS = ["通用", "全国", "国内"]
-  const DIR_KEYWORDS = ["专用", "定向", "专属"]
-
-  if (flowList.length > 0) {
-    for (const item of flowList) {
-      const title = String(item?.title || "")
-      const usedMB = parseFlowStrToMB(String(item?.leftTitleHh || ""))
-      const remainMB = parseFlowStrToMB(String(item?.rightTitleHh || ""))
-      if (usedMB <= 0 && remainMB <= 0 && !/^0(?:\.0+)?\s*(?:[KMG]B)?$/i.test(String(item?.rightTitleHh ?? "").trim())) continue
-
-      const isDir = DIR_KEYWORDS.some((k) => title.includes(k))
-      const isCommon = !isDir && COMMON_KEYWORDS.some((k) => title.includes(k))
-      if (isCommon && !hasCommonFromBytes) {
-        hasCommon = true
-        commonUsedMB += usedMB
-        commonRemainMB += remainMB
-      } else if (isDir && !hasDirFromBytes) {
-        dirUsedMB += usedMB
-        dirRemainMB += remainMB
+  const voice = v == null ? null : quotaValues(v.balance, v.used, v.total)
+  const info = d?.flowInfo || {}
+  const details: any[] = Array.isArray(info.flowList) ? info.flowList : []
+  function flowMetric(directional: boolean): FlowMetric {
+    const summary = directional ? info.specialAmount : info.commonFlow
+    let left = 0, used = 0, known = true, found = false
+    const values = summary == null ? null : quotaValues(summary.balance, summary.used, summary.total, 1024)
+    if (values) {
+      left = values.left
+      used = values.used ?? 0
+      known = values.used != null
+      found = true
+    } else {
+      for (const item of details) {
+        const title = String(item?.title || "")
+        const special = /专用|定向|专属/.test(title)
+        if (special !== directional || (!special && !/通用|全国|国内/.test(title))) continue
+        const remaining = parseFlowStrToMB(item.rightTitleHh)
+        // 同类明细缺了一项就不能把部分合计当成全部余量。
+        if (remaining == null) {
+          found = false
+          break
+        }
+        left += remaining
+        const consumed = parseFlowStrToMB(item.leftTitleHh)
+        if (consumed == null) known = false
+        else used += consumed
+        found = true
       }
     }
+    if (!found || !Number.isFinite(left + used)) {
+      return { title: directional ? "定向流量" : "通用流量", unavailable: true, balance: "—", unit: "MB", used: 0, total: 0 }
+    }
+    return {
+      title: directional ? "定向流量" : "通用流量", unavailable: false,
+      ...formatFlowMB(left), used: known ? used : 0, total: known ? left + used : 0,
+      remainingOnly: known ? undefined : left,
+    }
   }
-
-  const commonTotalMB = commonRemainMB + commonUsedMB
-  const dirTotalMB = dirRemainMB + dirUsedMB
-
-  const commonFmt = formatFlowMB(commonRemainMB)
-  const dirFmt = formatFlowMB(dirRemainMB)
+  const flow = flowMetric(false)
+  const directional = flowMetric(true)
 
   return {
     accountId,
@@ -667,31 +745,12 @@ export function convertToCarrierData(raw: any, mobile?: string, updatedAt = Date
       unit: "元",
       isArrear: remainFee < 0 || arrear > 0,
     },
-    flow: {
-      unavailable: !hasCommon,
-      title: "通用流量",
-      balance: commonFmt.balance,
-      unit: commonFmt.unit,
-      used: commonUsedMB,
-      total: commonTotalMB,
-    },
-    otherFlow:
-      dirTotalMB > 0
-        ? {
-            title: "定向流量",
-            balance: dirFmt.balance,
-            unit: dirFmt.unit,
-            used: dirUsedMB,
-            total: dirTotalMB,
-          }
-        : undefined,
+    flow,
+    otherFlow: directional.unavailable ? undefined : directional,
     voice: {
-      unavailable: v == null,
-      title: "剩余语音",
-      balance: voiceRemain.toFixed(0),
-      unit: "分钟",
-      used: voiceUsed,
-      total: voiceTotal,
+      unavailable: !voice, title: "剩余语音", balance: voice ? voice.left.toFixed(0) : "—", unit: "分钟",
+      used: voice?.used ?? 0, total: voice?.used == null ? 0 : voice.left + voice.used,
+      remainingOnly: voice?.used == null ? voice?.left : undefined,
     },
     updateTime: nowHHMM(updatedAt),
     updatedAt,
@@ -704,70 +763,113 @@ export function convertToCarrierData(raw: any, mobile?: string, updatedAt = Date
 function persistResult(account: TelecomAccount, client: TelecomClient, data: CarrierData, manual: boolean) {
   const warnings: string[] = []
   if (!client.saveAuth(account)) warnings.push("登录态未能保存，下次可能需要重新登录")
-  if (!writeAccountCache(account, data, manual)) warnings.push("余量缓存写入失败")
-  return warnings.join("；") || null
+  const saved = writeAccountCache(account, data, manual)
+  if (!saved) warnings.push("余量缓存写入失败，桌面可能仍显示旧数据")
+  return { saved, error: warnings.join("；") || null }
+}
+
+function networkAllowed() {
+  const { cache, unreadable } = loadChinaTelecomSettings()
+  return !unreadable && (!cache.enabled || cache.mode !== "cache_only")
 }
 
 export async function verifyAndSaveAccount(input: TelecomAccount, active: () => boolean) {
   const { cache } = loadChinaTelecomSettings()
   if (cache.enabled && cache.mode === "cache_only") throw new Error("测试连接需要联网，请先退出「仅缓存」模式")
-  const client = new TelecomClient(input, true)
+  const allowed = () => active() && networkAllowed() && (!input.id || loadTelecomAccounts().some(a =>
+    !a.deleting && a.id === input.id && (a.revision || "") === (input.revision || "")))
+  const client = new TelecomClient(input, allowed, true)
   const raw = await client.fetchImportantDataWithRelogin()
   if (!raw) throw new Error(client.lastError || "测试连接失败")
   const data = convertToCarrierData(raw, input.mobile)
-  if (!active()) throw new Error("已退出编辑，未保存")
+  if (!allowed()) throw new Error("已退出编辑或设置已变更，未保存")
   const account = saveVerifiedAccount(input)
   data.accountId = account.id
-  clearAccountCache(account.id, true)
-  return persistResult(account, client, data, true)
+  const cleared = clearAccountCache(account.id, true)
+  const { error: warning } = persistResult(account, client, data, true)
+  return [cleared ? null : "部分旧缓存或登录态未清除，请重置缓存与登录态", warning].filter(Boolean).join("；") || null
 }
 
 export async function loadAccountCarrierData(
   account: TelecomAccount,
-  options?: { forceRefresh?: boolean; budgetMs?: number },
+  options?: { forceRefresh?: boolean; budgetMs?: number; settings?: ChinaTelecomSettings },
 ): Promise<LoadCarrierResult> {
-  const settings = loadChinaTelecomSettings()
+  const settings = options?.settings ?? loadChinaTelecomSettings()
+  const miss = { data: null, fromCache: false, stale: false }
+  if (settings.unreadable) return { ...miss, error: "暂时无法读取设置，未联网", decision: "settings_unavailable" }
+  const invalidated = { ...miss, retryable: false, error: "账号或缓存状态已变更", decision: "invalidated" }
+  if (!isCurrentAccount(account)) return invalidated
   const cfg = settings.cache
   const now = Date.now()
   const hit = cfg.enabled ? readAccountCache(account) : null
   const fresh = !!hit && isWithin(computeTtlMs(cfg, settings.refreshInterval), now, hit.updatedAt)
-  const miss = { data: null, fromCache: false, stale: false }
   if (cfg.enabled && cfg.mode === "cache_only") {
     if (!hit) return { ...miss, error: "当前为「仅缓存」模式，但该账号尚无本地缓存", decision: "cache_only_miss" }
     return { data: hit.data, fromCache: true, stale: !fresh, error: null, decision: "cache_only_hit" }
   }
+  const marker = cfg.enabled && !options?.forceRefresh ? lastFailure(account, hit?.data.requestedAt ?? hit?.updatedAt ?? 0, now) : undefined
+  const failure = marker && (cfg.mode === "network_only"
+    ? marker.networkOnly && isWithin(10000, now, marker.finished ?? marker.at)
+    : !marker.networkOnly) ? marker : undefined
+  if (failure) {
+    const retryAt = failure.at + (failure.retryable ? RETRY_INTERVAL_MS : settings.refreshInterval * 60000)
+    if (now < retryAt) {
+      const fallback = cfg.allowStaleOnError && hit && isWithin(cfg.maxStaleMinutes * 60000, now, hit.updatedAt)
+      return {
+        data: fallback ? hit.data : null, fromCache: !!fallback, stale: !!fallback,
+        error: failure.retryable ? "上次刷新未成功，请点右下角重试" : "请检查账号或服务密码后重试",
+        retryable: failure.retryable, retryAt, decision: "manual_failed",
+      }
+    }
+  }
   // 仅网络模式紧随手动刷新产生的重绘使用刚刚取得的同一份结果，避免二次请求。
   const handoff = cfg.mode === "network_only" && hit?.manual && isWithin(10000, now, hit.updatedAt)
-  if (!options?.forceRefresh && hit && ((cfg.mode === "auto" && fresh) || handoff)) {
+  if (!failure && !options?.forceRefresh && hit && ((cfg.mode === "auto" && fresh) || handoff)) {
     return { data: hit.data, fromCache: true, stale: false, error: null, decision: handoff ? "manual_result" : "auto_cache_fresh" }
   }
-  if (!account.mobile || !account.password) {
-    return { ...miss, unconfigured: true, error: "请解锁设备或检查手机号码与服务密码", decision: "unconfigured" }
+  if (!account.password) {
+    const fallback = cfg.allowStaleOnError && hit && isWithin(cfg.maxStaleMinutes * 60000, now, hit.updatedAt)
+    return { data: fallback ? hit.data : null, fromCache: !!fallback, stale: !!fallback,
+      error: "未能读取服务密码，请解锁设备后重试或检查账号", decision: "credential_unavailable" }
   }
-  const invalidated = { ...miss, retryable: false, error: "账号或缓存状态已变更", decision: "invalidated" }
-  if (!isCurrentAccount(account)) return invalidated
+  const allowed = () => isCurrentAccount(account) && networkAllowed()
   const key = `${account.id}:${account.revision || ""}`
   const pending = inFlightAccountLoads.get(key)
   if (pending) return pending
 
   const task = (async (): Promise<LoadCarrierResult> => {
-    const client = new TelecomClient(account)
+    const client = new TelecomClient(account, allowed)
     const raw = await client.fetchImportantDataWithRelogin(options?.budgetMs)
-    if (!isCurrentAccount(account)) return invalidated
+    if (!allowed()) return invalidated
     const latest = loadChinaTelecomSettings().cache
-    const previous = latest.enabled ? readAccountCache(account) : null
+    if (latest.enabled && latest.mode === "cache_only") return invalidated
     if (raw) {
       try {
         const data = convertToCarrierData(raw, account.mobile, Date.now(), account.id)
-        if (previous && ((!previous.data.voice.unavailable && data.voice.unavailable) ||
-            (!previous.data.flow.unavailable && data.flow.unavailable && !data.otherFlow))) {
-          throw new Error("套餐字段缺失，未覆盖原有快照")
+        data.requestedAt = now
+        data.sequence = hit && (hit.data.requestedAt ?? hit.updatedAt) === now ? (hit.data.sequence ?? 0) + 1 : 0
+        const commit = (): LoadCarrierResult => {
+          if (!allowed()) return invalidated
+          const current = latest.enabled ? readAccountCache(account) : null
+          if (current && compareReadings(current.data, data) >= 0) {
+            return { data: current.data, fromCache: true, stale: false, error: null, decision: "superseded" }
+          }
+          if (current && latest.allowStaleOnError && isWithin(latest.maxStaleMinutes * 60000, Date.now(), current.updatedAt) &&
+              ((!current.data.voice.unavailable && data.voice.unavailable) ||
+               (!current.data.flow.unavailable && data.flow.unavailable) || (current.data.otherFlow && !data.otherFlow))) {
+            throw new Error("套餐字段缺失，未覆盖原有快照")
+          }
+          const { saved, error } = persistResult(account, client, data, options?.forceRefresh === true)
+          return { data, fromCache: false, stale: false, error, decision: saved ? "network_ok" : "delivery_failed" }
         }
-        const error = persistResult(account, client, data, options?.forceRefresh === true)
-        return { data, fromCache: false, stale: false, error, decision: "network_ok" }
+        return latest.enabled ? withCacheCommit(cacheFileNames(account.id).file, commit) : commit()
       } catch (e) {
         client.lastError = errToString(e)
       }
+    }
+    const previous = latest.enabled ? readAccountCache(account) : null
+    if (previous && (previous.data.requestedAt ?? previous.updatedAt) > now) {
+      return { data: previous.data, fromCache: true, stale: false, error: null, decision: "superseded" }
     }
     const error = client.lastError || "获取数据失败，请检查账号、密码或网络连接"
     if (previous && latest.allowStaleOnError && isWithin(latest.maxStaleMinutes * 60000, Date.now(), previous.updatedAt)) {
@@ -783,15 +885,21 @@ export async function loadAccountCarrierData(
   }
 }
 
-export async function refreshAllAccounts(accounts = loadTelecomAccounts(), deadline?: number) {
+export async function refreshAllAccounts(accounts = loadTelecomAccounts(), deadline?: number, settings = loadChinaTelecomSettings()) {
   const summary = { total: accounts.length, okCount: 0, cachedCount: 0, staleCount: 0, failedCount: 0, errors: [] as string[], snapshots: [] as string[] }
-  const results = await Promise.all(accounts.map(async (account) => {
+  const results = await Promise.all(accounts.map(async (account): Promise<LoadCarrierResult> => {
+    const started = Date.now()
+    let result: LoadCarrierResult
     try {
       const budgetMs = deadline === undefined ? undefined : Math.max(1, deadline - Date.now())
-      return await loadAccountCarrierData(account, { forceRefresh: true, budgetMs })
+      result = await loadAccountCarrierData(account, { forceRefresh: true, budgetMs, settings })
     } catch (e) {
-      return { data: null, fromCache: false, stale: false, error: errToString(e), decision: "exception" }
+      result = { data: null, fromCache: false, stale: false, error: errToString(e), decision: "exception" }
     }
+    if (["network_fail", "stale_fallback", "delivery_failed", "exception"].includes(result.decision)) {
+      noteRefreshFailure(account, started, result.retryable !== false)
+    }
+    return result
   }))
   results.forEach((result, i) => {
     const name = maskMobile(accounts[i].mobile)

@@ -1,5 +1,5 @@
 import { Button, Gauge, HStack, VStack, ZStack, Text, Spacer, Image, SVG, RoundedRectangle, Rectangle, GeometryReader, Widget, VirtualNode, modifiers } from "scripting"
-import { tide, tideBanner, quotaTone, accountPlan, isWeeklyOnly, quotaForecast, forecastText, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, DEEPSEEK_SVG } from "./api"
+import { staleQuotaLabel, cacheTokens, cacheRateText, tide, tideBanner, quotaTone, accountPlan, isWeeklyOnly, quotaForecast, forecastText, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, getSource, refreshWidgetForecasts, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, DEEPSEEK_SVG } from "./api"
 
 import { RefreshUsageIntent } from "./app_intents"
 
@@ -7,9 +7,10 @@ import { RefreshUsageIntent } from "./app_intents"
 type DC = { light: string; dark: string }
 const C = (light: string, dark: string): DC => ({ light, dark })
 
+// G24 月光银 / G53 墨炭黑
 const BG = {
-  light: { gradient: [{ color: "#FFFFFF", location: 0 }, { color: "#F5FAFB", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } },
-  dark: { gradient: [{ color: "#1D2D36", location: 0 }, { color: "#13212B", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } },
+  light: { gradient: [{ color: "#F2F2F9", location: 0 }, { color: "#B9C5D4", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } },
+  dark: { gradient: [{ color: "#313131", location: 0 }, { color: "#0C0C0C", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } },
 } as any
 const FG = tide.ink, SUB = tide.secondary, SEG_OFF = tide.track, DIVIDER = tide.rule
 const ORANGE = tide.low, RED = C("#C3383E", "#FF7979")
@@ -116,6 +117,7 @@ function AccountTitle({ acc, font }: { acc: Account; font: number }) {
     <HStack alignment="firstTextBaseline" spacing={5}>
       <Text font={font} fontWeight="semibold" foregroundStyle={isQuotaExhausted(acc) ? SUB : FG} lineLimit={1}>{providerName(acc.provider)}</Text>
       <Text font={font - 3} foregroundStyle={SUB} minScaleFactor={0.68} lineLimit={1}>{shortName(acc)}</Text>
+      {acc.quotaStale ? <Text font={font - 4} foregroundStyle={ORANGE} lineLimit={1} minScaleFactor={0.7}>{staleQuotaLabel(acc)}</Text> : null}
     </HStack>
     {acc.enabled && !acc.available ? <Text font={font - 3} foregroundStyle={RED}>不可用</Text> : null}
     {showReset ? <Spacer /> : null}
@@ -127,9 +129,19 @@ function AccountTitle({ acc, font }: { acc: Account; font: number }) {
   </HStack>
 }
 
+// Pass only visible 1-based positions to the intent, never account IDs, names or raw widget parameters.
+function forecastPositions(data: UsageData): string {
+  const family = String(Widget.family)
+  const count = family === "systemSmall" ? 2 : family === "accessoryRectangular" ? 1 : 4
+  if (!Widget.parameter?.trim()) return count === 4 ? "" : count === 2 ? "1,2" : "1"
+  const selected = widgetAccounts(data.accounts, Widget.parameter).slice(0, count)
+  return selected.map(a => data.accounts.findIndex(item => item.id === a.id) + 1).join(",") || "0"
+}
+
 function RefreshTime({ data }: { data: UsageData }) {
+  const positions = forecastPositions(data)
   // Grow inward from the old footer anchor; keep the visible icon slot and time unchanged.
-  return <Button intent={RefreshUsageIntent(undefined)} buttonStyle="plain">
+  return <Button intent={RefreshUsageIntent(positions ? { positions } : undefined)} buttonStyle="plain">
     <HStack spacing={3} frame={{ width: 60, height: 32, alignment: "bottomTrailing" }}
       contentShape={{ kind: "interaction", shape: "rect" }}>
       <Image systemName="arrow.triangle.2.circlepath" font={9} foregroundStyle={SUB} frame={{ width: 12, height: 12 }} />
@@ -185,12 +197,16 @@ function PeriodStats({ columns, compact = false }: { columns: StatColumn[]; comp
   </HStack>
 }
 
+// In the three-account grid both edges of the stats text were 8 px inside
+// the adjacent text at 3×. Share that extra space across all three row gaps.
+const STATS_EDGE = 8 / 3
+const STATS_GAP = (1 + 6 + 1 + 2 * STATS_EDGE) / 3
 function SmallStats({ data, medium = false }: { data: UsageData; medium?: boolean }) {
   const columns = summaryColumns(data)
   if (!columns) return <Text font={7} foregroundStyle={SUB} lineLimit={2}>今日/本月统计未提供</Text>
   const width = medium ? (Widget.displaySize.width - 28) / 2 - 10 : Widget.displaySize.width - 28
   const scale = Math.min(1, Math.max(0.84, width / 145))
-  const period = (key: "today" | "month") => <VStack spacing={1}>
+  const period = (key: "today" | "month") => <VStack spacing={medium ? STATS_GAP : 1}>
     <HStack spacing={4}>
       <Rectangle fill={key === "today" ? tide.high : SUB} frame={{ width: 2.5, height: 8 }} />
       <Text font={9} fontWeight="semibold" foregroundStyle={FG}>{key === "today" ? "今日" : "本月"}</Text>
@@ -204,7 +220,7 @@ function SmallStats({ data, medium = false }: { data: UsageData; medium?: boolea
       </HStack>)}
     </HStack>
   </VStack>
-  return <VStack spacing={6} frame={{ maxWidth: "infinity" }}>{period("today")}{period("month")}</VStack>
+  return <VStack spacing={medium ? STATS_GAP : 6} frame={{ maxWidth: "infinity" }}>{period("today")}{period("month")}</VStack>
 }
 
 // ---------- 小号：上下两个账号，各自5h在上、7d在下 ----------
@@ -281,9 +297,10 @@ function Quad({ acc, s, fixedDigits = false, intrinsic = false, alignForecast = 
 function QuadGrid({ accounts, s, fixedDigits = false, statsData }: { accounts: Account[]; s: Scale; fixedDigits?: boolean; statsData?: UsageData }) {
   const a = accounts.slice(0, 4)
   const pad = s.gap * 2 + 3
+  const statsBottom = statsData?.today && statsData.month ? pad - STATS_EDGE : pad
   const cell = (acc?: Account, top = false, left = false, statistics = false) =>
     <VStack
-      padding={{ top: top ? 0 : pad, bottom: top ? pad : 0, leading: left ? 0 : 10, trailing: left ? 10 : 0 }}
+      padding={{ top: top ? 0 : pad, bottom: statistics ? statsBottom : top ? pad : 0, leading: left ? 0 : 10, trailing: left ? 10 : 0 }}
       frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: statsData && top ? "bottomLeading" as any : "topLeading" as any }}
     >
       {statistics && statsData ? <SmallStats data={statsData} medium />
@@ -303,9 +320,8 @@ function QuadGrid({ accounts, s, fixedDigits = false, statsData }: { accounts: A
 function summaryColumns(data: UsageData): StatColumn[] | null {
   if (!data.today || !data.month) return null
   const values = (m: NonNullable<UsageData["today"]>) => {
-    const inputSide = m.inputTokens + m.cacheReadTokens + m.cacheCreationTokens
-    return [fmtTokens(m.inputTokens), fmtTokens(m.outputTokens), fmtTokens(m.cacheReadTokens + m.cacheCreationTokens),
-      inputSide > 0 ? (m.cacheReadTokens / inputSide * 100).toFixed(1) + "%" : "--", fmtTokens(m.totalTokens), fmtUsd(m.costUsd)]
+    return [fmtTokens(m.inputTokens), fmtTokens(m.outputTokens), fmtTokens(cacheTokens(m)),
+      cacheRateText(m), fmtTokens(m.totalTokens), fmtUsd(m.costUsd)]
   }
   const today = values(data.today), month = values(data.month)
   return ["输入", "输出", "缓存", "缓存率", "Token", "花费"].map((label, i) => ({ label, today: today[i], month: month[i] }))
@@ -423,7 +439,7 @@ function AccessoryCircular({ acc }: { acc: Account }) {
   const v = (weekly ? acc.sevenDay : acc.fiveHour).remainingPercent
   return <Gauge value={v == null ? 0 : Math.max(0, Math.min(100, v)) / 100} min={0} max={1}
     gaugeStyle="accessoryCircularCapacity" foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}
-    label={<Text font={9}>{weekly ? "7d" : "5h"}</Text>}
+    label={<Text font={9}>{acc.quotaStale ? (acc.quotaAt ? "缓存" : "失败") : weekly ? "7d" : "5h"}</Text>}
     currentValueLabel={<VStack spacing={1}>
       <ProviderIcon provider={acc.provider} size={11} muted={isQuotaExhausted(acc)} />
       <Text font={11} fontWeight="semibold" monospacedDigit>{fmtPct(v)}</Text>
@@ -434,7 +450,7 @@ function AccessoryInline({ acc }: { acc: Account }) {
   if (acc.provider === "deepseek") return <Text lineLimit={1}>{`DeepSeek ${acc.balance?.money.map(m => `账户余额 ${fmtDeepSeekMoney(m.currency, m.total)}`).join(" · ") || "余额未提供"}${acc.balance?.available === false ? " 不可用" : ""}${acc.balance?.error ? " 读取失败" : ""}`}</Text>
   const quota = isWeeklyOnly(acc) ? `7d ${fmtPct(acc.sevenDay.remainingPercent)}`
     : `5h ${fmtPct(acc.fiveHour.remainingPercent)} · 周 ${fmtPct(acc.sevenDay.remainingPercent)}`
-  return <Text lineLimit={1} fontWeight="medium" monospacedDigit foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`${providerName(acc.provider)} · ${quota}`}</Text>
+  return <Text lineLimit={1} fontWeight="medium" monospacedDigit foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`${acc.quotaStale ? staleQuotaLabel(acc) + " · " : ""}${providerName(acc.provider)} · ${quota}`}</Text>
 }
 function AccessoryRoot({ data, error, family }: { data: UsageData | null; error: string | null; family: string }) {
   const acc = data ? widgetAccounts(data.accounts, Widget.parameter ?? "")[0] : undefined
@@ -489,8 +505,20 @@ async function run() {
   let fallback = false
   try {
     // Install before invoking any cache/config/network initialization; catch synchronous failures too.
-    const deadline = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), WIDGET_LOAD_BUDGET_MS) })
-    const read = Promise.resolve().then(() => cachedLocalWidgetProjection() ?? loadUsage())
+    let expired = false
+    const deadline = new Promise<null>(resolve => { timer = setTimeout(() => {
+      expired = true
+      resolve(null)
+    }, WIDGET_LOAD_BUDGET_MS) })
+    const readFresh = async () => {
+      const source = getSource(), result = await loadUsage()
+      if (!expired && result.data) {
+        const positions = Widget.family === "accessoryCircular" || Widget.family === "accessoryInline" ? null : forecastPositions(result.data)
+        await refreshWidgetForecasts(result, source, positions, () => !expired).catch(() => {})
+      }
+      return source === getSource() ? result : cachedWidgetUsage()
+    }
+    const read = Promise.resolve().then(() => cachedLocalWidgetProjection() ?? readFresh())
     const result = await Promise.race([read, deadline])
     if (result == null) fallback = true
     r = result ?? { data: null, stale: false, error: null }

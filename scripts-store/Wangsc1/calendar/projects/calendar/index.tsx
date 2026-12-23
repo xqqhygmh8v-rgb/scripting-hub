@@ -1,17 +1,16 @@
-import { Button, Capsule, Circle, DragGesture, GeometryReader, HStack, Image, Navigation, NavigationLink, NavigationStack, Rectangle, RoundedRectangle, Script, ScrollView, Spacer, Text, VStack, ZStack, useEffect, useMemo, useState } from 'scripting'
+import { Button, Capsule, DragGesture, GeometryReader, HStack, Image, Navigation, NavigationLink, NavigationStack, Rectangle, RoundedRectangle, Script, ScrollView, Spacer, Text, VStack, ZStack, useEffect, useMemo, useState } from 'scripting'
 import type { VirtualNode } from 'scripting'
-import { Appearance, CivilDate, WEEKDAY_NAMES, addDays, chinaToday, clampCalendarDate, dateKey, dayInfo, inCalendarRange, isWeekend, monthGrid, readAppearance, weekOrder } from './calendar'
+import { Appearance, CivilDate, WEEKDAY_NAMES, addDays, appearanceForEdit, chinaToday, clampCalendarDate, dateKey, dayInfo, inCalendarRange, monthGrid, readAppearance, weekOrder } from './calendar'
 import { HolidayResult, holidayOn, holidayYears } from './holidays'
 import { useHomeHolidays } from './home-holidays'
 import { requestWidgetRefresh } from './widget-refresh'
 import { DateDetail } from './date-detail'
 import { SettingsPage } from './settings'
-import { ShiftRead, ShiftSettings, readShifts, shiftOn } from './shifts'
-import { card, cinnabar, faded, ink, jade, monthNames, muted, paper, rest, rule, secondary, selection, song, todayRed, work } from './theme'
-import { ShiftEditor, createShiftEditor } from './shift-editor'
-import { CALENDAR_TODAY_CORNER } from './calendar-geometry'
+import { ShiftRead, ShiftSettings, readShifts } from './shifts'
+import { card, cinnabar, ink, monthNames, paper, rule, secondary, selection, song } from './theme'
+import { ShiftEditor, createShiftEditor, refreshShiftEditor } from './shift-editor'
+import { DayCell, weekdayRow } from './calendar-day'
 import { HOME_CELL_HEIGHT, homeCellLayout } from './home-cell-layout'
-import { shiftLabelFont, shiftPaint } from './shift-style'
 
 declare const AppEvents: {
   scenePhase?: {
@@ -55,7 +54,7 @@ const GRID_HEIGHT = 6 * HOME_CELL_HEIGHT + 5 * ROW_GAP
 
 type PagePreview = { date: CivilDate; index: number }
 type Departure = { date: CivilDate; index: number; selected: CivilDate }
-function useMonthPage(initial: CivilDate, setToday: (date: CivilDate) => void) {
+function useMonthPage(initial: CivilDate, updateToday: (date: CivilDate) => void) {
   // 预备帧不改变当前标题、选中日期和动画序号。
   const [cursor] = useState({ current: {
     view: { ...initial, day: 1 }, selected: initial, turn: 0,
@@ -108,9 +107,8 @@ function useMonthPage(initial: CivilDate, setToday: (date: CivilDate) => void) {
       // 也不把未预备的新月份当成已挂载页面滑入。
       const now = chinaToday(), target = clampCalendarDate(now)
       if (dateKey(target) !== dateKey(request.date)) {
-        setToday(now)
+        updateToday(now)
         showMonth(target, true, false)
-        requestWidgetRefresh()
         return
       }
       showMonth(request.date, true)
@@ -124,7 +122,11 @@ function useMonthPage(initial: CivilDate, setToday: (date: CivilDate) => void) {
     },
     returnToday, move, preview: page.preview, commitPreview,
     cancelPreview: () => { if (cursor.current.preview) update({}) },
-    returningToday: () => cursor.current.preview !== null,
+    followingToday: (previous: CivilDate) => {
+      const current = cursor.current
+      return current.preview !== null || (dateKey(current.selected) === dateKey(previous) &&
+        current.view.year === previous.year && current.view.month === previous.month)
+    },
     index: page.index, origin: page.origin, departure: page.departure,
     slide: animation ? { animation, value: page.turn } : undefined,
   }
@@ -146,50 +148,6 @@ function useNearbyDays(view: CivilDate, weekStart: number) {
     let timer = setTimeout(warm, 240)
     return () => clearTimeout(timer)
   }, [view.year, view.month, weekStart])
-}
-function DayCell({ g, d, month, today, selected, holidays, settings, shifts, onSelect }: {
-  g: ReturnType<typeof homeCellLayout>; d: CivilDate; month: number; today: string; selected: string; holidays: HolidayResult[]; settings: Appearance; shifts: ShiftSettings; onSelect: (d: CivilDate) => void
-}) {
-  if (!inCalendarRange(d)) {
-    return <ZStack frame={{ width: g.width, height: g.height }} opacity={0.35}>
-      <Text font={18} fontWeight="semibold" foregroundStyle="label" lineLimit={1}
-        frame={{ width: g.width, height: 22 }} position={{ x: g.x, y: g.dateCenterY }}>{String(d.day)}</Text>
-    </ZStack>
-  }
-  const info = dayInfo(d), isToday = info.key === today, isSelected = info.key === selected && !isToday
-  const outside = d.month !== month, mark = holidayOn(d, holidays), shift = shiftOn(d, shifts)
-  const color = isToday ? 'white' : isSelected ? ink : outside ? faded : isWeekend(info.weekday) ? secondary : ink
-  const lunarColor = isToday || isSelected ? color : info.festivals.length ? cinnabar : outside ? faded : info.term ? jade : muted
-  const label = isToday ? info.lunarLabel : info.label
-  const markColor = mark?.isOffDay ? rest : work
-  const todayFrame = { width: g.todayDiameter, height: g.todayDiameter }
-  const todayPosition = { x: g.x, y: g.todayCenterY }
-  const light = shift ? shiftPaint(shift, 'light') : null, dark = shift ? shiftPaint(shift, 'dark') : null
-  return <ZStack frame={{ width: g.width, height: g.height }}
-    contentShape="rect" onTapGesture={() => onSelect(d)}>
-    {/* 今日与非今日选择共用同一几何底形，避免整格background把灰圈中心移向班次。 */}
-    {isToday || isSelected ? settings.todayShape === 'circle'
-      ? <Circle fill={isToday ? todayRed : selection} frame={todayFrame} position={todayPosition} />
-      : <RoundedRectangle cornerRadius={CALENDAR_TODAY_CORNER}
-          fill={isToday ? todayRed : selection} frame={todayFrame} position={todayPosition} /> : null}
-    <Text font={18} fontWeight={isToday || isSelected ? 'semibold' : 'medium'} foregroundStyle={color} lineLimit={1}
-      frame={{ width: g.width, height: 22 }} position={{ x: g.x, y: g.dateCenterY }}>{String(d.day)}</Text>
-    <Text font={10} fontWeight="medium" foregroundStyle={lunarColor} lineLimit={1} minScaleFactor={0.6}
-      frame={{ width: Math.max(0, g.width - 6), height: 12 }} position={{ x: g.x, y: g.lunarCenterY }}>{label}</Text>
-    {/* 休/班保持在公历数字右上角相对位置，并在窄屏格宽下自动钳制防止越出格右缘。 */}
-    {mark && (isToday || isSelected) ? <Circle fill={card}
-      frame={settings.holidayStyle === 'dot' ? { width: 9, height: 9 } : { width: 12, height: 12 }}
-      position={{ x: g.holidayX, y: g.holidayY }} /> : null}
-    {mark ? <Text font={9} fontWeight="bold" foregroundStyle={markColor} lineLimit={1} fixedSize
-      position={{ x: g.holidayX, y: g.holidayY }}>{settings.holidayStyle === 'dot' ? '●' : mark.isOffDay ? '休' : '班'}</Text> : null}
-    {/* 背景本身明确col−10，不依赖Text intrinsic宽或frame/background修饰器执行顺序。 */}
-    {shift && light && dark ? <RoundedRectangle cornerRadius={3} fill={{ light: light.background, dark: dark.background }}
-        frame={{ width: g.shiftWidth, height: g.shiftHeight }} position={{ x: g.x, y: g.shiftCenterY }} /> : null}
-    {shift && light && dark ? <Text font={shiftLabelFont(shift.name, 9, g.shiftWidth, g.shiftHeight)} fontWeight="medium" lineLimit={1} minScaleFactor={0.6}
-        foregroundStyle={{ light: light.foreground, dark: dark.foreground }}
-        frame={{ width: Math.max(0, g.shiftWidth - 6), height: g.shiftHeight - 2 }} position={{ x: g.x, y: g.shiftCenterY }}>{shift.name}</Text>
-    : null}
-  </ZStack>
 }
 type SwipeEnd = {
   time?: number
@@ -356,10 +314,7 @@ function MonthBody({ pager, days, today, selected, holidays, settings, shifts }:
       gate.visible = true
       if (gate.active && generation !== gate.generation) rebind(gate.generation)
     }} onDisappear={() => { gate.visible = false; interrupt() }}>
-    <HStack spacing={0}>
-      {weekOrder(settings.weekStart).map(day => <Text font={13} fontWeight="medium" frame={{ maxWidth: 'infinity' }}
-        foregroundStyle={isWeekend(day) ? jade : secondary}>{`周${WEEKDAY_NAMES[day]}`}</Text>)}
-    </HStack>
+    {weekdayRow(weekOrder(settings.weekStart))}
     <Rectangle fill={rule} frame={{ maxWidth: 'infinity', height: 0.5 }} />
     <VStack spacing={0} frame={{ maxWidth: 'infinity', height: GRID_HEIGHT }}>
       <GeometryReader>{proxy => grid(proxy.size.width)}</GeometryReader>
@@ -372,35 +327,36 @@ function HomePage({ initialSettings, initialShifts, initialEditor }: {
   const dismiss = Navigation.useDismiss()
   const [today, setToday] = useState(chinaToday())
   const todayKey = dateKey(today), safeToday = clampCalendarDate(today)
-  const [settings, setSettings] = useState(initialSettings)
-  const pager = useMonthPage(safeToday, setToday)
+  const [settings, applySettings] = useState(initialSettings)
+  const [clock] = useState({ today, settings, recheck: (): void => {} })
+  const setSettings = (value: Appearance) => {
+    if (JSON.stringify(value) === JSON.stringify(clock.settings)) return
+    clock.settings = value
+    applySettings(value)
+  }
+  // 时钟、唤醒、点击今天与预备页完成共用同一日期闸门，不等待下一次渲染。
+  const updateToday = (next: CivilDate) => {
+    if (dateKey(next) === dateKey(clock.today)) return false
+    clock.today = next
+    setToday(next)
+    clock.recheck()
+    requestWidgetRefresh()
+    return true
+  }
+  const pager = useMonthPage(safeToday, updateToday)
   const { view, selected, returnToday, move } = pager
   useNearbyDays(view, settings.weekStart)
   const [shiftState, setShiftState] = useState(initialShifts)
   const [shiftEditor] = useState(initialEditor)
-  const [clock] = useState({
-    todayKey,
-    safeTodayKey: dateKey(safeToday),
-    selectedKey: dateKey(safeToday),
-    viewYm: dateKey(safeToday).slice(0, 7),
-  })
-  clock.todayKey = todayKey
-  clock.safeTodayKey = dateKey(safeToday)
-  clock.selectedKey = dateKey(selected)
-  clock.viewYm = dateKey(view).slice(0, 7)
-
   // 跨北京时间午夜或从后台唤醒跨日时自动更新“今天”；若此前正停留在旧今天则同步跟进选中与月份。
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null
     const syncToday = () => {
-      const next = chinaToday(), nextKey = dateKey(next)
-      if (nextKey === clock.todayKey) return
-      const prevSafeKey = clock.safeTodayKey
-      const nextSafe = clampCalendarDate(next)
-      const wasOnToday = clock.selectedKey === prevSafeKey && clock.viewYm === prevSafeKey.slice(0, 7)
-      setToday(next)
-      if (wasOnToday || pager.returningToday()) returnToday(nextSafe, false)
-      requestWidgetRefresh()
+      const next = chinaToday(), previous = clampCalendarDate(clock.today)
+      const follow = pager.followingToday(previous)
+      if (!updateToday(next)) return false
+      if (follow) returnToday(clampCalendarDate(next), false)
+      return true
     }
     const schedule = () => {
       if (timer !== null) clearTimeout(timer)
@@ -412,7 +368,11 @@ function HomePage({ initialSettings, initialShifts, initialEditor }: {
     schedule()
     const onPhase = (phase: string) => {
       if (phase === 'active') {
-        syncToday()
+        const prefs = appearanceForEdit()
+        if (prefs) setSettings(prefs)
+        const fresh = refreshShiftEditor(shiftEditor)
+        if (fresh) setShiftState(fresh)
+        if (!syncToday()) clock.recheck()
         schedule()
       }
     }
@@ -432,10 +392,11 @@ function HomePage({ initialSettings, initialShifts, initialEditor }: {
     if (pager.departure) local.push(...monthGrid(pager.departure.date, settings.weekStart))
     return [...new Set([...viewYears, ...holidayYears([selected, ...local])])]
   }, [viewYears, view, pager.preview, pager.departure, selected, settings.weekStart])
-  const { holidays, refreshHolidays, clearHolidays } = useHomeHolidays(viewYears, settings.weekStart, displayYears)
+  const { holidays, refreshHolidays, clearHolidays, recheckHolidays } = useHomeHolidays(viewYears, settings.weekStart, displayYears)
+  clock.recheck = recheckHolidays
   const jumpToday = () => {
     const now = chinaToday(), current = clampCalendarDate(now)
-    if (dateKey(now) !== todayKey) setToday(now)
+    updateToday(now)
     returnToday(current)
   }
   const todayInfo = inCalendarRange(today) ? dayInfo(today) : null
@@ -443,8 +404,9 @@ function HomePage({ initialSettings, initialShifts, initialEditor }: {
   const thisMonth = todayInfo && view.year === today.year && view.month === today.month
   const stamp = (thisMonth ? todayInfo : dayInfo(view)).footer.slice(0, 2)
   return <NavigationStack>
-    {/* 只让底色延伸到上下安全区，滚动内容和工具栏按钮仍按系统安全区布局。 */}
+    {/* 背景覆盖上下安全区；滚动区域只延伸到底边，保留顶部和键盘避让。 */}
     <ScrollView navigationTitle="日历" navigationBarTitleDisplayMode="inline"
+      ignoresSafeArea={{ regions: 'container', edges: 'bottom' }}
       background={<Rectangle fill={paper} ignoresSafeArea={{ regions: 'container', edges: 'vertical' }} />}
       toolbarBackground={{ style: paper, bars: ['navigationBar'] }}
       toolbarBackgroundVisibility={{ visibility: 'visible', bars: ['navigationBar'] }}
@@ -459,7 +421,7 @@ function HomePage({ initialSettings, initialShifts, initialEditor }: {
           <Image systemName="ellipsis" />
         </NavigationLink>,
       }}>
-      <VStack alignment="leading" spacing={HOME_SECTION_GAP} padding={{ leading: 13, trailing: 13, top: 4, bottom: 36 }}>
+      <VStack alignment="leading" spacing={HOME_SECTION_GAP} padding={{ leading: 13, trailing: 13, top: 4 }}>
         <HStack alignment="bottom" spacing={6} padding={{ leading: 7, trailing: 6 }}>
           <VStack alignment="leading" spacing={4} contentShape="rect" onTapGesture={jumpToday}>
             <HStack spacing={7}>
