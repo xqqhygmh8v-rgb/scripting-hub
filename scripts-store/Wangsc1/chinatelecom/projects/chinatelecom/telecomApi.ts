@@ -229,6 +229,18 @@ function readAccountCache(account: TelecomAccount): AccountCacheEnvelope | null 
   return newest
 }
 
+// 设置页只展示可用快照，打开设置或清理缓存本身不应触发登录。
+export function dashboardSnapshot(account: TelecomAccount, cache: CacheConfig, interval: number) {
+  if (!cache.enabled || cache.mode === "network_only") return null
+  const hit = readAccountCache(account)
+  if (!hit) return null
+  const now = Date.now()
+  const stale = !isWithin(computeTtlMs(cache, interval), now, hit.updatedAt)
+  if (stale && cache.mode !== "cache_only" &&
+      (!cache.allowStaleOnError || !isWithin(cache.maxStaleMinutes * 60000, now, hit.updatedAt))) return null
+  return { data: hit.data, stale }
+}
+
 function writeAccountCache(account: TelecomAccount, data: CarrierData, manual: boolean): boolean {
   if (!isCurrentAccount(account) || !loadChinaTelecomSettings().cache.enabled) return true
   const { file, bak } = cacheFileNames(account.id)
@@ -793,5 +805,5 @@ export async function refreshAllAccounts(accounts = loadTelecomAccounts(), deadl
     }
     if (result.error) summary.errors.push(`${name}：${result.error}`)
   })
-  return summary
+  return { ...summary, results }
 }

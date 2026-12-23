@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-22T22:55:01+00:00",
-  "count": 30,
-  "project_count": 108,
+  "updated_at": "2026-12-23T05:45:20+00:00",
+  "count": 31,
+  "project_count": 117,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -89,6 +89,16 @@
           "entry": "index.tsx",
           "files": 14,
           "icon": "key.fill",
+          "source": "tree"
+        },
+        {
+          "name": "AudioVolume",
+          "version": "2.1.0",
+          "description": "在 Mac 窗口与菜单栏调节系统、应用和网页音量。需要支持 AppVolume 的 Scripting 官网版。",
+          "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/AudioVolume",
+          "entry": "index.tsx",
+          "files": 20,
+          "icon": "speaker.wave.2.fill",
           "source": "tree"
         },
         {
@@ -844,6 +854,76 @@
       ]
     },
     {
+      "repo": "TomCatXue/Scripting",
+      "url": "https://github.com/TomCatXue/Scripting",
+      "stars": 2,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "CTExcel 套餐",
+          "version": "1.3.2",
+          "description": "桌面小组件，显示 CTExcel（中国电信欧洲）套餐余量。支持仪表盘、健身圆环、极简无框三种风格，浅色/深色与透明玻璃自适应，支持手机号脱敏显示（中间三位隐藏为 ***），验证码自动识别登录与后台自动续期。",
+          "dir": "scripts-store/TomCatXue/Scripting/projects/CTExcel",
+          "entry": "index.tsx",
+          "files": 10,
+          "icon": "simcard.fill",
+          "source": "tree"
+        },
+        {
+          "name": "F50 Widget",
+          "version": "3.2.0",
+          "description": "UFI-TOOLS / ZTE F50 network status widget (traffic, signal, battery, CPU, memory, Wi-Fi) with tap-to-refresh and offline cache.",
+          "dir": "scripts-store/TomCatXue/Scripting/projects/F50 Widget",
+          "entry": "index.tsx",
+          "files": 13,
+          "icon": "wifi.router.fill",
+          "source": "tree"
+        },
+        {
+          "name": "包裹助手",
+          "version": "1.2.2",
+          "description": "快递到站自动提醒取件码，支持驿站匹配、位置提醒与取件统计。",
+          "dir": "scripts-store/TomCatXue/Scripting/projects/ParcelPal",
+          "entry": "index.tsx",
+          "files": 136,
+          "icon": "shippingbox.fill",
+          "source": "tree"
+        },
+        {
+          "name": "哑巴面板",
+          "version": "1.4.4",
+          "description": "哑巴面板：静默高效的模块化聚合看板。支持 DeepSeek / WorkBuddy / Codex / Antigravity 实时用量与贝塞尔波形图、Au9999 黄金实时行情与 2x2 Bento 网格。",
+          "dir": "scripts-store/TomCatXue/Scripting/projects/MutePanel",
+          "entry": "index.tsx",
+          "files": 42,
+          "icon": "waveform.path.ecg.rectangle.fill",
+          "source": "tree"
+        },
+        {
+          "name": "微博热搜",
+          "version": "1.1.0",
+          "description": "",
+          "dir": "scripts-store/TomCatXue/Scripting/projects/Weibo",
+          "entry": "index.tsx",
+          "files": 12,
+          "icon": "doc.text.magnifyingglass",
+          "source": "tree"
+        },
+        {
+          "name": "每日 AI 账单",
+          "version": "1.0.0",
+          "description": "每日 AI 账单：把 magpie 的用量打印成小票。支持 2x2 / 4x2 / 4x4 三种尺寸与模型层级账目。",
+          "dir": "scripts-store/TomCatXue/Scripting/projects/DailyAIBill",
+          "entry": "index.tsx",
+          "files": 12,
+          "icon": "doc.text.below.ecg.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "bmqy/Scripting-Scripts",
       "url": "https://github.com/bmqy/Scripting-Scripts",
       "stars": 1,
@@ -923,11 +1003,11 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.8.53",
-          "description": "农历与倒班日历：首页及日、周、月小组件，支持节气、休班、班次排序循环、假日自动刷新与日夜外观",
+          "version": "1.9.7",
+          "description": "纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
-          "files": 28,
+          "files": 29,
           "icon": "calendar.circle.fill",
           "source": "tree"
         }
@@ -989,6 +1069,26 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "chart.bar.fill",
+          "source": "tree"
+        },
+        {
+          "name": "WorkBuddy 积分",
+          "version": "1.0.0",
+          "description": "显示 WorkBuddy 剩余积分、到期倒计时和每天需消耗量，数据由飞牛每小时导出，需 Tailscale 连接。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/workbuddy-credits",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "hourglass",
+          "source": "tree"
+        },
+        {
+          "name": "复制即译",
+          "version": "1.0.0",
+          "description": "复制文字，运行快捷指令，粘贴译文。中文译越南语、越南语译中文，走自建 Magpie 网关，Key 只存本机钥匙串。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/clip-translate",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "character.bubble",
           "source": "tree"
         },
         {
@@ -1217,13 +1317,13 @@
       "repo": "Wangsc1/ai-usage",
       "url": "https://github.com/Wangsc1/ai-usage",
       "stars": 0,
-      "language": "JavaScript",
+      "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.13",
+          "version": "2.21",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1243,7 +1343,7 @@
       "projects": [
         {
           "name": "中国电信",
-          "version": "1.8.2",
+          "version": "1.9.8",
           "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、日夜渐变外观、透明背景适配与一键刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",

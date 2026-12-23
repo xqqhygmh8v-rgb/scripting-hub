@@ -3,10 +3,12 @@
 import {
   Button,
   Capsule,
+  DragGesture,
   Form,
   HStack,
   Image,
   Navigation,
+  NavigationDestination,
   NavigationLink,
   NavigationStack,
   Picker,
@@ -22,6 +24,7 @@ import {
   Widget,
   ZStack,
   useEffect,
+  useObservable,
   useRef,
   useState,
 } from "scripting"
@@ -46,19 +49,21 @@ import {
 
 import { errToString, formatDuration } from "./storage"
 import {
+  dashboardSnapshot,
+  type LoadCarrierResult,
   clearAccountCache,
   clearAllTelecomCache,
   verifyAndSaveAccount,
   maskMobile,
   refreshAllAccounts,
 } from "./telecomApi"
-import { BLUE, FG, GREEN, INDIGO, ORANGE, PILL_BG, RED, SUB, TelecomLogo, type DC } from "./theme"
+import { AccountBackdrop, BLUE, FG, GREEN, INDIGO, ORANGE, PILL_BG, RED, SUB, TelecomLogo, Tide, LinearBar, quotas, WIDGET_BG, type DC } from "./theme"
 
 declare const Dialog: any
 
 const ICON_BG = {
   blue: { light: "rgba(0, 122, 255, 0.12)", dark: "rgba(10, 132, 255, 0.22)" },
-  green: { light: "rgba(52, 199, 89, 0.13)", dark: "rgba(48, 209, 88, 0.22)" },
+  green: { light: "rgba(0, 171, 148, 0.13)", dark: "rgba(63, 218, 195, 0.22)" },
   orange: { light: "rgba(255, 149, 0, 0.13)", dark: "rgba(255, 159, 10, 0.22)" },
   indigo: { light: "rgba(88, 86, 214, 0.12)", dark: "rgba(142, 140, 255, 0.22)" },
   red: { light: "rgba(255, 59, 48, 0.12)", dark: "rgba(255, 69, 58, 0.22)" },
@@ -102,14 +107,13 @@ function SettingIconRow(props: {
   titleColor?: DC
   fgColor: DC
   bgColor: DC
-  showChevron?: boolean
 }) {
   return (
     <HStack alignment="center" spacing={12} padding={{ vertical: 2 }}>
       <ZStack
         alignment="center"
         frame={{ width: 32, height: 32 }}
-        background={<RoundedRectangle cornerRadius={8.5} fill={props.bgColor} />}
+        background={<RoundedRectangle cornerRadius={10} fill={props.bgColor} />}
         fixedSize
       >
         <Image systemName={props.icon} font={14} fontWeight="semibold" foregroundStyle={props.fgColor} />
@@ -130,9 +134,6 @@ function SettingIconRow(props: {
           {props.trailing}
         </Text>
       ) : null}
-      {props.showChevron ? (
-        <Image systemName="chevron.right" font={11} fontWeight="semibold" foregroundStyle={SUB} />
-      ) : null}
     </HStack>
   )
 }
@@ -149,7 +150,7 @@ function SettingControlLabel(props: {
       <ZStack
         alignment="center"
         frame={{ width: 28, height: 28 }}
-        background={<RoundedRectangle cornerRadius={7.5} fill={props.bgColor} />}
+        background={<RoundedRectangle cornerRadius={10} fill={props.bgColor} />}
         fixedSize
       >
         <Image systemName={props.icon} font={12.5} fontWeight="semibold" foregroundStyle={props.fgColor} />
@@ -236,11 +237,26 @@ async function confirmDelete(account: TelecomAccount, active: () => boolean, onC
   }
 }
 
+function BlueHeader(props: { title: string; detail: string }) {
+  return (
+    <VStack alignment="leading" spacing={7} padding={16} frame={{ maxWidth: "infinity", alignment: "leading" }}
+      background={<Tide />} listRowInsets={0} listRowSeparator="hidden">
+      <HStack spacing={7}>
+        <TelecomLogo white size={21} />
+        <Text font={16} fontWeight="bold" foregroundStyle="white" lineLimit={1}>{props.title}</Text>
+      </HStack>
+      <Text font={12} foregroundStyle="white" lineLimit={2}>{props.detail}</Text>
+    </VStack>
+  )
+}
+
 function AccountEditPage(props: {
   account?: TelecomAccount
   onChanged: () => void
+  onClose?: () => void
 }) {
   const dismiss = Navigation.useDismiss()
+  const closeEditor = props.onClose ?? dismiss
   const isEdit = !!props.account
   const aliveRef = useRef(true)
 
@@ -301,7 +317,7 @@ function AccountEditPage(props: {
       props.onChanged()
       reloadWidgetsSafely()
       if (warning) await Dialog.alert({ title: "账号已保存", message: warning })
-      if (aliveRef.current) dismiss()
+      if (aliveRef.current) closeEditor()
     } catch (e) {
       if (aliveRef.current) setErr(errToString(e))
     } finally {
@@ -312,7 +328,7 @@ function AccountEditPage(props: {
   async function handleDelete() {
     if (!props.account || saving) return
     const deleted = await confirmDelete(props.account, () => aliveRef.current, props.onChanged)
-    if (deleted && aliveRef.current) dismiss()
+    if (deleted && aliveRef.current) closeEditor()
   }
 
   return (
@@ -338,15 +354,26 @@ function AccountEditPage(props: {
         <LabeledInputRow label="设备 ID" value={deviceID} prompt="选填，留空自动生成" onChanged={setDeviceID} />
       </Section>
 
+      {err ? (
+        <Section>
+          <StatusNotice text={err} icon="exclamationmark.circle.fill" color={RED} />
+        </Section>
+      ) : null}
       <Section>
-        {err ? <StatusNotice text={err} icon="exclamationmark.circle.fill" color={RED} /> : null}
         <Button
-          title={saving ? "验证并刷新中…" : "保存并测试连接"}
-          systemImage="checkmark.circle.fill"
+          buttonStyle="plain"
+          listRowInsets={0}
+          listRowSeparator="hidden"
+          listRowBackground={<RoundedRectangle cornerRadius={16} fill="clear" />}
+          contentShape="rect"
           disabled={saving}
           action={handleSave}
-        />
-        {isEdit ? (
+        >
+          <ActionLabel title={saving ? "验证并刷新中…" : "保存并测试连接"} icon="checkmark.shield.fill" primary large />
+        </Button>
+      </Section>
+      {isEdit ? (
+        <Section>
           <Button
             buttonStyle="plain"
             contentShape={{ kind: "interaction", shape: "rect" }}
@@ -362,8 +389,8 @@ function AccountEditPage(props: {
               bgColor={ICON_BG.red}
             />
           </Button>
-        ) : null}
-      </Section>
+        </Section>
+      ) : null}
     </Form>
   )
 }
@@ -459,28 +486,14 @@ function AdvancedSettingsPage(props: { onChanged: (next: ChinaTelecomSettings) =
 
   return (
     <Form navigationTitle="缓存与高级" navigationBarTitleDisplayMode="inline">
-      <Section
-        header={
-          <HStack frame={{ maxWidth: "infinity" }}>
-            <Text>缓存策略</Text>
-            <Spacer />
-            <ZStack alignment="center" background={<Capsule fill={PILL_BG} />} fixedSize>
-              <Text font={11} fontWeight="semibold" monospacedDigit foregroundStyle={SUB} padding={{ horizontal: 8, vertical: 2 }}>
-                {cache.enabled ? `TTL ${formatDuration(ttlActualMinutes)}` : "已关闭"}
-              </Text>
-            </ZStack>
-          </HStack>
-        }
-        footer={
-          <Text font="caption2" foregroundStyle="secondaryLabel">
-            {cache.enabled
-              ? `当前缓存有效期 ${formatDuration(ttlActualMinutes)}，失败兜底 ${
-                  cache.allowStaleOnError ? formatDuration(cache.maxStaleMinutes) : "关闭"
-                }。各账号缓存与登录凭证已按账号独立隔离，不会互相覆盖。`
-              : "已关闭本地缓存，每次刷新均会直接请求中国电信接口。"}
-          </Text>
-        }
-      >
+      <Section>
+        <BlueHeader
+          title={cache.enabled ? `缓存有效期 · ${formatDuration(ttlActualMinutes)}` : "缓存已关闭"}
+          detail={!cache.enabled ? "刷新时直接联网查询" : cache.mode === "cache_only" ? "仅读取本地快照，不会联网"
+            : cache.allowStaleOnError ? `网络异常时可使用 ${formatDuration(cache.maxStaleMinutes)} 内的快照` : "网络异常时不使用旧快照"}
+        />
+      </Section>
+      <Section header={<Text>缓存策略</Text>} footer={<Text>各账号独立保存余量快照和登录凭证。</Text>}>
         <Toggle value={cache.enabled} onChanged={(v: boolean) => patchCache({ enabled: v })}>
           <SettingControlLabel
             icon="externaldrive.fill"
@@ -640,15 +653,99 @@ function AdvancedSettingsPage(props: { onChanged: (next: ChinaTelecomSettings) =
 
 // ==================== 主页面 ====================
 
+type Reading = Pick<LoadCarrierResult, "data" | "stale"> & { error?: string | null }
+
+function UsagePanel(props: { reading: Reading | null; remaining: boolean; localOnly: boolean }) {
+  const { reading, remaining } = props
+  const data = reading?.data
+  if (!data) {
+    return <StatusNotice text={reading?.error || (props.localOnly ? "仅缓存模式 · 暂无快照" : "暂无快照，轻点下方「立即刷新」查询")} icon="info.circle" color={SUB} />
+  }
+  return (
+    <VStack spacing={13}>
+      {quotas(data, remaining).map((row) => (
+        <VStack key={row.title} spacing={6}>
+          <HStack spacing={6}>
+            <Image systemName={row.icon} font={14} foregroundStyle={row.tint} />
+            <Text font={13} foregroundStyle={FG} lineLimit={1}>{row.title}</Text>
+            <Spacer minLength={4} />
+            <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={FG} lineLimit={1} minScaleFactor={0.65}>{row.value}</Text>
+            {row.total ? <Text font={12} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}>{`/ ${row.total}`}</Text> : null}
+          </HStack>
+          {row.ratio != null ? <LinearBar tint={row.progressTint} ratio={row.ratio} /> : null}
+        </VStack>
+      ))}
+    </VStack>
+  )
+}
+
+function ActionLabel(props: { title: string; icon: string; primary?: boolean; large?: boolean }) {
+  const height = props.large ? 50 : 42
+  const font = props.large ? 16 : 14
+  return (
+    <HStack spacing={props.large ? 8 : 5} frame={{ maxWidth: "infinity", minHeight: height, maxHeight: height, alignment: "center" }}
+      foregroundStyle={props.primary ? "white" : BLUE}
+      background={<RoundedRectangle cornerRadius={13} fill={props.primary ? "#1667F0" : PILL_BG} />}>
+      <Image systemName={props.icon} font={font} />
+      <Text font={font} fontWeight="semibold" lineLimit={1} minScaleFactor={0.75}>{props.title}</Text>
+    </HStack>
+  )
+}
+
+const canSlide = typeof Animation !== "undefined" && typeof Animation.easeOut === "function" &&
+  typeof Transition !== "undefined" && typeof Transition.pushFrom === "function"
+
+type Selection = { id: string; edge: "leading" | "trailing"; turn: number }
+
+const CARD_SHAPE = { type: "rect", cornerRadius: 20, style: "continuous" } as const
+
 function SettingsView() {
   const dismiss = Navigation.useDismiss()
+  const path = useObservable<string[]>([])
   const scriptVersion = readScriptVersion()
   const [settings, setSettings] = useState<ChinaTelecomSettings>(() => loadChinaTelecomSettings())
   const [accounts, setAccounts] = useState<TelecomAccount[]>(() => loadTelecomAccounts())
   const [busy, setBusy] = useState<boolean>(false)
 
+  const [selection, setSelection] = useState<Selection>({ id: "", edge: "trailing", turn: 0 })
+  const selectedId = selection.id
+  const slide = canSlide ? Transition.pushFrom(selection.edge) : undefined
+  const motion = canSlide ? { animation: Animation.easeOut(0.24), value: selection.turn } : undefined
+  const [readings, setReadings] = useState<Record<string, Reading>>({})
+  const generation = useRef(0)
+  const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0]
+  const position = accounts.indexOf(selected)
+  const snapshot = selected ? dashboardSnapshot(selected, settings.cache, settings.refreshInterval) : null
+  const direct = selected && readings[selected.id]
+  const reading = snapshot && (!direct || (direct.data && (snapshot.data.updatedAt ?? 0) > (direct.data.updatedAt ?? 0)))
+    ? snapshot : direct || null
+
+  function accountSwipe() {
+    if (accounts.length < 2) return {}
+    const options = { minDistance: 12, coordinateSpace: "global" as const }
+    function onEnded({ translation }: { translation: { width: number; height: number } }) {
+      const { width, height } = translation
+      if (Math.abs(width) < 20 || Math.abs(width) < Math.abs(height) * 1.5) return
+      const next = accounts[position + (width < 0 ? 1 : -1)]
+      if (!next) return
+      setSelection({ id: next.id, edge: width < 0 ? "trailing" : "leading", turn: selection.turn + 1 })
+    }
+    // 与表单滚动同时识别，只有松手时横向位移足够才切换一次。
+    if (typeof DragGesture === "function") {
+      return { simultaneousGesture: DragGesture(options).onEnded(onEnded) }
+    }
+    return { onDragGesture: { ...options, onEnded } }
+  }
+
   function syncAccounts() {
-    setAccounts(loadTelecomAccounts())
+    const next = loadTelecomAccounts()
+    generation.current++
+    setReadings({})
+    setAccounts(next)
+    const added = next.find((a) => !accounts.some((existing) => existing.id === a.id))
+    if (added || !next.some((a) => a.id === selectedId)) {
+      setSelection((current) => ({ ...current, id: added?.id ?? "" }))
+    }
   }
 
   function patchUi(patch: Partial<ChinaTelecomSettings>) {
@@ -678,14 +775,14 @@ function SettingsView() {
         return
       }
       const { cache } = loadChinaTelecomSettings()
-      if (!cache.enabled) {
-        reloadWidgetsSafely()
-        await Dialog.alert({ title: "已请求重载", message: "缓存已关闭，桌面小组件将在系统重载时直接查询余量。" })
-        return
-      }
+      const request = generation.current
       const summary = await refreshAllAccounts(currentAccounts)
+      if (request !== generation.current) return
+      const next: Record<string, Reading> = {}
+      currentAccounts.forEach((account, i) => { next[account.id] = summary.results[i] })
+      setReadings(next)
       reloadWidgetsSafely()
-      const cacheOnly = cache.mode === "cache_only"
+      const cacheOnly = cache.enabled && cache.mode === "cache_only"
       if (showResult || cacheOnly || summary.errors.length) {
         const title = cacheOnly ? "仅缓存 · 未联网" : summary.okCount === 0 ? "网络刷新失败"
           : summary.errors.length ? "刷新有提示" : "查询完成，已请求重载"
@@ -712,7 +809,20 @@ function SettingsView() {
   async function handlePreviewWidget() {
     try {
       if (typeof Widget !== "undefined" && typeof Widget.preview === "function") {
-        await Widget.preview({ family: "systemMedium" })
+        const sizes = [
+          ["小号", "systemSmall"], ["中号", "systemMedium"], ["大号", "systemLarge"], ["超大号 · iPad", "systemExtraLarge"],
+          ["锁屏 · 圆形", "accessoryCircular"], ["锁屏 · 矩形", "accessoryRectangular"], ["锁屏 · 单行", "accessoryInline"],
+        ] as const
+        const index: number | null = await Dialog.actionSheet({
+          title: "预览小组件", actions: sizes.map(([label]) => ({ label })),
+        })
+        if (index == null || !sizes[index]) return
+        const options: Record<string, string> = {}
+        accounts.forEach((account, i) => { options[`${i + 1} · ${maskMobile(account.mobile)}`] = String(i + 1) })
+        await Widget.preview({
+          family: sizes[index][1],
+          parameters: selected ? { options, default: `${position + 1} · ${maskMobile(selected.mobile)}` } : undefined,
+        })
         return
       }
       await Dialog?.alert?.({
@@ -739,172 +849,112 @@ function SettingsView() {
         ? "仅缓存"
         : `自动 · ${formatDuration(computeEffectiveTtlMinutes(settings.cache, settings.refreshInterval))}`
 
+  const accountHeader = (
+    <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
+      <Text font={13} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.8}>
+        {`${accounts.length} 个电信账号${accounts.length > 1 ? "（滑动切换）" : ""}  ·  v${scriptVersion}`}
+      </Text>
+      <Spacer />
+      {selected ? (
+        <NavigationLink destination={<AccountEditPage onChanged={syncAccounts} />}>
+          <Image systemName="plus" font={17} foregroundStyle={BLUE} frame={{ width: 36, height: 36 }} background={<Capsule fill={WIDGET_BG} />} />
+        </NavigationLink>
+      ) : null}
+    </HStack>
+  )
+
   return (
-    <NavigationStack>
-      <Form
-        navigationTitle="中国电信"
-        navigationBarTitleDisplayMode="inline"
+    <NavigationStack path={path}>
+      <Form navigationTitle="中国电信" navigationBarTitleDisplayMode="inline"
+        navigationDestination={
+          <NavigationDestination>
+            {(id: string) => {
+              const account = accounts.find((item) => item.id === id)
+              return account ? (
+                <AccountEditPage key={id} account={account} onChanged={syncAccounts} onClose={() => path.setValue([])} />
+              ) : <Text>账号已移除</Text>
+            }}
+          </NavigationDestination>
+        }
         toolbar={{
           cancellationAction: <Button title="完成" systemImage="xmark" action={dismiss} />,
           primaryAction: (
-            <Button
-              title={busy ? "刷新中…" : "刷新"}
-              systemImage="arrow.clockwise"
-              disabled={busy}
-              action={() => void refreshNow()}
-            />
+            <Button title={busy ? "刷新中…" : "刷新"} systemImage="arrow.clockwise" disabled={busy} action={() => void refreshNow()} />
           ),
         }}
       >
-        {/* 1. 账号与策略（置顶，支持多电信账号） */}
-        <Section
-          header={
-            <HStack frame={{ maxWidth: "infinity" }}>
-              <Text>账号与策略</Text>
-              <Spacer />
-              <ZStack alignment="center" background={<Capsule fill={PILL_BG} />} fixedSize>
-                <Text font={11} fontWeight="semibold" monospacedDigit foregroundStyle={SUB} padding={{ horizontal: 8, vertical: 2 }}>
-                  {`v${scriptVersion}`}
-                </Text>
-              </ZStack>
-            </HStack>
-          }
-          footer={
-            accounts.length > 0 ? (
-              <Text font="caption2" foregroundStyle="secondaryLabel">
-                桌面添加多个小组件时，长按小组件「编辑小组件 → 参数」填写序号（如 1、2）、手机号或备注名即可切换对应号码；留空默认显示第 1 个。
-              </Text>
-            ) : undefined
-          }
-        >
-          {accounts.map((acc, idx) => (
-            <HStack
-              key={acc.id}
-              trailingSwipeActions={{
-                allowsFullSwipe: false,
-                actions: [
-                  <Button
-                    title="删除"
-                    role="destructive"
-                    disabled={busy}
-                    action={() => void confirmDelete(acc, () => !busy, syncAccounts)}
-                  />,
-                ],
-              }}
-            >
-              <NavigationLink destination={<AccountEditPage account={acc} onChanged={syncAccounts} />}>
-                <HStack alignment="center" spacing={10} padding={{ vertical: 3 }}>
-                  <TelecomLogo size={19} />
-                  <Text font={13} fontWeight="semibold" monospacedDigit foregroundStyle={SUB}>
-                    {`${idx + 1}.`}
-                  </Text>
-                  <Text font={15} fontWeight="medium" monospacedDigit foregroundStyle={FG} lineLimit={1}>
-                    {maskMobile(acc.mobile)}
-                  </Text>
-                  {acc.name ? (
-                    <ZStack alignment="center" background={<Capsule fill={ICON_BG.blue} />} fixedSize>
-                      <Text font={11} fontWeight="semibold" foregroundStyle={BLUE} padding={{ horizontal: 7, vertical: 1.5 }} lineLimit={1}>
-                        {acc.name}
+        {selected ? (
+          <Section header={accountHeader}>
+            <VStack spacing={0} listRowInsets={0} listRowSeparator="hidden" frame={{ maxWidth: "infinity" }}
+              listRowBackground={<RoundedRectangle cornerRadius={CARD_SHAPE.cornerRadius} fill="clear" />}>
+              <Button buttonStyle="plain" contentShape="rect" frame={{ maxWidth: "infinity" }} action={() => path.setValue([selected.id])}>
+                {/* 固定视口裁剪整个过渡，避免移动的卡片在边缘露出直角。 */}
+                <ZStack frame={{ maxWidth: "infinity" }} animation={motion} clipShape={CARD_SHAPE}>
+                  <VStack key={selected.id} transition={slide} spacing={0} frame={{ maxWidth: "infinity" }} contentShape="rect"
+                    background={<RoundedRectangle cornerRadius={CARD_SHAPE.cornerRadius} fill={WIDGET_BG} />} clipShape={CARD_SHAPE}>
+                    <VStack alignment="leading" spacing={7} foregroundStyle="white" padding={{ horizontal: 18, vertical: 16 }}
+                      frame={{ maxWidth: "infinity", alignment: "leading" }} background={<AccountBackdrop />} contentShape="rect" {...accountSwipe()}>
+                      <HStack spacing={7}>
+                        <TelecomLogo white size={23} />
+                        <Text font={15} fontWeight="semibold" monospacedDigit>{maskMobile(selected.mobile)}</Text>
+                        <Spacer />
+                      </HStack>
+                      <Text font={12}>
+                        {reading?.data?.fee.isArrear ? "账户余额（欠费）" : "剩余话费（元）"}{reading?.stale ? " · 旧快照" : ""}
                       </Text>
-                    </ZStack>
-                  ) : null}
-                  <Spacer />
-                </HStack>
-              </NavigationLink>
-            </HStack>
-          ))}
-
-          <NavigationLink destination={<AccountEditPage onChanged={syncAccounts} />}>
-            <SettingIconRow
-              icon="plus.circle.fill"
-              title="添加电信账号"
-              subtitle={accounts.length > 0 ? `已配置 ${accounts.length} 个号码` : "配置中国电信手机号与服务密码"}
-              fgColor={INDIGO}
-              bgColor={ICON_BG.indigo}
-            />
-          </NavigationLink>
-
-          <NavigationLink
-            destination={
-              <AdvancedSettingsPage onChanged={(next) => { setSettings(next); syncAccounts() }} />
-            }
-          >
-            <SettingIconRow
-              icon="slider.horizontal.3"
-              title="缓存与高级"
-              subtitle="TTL、失败兜底与清理本地缓存"
-              trailing={cacheSummary}
-              fgColor={ORANGE}
-              bgColor={ICON_BG.orange}
-            />
-          </NavigationLink>
+                      <Text font={37} fontWeight="bold" lineLimit={1} minScaleFactor={0.55} monospacedDigit>
+                        {reading?.data ? `¥${reading.data.fee.balance}` : "—"}
+                      </Text>
+                    </VStack>
+                    <VStack padding={{ horizontal: 18, vertical: 14 }} frame={{ maxWidth: "infinity", alignment: "leading" }}
+                      contentShape="rect" {...accountSwipe()}>
+                      <UsagePanel reading={reading} remaining={settings.showRemainRatio}
+                        localOnly={settings.cache.enabled && settings.cache.mode === "cache_only"} />
+                    </VStack>
+                  </VStack>
+                </ZStack>
+              </Button>
+            </VStack>
+          </Section>
+        ) : (
+          <Section header={accountHeader}>
+            <BlueHeader title="中国电信" detail="添加账号后即可查看话费、流量和语音余量" />
+            <NavigationLink destination={<AccountEditPage onChanged={syncAccounts} />}>
+              <SettingIconRow icon="plus.circle.fill" title="添加电信账号" fgColor={BLUE} bgColor={ICON_BG.blue} />
+            </NavigationLink>
+          </Section>
+        )}
+        <Section header={<Text font={16} fontWeight="bold" foregroundStyle={FG}>桌面小组件</Text>}>
+          <HStack spacing={6}>
+            <SettingControlLabel icon="chart.pie.fill" title="显示方式" fgColor={INDIGO} bgColor={ICON_BG.indigo} />
+            <Spacer minLength={0} />
+            <Picker title="显示方式" value={settings.showRemainRatio ? "remaining" : "used"} pickerStyle="segmented"
+              onChanged={(v: string) => patchUi({ showRemainRatio: v === "remaining" })}>
+              <Text tag="remaining">剩余</Text>
+              <Text tag="used">已用</Text>
+            </Picker>
+          </HStack>
+          <HStack spacing={6} listRowSeparator="hidden">
+            <SettingControlLabel icon="clock" title="刷新间隔" fgColor={BLUE} bgColor={ICON_BG.blue} />
+            <Spacer minLength={0} />
+            <Picker title="刷新间隔" value={settings.refreshInterval} pickerStyle="segmented"
+              onChanged={(v: number) => patchUi({ refreshInterval: Number(v) || 180 })}>
+              {REFRESH_OPTIONS.map((opt) => <Text key={String(opt.value)} tag={opt.value}>{opt.label}</Text>)}
+            </Picker>
+          </HStack>
+          <HStack spacing={10}>
+            <Button buttonStyle="plain" action={() => void handlePreviewWidget()}>
+              <ActionLabel title="预览小组件" icon="square.grid.2x2" />
+            </Button>
+            <Button buttonStyle="plain" disabled={busy} action={() => void refreshNow(true)}>
+              <ActionLabel title={busy ? "刷新中…" : "立即刷新"} icon="arrow.clockwise" primary />
+            </Button>
+          </HStack>
         </Section>
-
-        {/* 2. 桌面小组件 */}
-        <Section header={<Text>桌面小组件</Text>}>
-          <Toggle
-            value={settings.showRemainRatio}
-            onChanged={(v: boolean) => patchUi({ showRemainRatio: v })}
-          >
-            <SettingControlLabel
-              icon="chart.pie.fill"
-              title="显示剩余比例"
-              subtitle="开启按剩余展示，关闭按已用展示"
-              fgColor={GREEN}
-              bgColor={ICON_BG.green}
-            />
-          </Toggle>
-
-          <Picker
-            label={
-              <SettingControlLabel
-                icon="clock.fill"
-                title="刷新间隔"
-                fgColor={BLUE}
-                bgColor={ICON_BG.blue}
-              />
-            }
-            value={settings.refreshInterval}
-            pickerStyle="menu"
-            onChanged={(v: number) => patchUi({ refreshInterval: Number(v) || 180 })}
-          >
-            {REFRESH_OPTIONS.map((opt) => (
-              <Text key={String(opt.value)} tag={opt.value as any}>
-                {opt.label}
-              </Text>
-            ))}
-          </Picker>
-
-          <Button
-            buttonStyle="plain"
-            contentShape={{ kind: "interaction", shape: "rect" }}
-            action={() => void handlePreviewWidget()}
-          >
-            <SettingIconRow
-              icon="rectangle.on.rectangle.angled"
-              title="预览桌面小组件"
-              subtitle="实时查看小号、中号与大号效果"
-              fgColor={BLUE}
-              bgColor={ICON_BG.blue}
-              showChevron
-            />
-          </Button>
-
-          <Button
-            buttonStyle="plain"
-            contentShape={{ kind: "interaction", shape: "rect" }}
-            disabled={busy}
-            action={() => void refreshNow(true)}
-          >
-            <SettingIconRow
-              icon="arrow.clockwise.circle.fill"
-              title={busy ? "正在刷新全部账号…" : "立即刷新桌面小组件"}
-              subtitle={!settings.cache.enabled ? "请求系统重载，由小组件直接联网查询" : settings.cache.mode === "cache_only"
-                ? "仅重新加载本地快照，不联网" : "并发查询所有账号余量并请求桌面重载"}
-              fgColor={GREEN}
-              bgColor={ICON_BG.green}
-            />
-          </Button>
+        <Section>
+          <NavigationLink destination={<AdvancedSettingsPage onChanged={(next) => { setSettings(next); syncAccounts() }} />}>
+            <SettingIconRow icon="slider.horizontal.3" title="缓存与高级" trailing={cacheSummary} fgColor={GREEN} bgColor={ICON_BG.green} />
+          </NavigationLink>
         </Section>
       </Form>
     </NavigationStack>

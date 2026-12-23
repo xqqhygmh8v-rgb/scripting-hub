@@ -1,383 +1,116 @@
-// widgets/medium.tsx — 中号(4×2)与大号(4×4)小组件（一体化无套框布局）
-
-import { Gauge, HStack, Image, Spacer, Text, VStack, ZStack } from "scripting"
-import { clamp01, formatPercent } from "../telecomApi"
-import {
-  BLUE,
-  FG,
-  LinearBar,
-  RED,
-  SUB,
-  TelecomLogo,
-  ThinDivider,
-  VerticalDivider,
-  WIDGET_BG,
-  metricThemes,
-  type MetricTheme,
-} from "../theme"
+// 中号左右分栏；大号和超大号共用话费区、环形余量列表。
+import { Gauge, HStack, Image, RoundedRectangle, Spacer, Text, VStack, Widget, ZStack } from "scripting"
+import { formatPercent, type CarrierData } from "../telecomApi"
+import { BLUE, FG, LinearBar, PILL_BG, RED, SUB, TelecomLogo, ThinDivider, Tide, WIDGET_BG, type Quota } from "../theme"
 import { HeaderRefreshButton } from "./refreshButton"
 
-type MediumAndLargeProps = {
-  accountId?: string
-  showRemainRatio: boolean
-  mobileMasked?: string
+export type LayoutProps = { data: CarrierData; rows: Quota[]; remaining: boolean }
 
-  feeTitle: string
-  feeBalance: string
-  feeUnit: string
-  isArrear?: boolean
-  updateTime: string
-
-  flowTitle: string
-  flowValueText: string
-  flowTotalText: string
-  flowRatio: number
-
-  otherTitle?: string
-  otherValueText?: string
-  otherTotalText?: string
-  otherRatio?: number
-
-  voiceTitle: string
-  voiceValueText: string
-  voiceTotalText: string
-  voiceRatio: number
-}
-
-const EMPTY_LABEL = <Text font={1}> </Text>
-
-function TopBrandBar(props: { mobileMasked?: string; time: string; accountId?: string }) {
+function Brand({ data, white }: { data: CarrierData; white?: boolean }) {
   return (
-    <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity" }}>
-      <TelecomLogo size={17} />
-      {props.mobileMasked ? (
-        <Text font={13} fontWeight="semibold" monospacedDigit foregroundStyle={FG} lineLimit={1} minScaleFactor={0.8}>
-          {props.mobileMasked}
-        </Text>
-      ) : null}
-      <Spacer minLength={4} />
-      <HeaderRefreshButton time={props.time} accountId={props.accountId} />
+    <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
+      <TelecomLogo size={19} white={white} />
+      <Text font={13} fontWeight="semibold" monospacedDigit foregroundStyle={white ? "white" : FG} lineLimit={1} minScaleFactor={0.7}>
+        {data.mobileMasked || "中国电信"}
+      </Text>
+      <Spacer minLength={3} />
+      <HeaderRefreshButton time={data.updateTime} accountId={data.accountId} white={white} />
     </HStack>
   )
 }
 
-function GaugeCol(props: {
-  title: string
-  valueText: string
-  theme: MetricTheme
-  ratio: number
-  compact?: boolean
-}) {
-  const r = clamp01(props.ratio)
-  const size = props.compact ? 46 : 52
+export function MediumLayout({ data, rows, remaining }: LayoutProps) {
+  const compact = (Widget.displaySize?.width ?? 330) < 320
   return (
-    <VStack alignment="center" spacing={0} frame={{ minWidth: 0, maxWidth: "infinity", maxHeight: "infinity" }}>
-      <Spacer minLength={0} />
-      <ZStack frame={{ width: size, height: size }}>
-        <Gauge
-          value={r}
-          min={0}
-          max={1}
-          label={EMPTY_LABEL}
-          currentValueLabel={EMPTY_LABEL}
-          gaugeStyle="accessoryCircularCapacity"
-          tint={props.theme.tint}
-        />
-        <Text
-          font={props.compact ? 10.5 : 11.5}
-          fontWeight="bold"
-          monospacedDigit
-          foregroundStyle={FG}
-          lineLimit={1}
-          minScaleFactor={0.7}
-          widgetAccentable
-        >
-          {`${formatPercent(r)}%`}
-        </Text>
-      </ZStack>
-      <Spacer minLength={6} />
-      <Text
-        font={props.compact ? 13 : 14.5}
-        fontWeight="bold"
-        monospacedDigit
-        foregroundStyle={FG}
-        lineLimit={1}
-        minScaleFactor={0.55}
-        widgetAccentable
-      >
-        {props.valueText}
-      </Text>
-      <Spacer minLength={2} />
-      <Text font={9.5} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.75}>
-        {props.title}
-      </Text>
-      <Spacer minLength={0} />
-    </VStack>
-  )
-}
-
-// ==================== 中号：一体化左右分栏 ====================
-
-export function MediumLayout(props: MediumAndLargeProps) {
-  const showOther = !!(props.otherTitle && props.otherValueText)
-  const feeAccent = props.isArrear ? RED : BLUE
-
-  const MetricRow = (p: { theme: MetricTheme; title: string; valueText: string; ratio: number }) => (
-    <VStack alignment="leading" spacing={showOther ? 3 : 4.5} frame={{ maxWidth: "infinity" }}>
-      <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
-        <Image systemName={p.theme.icon} font={10} fontWeight="semibold" foregroundStyle={p.theme.tint} frame={{ width: 13 }} widgetAccentable />
-        <Text font={11} fontWeight="medium" foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.75}>
-          {p.title}
-        </Text>
-        <Spacer minLength={4} />
-        <Text
-          font={12.5}
-          fontWeight="bold"
-          monospacedDigit
-          foregroundStyle={FG}
-          lineLimit={1}
-          minScaleFactor={0.65}
-          fixedSize={{ horizontal: true, vertical: false }}
-          widgetAccentable
-        >
-          {p.valueText}
-        </Text>
-        <Text
-          font={10}
-          fontWeight="semibold"
-          monospacedDigit
-          foregroundStyle={p.theme.tint}
-          lineLimit={1}
-          fixedSize={{ horizontal: true, vertical: false }}
-        >
-          {`${formatPercent(p.ratio)}%`}
-        </Text>
-      </HStack>
-      <LinearBar ratio={p.ratio} tint={p.theme.tint} />
-    </VStack>
-  )
-
-  return (
-    <VStack
-      alignment="leading"
-      spacing={10}
-      padding={{ horizontal: 16, vertical: 14 }}
-      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" as any }}
-      widgetBackground={WIDGET_BG}
-    >
-      <TopBrandBar mobileMasked={props.mobileMasked} time={props.updateTime} accountId={props.accountId} />
-      <ThinDivider />
-
-      <HStack alignment="center" spacing={14} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-        <VStack alignment="leading" spacing={4} frame={{ width: 108, maxHeight: "infinity", alignment: "leading" as any }}>
-          <Spacer minLength={0} />
-          <Text font={11} fontWeight="medium" foregroundStyle={SUB} lineLimit={1}>
-            {props.feeTitle}
-          </Text>
-          <HStack alignment="lastTextBaseline" spacing={2}>
-            <Text font={13.5} fontWeight="bold" foregroundStyle={feeAccent} fixedSize>
-              ¥
-            </Text>
-            <Text
-              font={26}
-              fontWeight="bold"
-              monospacedDigit
-              foregroundStyle={props.isArrear ? RED : FG}
-              lineLimit={1}
-              minScaleFactor={0.5}
-              widgetAccentable
-            >
-              {props.feeBalance}
-            </Text>
-          </HStack>
-          {props.isArrear ? (
-            <Text font={10} fontWeight="semibold" foregroundStyle={RED} lineLimit={1}>
-              账户已欠费
-            </Text>
-          ) : null}
-          <Spacer minLength={0} />
+    <VStack spacing={6} padding={{ horizontal: compact ? 12 : 16, vertical: 12 }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={WIDGET_BG}>
+      <Brand data={data} />
+      <HStack spacing={compact ? 11 : 16} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+        <VStack alignment="leading" spacing={6} frame={{ width: compact ? 91 : 104, alignment: "leading" }}>
+          <Text font={12} foregroundStyle={SUB}>{data.fee.isArrear ? "账户余额" : "剩余话费"}</Text>
+          <Text font={27} fontWeight="bold" foregroundStyle={data.fee.isArrear ? RED : FG} widgetAccentable
+            lineLimit={1} minScaleFactor={0.48} monospacedDigit>{`¥${data.fee.balance}`}</Text>
+          <Text font={11} fontWeight="medium" padding={{ horizontal: 8, vertical: 3 }} foregroundStyle={BLUE}
+            background={<RoundedRectangle cornerRadius={7} fill={PILL_BG} />}>{remaining ? "套餐剩余" : "套餐已用"}</Text>
         </VStack>
-
-        <VerticalDivider />
-
-        <VStack
-          alignment="leading"
-          spacing={showOther ? 8 : 14}
-          frame={{ minWidth: 0, maxWidth: "infinity", maxHeight: "infinity" }}
-        >
-          <Spacer minLength={0} />
-          <MetricRow theme={metricThemes.flow} title={props.flowTitle} valueText={props.flowValueText} ratio={props.flowRatio} />
-          {showOther ? (
-            <MetricRow
-              theme={metricThemes.flowDir}
-              title={props.otherTitle || "定向流量"}
-              valueText={props.otherValueText || "0MB"}
-              ratio={props.otherRatio ?? 0}
-            />
-          ) : null}
-          <MetricRow theme={metricThemes.voice} title={props.voiceTitle} valueText={props.voiceValueText} ratio={props.voiceRatio} />
-          <Spacer minLength={0} />
+        <VStack spacing={4} frame={{ minWidth: 0, maxWidth: "infinity", maxHeight: "infinity" }}>
+          {rows.map((row) => (
+            <VStack key={row.title} spacing={4} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+              <HStack spacing={4}>
+                <Image systemName={row.icon} font={11} foregroundStyle={row.tint} frame={{ width: 13 }} widgetAccentable />
+                <Text font={11} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.75}>{row.title}</Text>
+                <Spacer minLength={1} />
+                <Text font={12.5} fontWeight="semibold" foregroundStyle={FG} lineLimit={1} minScaleFactor={0.6} monospacedDigit>
+                  {row.value}
+                </Text>
+              </HStack>
+              {row.ratio != null ? <LinearBar tint={row.progressTint} ratio={row.ratio} /> : null}
+            </VStack>
+          ))}
         </VStack>
       </HStack>
     </VStack>
   )
 }
 
-// ==================== 大号：一体化全景看板 ====================
-
-export function LargeLayout(props: MediumAndLargeProps) {
-  const showOther = !!(props.otherTitle && props.otherValueText)
-  const feeAccent = props.isArrear ? RED : BLUE
-
-  const DetailRow = (p: {
-    theme: MetricTheme
-    title: string
-    valueText: string
-    totalText: string
-    ratio: number
-  }) => (
-    <VStack alignment="leading" spacing={5} frame={{ maxWidth: "infinity" }}>
-      <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity" }}>
-        <Image systemName={p.theme.icon} font={11} fontWeight="semibold" foregroundStyle={p.theme.tint} frame={{ width: 14 }} widgetAccentable />
-        <Text font={12} fontWeight="semibold" foregroundStyle={FG} lineLimit={1}>
-          {p.title}
-        </Text>
-        {p.totalText ? (
-          <Text font={10.5} monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.8}>
-            {p.totalText}
-          </Text>
-        ) : null}
-        <Spacer minLength={4} />
-        <Text
-          font={13}
-          fontWeight="bold"
-          monospacedDigit
-          foregroundStyle={FG}
-          lineLimit={1}
-          minScaleFactor={0.7}
-          fixedSize={{ horizontal: true, vertical: false }}
-          widgetAccentable
-        >
-          {p.valueText}
-        </Text>
-        <Text
-          font={10.5}
-          fontWeight="semibold"
-          monospacedDigit
-          foregroundStyle={p.theme.tint}
-          lineLimit={1}
-          fixedSize={{ horizontal: true, vertical: false }}
-        >
-          {`${formatPercent(p.ratio)}%`}
-        </Text>
-      </HStack>
-      <LinearBar ratio={p.ratio} tint={p.theme.tint} />
+function FeePanel({ data, wide }: { data: CarrierData; wide: boolean }) {
+  const painted = !(Widget.isTransparentMode || Widget.isBlurMode || Widget.isTransparentBackground)
+  return (
+    <VStack alignment="leading" spacing={5} padding={{ horizontal: 18, vertical: 14 }}
+      frame={wide ? { minWidth: 270, maxWidth: 270, maxHeight: "infinity" } : { maxWidth: "infinity", minHeight: 110, maxHeight: 110 }}
+      background={painted ? <Tide /> : undefined}>
+      <Brand data={data} white={painted} />
+      {wide ? <Spacer /> : null}
+      <Text font={12} foregroundStyle={painted ? "white" : SUB}>{data.fee.isArrear ? "账户余额（欠费）" : "剩余话费"}</Text>
+      <Text font={wide ? 40 : 32} monospacedDigit fontWeight="bold" foregroundStyle={painted ? "white" : data.fee.isArrear ? RED : FG}
+        lineLimit={1} minScaleFactor={0.5} widgetAccentable>{`¥${data.fee.balance}`}</Text>
+      {wide ? <Spacer /> : null}
     </VStack>
   )
+}
 
+function QuotaList({ rows, remaining, wide }: LayoutProps & { wide: boolean }) {
   return (
-    <VStack
-      alignment="leading"
-      spacing={12}
-      padding={{ horizontal: 16, vertical: 15 }}
-      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" as any }}
-      widgetBackground={WIDGET_BG}
-    >
-      <TopBrandBar mobileMasked={props.mobileMasked} time={props.updateTime} accountId={props.accountId} />
-      <ThinDivider />
-
-      <HStack alignment="lastTextBaseline" spacing={4} frame={{ maxWidth: "infinity" }}>
-        <VStack alignment="leading" spacing={2}>
-          <Text font={11} fontWeight="medium" foregroundStyle={SUB}>
-            {props.feeTitle}
-          </Text>
-          <HStack alignment="lastTextBaseline" spacing={2.5}>
-            <Text font={16} fontWeight="bold" foregroundStyle={feeAccent} fixedSize>
-              ¥
-            </Text>
-            <Text
-              font={32}
-              fontWeight="bold"
-              monospacedDigit
-              foregroundStyle={props.isArrear ? RED : FG}
-              lineLimit={1}
-              minScaleFactor={0.55}
-              widgetAccentable
-            >
-              {props.feeBalance}
-            </Text>
-            <Text font={12} foregroundStyle={SUB} padding={{ leading: 2 }} fixedSize>
-              {props.feeUnit}
-            </Text>
-          </HStack>
-        </VStack>
+    <VStack spacing={3} padding={{ horizontal: 18, vertical: 12 }} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <HStack>
+        <Text font={15} fontWeight="semibold" foregroundStyle={FG}>{remaining ? "套餐剩余" : "套餐已用"}</Text>
         <Spacer />
-        <Text font={10.5} foregroundStyle={SUB}>
-          {props.showRemainRatio ? "按剩余显示" : "按已用显示"}
-        </Text>
+        <Text font={12} foregroundStyle={SUB}>{`共 ${rows.length} 项`}</Text>
       </HStack>
-
-      <ThinDivider />
-
-      <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity", height: 100 }}>
-        <GaugeCol
-          title={props.flowTitle}
-          valueText={props.flowValueText}
-          theme={metricThemes.flow}
-          ratio={props.flowRatio}
-          compact={showOther}
-        />
-        {showOther ? (
-          <>
-            <VerticalDivider height={76} />
-            <GaugeCol
-              title={props.otherTitle || "定向流量"}
-              valueText={props.otherValueText || "0MB"}
-              theme={metricThemes.flowDir}
-              ratio={props.otherRatio ?? 0}
-              compact
-            />
-          </>
-        ) : null}
-        <VerticalDivider height={76} />
-        <GaugeCol
-          title={props.voiceTitle}
-          valueText={props.voiceValueText}
-          theme={metricThemes.voice}
-          ratio={props.voiceRatio}
-          compact={showOther}
-        />
-      </HStack>
-
-      <ThinDivider />
-
-      <VStack alignment="leading" spacing={showOther ? 9 : 13} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-        <Spacer minLength={0} />
-        <DetailRow
-          theme={metricThemes.flow}
-          title={props.flowTitle}
-          valueText={props.flowValueText}
-          totalText={props.flowTotalText}
-          ratio={props.flowRatio}
-        />
-        {showOther ? (
-          <DetailRow
-            theme={metricThemes.flowDir}
-            title={props.otherTitle || "定向流量"}
-            valueText={props.otherValueText || "0MB"}
-            totalText={props.otherTotalText || ""}
-            ratio={props.otherRatio ?? 0}
-          />
-        ) : null}
-        <DetailRow
-          theme={metricThemes.voice}
-          title={props.voiceTitle}
-          valueText={props.voiceValueText}
-          totalText={props.voiceTotalText}
-          ratio={props.voiceRatio}
-        />
-        <Spacer minLength={0} />
-      </VStack>
+      {rows.map((row, i) => (
+        <VStack key={row.title} spacing={1} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+          {i > 0 ? <ThinDivider /> : null}
+          <HStack spacing={13} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+            <ZStack frame={{ width: 46, height: 46 }}>
+              {row.ratio != null ? (
+                <Gauge value={row.ratio} min={0} max={1} label={<Text font={1}> </Text>} currentValueLabel={<Text font={1}> </Text>}
+                  gaugeStyle="accessoryCircularCapacity" tint={row.progressTint} />
+              ) : null}
+              <Text font={12} fontWeight="semibold" foregroundStyle={FG} monospacedDigit lineLimit={1} minScaleFactor={0.7}>
+                {row.ratio == null ? "—" : `${formatPercent(row.ratio)}%`}
+              </Text>
+            </ZStack>
+            <VStack alignment="leading" spacing={2}>
+              <Text font={12} foregroundStyle={SUB}>{row.title}</Text>
+              <Text font={wide ? 21 : 18} fontWeight="bold" monospacedDigit foregroundStyle={FG} lineLimit={1} minScaleFactor={0.6}>
+                {row.value}
+              </Text>
+            </VStack>
+            <Spacer minLength={3} />
+            {row.total ? <Text font={12} monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}>{`共 ${row.total}`}</Text> : null}
+          </HStack>
+        </VStack>
+      ))}
     </VStack>
+  )
+}
+
+export function LargeLayout(props: LayoutProps & { wide: boolean }) {
+  const fee = <FeePanel data={props.data} wide={props.wide} />
+  const list = <QuotaList {...props} />
+  return props.wide ? (
+    <HStack spacing={0} widgetBackground={WIDGET_BG}>{fee}{list}</HStack>
+  ) : (
+    <VStack spacing={0} widgetBackground={WIDGET_BG}>{fee}{list}</VStack>
   )
 }

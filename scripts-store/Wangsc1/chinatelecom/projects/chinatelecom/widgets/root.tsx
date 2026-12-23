@@ -2,8 +2,8 @@
 
 import { AccessoryWidgetBackground, HStack, Image, Spacer, Text, VStack, Widget, ZStack } from "scripting"
 import type { UiSettings } from "../settings"
-import { buildUsageStat, formatFlowMB, type CarrierData } from "../telecomApi"
-import { FG, ORANGE, SUB, TelecomLogo, WIDGET_BG } from "../theme"
+import type { CarrierData } from "../telecomApi"
+import { FG, ORANGE, SUB, TelecomLogo, WIDGET_BG, quotas } from "../theme"
 import { LargeLayout, MediumLayout } from "./medium"
 import { SmallLayout } from "./small"
 
@@ -57,136 +57,55 @@ export function WidgetRoot(props: { data: CarrierData; ui: UiSettings }) {
   const { data, ui } = props
   const { showRemainRatio } = ui
 
-  // 语音统计
-  const voiceStat = buildUsageStat(data.voice.total, data.voice.used, showRemainRatio)
-  const voiceUnit = data.voice.unavailable ? "" : data.voice.unit || "分钟"
-  const voiceValue = data.voice.unavailable ? "—" : voiceStat.display.toFixed(0)
-  const voiceTitle = showRemainRatio ? "剩余语音" : "已用语音"
-  const voiceValueText = `${voiceValue}${voiceUnit}`
-  const voiceTotalText = voiceStat.total > 0 ? `/ ${voiceStat.total.toFixed(0)}${voiceUnit}` : ""
-
-  // 通用流量统计
-  const flowStat = buildUsageStat(data.flow.total, data.flow.used, showRemainRatio)
-  const flowFmt = data.flow.unavailable ? { balance: "—", unit: "" } : formatFlowMB(flowStat.display)
-  const flowTotalFmt = formatFlowMB(flowStat.total)
-  const flowTitle = showRemainRatio ? "通用流量" : "已用通用"
-  const flowValueText = `${flowFmt.balance}${flowFmt.unit}`
-  const flowTotalText = flowStat.total > 0 ? `/ ${flowTotalFmt.balance}${flowTotalFmt.unit}` : ""
-
-  // 定向流量统计
-  const hasOtherFlow = !!(data.otherFlow && data.otherFlow.total > 0)
-  const otherStat = buildUsageStat(data.otherFlow?.total ?? 0, data.otherFlow?.used ?? 0, showRemainRatio)
-  const otherFmt = formatFlowMB(otherStat.display)
-  const otherTotalFmt = formatFlowMB(otherStat.total)
-  const otherTitle = showRemainRatio ? "定向流量" : "已用定向"
-  const otherValueText = `${otherFmt.balance}${otherFmt.unit}`
-  const otherTotalText = otherStat.total > 0 ? `/ ${otherTotalFmt.balance}${otherTotalFmt.unit}` : ""
-
+  const rows = quotas(data, showRemainRatio)
   const family = String(Widget.family ?? "")
+  const flow = rows[0].value
+  const voice = rows[rows.length - 1].value
+  const mode = showRemainRatio ? "剩余" : "已用"
 
-  // 锁屏：圆形
   if (family === "accessoryCircular") {
     return (
       <ZStack alignment="center">
         <AccessoryWidgetBackground />
-        <VStack alignment="center" spacing={1}>
-          <Text font={8} foregroundStyle={SUB} lineLimit={1}>
-            电信
-          </Text>
-          <Text font={13} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.6} widgetAccentable>
+        <VStack spacing={1}>
+          <Text font={8} lineLimit={1}>{showRemainRatio ? "电信" : "电信 · 已用"}</Text>
+          <Text font={13} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.55} widgetAccentable>
             {`¥${data.fee.balance}`}
           </Text>
-          <Text font={8.5} monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}>
-            {flowValueText}
-          </Text>
+          <Text font={9} monospacedDigit lineLimit={1} minScaleFactor={0.6}>{flow}</Text>
         </VStack>
       </ZStack>
     )
   }
-
-  // 锁屏：单行
   if (family === "accessoryInline") {
-    return (
-      <Text lineLimit={1}>
-        {`电信 ¥${data.fee.balance} · ${flowValueText} · ${voiceValueText}`}
-      </Text>
-    )
+    return <Text lineLimit={1}>{`电信 ¥${data.fee.balance} · ${showRemainRatio ? "" : "已用 "}${flow} · ${voice}`}</Text>
   }
-
-  // 锁屏：矩形
   if (family === "accessoryRectangular") {
     return (
-      <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", alignment: "leading" as any }}>
-        <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
-          <Text font={12} fontWeight="semibold" monospacedDigit lineLimit={1}>
-            {data.mobileMasked || "余额"}
+      <VStack alignment="leading" spacing={2}>
+        <HStack spacing={3}>
+          <Text font={12} fontWeight="semibold" monospacedDigit lineLimit={1} minScaleFactor={0.65}>
+            {data.mobileMasked || "电信"}
           </Text>
-          <Spacer />
-          <Text font={12} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.7} widgetAccentable>
+          <Spacer minLength={1} />
+          <Text font={12} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.6} widgetAccentable>
             {`¥${data.fee.balance}`}
           </Text>
         </HStack>
-        <Text font={11} monospacedDigit lineLimit={1}>
-          {`${flowTitle} ${flowValueText}`}
-        </Text>
-        <Text font={11} monospacedDigit foregroundStyle={SUB} lineLimit={1}>
-          {`${voiceTitle} ${voiceValueText} · ${data.updateTime}`}
-        </Text>
+        <Text font={11} monospacedDigit lineLimit={1} minScaleFactor={0.7}>{`${mode}通用　${flow}`}</Text>
+        <HStack spacing={3}>
+          <Text font={11} monospacedDigit lineLimit={1} minScaleFactor={0.65}>{`${mode}语音　${voice}`}</Text>
+          <Spacer minLength={1} />
+          <Text font={10} monospacedDigit lineLimit={1}>{data.updateTime}</Text>
+        </HStack>
       </VStack>
     )
   }
 
-  // 桌面小号
-  if (family === "systemSmall") {
-    return (
-      <SmallLayout
-        accountId={data.accountId}
-        feeTitle={data.fee.title}
-        feeBalance={data.fee.balance}
-        isArrear={data.fee.isArrear}
-        updateTime={data.updateTime}
-        flowLabel={flowTitle}
-        flowValue={flowFmt.balance}
-        flowUnit={flowFmt.unit}
-        flowRatio={flowStat.ratio}
-        otherFlowLabel={hasOtherFlow ? otherTitle : undefined}
-        otherFlowValue={hasOtherFlow ? otherFmt.balance : undefined}
-        otherFlowUnit={hasOtherFlow ? otherFmt.unit : undefined}
-        otherFlowRatio={hasOtherFlow ? otherStat.ratio : undefined}
-        voiceLabel={voiceTitle}
-        voiceValue={voiceValue}
-        voiceUnit={voiceUnit}
-        voiceRatio={voiceStat.ratio}
-      />
-    )
-  }
-
-  const sharedProps = {
-    accountId: data.accountId,
-    showRemainRatio,
-    mobileMasked: data.mobileMasked,
-    feeTitle: data.fee.title,
-    feeBalance: data.fee.balance,
-    feeUnit: data.fee.unit,
-    isArrear: data.fee.isArrear,
-    updateTime: data.updateTime,
-    flowTitle,
-    flowValueText,
-    flowTotalText,
-    flowRatio: flowStat.ratio,
-    otherTitle: hasOtherFlow ? otherTitle : undefined,
-    otherValueText: hasOtherFlow ? otherValueText : undefined,
-    otherTotalText: hasOtherFlow ? otherTotalText : undefined,
-    otherRatio: hasOtherFlow ? otherStat.ratio : undefined,
-    voiceTitle,
-    voiceValueText,
-    voiceTotalText,
-    voiceRatio: voiceStat.ratio,
-  }
-
+  const propsForSize = { data, rows, remaining: showRemainRatio }
+  if (family === "systemSmall") return <SmallLayout {...propsForSize} />
   if (family === "systemLarge" || family === "systemExtraLarge") {
-    return <LargeLayout {...sharedProps} />
+    return <LargeLayout {...propsForSize} wide={family === "systemExtraLarge"} />
   }
-
-  return <MediumLayout {...sharedProps} />
+  return <MediumLayout {...propsForSize} />
 }

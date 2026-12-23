@@ -1,7 +1,7 @@
 // Parrot 管理接口数据层（Scripting 中 fetch / Keychain / Storage 为全局对象）
 
 
-export const VERSION = "2.13"
+export const VERSION = "2.21"
 export type DataSource = "parrot" | "official" | "sub2api"
 export function getSource(): DataSource { const s = Storage.get<string>("ai_usage_source_v1"); return s === "official" || s === "sub2api" ? s : "parrot" }
 let officialRenewalScope = 0
@@ -410,7 +410,7 @@ function selectedGroup(a: Account) {
 }
 export function quotaForecast(a: Account): QuotaForecast | undefined {
   const f = a.forecasts?.sevenDay, w = a.sevenDay
-  if (!f || a.readError || !liveWeek(w) || f.used !== w.usedPercent || f.reset !== timestamp(w.resetsAt)) return undefined
+  if (!f || a.readError || !liveWeek(w) || f.used !== w.usedPercent || f.reset <= Date.now() || !sameReset(f.reset, timestamp(w.resetsAt))) return undefined
   if (f.group && f.group !== selectedGroup(a)) return undefined
   return f
 }
@@ -535,6 +535,13 @@ export async function refreshAppForecasts(accounts: Account[], source: DataSourc
     (!official || (backend === getStatisticsSource() && rev === officialIdentityRevision))
   const targets = accounts.filter(a => !a.readError && !a.forecasts && (a.provider === "openai" || official && (a.provider === "claude" || backend === "parrot" && a.provider === "antigravity")) && liveWeek(a.sevenDay))
   const entries: ForecastCache["entries"] = []
+  // Only transient read errors may reuse an earlier, still valid projection. A successful
+  // directory response with no unique match must invalidate it, even in the same week.
+  const interrupted = new Set<string>()
+  const temporary = (e: unknown) => {
+    if (e instanceof HttpError) return e.status === 408 || e.status === 429 || e.status >= 500
+    return e instanceof Error && (/^Sub2API HTTP (408|429|5\d\d)\b/.test(e.message) || /network|timeout|timed out|网络|超时|离线/i.test(e.message))
+  }
   try {
     if (!targets.length || !valid()) return
     const pc = getConfig(), sc = getSub2APIConfig(), parrot = backend === "parrot"
@@ -554,7 +561,13 @@ export async function refreshAppForecasts(accounts: Account[], source: DataSourc
     }
     const local = official ? uniqueIndex(officialAccounts(), a => emailKey(a.provider, a.email)) : null
     if (local && !targets.some(a => local.get(emailKey(a.provider, a.name))?.id === a.id)) return
-    const directory = official ? uniqueIndex(await forecastDirectory(backend, read, valid), r => directoryKey(backend, r)) : null
+    const rows = official ? await forecastDirectory(backend, read, valid).catch(e => {
+      if (temporary(e)) for (const a of targets) {
+        if (local?.get(emailKey(a.provider, a.name))?.id === a.id) interrupted.add(a.id)
+      }
+      return []
+    }) : []
+    const directory = official ? uniqueIndex(rows, r => directoryKey(backend, r)) : null
     let cursor = 0
     const worker = async () => {
       while (valid() && cursor < targets.length) {
@@ -565,7 +578,7 @@ export async function refreshAppForecasts(accounts: Account[], source: DataSourc
           if (parrot) {
             data = parrotForecasts(a, row, true)
             if (!data.sevenDay) {
-              const detail = await read(`/oauth/accounts/${encodeURIComponent(row.accountId)}`).catch(() => null)
+              const detail = await read(`/oauth/accounts/${encodeURIComponent(row.accountId)}`)
               if (detail && (detail?.account?.accountId !== row.accountId || directoryKey(backend, detail.account) !== key)) continue
               if (detail) data = { ...data, ...parrotForecasts(a, detail, true) }
             }
@@ -576,15 +589,25 @@ export async function refreshAppForecasts(accounts: Account[], source: DataSourc
             data = subForecasts(a, usage)
           }
           if (Object.keys(data).length) entries.push({ id: a.id, provider: a.provider, data })
-        } catch { /* Optional data: failed statistics never invalidate the quota itself. */ }
+        } catch (e) { if (temporary(e)) interrupted.add(a.id) }
       }
     }
     await Promise.all([worker(), worker()])
   } catch { /* Unsupported directory or missing permission: no cross-account fallback. */ }
   finally {
     if (valid()) {
-      const kept = single ? forecastCache(source, backend).filter(e => !accounts.some(a => a.id === e.id)) : []
+      const kept = single || interrupted.size ? forecastCache(source, backend).filter(e => {
+        const a = accounts.find(item => item.id === e.id)
+        if (!a) return single
+        return interrupted.has(e.id) && a.provider === e.provider && !!quotaForecast({ ...a, forecasts: e.data })
+      }) : []
       Storage.set(forecastKey(source), { backend, scope, entries: [...kept, ...entries] })
+      // A reload issued immediately by the App must not fetch a second, newer quota
+      // before the widget can display the just-matched forecast. Keep manual refresh live.
+      if (!single && (entries.length || kept.length) && accounts.some(isWeeklyOnly)) {
+        const key = localWidgetKey(source)
+        Storage.set(key, Math.max(Storage.get<number>(key) ?? 0, Date.now() + 15000))
+      }
     }
   }
 }
@@ -1000,6 +1023,26 @@ export function loadUsage(): Promise<LoadResult> {
   usageFlight = { source, scope, officialRev, stats, parrotURL: pc.baseUrl, parrotKey: pc.managementKey, subURL: sc.baseUrl, subKey: sc.adminKey, tz: sc.timezone, promise }
   promise.finally(() => { if (usageFlight?.promise === promise) usageFlight = null }).catch(() => {})
   return promise
+}
+
+// Shared visual tokens. The wave is decorative, never a substitute for a usage series.
+const tone = (light: string, dark: string) => ({ light, dark })
+export const tide = {
+  ink: tone("#15272D", "#EDF5F5"), secondary: tone("#60737D", "#A7BAC3"),
+  paper: tone("#F0F4F6", "#0E161C"), card: tone("#FFFFFF", "#19252E"),
+  soft: tone("#F1F5F6", "#23323C"), accent: tone("#007D70", "#5DE1C6"), tint: tone("#E1F6F1", "#153E3D"),
+  high: tone("#079988", "#4DDAC0"), mid: tone("#4175DF", "#8EAFFF"), low: tone("#D47B18", "#F7B564"),
+  critical: tone("#C3383E", "#FF7979"),
+  track: tone("#E5ECEE", "#32454E"), rule: tone("#DFE8EB", "#31434D"),
+}
+export function quotaTone(value: number | null) {
+  return value == null || !Number.isFinite(value) || value === 0 ? tide.secondary
+    : value >= 80 ? tide.high : value >= 50 ? tide.mid : value >= 20 ? tide.low : tide.critical
+}
+export function tideBanner(radius: number) {
+  const lines = Array.from({ length: 24 }, (_, i) =>
+    `<path d="M 0 145 C 155 ${140-i} 178 ${86+i*3} 245 ${112+i*2} S ${337-i} ${87-i*5} 400 ${-20+4*i}"/>`).join("")
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="420" viewBox="0 0 360 140" preserveAspectRatio="none"><defs><linearGradient id="sea" x2="1" y2="0.6"><stop stop-color="#11343F"/><stop offset="1" stop-color="#096664"/></linearGradient><clipPath id="edge"><rect width="360" height="140" rx="${radius}"/></clipPath></defs><rect width="360" height="140" rx="${radius}" fill="url(#sea)"/><g fill="none" opacity="0.28" stroke="#85F3DC" stroke-width="0.65" clip-path="url(#edge)">${lines}</g></svg>`
 }
 
 // Shared brand icons (Simple Icons CC0 paths; official DeepSeek mark embedded offline) for widget and settings.
