@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-23T13:31:08+00:00",
+  "updated_at": "2026-12-23T22:46:29+00:00",
   "count": 32,
-  "project_count": 116,
+  "project_count": 118,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -972,6 +972,16 @@
       "category": "小组件",
       "projects": [
         {
+          "name": "Surge 策略组机场",
+          "version": "1.0.0",
+          "description": "各策略组选中节点加三家机场用量到期，大号合并小组件。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/surge-airport",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "airplane",
+          "source": "tree"
+        },
+        {
           "name": "Surge 网络诊断雷达",
           "version": "1.0.3",
           "description": "出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。",
@@ -1009,6 +1019,26 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "hourglass",
+          "source": "tree"
+        },
+        {
+          "name": "WorkBuddy 积分倍率",
+          "version": "1.0.1",
+          "description": "积分剩余、到期倒计时与全部模型倍率合并大号小组件，需 Tailscale。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/workbuddy-all",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "chart.bar.fill",
+          "source": "tree"
+        },
+        {
+          "name": "世界时钟",
+          "version": "1.0.2",
+          "description": "显示北京、胡志明、纽约、葡萄牙时间。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/world-clock",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "globe",
           "source": "tree"
         },
         {
@@ -1134,6 +1164,26 @@
       ]
     },
     {
+      "repo": "Guanqi-Li/scripting-rou-video",
+      "url": "https://github.com/Guanqi-Li/scripting-rou-video",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "媒体与下载",
+      "projects": [
+        {
+          "name": "肉视频",
+          "version": "1.9.0",
+          "description": "底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。",
+          "dir": "scripts-store/Guanqi-Li/scripting-rou-video/projects/scripting-rou-video",
+          "entry": "index.tsx",
+          "files": 5,
+          "icon": "play.rectangle.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "H4S2O8/ai-quota-widget",
       "url": "https://github.com/H4S2O8/ai-quota-widget",
       "stars": 0,
@@ -1159,36 +1209,6 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "network.badge.shield.half.filled",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "hamletroyophelia/VTuber-Scripting",
-      "url": "https://github.com/hamletroyophelia/VTuber-Scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "媒体与下载",
-      "projects": [
-        {
-          "name": "VTuber Music",
-          "version": "3.0.0",
-          "description": "中：浏览 VTuber 音乐动态，播放歌回、MV、歌单与电台；查看艺人发行、资料库、音乐排行和趋势。 EN: Explore VTuber music, karaoke streams, MVs, playlists and radio; browse artists, releases, library, rankings and trends.",
-          "dir": "scripts-store/hamletroyophelia/VTuber-Scripting/projects/scripts_vtuber-music",
-          "entry": "index.tsx",
-          "files": 56,
-          "icon": "music.note",
-          "source": "tree"
-        },
-        {
-          "name": "VTuber Now",
-          "version": "2.0.0",
-          "description": "查看 VTuber 直播、预告、回放、视频与多语切片，支持内嵌 YouTube 和系统播放器直链播放。",
-          "dir": "scripts-store/hamletroyophelia/VTuber-Scripting/projects/scripts_vtuber-now",
-          "entry": "index.tsx",
-          "files": 60,
-          "icon": "play.tv.fill",
           "source": "tree"
         }
       ]
@@ -1323,7 +1343,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.36",
+          "version": "2.37",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",

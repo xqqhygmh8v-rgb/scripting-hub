@@ -1,0 +1,1600 @@
+import {
+  AVPlayerView, Button, FlowLayout, HStack, Image, LazyHStack, LazyVStack,
+  Menu, Navigation, NavigationStack, Picker, ProgressView, Rectangle, Script,
+  ScrollView, Spacer, Tab as NativeTab, TabView, Text, TextField, VStack,
+  ZStack, useEffect, useObservable, useRef, useState,
+} from "scripting"
+import {
+  Item, fetchText, matchesName, parseCards, parseCategoryPage, parseHome,
+  parseSearchCounts, parseSearchHome, parseSeriesDetail, parseSeriesTags,
+  parseSiblings, parseTotal, parseVideoDetail, toSimplified,
+} from "./core"
+import { prepareStream, releaseStream } from "./proxy"
+
+type Anim = unknown
+type Trans = unknown
+const runtime = globalThis as {
+  Animation?: {
+    easeOut(duration?: number): Anim
+    smooth(options?: { duration?: number; extraBounce?: number }): Anim
+  }
+  Transition?: {
+    opacity(): Trans
+    offset(position?: { x: number; y: number }): Trans
+  }
+  withAnimation?: {
+    (body: () => void): Promise<void>
+    (animation: Anim, body: () => void): Promise<void>
+  }
+  AVPlayer?: new () => {
+    setSource(url: string): boolean
+    play(): void
+    pause(): void
+    stop(): void
+    dispose(): void
+    rate?: number
+    onError?: (message: string) => void
+  }
+  Device?: { screen: { width: number } }
+  // Dialog 是运行时全局，不从 scripting 导入（导入得到 undefined）。
+  Dialog?: {
+    alert(options: {
+      title: string; message: string; buttonLabel: string
+    }): Promise<void>
+  }
+}
+const easeOut = (duration: number): Anim | undefined => {
+  try { return runtime.Animation?.easeOut(duration) } catch { return undefined }
+}
+const smoothAnim = (): Anim | undefined => {
+  try { return runtime.Animation?.smooth({ duration: 0.35 }) } catch { return undefined }
+}
+// 展开/收起走系统动画：状态变更包进 withAnimation，内容带淡入+上移过渡。
+function animateChange(body: () => void) {
+  const anim = smoothAnim()
+  try {
+    if (runtime.withAnimation && anim) void runtime.withAnimation(anim, body)
+    else if (runtime.withAnimation) void runtime.withAnimation(body)
+    else body()
+  } catch { body() }
+}
+function expandTransition(): Trans | undefined {
+  try {
+    const t = runtime.Transition
+    if (!t) return undefined
+    const fade = t.opacity() as { combined?: (other: Trans) => Trans }
+    return fade.combined ? fade.combined(t.offset({ x: 0, y: -8 })) : fade
+  } catch { return undefined }
+}
+const screenWidth = () => runtime.Device?.screen.width ?? 390
+const ACCENT = "#e11d48"
+const BG = "#ffffff"
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : "加载失败，检查网络后重试"
+
+function hideKeyboard() {
+  try {
+    (globalThis as { Keyboard?: { hide(): void } }).Keyboard?.hide()
+  } catch { /* ignore */ }
+}
+
+// ---------- 图片：每次直接拉取，不保存本地 ----------
+function ImagePlaceholder({ width, height, failed }: {
+  width: number; height: number; failed?: boolean
+}) {
+  return <ZStack frame={{ width, height, alignment: "center" }}
+    clipShape={{ type: "rect", cornerRadius: 8 }}>
+    <Rectangle fill="rgba(120,120,128,0.12)" frame={{ width, height }} />
+    <VStack spacing={4}>
+      {failed
+        ? <Image systemName="photo" foregroundStyle="secondaryLabel" font="title3" />
+        : <ProgressView />}
+      <Text font={10} foregroundStyle="secondaryLabel">
+        {failed ? "加载失败，点按重试" : "加载中"}
+      </Text>
+    </VStack>
+  </ZStack>
+}
+
+function RemoteImage({ url, width, height }: { url: string; width: number; height: number }) {
+  const failed = useObservable(false)
+  const attempt = useObservable(0)
+  if (!url || failed.value) {
+    return <Button buttonStyle="plain" action={() => {
+      failed.setValue(false)
+      attempt.setValue(attempt.value + 1)
+    }}>
+      <ImagePlaceholder width={width} height={height} failed />
+    </Button>
+  }
+  return <Image key={`${url}#${attempt.value}`} imageUrl={url} resizable scaleToFill
+    frame={{ width, height, alignment: "center" }}
+    clipShape={{ type: "rect", cornerRadius: 8 }}
+    placeholder={<ImagePlaceholder width={width} height={height} />}
+    onError={() => failed.setValue(true)} />
+}
+
+// ---------- 卡片 ----------
+function Pressable({ action, children }: {
+  action: () => void; children: unknown
+}) {
+  const pressed = useObservable(false)
+  return <Button buttonStyle="plain" action={() => {
+    pressed.setValue(true)
+    setTimeout(() => { pressed.setValue(false); action() }, 120)
+  }}>
+    <VStack spacing={0}
+      background={pressed.value ? "rgba(120,120,128,0.18)" : "rgba(0,0,0,0)"}
+      clipShape={{ type: "rect", cornerRadius: 10 }}
+      scaleEffect={pressed.value ? 0.97 : 1}
+      opacity={pressed.value ? 0.85 : 1}
+      animation={{ animation: easeOut(0.15), value: pressed.value }}>
+      {children as never}
+    </VStack>
+  </Button>
+}
+
+function VideoCard({ item, width, onOpen }: {
+  item: Item; width: number; onOpen: (item: Item) => void
+}) {
+  const coverH = Math.round(width * 10 / 16)
+  return <Pressable action={() => onOpen(item)}>
+    <VStack alignment="leading" spacing={4} frame={{ width }}>
+      <ZStack alignment="topLeading" frame={{ width, height: coverH }}>
+        <RemoteImage url={item.cover} width={width} height={coverH} />
+        {item.badge
+          ? <Text font={10} foregroundStyle="#111111"
+              padding={{ horizontal: 5, vertical: 2 }}
+              background="#facc15" clipShape={{ type: "rect", cornerRadius: 4 }}
+              offset={{ x: 6, y: 6 }}>{item.badge}</Text>
+          : null}
+      </ZStack>
+      <ZStack alignment="bottomTrailing" frame={{ width, height: 0 }}>
+        {item.duration
+          ? <Text font={10} foregroundStyle="white"
+              padding={{ horizontal: 5, vertical: 2 }}
+              background="rgba(7,16,21,0.74)"
+              clipShape={{ type: "rect", cornerRadius: 4 }}
+              offset={{ x: -6, y: -24 }}>{item.duration}</Text>
+          : null}
+      </ZStack>
+      <Text font="footnote" lineLimit={2} foregroundStyle="primary"
+        frame={{ width, alignment: "leading" }}>{item.title}</Text>
+      {item.meta
+        ? <Text font={11} lineLimit={1} foregroundStyle="secondaryLabel"
+            frame={{ width, alignment: "leading" }}>{item.meta}</Text>
+        : null}
+    </VStack>
+  </Pressable>
+}
+
+function SeriesCard({ item, width, onOpen }: {
+  item: Item; width: number; onOpen: (item: Item) => void
+}) {
+  const coverH = Math.round(width * 4 / 3)
+  return <Pressable action={() => onOpen(item)}>
+    <VStack alignment="leading" spacing={4} frame={{ width }}>
+      <ZStack alignment="topLeading" frame={{ width, height: coverH }}>
+        <RemoteImage url={item.cover} width={width} height={coverH} />
+        {item.badge
+          ? <Text font={10} foregroundStyle="#111111"
+              padding={{ horizontal: 5, vertical: 2 }}
+              background="#facc15" clipShape={{ type: "rect", cornerRadius: 4 }}
+              offset={{ x: 6, y: 6 }}>{item.badge}</Text>
+          : null}
+      </ZStack>
+      <ZStack alignment="bottomTrailing" frame={{ width, height: 0 }}>
+        {item.duration
+          ? <Text font={10} foregroundStyle="white"
+              padding={{ horizontal: 5, vertical: 2 }}
+              background="rgba(7,16,21,0.74)"
+              clipShape={{ type: "rect", cornerRadius: 4 }}
+              offset={{ x: -6, y: -24 }}>{item.duration}</Text>
+          : null}
+      </ZStack>
+      <Text font="footnote" lineLimit={2} foregroundStyle="primary"
+        frame={{ width, alignment: "leading" }}>{item.title}</Text>
+      {item.meta
+        ? <Text font={11} lineLimit={1} foregroundStyle="secondaryLabel"
+            frame={{ width, alignment: "leading" }}>{item.meta}</Text>
+        : null}
+    </VStack>
+  </Pressable>
+}
+
+function GridRows({ items, cols, onOpen }: {
+  items: Item[]; cols: number; onOpen: (item: Item) => void
+}) {
+  const cardW = Math.floor((screenWidth() - 24 - (cols - 1) * 12) / cols)
+  const rows: Item[][] = []
+  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols))
+  return <>
+    {rows.map((row, index) =>
+      <HStack key={`row-${index}-${row[0].id}`} spacing={12} alignment="top"
+        frame={{ maxWidth: "infinity", alignment: "leading" }}>
+        {row.map(item => item.kind === "series"
+          ? <SeriesCard key={item.id} item={item} width={cardW} onOpen={onOpen} />
+          : <VideoCard key={item.id} item={item} width={cardW} onOpen={onOpen} />)}
+      </HStack>)}
+  </>
+}
+
+function StateView({ loading, error, empty, onRetry }: {
+  loading: boolean; error: string; empty: boolean; onRetry: () => void
+}) {
+  if (loading && empty) {
+    return <VStack spacing={10} padding={32} frame={{ maxWidth: "infinity" }}>
+      <ProgressView />
+      <Text font="footnote" foregroundStyle="secondaryLabel">加载中…</Text>
+    </VStack>
+  }
+  if (error && empty) {
+    return <VStack spacing={10} padding={32} frame={{ maxWidth: "infinity" }}>
+      <Text font="footnote" foregroundStyle="secondaryLabel">{error}</Text>
+      <Button title="重试" action={onRetry} />
+    </VStack>
+  }
+  if (!loading && empty) {
+    return <Text font="footnote" foregroundStyle="secondaryLabel"
+      padding={32} frame={{ maxWidth: "infinity", alignment: "center" }}>
+      没有内容
+    </Text>
+  }
+  return null
+}
+
+function ChipsRow({ options, value, onPick }: {
+  options: { value: string; label: string }[]
+  value: string
+  onPick: (value: string) => void
+}) {
+  return <ScrollView axes="horizontal" scrollIndicator="never">
+    <HStack spacing={8} padding={{ horizontal: 12, vertical: 2 }}>
+      {options.map(option =>
+        <Button key={option.value || "all"} buttonStyle="plain"
+          action={() => onPick(option.value)}>
+          <Text font="footnote"
+            foregroundStyle={option.value === value ? "white" : "primary"}
+            padding={{ horizontal: 12, vertical: 6 }}
+            background={option.value === value ? ACCENT : "rgba(120,120,128,0.14)"}
+            clipShape="capsule">{option.label}</Text>
+        </Button>)}
+    </HStack>
+  </ScrollView>
+}
+
+function MenuPicker({ title, value, options, onPick }: {
+  title: string
+  value: string
+  options: { value: string; label: string }[]
+  onPick: (value: string) => void
+}) {
+  const current = options.find(option => option.value === value)?.label ?? ""
+  // 标签和值字号统一 subheadline；给足最长选项 + 箭头的横向宽度，一行不折行。
+  // 保持紧凑高度（v1.2.0 上下内边距 11 撑出大块空白，真机反馈太高），
+  // 只留小内边距，不加背景/边框，不做胶囊。原生 Menu 小下拉框（用户不要
+  // v1.4.0 的底部 actionSheet）。label 与 Menu 本身都给显式高度和
+  // contentShape，确保整块标签命中——真机上视频栏排序字看得见却点不到、
+  // 点击漏到下面视频卡，能点范围与看见位置没对上。
+  const longest = Math.max(...options.map(option => option.label.length), 2)
+  // 按 subheadline 实际字宽收紧（v1.1.0 的 *17+8 偏宽，剧集两个按钮
+  // 并排时间隔看着太宽，用户要求改回去）；4 字仍一行不折、箭头不挤。
+  const valueWidth = longest * 15 + 4
+  return <Menu
+      frame={{ height: 32 }}
+      contentShape={{ kind: "interaction", shape: { type: "rect", cornerRadius: 8 } }}
+      zIndex={1}
+      label={
+    <HStack spacing={8}
+        padding={{ horizontal: 4, vertical: 4 }}
+        frame={{ height: 32 }}
+        contentShape={{ kind: "interaction", shape: { type: "rect", cornerRadius: 8 } }}>
+      <Text font="subheadline" foregroundStyle="secondaryLabel">{title}</Text>
+      <HStack spacing={4} frame={{ width: valueWidth + 16, alignment: "leading" }}>
+        <Text font="subheadline" lineLimit={1} foregroundStyle="#007aff"
+          frame={{ width: valueWidth, alignment: "leading" }}>{current}</Text>
+        <Image systemName="chevron.up.chevron.down" font={11}
+          foregroundStyle="#007aff" />
+      </HStack>
+    </HStack>
+  }>
+    {options.map(option =>
+      <Button key={option.value || "default"} title={option.label}
+        systemImage={option.value === value ? "checkmark" : undefined}
+        action={() => onPick(option.value)} />)}
+  </Menu>
+}
+
+// ---------- 分页列表（自动加载更多，失败可点按重试） ----------
+type PageResult = { items: Item[]; total: number }
+function PagedList({ active, resetKey, cols, header, fetchPage, onOpen }: {
+  active: boolean
+  resetKey: string
+  cols: number
+  header?: unknown
+  fetchPage: (page: number) => Promise<PageResult>
+  onOpen: (item: Item) => void
+}) {
+  const items = useObservable<Item[]>([])
+  const page = useObservable(0)
+  const total = useObservable(0)
+  const loading = useObservable(false)
+  const error = useObservable("")
+  const startedFor = useRef("")
+  const fetchRef = useRef(fetchPage)
+  fetchRef.current = fetchPage
+
+  async function load(nextPage: number) {
+    if (loading.value) return
+    loading.setValue(true)
+    error.setValue("")
+    try {
+      const result = await fetchRef.current(nextPage)
+      const merged = nextPage > 1 ? [...items.value, ...result.items] : result.items
+      const seen = new Set<string>()
+      items.setValue(merged.filter(item => {
+        if (seen.has(item.id)) return false
+        seen.add(item.id)
+        return true
+      }))
+      page.setValue(nextPage)
+      total.setValue(result.total || items.value.length)
+    } catch (caught) {
+      error.setValue(errorText(caught))
+    } finally {
+      loading.setValue(false)
+    }
+  }
+
+  useEffect(() => {
+    if (active && startedFor.current !== resetKey) {
+      startedFor.current = resetKey
+      items.setValue([])
+      page.setValue(0)
+      total.setValue(0)
+      void load(1)
+    }
+  }, [active, resetKey])
+
+  const hasMore = items.value.length > 0 &&
+    (total.value === 0 || items.value.length < total.value)
+  // header（分类 chip + 排序/状态行）放在滚动区内随列表一起滚动
+  // （用户不要固定表头）。header 容器垫页面底色并抬到卡片层之上
+  // （视觉不变），避免排序行点击漏到下面卡片。
+  return <ScrollView frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+    <LazyVStack alignment="leading" spacing={14}
+      padding={{ top: 10, bottom: 40 }}>
+      {header
+        ? <VStack alignment="leading" spacing={0} background={BG} zIndex={1}
+            frame={{ maxWidth: "infinity", alignment: "leading" }}>
+            {header as never}
+          </VStack>
+        : null}
+      <VStack alignment="leading" spacing={14} padding={{ horizontal: 12 }}>
+        <StateView loading={loading.value} error={error.value}
+          empty={!items.value.length} onRetry={() => void load(1)} />
+        {items.value.length
+          ? <GridRows items={items.value} cols={cols} onOpen={onOpen} />
+          : null}
+        {hasMore
+          ? <Button buttonStyle="plain"
+              action={() => { if (!loading.value) void load(page.value + 1) }}>
+              <Text font="footnote"
+                foregroundStyle={error.value ? ACCENT : "secondaryLabel"}
+                padding={10}
+                frame={{ maxWidth: "infinity", alignment: "center" }}
+                onScrollVisibilityChange={{
+                  threshold: 0.1,
+                  onChanged: (visible: boolean) => {
+                    if (visible && !error.value && !loading.value) {
+                      void load(page.value + 1)
+                    }
+                  },
+                }}>
+                {loading.value ? "加载中…"
+                  : error.value ? "加载失败，点按重试" : "加载更多"}
+              </Text>
+            </Button>
+          : items.value.length
+            ? <Text font="footnote" foregroundStyle="secondaryLabel" padding={10}
+                frame={{ maxWidth: "infinity", alignment: "center" }}>
+                已经到底了
+              </Text>
+            : null}
+      </VStack>
+    </LazyVStack>
+  </ScrollView>
+}
+
+// ---------- 推入页面 ----------
+type Push =
+  | { type: "item"; item: Item }
+  | { type: "category"; tag: string; order?: string }
+  | { type: "seriesList"; tag: string; fresh: boolean; title: string }
+  | { type: "videoList"; order: string; title: string }
+
+function pushForItem(item: Item): Push {
+  return { type: "item", item }
+}
+
+function PushContent({ push }: { push: Push }) {
+  if (push.type === "item") {
+    return push.item.kind === "series"
+      ? <SeriesDetailPage key={push.item.id} initial={push.item} />
+      : <VideoDetailPage key={push.item.id} initial={push.item} />
+  }
+  if (push.type === "category") {
+    return <CategoryListPage key={`${push.tag}-${push.order ?? ""}`}
+      initialTag={push.tag} initialOrder={push.order ?? "createdAt"} />
+  }
+  if (push.type === "seriesList") {
+    return <SeriesListPage key={`${push.tag}-${push.fresh}`}
+      initialTag={push.tag} fresh={push.fresh} title={push.title} />
+  }
+  return <VideoListPage key={push.order} initialOrder={push.order} title={push.title} />
+}
+
+function destination(push: { value: Push | null; setValue: (v: Push | null) => void }) {
+  return {
+    isPresented: push.value != null,
+    onChanged: (value: boolean) => {
+      if (!value) {
+        // 真正 pop 返回（右滑完成/点返回）才触发：全屏进出不触发、
+        // 滑一半取消不触发。组件卸载清理真机没触发暂停（详情内容被
+        // 导航保留），改在这里暂停缓存播放器，只暂停不释放，保留
+        // 进度和不重拉。各页共用 destination，pop 任何推入页时暂停
+        // 都无害；从相关视频返回旧详情时暂停的是相关视频播放器。
+        pauseCachedPlayer()
+        push.setValue(null)
+      }
+    },
+    content: push.value ? <PushContent push={push.value} /> : <Text>加载中…</Text>,
+  }
+}
+
+// ---------- 播放器（本地代理 + 原生 AVPlayer，不自动播放） ----------
+// v1.3.0 重构（真机结论）：进全屏时内联视图会触发 onDisappear，v1.2.0 的
+// onDisappear+600ms 释放被误触发，导致全屏重新拉地址从头播、最小化按钮失效。
+// 现在完全不用 onDisappear：进/退全屏不插手，同一播放器进全屏；真正离开
+// 详情靠 destination() 的 pop 信号暂停（卸载清理真机没触发，详情被导航
+// 保留）；退出只暂停不释放，模块级缓存单个播放器，重新点进
+// 同一个视频复用缓存、保留进度、不重新拉地址；换视频/切选集/跳相关视频时
+// 新 PlayerBlock 准备前释放旧缓存，旧的不在后台出声。
+type AVPlayerInstance = InstanceType<NonNullable<typeof runtime.AVPlayer>>
+type CachedPlayer = {
+  videoId: string
+  player: AVPlayerInstance
+  owner: object | null   // 当前挂载使用它的 PlayerBlock；卸载后置空
+}
+let cachedPlayer: CachedPlayer | null = null
+let prepareSeq = 0       // 让过期异步准备失效，避免覆盖更新的播放器
+
+/** 只暂停缓存播放器，不释放：保留进度，重新点进同一视频不重拉地址。
+ *  由 destination() 的 pop 信号调用（见上）。 */
+function pauseCachedPlayer() {
+  try { cachedPlayer?.player.pause() } catch { /* ignore */ }
+}
+
+function releaseCachedPlayer() {
+  const cached = cachedPlayer
+  cachedPlayer = null
+  if (!cached) return
+  try { cached.player.onError = undefined } catch { /* ignore */ }
+  try { cached.player.pause() } catch { /* ignore */ }
+  try { cached.player.stop() } catch { /* ignore */ }
+  try { cached.player.dispose() } catch { /* ignore */ }
+  releaseStream()
+}
+
+/** 拿到 videoId 的播放器：命中缓存直接复用（暂停态、保留进度、不拉地址），
+ *  否则释放旧缓存后重新准备。被更新的准备取代时返回 null。 */
+async function acquirePlayer(
+  videoId: string, owner: object, isMounted: () => boolean,
+): Promise<AVPlayerInstance | null> {
+  const cached = cachedPlayer
+  if (cached && cached.videoId === videoId &&
+      (cached.owner === null || cached.owner === owner)) {
+    cached.owner = owner
+    try { cached.player.pause() } catch { /* ignore */ }
+    return cached.player
+  }
+  // 换了视频，或同一视频还被栈里另一个详情占着：释放旧的再准备新的。
+  releaseCachedPlayer()
+  const seq = ++prepareSeq
+  const stream = await prepareStream(videoId)
+  if (seq !== prepareSeq) { releaseStream(); return null }
+  if (!runtime.AVPlayer) { releaseStream(); throw new Error("no player") }
+  try {
+    const audio = (globalThis as { SharedAudioSession?: {
+      setCategory(c: string, o: string[]): Promise<void>
+      setActive(a: boolean): Promise<void>
+    } }).SharedAudioSession
+    await audio?.setCategory("playback", [])
+    await audio?.setActive(true)
+  } catch { /* ignore */ }
+  if (seq !== prepareSeq) { releaseStream(); return null }
+  const av = new runtime.AVPlayer()
+  if (!av.setSource(stream)) {
+    try { av.dispose() } catch { /* ignore */ }
+    releaseStream()
+    throw new Error("bad stream")
+  }
+  // 准备期间用户已返回：播放器照样进缓存（暂停态），下次点进同一视频复用。
+  cachedPlayer = { videoId, player: av, owner: isMounted() ? owner : null }
+  return av
+}
+
+function PlayerBlock({ videoId }: { videoId: string }) {
+  const pipStatus = useObservable()
+  const [player, setPlayer] = useState<AVPlayerInstance | null>(null)
+  const [status, setStatus] = useState("正在准备播放…")
+  const ownerRef = useRef<object>({})
+  const playerRef = useRef<AVPlayerInstance | null>(null)
+  const mountedRef = useRef(false)
+  const preparingRef = useRef(false)
+  const failedRef = useRef(false)
+  const generationRef = useRef(0)
+
+  async function start() {
+    if (preparingRef.current) return
+    preparingRef.current = true
+    failedRef.current = false
+    const generation = ++generationRef.current
+    setStatus("正在准备播放…")
+    try {
+      const av = await acquirePlayer(
+        videoId, ownerRef.current, () => mountedRef.current)
+      if (!av) return   // 被更新的准备取代，那边会接管界面
+      av.onError = () => {
+        if (generation === generationRef.current && mountedRef.current) {
+          setStatus("播放失败，点按选集重试")
+        }
+      }
+      playerRef.current = av
+      if (mountedRef.current && generation === generationRef.current) {
+        setStatus("")
+        setPlayer(av)
+      }
+    } catch {
+      failedRef.current = true
+      if (mountedRef.current && generation === generationRef.current) {
+        setStatus("拉不到播放地址")
+      }
+    } finally {
+      preparingRef.current = false
+    }
+  }
+
+  useEffect(() => {
+    mountedRef.current = true
+    void start()
+    return () => {
+      // 真正离开详情（右滑返回完成、点返回、选集切换换 key）才卸载：
+      // 只暂停断声，播放器留在缓存里供重新点进同一视频复用。
+      // 滑一半取消返回不卸载，继续播；进全屏不走这里的释放路径。
+      mountedRef.current = false
+      generationRef.current += 1
+      const av = playerRef.current
+      if (av && cachedPlayer?.player === av) {
+        try { av.pause() } catch { /* ignore */ }
+        if (cachedPlayer.owner === ownerRef.current) cachedPlayer.owner = null
+      }
+      // 缓存已被新视频换掉时 av 已释放，不再触碰。
+    }
+  }, [videoId])
+
+  // 重新出现时只处理一种情况：跳相关视频后返回，缓存已被新视频占用、
+  // 本页播放器已被释放，需要重新准备。缓存仍是本页播放器时（退出全屏、
+  // 取消右滑）什么都不做，不暂停、不重拉、进度不动。
+  function handleAppear() {
+    if (preparingRef.current || failedRef.current) return
+    const av = playerRef.current
+    if (av && cachedPlayer?.player === av && cachedPlayer.videoId === videoId) {
+      cachedPlayer.owner = ownerRef.current
+      return
+    }
+    if (av) {
+      playerRef.current = null
+      setPlayer(null)
+      void start()
+    }
+    // av 为空说明首帧准备还没完成，useEffect 里的 start 会接管。
+  }
+
+  const width = screenWidth() - 24
+  const height = Math.round(width * 9 / 16)
+  return <ZStack frame={{ width, height }}
+    background={{ style: "black", shape: { type: "rect", cornerRadius: 10 } }}
+    clipShape={{ type: "rect", cornerRadius: 10 }}
+    onAppear={handleAppear}>
+    {player
+      ? <AVPlayerView player={player} pipStatus={pipStatus}
+          renderingMode="controller" showsPlaybackControls
+          frame={{ maxWidth: "infinity", maxHeight: "infinity" }} />
+      : <VStack spacing={8} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+          {status === "正在准备播放…"
+            ? <ProgressView progressViewStyle="circular" tint="white" />
+            : null}
+          <Text foregroundStyle="white">{status}</Text>
+        </VStack>}
+  </ZStack>
+}
+
+function TagChips({ tags, onTag }: { tags: string[]; onTag: (tag: string) => void }) {
+  if (!tags.length) return null
+  return <HStack spacing={8}>
+    {tags.slice(0, 5).map(tag =>
+      <Button key={tag} buttonStyle="plain" action={() => onTag(tag)}>
+        <Text font="footnote" foregroundStyle={ACCENT}
+          padding={{ horizontal: 10, vertical: 5 }}
+          background="rgba(225,29,72,0.08)" clipShape="capsule">
+          {`#${toSimplified(tag)}`}
+        </Text>
+      </Button>)}
+  </HStack>
+}
+
+// ---------- 视频详情 ----------
+function VideoDetailPage({ initial }: { initial: Item }) {
+  const detail = useObservable<ReturnType<typeof parseVideoDetail> | null>(null)
+  const loading = useObservable(false)
+  const error = useObservable("")
+  const push = useObservable<Push | null>(null)
+
+  async function load() {
+    if (loading.value) return
+    loading.setValue(true)
+    error.setValue("")
+    try {
+      detail.setValue(parseVideoDetail(await fetchText(`/v/${initial.id}`)))
+    } catch (caught) {
+      error.setValue(errorText(caught))
+    } finally {
+      loading.setValue(false)
+    }
+  }
+  useEffect(() => { void load() }, [])
+
+  const data = detail.value
+  return <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      background={BG} navigationContainerBackground={BG}
+      tabBarVisibility="hidden"
+      navigationTitle="视频"
+      navigationBarTitleDisplayMode="inline"
+      navigationDestination={destination(push)}>
+    <ScrollView frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <LazyVStack alignment="leading" spacing={14}
+        padding={{ top: 12, leading: 12, trailing: 12, bottom: 40 }}>
+        <PlayerBlock key={initial.id} videoId={initial.id} />
+        <Text font="headline">{data?.title || initial.title}</Text>
+        {data?.meta
+          ? <Text font="caption" foregroundStyle="secondaryLabel">{data.meta}</Text>
+          : null}
+        {data
+          ? <TagChips tags={data.tags}
+              onTag={tag => push.setValue({ type: "category", tag })} />
+          : null}
+        {data?.description
+          ? <VStack alignment="leading" spacing={6} padding={12}
+              background="rgba(120,120,128,0.08)"
+              clipShape={{ type: "rect", cornerRadius: 10 }}>
+              <Text font="subheadline" foregroundStyle={ACCENT}>影片简介</Text>
+              <Text font="footnote" foregroundStyle="secondaryLabel">
+                {data.description}
+              </Text>
+            </VStack>
+          : null}
+        <StateView loading={loading.value} error={error.value} empty={!data}
+          onRetry={() => void load()} />
+        {data?.related.length
+          ? <VStack alignment="leading" spacing={10}>
+              <Text font="headline">相关视频</Text>
+              {data.related.map(item =>
+                <Pressable key={item.id}
+                  action={() => push.setValue(pushForItem(item))}>
+                  <HStack spacing={12} alignment="center"
+                    frame={{ maxWidth: "infinity", alignment: "leading" }}>
+                    <ZStack alignment="bottomTrailing"
+                      frame={{ width: 132, height: 74 }}>
+                      <RemoteImage url={item.cover} width={132} height={74} />
+                    </ZStack>
+                    <VStack alignment="leading" spacing={4}>
+                      <Text font="footnote" lineLimit={2}>{item.title}</Text>
+                      <Text font={11} foregroundStyle="secondaryLabel">
+                        {[item.duration, item.meta].filter(Boolean).join(" · ")}
+                      </Text>
+                    </VStack>
+                    <Spacer />
+                  </HStack>
+                </Pressable>)}
+            </VStack>
+          : null}
+        {data?.watching.length
+          ? <VStack alignment="leading" spacing={10}>
+              <Text font="headline">大家正在看</Text>
+              <GridRows items={data.watching} cols={2}
+                onOpen={item => push.setValue(pushForItem(item))} />
+            </VStack>
+          : null}
+        {data?.chase.length
+          ? <VStack alignment="leading" spacing={10}>
+              <Text font="headline">猜你想追</Text>
+              <GridRows items={data.chase} cols={3}
+                onOpen={item => push.setValue(pushForItem(item))} />
+            </VStack>
+          : null}
+      </LazyVStack>
+    </ScrollView>
+  </VStack>
+}
+
+// ---------- 剧集详情（选集切换只换流） ----------
+function SeriesDetailPage({ initial }: { initial: Item }) {
+  const detail = useObservable<ReturnType<typeof parseSeriesDetail> | null>(null)
+  const loading = useObservable(false)
+  const error = useObservable("")
+  const episodeId = useObservable("")
+  const push = useObservable<Push | null>(null)
+
+  async function load() {
+    if (loading.value) return
+    loading.setValue(true)
+    error.setValue("")
+    try {
+      const data = parseSeriesDetail(await fetchText(`/s/${initial.id}`))
+      detail.setValue(data)
+      if (data.episodes.length && !episodeId.value) {
+        episodeId.setValue(data.episodes[0].id)
+      }
+    } catch (caught) {
+      error.setValue(errorText(caught))
+    } finally {
+      loading.setValue(false)
+    }
+  }
+  useEffect(() => { void load() }, [])
+
+  const data = detail.value
+  const currentNo = data?.episodes.find(ep => ep.id === episodeId.value)?.no
+  return <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      background={BG} navigationContainerBackground={BG}
+      tabBarVisibility="hidden"
+      navigationTitle="剧集"
+      navigationBarTitleDisplayMode="inline"
+      navigationDestination={destination(push)}>
+    <ScrollView frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <LazyVStack alignment="leading" spacing={14}
+        padding={{ top: 12, leading: 12, trailing: 12, bottom: 40 }}>
+        {episodeId.value
+          ? <PlayerBlock key={episodeId.value} videoId={episodeId.value} />
+          : <ZStack frame={{ width: screenWidth() - 24, height: Math.round((screenWidth() - 24) * 9 / 16) }}
+              background={{ style: "black", shape: { type: "rect", cornerRadius: 10 } }}
+              clipShape={{ type: "rect", cornerRadius: 10 }}>
+              {loading.value
+                ? <ProgressView progressViewStyle="circular" tint="white" />
+                : <Text foregroundStyle="white">拉不到播放地址</Text>}
+            </ZStack>}
+        <Text font="headline">
+          {(data?.title || initial.title) + (currentNo ? ` · 第${currentNo}集` : "")}
+        </Text>
+        {data?.meta
+          ? <Text font="caption" foregroundStyle="secondaryLabel">{data.meta}</Text>
+          : initial.meta
+            ? <Text font="caption" foregroundStyle="secondaryLabel">{initial.meta}</Text>
+            : null}
+        {data
+          ? <TagChips tags={data.tags}
+              onTag={tag => push.setValue({ type: "category", tag })} />
+          : null}
+        {data?.description
+          ? <VStack alignment="leading" spacing={6} padding={12}
+              background="rgba(120,120,128,0.08)"
+              clipShape={{ type: "rect", cornerRadius: 10 }}>
+              <Text font="subheadline" foregroundStyle={ACCENT}>简介</Text>
+              <Text font="footnote" foregroundStyle="secondaryLabel">
+                {data.description}
+              </Text>
+            </VStack>
+          : null}
+        <StateView loading={loading.value} error={error.value} empty={!data}
+          onRetry={() => void load()} />
+        {data?.episodes.length
+          ? <VStack alignment="leading" spacing={10}>
+              <Text font="headline">选集</Text>
+              {Array.from({ length: Math.ceil(data.episodes.length / 4) }, (_, row) =>
+                <HStack key={row} spacing={8}>
+                  {data.episodes.slice(row * 4, row * 4 + 4).map(episode =>
+                    <Button key={episode.id} buttonStyle="plain"
+                      action={() => episodeId.setValue(episode.id)}>
+                      <Text font="footnote"
+                        foregroundStyle={episode.id === episodeId.value ? "white" : "primary"}
+                        frame={{ width: (screenWidth() - 24 - 24) / 4, height: 40 }}
+                        background={episode.id === episodeId.value
+                          ? ACCENT : "rgba(120,120,128,0.14)"}
+                        clipShape={{ type: "rect", cornerRadius: 8 }}>
+                        {`第${episode.no}集`}
+                      </Text>
+                    </Button>)}
+                </HStack>)}
+            </VStack>
+          : null}
+        {data?.similar.length
+          ? <VStack alignment="leading" spacing={10}>
+              <Text font="headline">你可能也喜欢</Text>
+              <GridRows items={data.similar} cols={3}
+                onOpen={item => push.setValue(pushForItem(item))} />
+            </VStack>
+          : null}
+      </LazyVStack>
+    </ScrollView>
+  </VStack>
+}
+
+// ---------- 列表页 ----------
+const TAXONOMY = ["自拍流出", "國產AV", "探花", "日本", "麻豆傳媒", "OnlyFans"]
+const VIDEO_SORTS = [
+  { value: "createdAt", label: "最新发布" },
+  { value: "viewCount", label: "最多观看" },
+  { value: "likeCount", label: "最多喜欢" },
+]
+const SERIES_SORTS = [
+  { value: "updated", label: "最新更新" },
+  { value: "hot", label: "最多观看" },
+  { value: "likes", label: "最多喜欢" },
+  { value: "most", label: "集数最多" },
+]
+const SERIES_STATUS = [
+  { value: "all", label: "全部状态" },
+  { value: "ongoing", label: "连载中" },
+  { value: "completed", label: "已完结" },
+  { value: "fresh", label: "本周更新" },
+]
+
+function pageShell(title: string, push: {
+  value: Push | null; setValue: (v: Push | null) => void
+}, children: unknown) {
+  return <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      background={BG} navigationContainerBackground={BG}
+      tabBarVisibility="hidden"
+      navigationTitle={title}
+      navigationBarTitleDisplayMode="inline"
+      navigationDestination={destination(push)}>
+    {children as never}
+  </VStack>
+}
+
+/** 视频库 / 最新视频：分类 chip + 排序，chip 在本页切换来源。 */
+function VideoListPage({ initialOrder, title, active = true, embedded = false }: {
+  initialOrder: string; title: string; active?: boolean; embedded?: boolean
+}) {
+  const push = useObservable<Push | null>(null)
+  const chip = useObservable("")
+  const order = useObservable(initialOrder || "createdAt")
+  const header = <VStack alignment="leading" spacing={7}>
+    <ChipsRow
+      options={[{ value: "", label: "全部" },
+        ...TAXONOMY.map(tag => ({ value: tag, label: toSimplified(tag) }))]}
+      value={chip.value} onPick={value => chip.setValue(value)} />
+    {/* 排序靠右（Spacer 撑到右边，左右留白 12）。v1.5.0 用 frame
+        alignment trailing 真机结果靠左，改回 Spacer 结构；同时保留让它
+        能点的不可见修复：整行显式高度、垫底色、抬层、整行可命中。
+        真机上只有这一行点不到、点击漏进下面视频详情。 */}
+    <HStack padding={{ horizontal: 12 }} background={BG} zIndex={1}
+        frame={{ height: 32 }}
+        contentShape={{ kind: "interaction", shape: { type: "rect", cornerRadius: 8 } }}>
+      <Spacer />
+      <MenuPicker title="排序" value={order.value} options={VIDEO_SORTS}
+        onPick={value => order.setValue(value)} />
+    </HStack>
+  </VStack>
+  const list = <PagedList
+    active={active}
+    resetKey={`video-${chip.value}-${order.value}`}
+    cols={2}
+    header={header}
+    fetchPage={async page => {
+      const path = chip.value
+        ? `/t/${encodeURIComponent(chip.value)}?order=${order.value}&page=${page}`
+        : `/v?order=${order.value}&page=${page}`
+      const html = await fetchText(path)
+      return { items: parseCards(html, "video"), total: parseTotal(html) }
+    }}
+    onOpen={item => push.setValue(pushForItem(item))} />
+  return embedded
+    ? <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+        navigationDestination={destination(push)}>{list}</VStack>
+    : pageShell(title, push, list)
+}
+
+/** 分类列表：主分类 chip + 片商/子标签 chip + 排序。 */
+function CategoryListPage({ initialTag, initialOrder = "createdAt" }: {
+  initialTag: string; initialOrder?: string
+}) {
+  const push = useObservable<Push | null>(null)
+  const tag = useObservable(initialTag)
+  const order = useObservable(initialOrder)
+  const siblings = useObservable<{ id: string; count: string }[]>([])
+  const header = <VStack alignment="leading" spacing={7}>
+    <ChipsRow
+      options={TAXONOMY.map(entry => ({ value: entry, label: toSimplified(entry) }))}
+      value={tag.value} onPick={value => tag.setValue(value)} />
+    {siblings.value.length
+      ? <ChipsRow
+          options={siblings.value.map(entry => ({
+            value: entry.id,
+            label: toSimplified(entry.id) + (entry.count ? ` ${entry.count}` : ""),
+          }))}
+          value={tag.value} onPick={value => tag.setValue(value)} />
+      : null}
+    <HStack padding={{ horizontal: 12 }}>
+      <Text font="footnote" foregroundStyle="secondaryLabel">
+        {toSimplified(tag.value)}
+      </Text>
+      <Spacer />
+      <MenuPicker title="排序" value={order.value} options={VIDEO_SORTS}
+        onPick={value => order.setValue(value)} />
+    </HStack>
+  </VStack>
+  const list = <PagedList
+    active
+    resetKey={`cat-${tag.value}-${order.value}`}
+    cols={2}
+    header={header}
+    fetchPage={async page => {
+      const html = await fetchText(
+        `/t/${encodeURIComponent(tag.value)}?order=${order.value}&page=${page}`)
+      if (page === 1) {
+        const found = parseSiblings(html)
+        if (found.length) siblings.setValue(found)
+      }
+      return { items: parseCards(html, "video"), total: parseTotal(html) }
+    }}
+    onOpen={item => push.setValue(pushForItem(item))} />
+  return pageShell(toSimplified(initialTag), push, list)
+}
+
+/** 剧集库 / AI短剧 / 最新剧集：标签 chip + 状态 + 排序。 */
+function SeriesListPage({ initialTag, fresh, title, active = true, embedded = false }: {
+  initialTag: string; fresh: boolean; title: string
+  active?: boolean; embedded?: boolean
+}) {
+  const push = useObservable<Push | null>(null)
+  const tag = useObservable(initialTag)
+  const status = useObservable(fresh ? "fresh" : "all")
+  const sort = useObservable("updated")
+  const tags = useObservable<{ id: string; count: string }[]>([
+    { id: "AI短劇", count: "" }, { id: "現代", count: "" }, { id: "都市", count: "" },
+    { id: "熟女", count: "" }, { id: "大男主", count: "" }, { id: "亂倫", count: "" },
+    { id: "後宮", count: "" }, { id: "綠帽", count: "" },
+  ])
+  const header = <VStack alignment="leading" spacing={7}>
+    <ChipsRow
+      options={[{ value: "", label: "全部" },
+        ...tags.value.map(entry => ({
+          value: entry.id,
+          label: toSimplified(entry.id) + (entry.count ? ` ${entry.count}` : ""),
+        }))]}
+      value={tag.value} onPick={value => tag.setValue(value)} />
+    <HStack spacing={0} padding={{ horizontal: 12 }}>
+      <Spacer />
+      <MenuPicker title="排序" value={sort.value} options={SERIES_SORTS}
+        onPick={value => sort.setValue(value)} />
+      <MenuPicker title="状态" value={status.value} options={SERIES_STATUS}
+        onPick={value => status.setValue(value)} />
+    </HStack>
+  </VStack>
+  const list = <PagedList
+    active={active}
+    resetKey={`series-${tag.value}-${status.value}-${sort.value}`}
+    cols={3}
+    header={header}
+    fetchPage={async page => {
+      const params = new URLSearchParams()
+      if (tag.value) params.set("tag", tag.value)
+      if (status.value !== "all") params.set("f", status.value)
+      if (sort.value !== "updated") params.set("s", sort.value)
+      params.set("page", String(page))
+      const html = await fetchText(`/series?${params.toString()}`)
+      if (page === 1) {
+        const found = parseSeriesTags(html)
+        if (found.length) tags.setValue(found)
+      }
+      return { items: parseCards(html, "series"), total: parseTotal(html) }
+    }}
+    onOpen={item => push.setValue(pushForItem(item))} />
+  return embedded
+    ? <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+        navigationDestination={destination(push)}>{list}</VStack>
+    : pageShell(title, push, list)
+}
+
+function WatchingCarousel({ items, onOpen }: {
+  items: Item[]; onOpen: (item: Item) => void
+}) {
+  const count = items.length
+  // 不循环（用户明确不要）：真实卡数左右 paging 滑动，到头停住。
+  // 指示点跟踪换文档 demo 的确切形式：useState<string|null> +
+  // scrollPosition={{value,onChanged,anchor:"leading"}}，卡 key 用字符串
+  // card-${index}（v1.3.0 的 Observable<number>+key={index} 真机仍不跟随）。
+  // 再加 onScrollTargetVisibilityChange 第二路跟踪（文档说可共存），
+  // 任一路更新当前索引；索引钳制，任何情况指示点不全空白。
+  const [visibleId, setVisibleId] = useState<string | null>("card-0")
+  const [realIndex, setRealIndex] = useState(0)
+  const width = screenWidth() - 24
+  const height = Math.round(width * 9 / 16)
+  function trackId(id: string | number | null) {
+    if (typeof id !== "string") return
+    const match = /^card-(\d+)$/.exec(id)
+    if (!match || count <= 0) return
+    const next = Math.min(Math.max(Number(match[1]), 0), count - 1)
+    setRealIndex(next)
+  }
+  const dotIndex = count > 0
+    ? Math.min(Math.max(realIndex, 0), count - 1)
+    : 0
+
+  return <VStack alignment="leading" spacing={10}>
+    <Text font="headline" padding={{ horizontal: 12 }}>大家正在看</Text>
+    <ScrollView axes="horizontal" scrollIndicator="never"
+        scrollTargetBehavior="paging"
+        scrollPosition={{
+          value: visibleId,
+          onChanged: (id: string | number | null) => {
+            setVisibleId(typeof id === "string" ? id : null)
+            trackId(id)
+          },
+          anchor: "leading",
+        }}
+        onScrollTargetVisibilityChange={{
+          idType: "string",
+          threshold: 0.5,
+          onChanged: (ids: string[] | number[]) => {
+            if (ids.length) trackId(ids[0])
+          },
+        }}>
+      <LazyHStack spacing={0} scrollTargetLayout>
+        {items.map((item, index) =>
+          <VStack key={`card-${index}`} alignment="center" spacing={0}
+              frame={{ width: screenWidth() }}>
+            <Pressable action={() => onOpen(item)}>
+              <VStack alignment="leading" spacing={6} frame={{ width }}>
+                <ZStack alignment="topLeading" frame={{ width, height }}>
+                  <RemoteImage url={item.cover} width={width} height={height} />
+                  <Text font="title3" foregroundStyle="white"
+                    padding={{ horizontal: 8, vertical: 2 }}
+                    background={ACCENT}
+                    clipShape={{ type: "rect", cornerRadius: 6 }}
+                    offset={{ x: 8, y: 8 }}>{String(index + 1)}</Text>
+                </ZStack>
+                <Text font="subheadline" lineLimit={1}
+                  frame={{ width, alignment: "leading" }}>{item.title}</Text>
+                <Text font={11} foregroundStyle="secondaryLabel"
+                  frame={{ width, alignment: "leading" }}>{item.meta}</Text>
+              </VStack>
+            </Pressable>
+          </VStack>)}
+      </LazyHStack>
+    </ScrollView>
+    <HStack spacing={6} frame={{ maxWidth: "infinity", alignment: "center" }}>
+      {items.map((item, index) =>
+        <Rectangle key={item.id}
+          fill={index === dotIndex ? ACCENT : "rgba(120,120,128,0.35)"}
+          frame={{ width: index === dotIndex ? 16 : 6, height: 6 }}
+          clipShape="capsule"
+          animation={{ animation: easeOut(0.2), value: dotIndex }} />)}
+    </HStack>
+  </VStack>
+}
+
+// ---------- 首页 ----------
+/** 首页板块只显示能铺满整行的数量：向下取列数的倍数（10→9、11→9、
+ * 12→12，3 列；11→10、12→12，2 列）；总数不足一整行时全显示。 */
+function fullRows<T>(items: T[], cols: number): T[] {
+  const count = Math.floor(items.length / cols) * cols
+  return count > 0 ? items.slice(0, count) : items
+}
+
+function HomePage({ active }: { active: boolean }) {
+  const data = useObservable<ReturnType<typeof parseHome> | null>(null)
+  const loading = useObservable(false)
+  const error = useObservable("")
+  const push = useObservable<Push | null>(null)
+  const started = useRef(false)
+
+  async function load() {
+    if (loading.value) return
+    loading.setValue(true)
+    error.setValue("")
+    try {
+      data.setValue(parseHome(await fetchText("/home")))
+    } catch (caught) {
+      error.setValue(errorText(caught))
+    } finally {
+      loading.setValue(false)
+    }
+  }
+  useEffect(() => {
+    if (active && !started.current) {
+      started.current = true
+      void load()
+    }
+  }, [active])
+
+  function openMore(section: { title: string; morePath: string }) {
+    const path = section.morePath
+    if (!path) return
+    if (path.startsWith("/series")) {
+      const tag = path.includes("tag=")
+        ? decodeURIComponent(path.split("tag=")[1].split("&")[0]) : ""
+      push.setValue({
+        type: "seriesList", tag,
+        fresh: path.includes("f=fresh"), title: section.title,
+      })
+    } else if (path.startsWith("/t/")) {
+      const tag = decodeURIComponent(path.slice(3).split("?")[0])
+      push.setValue({ type: "category", tag })
+    } else {
+      push.setValue({
+        type: "videoList",
+        order: path.includes("order=likeCount") ? "likeCount" : "createdAt",
+        title: section.title,
+      })
+    }
+  }
+
+  const home = data.value
+  return <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      navigationDestination={destination(push)}>
+    <ScrollView frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <LazyVStack alignment="leading" spacing={18}
+        padding={{ top: 12, bottom: 40 }}>
+        <StateView loading={loading.value} error={error.value} empty={!home}
+          onRetry={() => void load()} />
+        {home?.watching.length
+          ? <WatchingCarousel items={home.watching}
+              onOpen={item => push.setValue(pushForItem(item))} />
+          : null}
+        {home?.sections.map(section =>
+          <VStack key={section.title} alignment="leading" spacing={10}
+              padding={{ horizontal: 12 }}>
+            <HStack>
+              <Text font="headline">{section.title}</Text>
+              <Spacer />
+              {section.morePath
+                ? <Button buttonStyle="plain" action={() => openMore(section)}>
+                    <Text font="footnote" foregroundStyle="secondaryLabel">更多 →</Text>
+                  </Button>
+                : null}
+            </HStack>
+            <GridRows
+              items={fullRows(section.items,
+                section.items[0]?.kind === "series" ? 3 : 2)}
+              cols={section.items[0]?.kind === "series" ? 3 : 2}
+              onOpen={item => push.setValue(pushForItem(item))} />
+          </VStack>)}
+      </LazyVStack>
+    </ScrollView>
+  </VStack>
+}
+
+// ---------- 分类栏（照原站 /cat 一页到底） ----------
+function CatPill({ label, count, onPick }: {
+  label: string; count?: number; onPick: () => void
+}) {
+  return <Button buttonStyle="plain" action={onPick}>
+    <HStack spacing={5} padding={{ horizontal: 12, vertical: 7 }}
+      background="rgba(120,120,128,0.10)"
+      clipShape={{ type: "rect", cornerRadius: 8 }}>
+      <Text font="footnote">{label}</Text>
+      {count != null
+        ? <Text font="footnote" foregroundStyle="secondaryLabel">
+            {count.toLocaleString()}
+          </Text>
+        : null}
+    </HStack>
+  </Button>
+}
+
+function CategoryPage({ active }: { active: boolean }) {
+  const push = useObservable<Push | null>(null)
+  const data = useObservable<ReturnType<typeof parseCategoryPage> | null>(null)
+  const loading = useObservable(false)
+  const error = useObservable("")
+  const query = useObservable("")
+  const expanded = useObservable<Record<string, boolean>>({})
+  const started = useRef(false)
+
+  async function load() {
+    if (loading.value) return
+    loading.setValue(true)
+    error.setValue("")
+    try {
+      const parsed = parseCategoryPage(await fetchText("/cat"))
+      if (!parsed.main.length) throw new Error("分类数据解析失败")
+      data.setValue(parsed)
+      const initial: Record<string, boolean> = {}
+      parsed.groups.slice(0, 2).forEach(group => { initial[group.parent] = true })
+      expanded.setValue(initial)
+    } catch (caught) {
+      error.setValue(errorText(caught))
+    } finally {
+      loading.setValue(false)
+    }
+  }
+  useEffect(() => {
+    if (active && !started.current) {
+      started.current = true
+      void load()
+    }
+  }, [active])
+
+  const cat = data.value
+  const tileW = Math.floor((screenWidth() - 24 - 12) / 2)
+  const searching = query.value.trim().length > 0
+  const openTag = (tag: string, order?: string) =>
+    push.setValue({ type: "category", tag, order })
+
+  return <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      navigationDestination={destination(push)}>
+    <ScrollView frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+        scrollDismissesKeyboard="interactively">
+      <LazyVStack alignment="leading" spacing={16}
+        padding={{ top: 12, leading: 12, trailing: 12, bottom: 40 }}>
+        <VStack alignment="leading" spacing={4}>
+          <Text font="title2">探索分类</Text>
+          <Text font="footnote" foregroundStyle="secondaryLabel">
+            按主分类、题材或片商，找到想看的内容。
+          </Text>
+        </VStack>
+        <StateView loading={loading.value} error={error.value} empty={!cat}
+          onRetry={() => void load()} />
+        {cat
+          ? <>
+              <VStack alignment="leading" spacing={10}>
+                <HStack>
+                  <Text font="headline">主分类</Text>
+                  <Spacer />
+                  <Text font="footnote" foregroundStyle="secondaryLabel">
+                    {`${cat.main.length} 个分类`}
+                  </Text>
+                </HStack>
+                {[0, 2, 4].map(rowStart =>
+                  <HStack key={rowStart} spacing={12} alignment="top">
+                    {cat.main.slice(rowStart, rowStart + 2).map((entry, i) =>
+                      <Pressable key={entry.id} action={() => openTag(entry.id)}>
+                        <ZStack alignment="bottomLeading"
+                            frame={{ width: tileW, height: 144 }}
+                            clipShape={{ type: "rect", cornerRadius: 12 }}>
+                          <RemoteImage url={entry.cover} width={tileW} height={144} />
+                          <Rectangle fill="rgba(7,19,25,0.55)"
+                            frame={{ width: tileW, height: 144 }} />
+                          <VStack alignment="leading" spacing={4} padding={14}
+                              frame={{ width: tileW, height: 144, alignment: "bottomLeading" }}>
+                            <Text font={11} foregroundStyle="#ffc3a5">
+                              {`${String(rowStart + i + 1).padStart(2, "0")} / COLLECTION`}
+                            </Text>
+                            <Spacer />
+                            <Text font="title3" foregroundStyle="white">
+                              {toSimplified(entry.id)}
+                            </Text>
+                            <Text font="footnote" foregroundStyle="rgba(255,255,255,0.85)">
+                              {`${entry.count.toLocaleString()} 部影片` +
+                                (entry.kids > 0 ? ` · ${entry.kids} 个片商／子标签` : "")}
+                            </Text>
+                          </VStack>
+                        </ZStack>
+                      </Pressable>)}
+                  </HStack>)}
+              </VStack>
+              <VStack alignment="leading" spacing={10}>
+                <Text font="headline">分类精选</Text>
+                <FlowLayout spacing={8}>
+                  {cat.main.map(entry =>
+                    <CatPill key={entry.id}
+                      label={`${toSimplified(entry.id)}精选`}
+                      onPick={() => openTag(entry.id, "likeCount")} />)}
+                </FlowLayout>
+              </VStack>
+              <VStack alignment="leading" spacing={10}>
+                <Text font="headline">题材 / 属性</Text>
+                <FlowLayout spacing={8}>
+                  {cat.genre.slice(0, 24).map(tag =>
+                    <CatPill key={tag.id} label={toSimplified(tag.id)}
+                      count={tag.count} onPick={() => openTag(tag.id)} />)}
+                </FlowLayout>
+              </VStack>
+              <VStack alignment="leading" spacing={8}>
+                <Text font="headline">按主分类找片商</Text>
+                <HStack spacing={8} padding={{ horizontal: 12, vertical: 8 }}
+                  background="rgba(120,120,128,0.12)" clipShape="capsule">
+                  <Image systemName="magnifyingglass" foregroundStyle="secondaryLabel" />
+                  <TextField title="查找" prompt="快速查找分类或片商，例如：糖心Vlog"
+                    value={query.value}
+                    onChanged={value => query.setValue(value)}
+                    onSubmit={() => hideKeyboard()} />
+                  {query.value
+                    ? <Button buttonStyle="plain" accessibilityLabel="清除"
+                        action={() => query.setValue("")}>
+                        <Image systemName="xmark.circle.fill"
+                          foregroundStyle="tertiaryLabel" />
+                      </Button>
+                    : null}
+                </HStack>
+                {cat.groups.map(group => {
+                  const matched = searching
+                    ? group.tags.filter(tag => matchesName(tag.id, query.value))
+                    : group.tags
+                  if (searching && !matched.length) return null
+                  const open = searching || expanded.value[group.parent]
+                  return <VStack key={group.parent} alignment="leading" spacing={4}>
+                    <Button buttonStyle="plain" action={() => {
+                      if (!searching) {
+                        animateChange(() => {
+                          expanded.setValue({
+                            ...expanded.value,
+                            [group.parent]: !expanded.value[group.parent],
+                          })
+                        })
+                      }
+                    }}>
+                      <HStack spacing={8}
+                          padding={{ vertical: 8, horizontal: 4 }}
+                          frame={{ maxWidth: "infinity", alignment: "leading" }}
+                          contentShape={{ kind: "interaction", shape: { type: "rect", cornerRadius: 8 } }}>
+                        <Text font="subheadline">{toSimplified(group.parent)}</Text>
+                        <Spacer />
+                        <Text font="footnote" foregroundStyle="secondaryLabel">
+                          {`${group.tags.length} 个片商／子标签`}
+                        </Text>
+                        <Image
+                          systemName="chevron.right"
+                          font={12} foregroundStyle="secondaryLabel"
+                          rotationEffect={open ? 90 : 0}
+                          animation={{ animation: smoothAnim(), value: open }} />
+                      </HStack>
+                    </Button>
+                    {open
+                      ? <FlowLayout spacing={8} transition={expandTransition()}>
+                          {matched.map(tag =>
+                            <CatPill key={tag.id} label={toSimplified(tag.id)}
+                              count={tag.count} onPick={() => openTag(tag.id)} />)}
+                        </FlowLayout>
+                      : null}
+                  </VStack>
+                })}
+                {searching && cat.groups.every(group =>
+                    !group.tags.some(tag => matchesName(tag.id, query.value)))
+                  ? <Text font="footnote" foregroundStyle="secondaryLabel">
+                      没有符合的片商。
+                    </Text>
+                  : null}
+              </VStack>
+            </>
+          : null}
+      </LazyVStack>
+    </ScrollView>
+  </VStack>
+}
+
+// ---------- 搜索（无历史） ----------
+const SEARCH_FILTERS = [
+  { value: "", label: "全部" },
+  { value: "國產AV", label: "国产AV" },
+  { value: "探花", label: "探花" },
+  { value: "自拍流出", label: "自拍流出" },
+  { value: "OnlyFans", label: "OnlyFans" },
+  { value: "日本", label: "日本" },
+  { value: "麻豆傳媒", label: "麻豆传媒" },
+]
+const SEARCH_SORTS = [
+  { value: "", label: "相关度" },
+  { value: "createdAt:desc", label: "最新发布" },
+  { value: "viewCount:desc", label: "最多播放" },
+  { value: "likeCount:desc", label: "最多喜欢" },
+]
+
+function SearchPage({ active }: { active: boolean }) {
+  const push = useObservable<Push | null>(null)
+  const keyword = useObservable("")
+  const submitted = useObservable("")
+  const tab = useObservable("video")
+  const filter = useObservable("")
+  const sort = useObservable("")
+  const counts = useObservable({ videos: 0, series: 0 })
+  const hot = useObservable<string[]>([])
+  const weekly = useObservable<Item[]>([])
+  const homeLoading = useObservable(false)
+  const homeError = useObservable("")
+  const started = useRef(false)
+
+  async function loadHome() {
+    if (homeLoading.value) return
+    homeLoading.setValue(true)
+    homeError.setValue("")
+    try {
+      const data = parseSearchHome(await fetchText("/search"))
+      hot.setValue(data.hot)
+      weekly.setValue(data.weekly)
+    } catch (caught) {
+      homeError.setValue(errorText(caught))
+    } finally {
+      homeLoading.setValue(false)
+    }
+  }
+  useEffect(() => {
+    if (active && !started.current) {
+      started.current = true
+      void loadHome()
+    }
+  }, [active])
+
+  function submit(word: string) {
+    const clean = word.trim()
+    if (!clean) return
+    hideKeyboard()
+    keyword.setValue(clean)
+    submitted.setValue(clean)
+  }
+
+  const searching = submitted.value.length > 0
+  return <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      navigationDestination={destination(push)}>
+    <HStack spacing={8} padding={{ horizontal: 12, vertical: 10 }}>
+      <HStack spacing={8} padding={{ horizontal: 12, vertical: 8 }}
+        background="rgba(120,120,128,0.12)" clipShape="capsule">
+        <Image systemName="magnifyingglass" foregroundStyle="secondaryLabel" />
+        <TextField title="搜索" prompt="搜索影片、剧集、标签"
+          value={keyword.value} onChanged={value => keyword.setValue(value)}
+          onSubmit={() => submit(keyword.value)} />
+        {keyword.value
+          ? <Button buttonStyle="plain" accessibilityLabel="清除" action={() => {
+              keyword.setValue("")
+              submitted.setValue("")
+            }}>
+              <Image systemName="xmark.circle.fill" foregroundStyle="tertiaryLabel" />
+            </Button>
+          : null}
+      </HStack>
+      <Button buttonStyle="plain" action={() => submit(keyword.value)}>
+        <Text font="subheadline" foregroundStyle="white"
+          padding={{ horizontal: 14, vertical: 8 }}
+          background={ACCENT} clipShape="capsule">搜索</Text>
+      </Button>
+    </HStack>
+    {searching
+      ? <PagedList
+          active
+          resetKey={`search-${submitted.value}-${tab.value}-${filter.value}-${sort.value}`}
+          cols={tab.value === "series" ? 3 : 2}
+          header={<VStack alignment="leading" spacing={7}>
+            <VStack padding={{ horizontal: 12 }}>
+              <Picker value={tab.value} onChanged={value => tab.setValue(value)}
+                  pickerStyle="segmented" title="类型">
+                <Text tag="video">{`影片 ${counts.value.videos.toLocaleString()}`}</Text>
+                <Text tag="series">{`剧集 ${counts.value.series.toLocaleString()}`}</Text>
+              </Picker>
+            </VStack>
+            <ChipsRow options={SEARCH_FILTERS} value={filter.value}
+              onPick={value => filter.setValue(value)} />
+            <HStack padding={{ horizontal: 12 }}>
+              <Spacer />
+              <MenuPicker title="排序" value={sort.value} options={SEARCH_SORTS}
+                onPick={value => sort.setValue(value)} />
+            </HStack>
+          </VStack>}
+          fetchPage={async page => {
+            const params = new URLSearchParams()
+            params.set("q", submitted.value)
+            if (filter.value) params.set("t", filter.value)
+            if (sort.value) params.set("sort", sort.value)
+            if (tab.value === "series") params.set("tab", "series")
+            params.set("page", String(page))
+            const html = await fetchText(`/search?${params.toString()}`)
+            if (page === 1) counts.setValue(parseSearchCounts(html))
+            return {
+              items: parseCards(html, tab.value === "series" ? "series" : "video"),
+              total: parseTotal(html),
+            }
+          }}
+          onOpen={item => push.setValue(pushForItem(item))} />
+      : <ScrollView frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+          <LazyVStack alignment="leading" spacing={18}
+            padding={{ top: 8, leading: 12, trailing: 12, bottom: 40 }}>
+            <StateView loading={homeLoading.value} error={homeError.value}
+              empty={!hot.value.length && !weekly.value.length}
+              onRetry={() => void loadHome()} />
+            {hot.value.length
+              ? <VStack alignment="leading" spacing={10}>
+                  <Text font="headline">热门搜索</Text>
+                  {[0, 1].map(row =>
+                    <HStack key={row} spacing={8}>
+                      {hot.value.slice(row * 5, row * 5 + 5).map((word, index) =>
+                        <Button key={word} buttonStyle="plain"
+                          action={() => submit(word)}>
+                          <Text font="footnote" padding={{ horizontal: 10, vertical: 6 }}
+                            background="rgba(120,120,128,0.12)" clipShape="capsule">
+                            {`${String(row * 5 + index + 1).padStart(2, "0")} ${word}`}
+                          </Text>
+                        </Button>)}
+                    </HStack>)}
+                </VStack>
+              : null}
+            {weekly.value.length
+              ? <VStack alignment="leading" spacing={10}>
+                  <Text font="headline">本周热门</Text>
+                  <GridRows items={weekly.value} cols={2}
+                    onOpen={item => push.setValue(pushForItem(item))} />
+                </VStack>
+              : null}
+          </LazyVStack>
+        </ScrollView>}
+  </VStack>
+}
+
+// ---------- 根界面：原生五栏 ----------
+const TABS = [
+  { title: "首页", icon: "house.fill" },
+  { title: "视频", icon: "play.rectangle.fill" },
+  { title: "剧集", icon: "tv.fill" },
+  { title: "分类", icon: "square.grid.2x2.fill" },
+  { title: "搜索", icon: "magnifyingglass" },
+]
+
+function TabShell({ index, active }: {
+  index: number
+  active: boolean
+}) {
+  const dismiss = Navigation.useDismiss()
+  return <NavigationStack>
+    <ZStack alignment="bottom"
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      background={BG} navigationContainerBackground={BG}
+      navigationTitle="肉视频"
+      navigationBarTitleDisplayMode="inline"
+      toolbar={{
+        cancellationAction: <Button title="退出" action={() => dismiss()} />,
+      }}>
+      {index === 0
+        ? <HomePage active={active} />
+        : index === 1
+          ? <VideoListPage initialOrder="createdAt" title="视频"
+              active={active} embedded />
+          : index === 2
+            ? <SeriesListPage initialTag="" fresh={false} title="剧集"
+                active={active} embedded />
+            : index === 3
+              ? <CategoryPage active={active} />
+              : <SearchPage active={active} />}
+    </ZStack>
+  </NavigationStack>
+}
+
+function RootView() {
+  const selection = useObservable<number>(0)
+  return <TabView selection={selection}>
+    {TABS.map((tab, index) =>
+      <NativeTab key={tab.title} title={tab.title}
+        systemImage={tab.icon} value={index}>
+        <TabShell index={index} active={selection.value === index} />
+      </NativeTab>)}
+  </TabView>
+}
+
+async function main() {
+  try {
+    await Navigation.present({
+      element: <RootView />,
+      modalPresentationStyle: "fullScreen",
+    })
+  } catch {
+    await runtime.Dialog?.alert({
+      title: "肉视频",
+      message: "脚本界面启动失败，请更新 Scripting 后重试。",
+      buttonLabel: "好",
+    })
+  } finally {
+    Script.exit()
+  }
+}
+
+void main()

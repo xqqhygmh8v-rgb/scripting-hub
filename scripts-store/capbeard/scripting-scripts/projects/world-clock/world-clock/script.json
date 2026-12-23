@@ -1,0 +1,30 @@
+{
+  "author": {
+    "email": null,
+    "homepage": "https://github.com/capbeard",
+    "name": "capbeard"
+  },
+  "color": "rgba(10, 132, 255, 1)",
+  "contributors": [],
+  "description": "World clock widget with multiple time zones",
+  "entry": "index.tsx",
+  "icon": "globe",
+  "iconImage": null,
+  "intentInputTypes": [],
+  "localizedDescriptions": {
+    "en": "Shows time in Beijing, Ho Chi Minh, New York and Portugal.",
+    "zh": "显示北京、胡志明、纽约、葡萄牙时间。"
+  },
+  "localizedNames": {
+    "en": "World Clock",
+    "zh": "世界时钟"
+  },
+  "name": "World Clock",
+  "permissions": null,
+  "remoteResource": {
+    "autoUpdateInterval": 86400,
+    "url": "https://raw.githubusercontent.com/capbeard/scripting-scripts/main/world-clock/World_Clock.scripting"
+  },
+  "runInApp": true,
+  "version": "1.0.2"
+}
