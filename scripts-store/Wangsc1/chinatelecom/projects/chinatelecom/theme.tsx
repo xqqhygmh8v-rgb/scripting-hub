@@ -105,7 +105,7 @@ function desktopBackground() {
     startPoint: { x: 0.5 - x, y: 0.5 - y }, endPoint: { x: 0.5 + x, y: 0.5 + y },
   })
   return {
-    light: gradient("#E7F5FF", "#9CB9D8"),
+    light: "#FFFFFF",
     dark: gradient("#244A6E", "#071623"),
   }
 }

@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-23T22:46:29+00:00",
-  "count": 32,
-  "project_count": 118,
+  "updated_at": "2026-12-24T05:48:39+00:00",
+  "count": 31,
+  "project_count": 116,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -884,6 +884,36 @@
       ]
     },
     {
+      "repo": "fanbuz/oh-my-scripting",
+      "url": "https://github.com/fanbuz/oh-my-scripting",
+      "stars": 1,
+      "language": "JavaScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "上班吗",
+          "version": "1.0.0",
+          "description": "明天要上班吗？自动算好中国大陆的放假和调休补班，在桌面小组件里一眼看到答案。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Day Off",
+          "entry": "index.tsx",
+          "files": 11,
+          "icon": "briefcase.fill",
+          "source": "tree"
+        },
+        {
+          "name": "价差",
+          "version": "1.1.0",
+          "description": "App 与内购比价：查看各地区售价，换算成同一货币后从低到高排列。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Price Gap",
+          "entry": "index.tsx",
+          "files": 14,
+          "icon": "chart.bar.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Timkeltis/ChinaUnicom-Scripting",
       "url": "https://github.com/Timkeltis/ChinaUnicom-Scripting",
       "stars": 1,
@@ -1184,36 +1214,6 @@
       ]
     },
     {
-      "repo": "H4S2O8/ai-quota-widget",
-      "url": "https://github.com/H4S2O8/ai-quota-widget",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "AI 额度面板",
-          "version": "0.8.0",
-          "description": "桌面与锁屏小组件，汇总各家 AI 服务的剩余额度：Claude 订阅用量窗口、OpenRouter、DeepSeek、硅基流动、Moonshot、OpenAI 兼容中转站，或任意 JSON 接口。可扩展：一个文件一个服务商。",
-          "dir": "scripts-store/H4S2O8/ai-quota-widget/projects/app",
-          "entry": "index.tsx",
-          "files": 26,
-          "icon": "gauge.with.dots.needle.33percent",
-          "source": "tree"
-        },
-        {
-          "name": "住宅代理控制",
-          "version": "0.1.0",
-          "description": "测试版。选择地区并更换住宅代理出口 IP。",
-          "dir": "scripts-store/H4S2O8/ai-quota-widget/projects/scripts_Storm Control",
-          "entry": "index.tsx",
-          "files": 6,
-          "icon": "network.badge.shield.half.filled",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "OpensourceGS/Scripting",
       "url": "https://github.com/OpensourceGS/Scripting",
       "stars": 0,
@@ -1314,26 +1314,6 @@
       ]
     },
     {
-      "repo": "vaeann/scripting-widgets",
-      "url": "https://github.com/vaeann/scripting-widgets",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "启动台",
-          "version": "1.7.4",
-          "description": "启动台：把常用 App、链接和自定义脚本放到桌面小组件上，一点直达（汉化版）。",
-          "dir": "scripts-store/vaeann/scripting-widgets/projects/Launch",
-          "entry": "index.tsx",
-          "files": 14,
-          "icon": "appclip",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Wangsc1/ai-usage",
       "url": "https://github.com/Wangsc1/ai-usage",
       "stars": 0,
@@ -1343,7 +1323,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.37",
+          "version": "2.40",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1363,8 +1343,8 @@
       "projects": [
         {
           "name": "中国电信",
-          "version": "1.11.3",
-          "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、冰川雾蓝与墨水蓝渐变背景、透明背景适配与一键刷新。",
+          "version": "1.11.4",
+          "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",
           "files": 17,
@@ -1374,21 +1354,21 @@
       ]
     },
     {
-      "repo": "Wangsc1/tgsticker",
-      "url": "https://github.com/Wangsc1/tgsticker",
+      "repo": "xiaoxiangzima/deepseek-usage-widget",
+      "url": "https://github.com/xiaoxiangzima/deepseek-usage-widget",
       "stars": 0,
       "language": "TypeScript",
       "branch": "main",
-      "category": "媒体与下载",
+      "category": "小组件",
       "projects": [
         {
-          "name": "TG 表情导入",
-          "version": "1.0.16",
-          "description": "从系统分享接收 Telegram 贴纸 ZIP，直接把 JPG 和 GIF 导入照片。",
-          "dir": "scripts-store/Wangsc1/tgsticker/projects/tgsticker",
+          "name": "DeepSeek用量",
+          "version": "1.2.3",
+          "description": "DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。",
+          "dir": "scripts-store/xiaoxiangzima/deepseek-usage-widget/projects/deepseek-usage-widget",
           "entry": "index.tsx",
-          "files": 8,
-          "icon": "face.smiling.inverse",
+          "files": 13,
+          "icon": "sparkles",
           "source": "tree"
         }
       ]
@@ -1434,51 +1414,21 @@
       ]
     },
     {
-      "repo": "zpiz/scripting",
-      "url": "https://github.com/zpiz/scripting",
+      "repo": "zinhan666/LoonRadar",
+      "url": "https://github.com/zinhan666/LoonRadar",
       "stars": 0,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
-          "name": "A股指数看板",
-          "version": "2.4.0",
-          "description": "液态玻璃风格 A 股指数看板：六大指数、近 5/10/20/30/60 日走势、涨跌幅、成交额与智能刷新；支持小组件内刷新、切换周期、切换主指数。",
-          "dir": "scripts-store/zpiz/scripting/projects/scripts_a-share-index-dashboard",
+          "name": "Loon Radar Share 504",
+          "version": "5.2.3",
+          "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、五尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏…",
+          "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
-          "files": 6,
-          "icon": "chart.xyaxis.line",
-          "source": "tree"
-        },
-        {
-          "name": "家庭设备看板",
-          "version": "2.3.0",
-          "description": "纯净渐变 + 液态玻璃风格局域网设备看板，支持常规 NAS 多端口探活、自定义设备管理、渐变主题切换与防遮挡紧凑布局。",
-          "dir": "scripts-store/zpiz/scripting/projects/scripts_family-device-dashboard",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "network",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "ZTTYBB/AWSEC2Monitor",
-      "url": "https://github.com/ZTTYBB/AWSEC2Monitor",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "AWS EC2 流量监控",
-          "version": "1.1.2",
-          "description": "仅查询 AWS EC2 的 CloudWatch NetworkOut 月度用量；不启动、停止、重启或修改任何 AWS 资源。",
-          "dir": "scripts-store/ZTTYBB/AWSEC2Monitor/projects/AWSEC2Monitor",
-          "entry": "index.tsx",
-          "files": 9,
-          "icon": "cloud.fill",
+          "files": 19,
+          "icon": "waveform.path.ecg",
           "source": "tree"
         }
       ]
@@ -1499,6 +1449,26 @@
           "entry": "index.tsx",
           "files": 13,
           "icon": "cloud.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "zy5120/BMW-Companion-ScriptingAPP-",
+      "url": "https://github.com/zy5120/BMW-Companion-ScriptingAPP-",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "BMW MINI Linker",
+          "version": "0.6.9",
+          "description": "A BMW-series vehicle widget made by 厦门硬骨头.",
+          "dir": "scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-",
+          "entry": "index.tsx",
+          "files": 40,
+          "icon": "car.side.fill",
           "source": "tree"
         }
       ]

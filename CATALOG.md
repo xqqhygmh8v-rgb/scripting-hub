@@ -1,8 +1,8 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-23T22:46:29+00:00
+最近同步时间：2026-12-24T05:48:39+00:00
 
-收录 32 个仓库 / 118 个可导入的 Scripting 项目。
+收录 31 个仓库 / 116 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
@@ -13,14 +13,13 @@
 | Pix-Scripting | 1.9.0 | 液态玻璃风格 Pixiv 客户端 | [chaoscard/Scripting](https://github.com/chaoscard/Scripting) | 3 | tree |
 | 禁漫天堂 | 1.25.8 | 按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。 | [Guanqi-Li/scripting-18mh](https://github.com/Guanqi-Li/scripting-18mh) | 0 | tree |
 
-### 媒体与下载（2）
+### 媒体与下载（1）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
 | 肉视频 | 1.9.0 | 底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。 | [Guanqi-Li/scripting-rou-video](https://github.com/Guanqi-Li/scripting-rou-video) | 0 | tree |
-| TG 表情导入 | 1.0.16 | 从系统分享接收 Telegram 贴纸 ZIP，直接把 JPG 和 GIF 导入照片。 | [Wangsc1/tgsticker](https://github.com/Wangsc1/tgsticker) | 0 | tree |
 
-### 小组件（114）
+### 小组件（113）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -102,6 +101,8 @@
 | RefreshSideStore | 1.0.7 | SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore | [dompling/Scripting](https://github.com/dompling/Scripting) | 2 | tree |
 | RSS 阅读 | 1.1.0 | 显示 Google Reader 兼容 RSS 平台的未读数与最新文章，支持 FreshRSS；也可从本地或线上 OPML 读取订阅源，并可在 App、主屏组件与 Scripting 主页默认 UI 中阅读文章。 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
 | 限号 | 1.0.0 | 根据当前位置自动查询所在城市机动车尾号限行信息 | [bmqy/Scripting-Scripts](https://github.com/bmqy/Scripting-Scripts) | 1 | tree |
+| 上班吗 | 1.0.0 | 明天要上班吗？自动算好中国大陆的放假和调休补班，在桌面小组件里一眼看到答案。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 1 | tree |
+| 价差 | 1.1.0 | App 与内购比价：查看各地区售价，换算成同一货币后从低到高排列。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 1 | tree |
 | 中国联通 | 1.1.0 | 通过代理客户端抓取联通凭据，读取 Zayia BoxJS 变量并查询联通余量。 | [Timkeltis/ChinaUnicom-Scripting](https://github.com/Timkeltis/ChinaUnicom-Scripting) | 1 | tree |
 | 下雨吗？ | 1.1.1 | 只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。 | [Trovoy/will-it-rain](https://github.com/Trovoy/will-it-rain) | 1 | tree |
 | 日历 | 1.9.12 | 纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
@@ -121,23 +122,20 @@
 | 小组件奥捷智行 | 3.0.2 | 小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | 小组件奥智联 | 3.0.2 | 小组件奥智联 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | 小组件车联 | 3.10.10 | 自动识别奥智联与奥捷智行 Token，统一车辆小组件与控车功能 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
-| AI 额度面板 | 0.8.0 | 桌面与锁屏小组件，汇总各家 AI 服务的剩余额度：Claude 订阅用量窗口、OpenRouter、DeepSeek、硅基流动、Moonshot、OpenAI 兼容中转站，或任意 JSON 接口。可扩展：一个文件一个服务商。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
-| 住宅代理控制 | 0.1.0 | 测试版。选择地区并更换住宅代理出口 IP。 | [H4S2O8/ai-quota-widget](https://github.com/H4S2O8/ai-quota-widget) | 0 | tree |
 | Surge 管理工具 | 2.1.5 | surge 的模块，分流本地管理工具 | [OpensourceGS/Scripting](https://github.com/OpensourceGS/Scripting) | 0 | tree |
 | app启动台 | 1.1.0 | — | [OpensourceGS/Scripting](https://github.com/OpensourceGS/Scripting) | 0 | tree |
 | 轻账 | 1.0.0 | 极简零摩擦记账：原生 ObjC Runtime + FFI Vision OCR 识图、语音/一句话记账、截屏浮窗确认、交互式小组件与控制中心直达。 | [OpensourceGS/Scripting](https://github.com/OpensourceGS/Scripting) | 0 | tree |
 | 日历 | 1.2.4 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
-| 启动台 | 1.7.4 | 启动台：把常用 App、链接和自定义脚本放到桌面小组件上，一点直达（汉化版）。 | [vaeann/scripting-widgets](https://github.com/vaeann/scripting-widgets) | 0 | tree |
-| AI 用量 | 2.37 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
-| 中国电信 | 1.11.3 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、冰川雾蓝与墨水蓝渐变背景、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
+| AI 用量 | 2.40 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
+| 中国电信 | 1.11.4 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
+| DeepSeek用量 | 1.2.3 | DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。 | [xiaoxiangzima/deepseek-usage-widget](https://github.com/xiaoxiangzima/deepseek-usage-widget) | 0 | tree |
 | 国网电费 | 1.0.7 | 网上国网余额、用电和阶梯小组件。只在本机直连国网接口，不经过任何第三方服务器。 | [YePiXpert/scripting-scripts](https://github.com/YePiXpert/scripting-scripts) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
-| A股指数看板 | 2.4.0 | 液态玻璃风格 A 股指数看板：六大指数、近 5/10/20/30/60 日走势、涨跌幅、成交额与智能刷新；支持小组件内刷新、切换周期、切换主指数。 | [zpiz/scripting](https://github.com/zpiz/scripting) | 0 | tree |
-| 家庭设备看板 | 2.3.0 | 纯净渐变 + 液态玻璃风格局域网设备看板，支持常规 NAS 多端口探活、自定义设备管理、渐变主题切换与防遮挡紧凑布局。 | [zpiz/scripting](https://github.com/zpiz/scripting) | 0 | tree |
-| AWS EC2 流量监控 | 1.1.2 | 仅查询 AWS EC2 的 CloudWatch NetworkOut 月度用量；不启动、停止、重启或修改任何 AWS 资源。 | [ZTTYBB/AWSEC2Monitor](https://github.com/ZTTYBB/AWSEC2Monitor) | 0 | tree |
+| Loon Radar Share 504 | 5.2.3 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、五尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 0 | tree |
 | 阿里云 CDT 监控 | 1.8.0 | 阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。 | [ZTTYBB/scripting-aliyun-cdt](https://github.com/ZTTYBB/scripting-aliyun-cdt) | 0 | tree |
+| BMW MINI Linker | 0.6.9 | A BMW-series vehicle widget made by 厦门硬骨头. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 0 | tree |
 
 ## 清理记录
 

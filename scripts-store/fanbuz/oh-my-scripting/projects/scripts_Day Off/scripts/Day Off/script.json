@@ -1,0 +1,26 @@
+{
+  "name": "Day Off",
+  "localizedNames": {
+    "en": "Day Off",
+    "zh": "上班吗"
+  },
+  "description": "See whether tomorrow is a workday, including China mainland public holidays and make-up workdays.",
+  "localizedDescriptions": {
+    "en": "See whether tomorrow is a workday, including China mainland public holidays and make-up workdays.",
+    "zh": "明天要上班吗？自动算好中国大陆的放假和调休补班，在桌面小组件里一眼看到答案。"
+  },
+  "version": "1.0.0",
+  "entry": "index.tsx",
+  "icon": "briefcase.fill",
+  "color": "rgba(217, 104, 18, 1)",
+  "author": {
+    "name": "Fanbuz",
+    "github": "fanbuz"
+  },
+  "permissions": [],
+  "remoteResource": {
+    "url": "https://github.com/fanbuz/oh-my-scripting/tree/main/scripts/Day%20Off",
+    "hash": "",
+    "autoUpdateInterval": 86400
+  }
+}

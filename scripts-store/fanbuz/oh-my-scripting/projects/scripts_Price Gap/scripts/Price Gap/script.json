@@ -1,0 +1,30 @@
+{
+  "name": "Price Gap",
+  "localizedNames": {
+    "en": "Price Gap",
+    "zh": "价差"
+  },
+  "description": "Compare app and in-app purchase prices across regions, converted to your currency and sorted from lowest to highest.",
+  "localizedDescriptions": {
+    "en": "Compare app and in-app purchase prices across regions, converted to your currency and sorted from lowest to highest.",
+    "zh": "App 与内购比价：查看各地区售价，换算成同一货币后从低到高排列。"
+  },
+  "version": "1.1.0",
+  "entry": "index.tsx",
+  "icon": "chart.bar.fill",
+  "color": "rgba(16, 132, 88, 1)",
+  "author": {
+    "name": "Fanbuz",
+    "github": "fanbuz"
+  },
+  "intentInputTypes": [
+    "URLs",
+    "Text"
+  ],
+  "permissions": [],
+  "remoteResource": {
+    "url": "https://github.com/fanbuz/oh-my-scripting/tree/main/scripts/Price%20Gap",
+    "hash": "",
+    "autoUpdateInterval": 86400
+  }
+}

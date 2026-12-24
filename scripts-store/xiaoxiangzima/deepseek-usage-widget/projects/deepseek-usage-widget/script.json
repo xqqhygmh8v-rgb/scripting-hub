@@ -1,0 +1,17 @@
+{
+  "name": "DeepSeek用量",
+  "icon": "sparkles",
+  "color": "rgba(77, 107, 254, 1)",
+  "version": "1.2.3",
+  "entry": "index.tsx",
+  "runInApp": false,
+  "description": "DeepSeek 鲸鱼小站：Token 使用量主指标、余额续航估算与官方设定小鲸鱼（深水小鲸鱼）主题小组件。",
+  "localizedNames": {
+    "zh": "DeepSeek用量",
+    "en": "DeepSeek Usage"
+  },
+  "localizedDescriptions": {
+    "zh": "DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。",
+    "en": "DeepSeek widget featuring official-style Shenshui whale maid, prominent token usage and balance runway estimate."
+  }
+}

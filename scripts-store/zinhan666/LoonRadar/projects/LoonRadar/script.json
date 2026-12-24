@@ -1,0 +1,9 @@
+{
+  "icon": "waveform.path.ecg",
+  "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、五尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP。",
+  "version": "5.2.3",
+  "runInApp": true,
+  "color": "#7255EF",
+  "entry": "index.tsx",
+  "name": "Loon Radar Share 504"
+}
