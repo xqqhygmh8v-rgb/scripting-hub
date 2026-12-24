@@ -47,7 +47,15 @@ export const BaseIntent = AppIntentManager.register({
 export const RangeIntent=AppIntentManager.register({
  name:'LoonRadar504shareRange511',protocol:AppIntentProtocol.AppIntent,
  perform:async(_:undefined)=>{
-   chooseScope((flowScope()+1)%3)
-   try{await refreshBoard()}finally{fastNext('基础按钮');await Widget.reloadAll()}
+   const scope=(flowScope()+1)%3
+   chooseScope(scope)
+   try{await refreshBoard(scope)}finally{fastNext('节点流量');await Widget.reloadAll()}
+ }
+})
+
+export const BoardIntent=AppIntentManager.register({
+ name:'LoonRadar504shareBoard5226',protocol:AppIntentProtocol.AppIntent,
+ perform:async(_:undefined)=>{
+   try{await refreshBoard()}finally{fastNext('节点流量');await Widget.reloadAll()}
  }
 })

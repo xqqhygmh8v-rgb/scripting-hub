@@ -30,6 +30,9 @@ export interface VehicleSnapshot {
     displayName: string
     brand?: string
     model?: string
+    // 原始车身资料。部分车型把尾门也计入门数，未上报时不填。
+    doorCount?: 2 | 3 | 4 | 5
+    bodyCode?: string
     plateMasked?: string
     plate?: string
   }
@@ -51,6 +54,8 @@ export interface VehicleSnapshot {
     // 能耗按类别展示文本（上次行程 / 本月平均；存在则按设置立即切换）
     consumptionLastTrip?: string
     consumptionMonthly?: string
+    // 能耗接口返回的状态（如 TripHistoryNotActive：账号/车机未开启行程数据）
+    consumptionStatus?: string
     // 48V 轻混平台（显示为燃油车，但标注轻混）
     mildHybrid?: boolean
   }

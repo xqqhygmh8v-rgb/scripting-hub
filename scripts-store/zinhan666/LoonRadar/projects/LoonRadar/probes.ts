@@ -166,26 +166,30 @@ export function combine(i:number,parts:Evidence[]){
   return {state,samples:i===0?parts.filter(p=>p.state==='解锁').length:0,attempted:parts.length,cc:conflict?'':countries[0]||'',origin:conflict?'地区冲突':parts.find(p=>p.cc)?.origin||'',
     reason:parts.map((p,j)=>titles[j]+' '+(p.status||'—')+' '+p.reason).join(' · '),retry,wait:Math.max(...parts.map(p=>p.wait))}
 }
-export async function probe(i:number,auto:boolean,follow:(k:number,url:string)=>Promise<boolean>,extra=false,deadline=Infinity){
+export async function probe(i:number,auto:boolean,follow:(k:number,url:string)=>Promise<boolean>,extra=false,deadline=Infinity,aiZone=false){
   const parts:Evidence[]=[]
   for(const k of extra?extraIndices(i):indices(i)){
     let url=resource(k)
     for(let hop=0;hop<2;hop++){
       if(Date.now()>=deadline||auto&&deadline-Date.now()<500)throw Error('budget')
-      const shortened=auto&&deadline-Date.now()<3200
-      const signal=AbortSignal.timeout(auto?Math.max(1,Math.min(3200,deadline-Date.now())):8500)
+      const cap=aiZone&&(i===6||i===7)?4600:3200
+      const started=Date.now()
+      const shortened=auto&&deadline-started<cap
+      let received=0
+      const signal=AbortSignal.timeout(auto?Math.max(1,Math.min(cap,deadline-started)):8500)
       try{
         const r=await request(url,{method:'GET',credentials:'omit',redirect:'manual',signal,headers:{'Cache-Control':'no-cache'}})
+        received=r.status
         const headers:Record<string,string>={}
         for(const h of ['location','cf-ipcountry','x-vercel-ip-country','cloudfront-viewer-country','x-country-code','cf-mitigated','retry-after'])headers[h]=r.headers?.get?.(h)||''
         const next=!hop&&r.status>=300&&r.status<400&&redirect(k,headers.location)
         if(next&&await follow(k,next)){url=next;continue}
-        const body=r.status>=300&&r.status<400?'':await r.text()
+        const body=r.status===429||r.status>=300&&r.status<400?'':await r.text()
         parts.push(classify(k,r.status,headers,body,url))
       }catch(e){
         const timeout=signal.aborted||/timeout|timed out|abort|超时/i.test(String(e))
         if(shortened&&timeout&&(signal.aborted||Date.now()>=deadline-30))throw Error('budget')
-        parts.push({state:timeout?'超时':'连接失败',cc:'',origin:'',status:0,reason:timeout?'请求超时':/tls|ssl|certificate|证书/i.test(String(e))?'TLS 连接失败':'未收到响应',wait:0})
+        parts.push({state:timeout?'超时':'连接失败',cc:'',origin:'',status:0,reason:timeout?(received?'读取正文超时 HTTP '+received:'等待响应头超时')+' · '+(Date.now()-started)+' ms':/tls|ssl|certificate|证书/i.test(String(e))?'TLS 连接失败':'未收到响应',wait:0})
       }
       break
     }

@@ -4,12 +4,12 @@
     "en": "Day Off",
     "zh": "上班吗"
   },
-  "description": "See whether tomorrow is a workday, including China mainland public holidays and make-up workdays.",
+  "description": "Do you work tomorrow? China mainland public holidays and make-up workdays, plus your own company holidays and holiday duty, with a calendar, a holiday countdown and widgets.",
   "localizedDescriptions": {
-    "en": "See whether tomorrow is a workday, including China mainland public holidays and make-up workdays.",
-    "zh": "明天要上班吗？自动算好中国大陆的放假和调休补班，在桌面小组件里一眼看到答案。"
+    "en": "Do you work tomorrow? China mainland public holidays and make-up workdays, plus your own company holidays and holiday duty, with a calendar, a holiday countdown and widgets.",
+    "zh": "明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "entry": "index.tsx",
   "icon": "briefcase.fill",
   "color": "rgba(217, 104, 18, 1)",

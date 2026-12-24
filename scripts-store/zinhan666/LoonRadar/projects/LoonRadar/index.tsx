@@ -1,21 +1,46 @@
-import { display500, toggle500, relative491, setRelative491, measureDownload, budget, setBudget, history, type SpeedReport } from './client'
+import {helpers526,toggleHelpers526,cooperation526} from './checks'
+import {full525,choose525,label525,audit525} from './checks'
+import {period523,choosePeriod523,maintenanceState523,sourceCounts523,maintain518,maintenanceResult} from './checks'
+import * as Runtime520 from 'scripting'
+import { environment520, summary520 } from './checks'
+import { measureSelected,display500, toggle500, relative491, setRelative491, measureDownload, budget, setBudget, history, type SpeedReport } from './client'
 import { HStack, Spacer, Navigation, NavigationStack, ScrollView, Script, Widget, VStack, Text, SecureField, Button, useState, RoundedRectangle } from 'scripting'
 import { hasKey, read, saveToken, policies, currentGroup, chooseGroup } from './client'
-import { maintenanceOn,toggleMaintenance,intervalSummary,flowScope,chooseScope,refreshBoard,ranges,boardDetails, binding470, force470, recover518, fastNext, manualBase, diagnostics, speedIP, deep, type DeepMode, diagnose, refreshIP, sampleDetails, serviceDetails } from './checks'
+import { automaticCount, previousBase, savedBoard, boardStamp, trafficPercent, flowBytes, latencyAuto,toggleLatencyAuto,maintenanceOn,toggleMaintenance,autoCoverage,compareIntervals,intervalSummary,flowScope,chooseScope,refreshBoard,ranges,binding470, force470, recover518, fastNext, manualBase, diagnostics, speedIP, deep, type DeepMode, diagnose, refreshIP, sampleDetails, serviceDetails } from './checks'
 
-function requestFrame(source:string){fastNext(source);Widget.reloadAll()}
+
 let activeSpeed=false,activeDeep=false
 function Setup() {
+  const [reloadError,setReloadError]=useState('')
+  async function requestFrame(source:string){
+    setReloadError('')
+    try{fastNext(source);await Widget.reloadAll()}
+    catch{setReloadError('未能请求桌面刷新，请在设置的桌面绑定区重试。')}
+  }
   const [range,setRange]=useState(flowScope())
+  const [bench,setBench]=useState(latencyAuto())
   const [enabled518,set518]=useState(maintenanceOn())
+  const [period,setPeriod]=useState(period523())
+  const [cronNote,setCronNote]=useState('')
+  const [runNote,setRunNote]=useState('')
+  async function runNow523(){
+    if(busy||!maintenanceOn())return
+    if(!hasKey()){setRunNote('请先保存本机 Key');return}
+    setBusy(true);start('立即执行一次维护');setRunNote('正在维护…')
+    try{
+      if(await maintain518(true)){
+        try{await Widget.reloadAll();maintenanceResult(true);setRunNote('已请求重载，请核对上方采集结果')}
+        catch{maintenanceResult(false);setRunNote('重载失败，请在桌面绑定中重试')}
+      }else setRunNote('未请求重载。请核对上次结果或 5 分钟去重窗口。')
+    }catch{setRunNote('维护未完成，请检查连接')}
+    finally{setBinding(binding470());setBusy(false);start('')}
+  }
   const [cadence,showCadence]=useState('')
-  const [traffic,showTraffic]=useState('')
   const [ui500,apply500]=useState(display500())
   const [relative,showRelative]=useState(relative491())
-  const [diag,displayDiag]=useState('')
   const [binding,setBinding]=useState(binding470())
   const dismiss = Navigation.useDismiss()
-  const details=sampleDetails()
+
   const [items,setItems]=useState<string[]>([])
   const [report,setReport]=useState<string[]>([])
   const [bgp,setBGP]=useState('')
@@ -27,28 +52,28 @@ function Setup() {
   ]
   async function runDeep(mode:DeepMode,title:string){
     if(activeDeep||busy||(mode==='target'||mode==='backup')&&!consent)return
-    if(!hasKey())return show('请先验证并保存本机 MCP Key。')
+    if(!hasKey())return checkFeedback('请先验证并保存本机 MCP Key。')
     activeDeep=true
     confirm(false)
     setSection(title)
     setBusy(true)
-    setReport(['正在核对 Loon 分流…'])
+    checkFeedback('');setReport(['正在核对 Loon 分流…'])
     setItems([])
     try{
       const once=mode==='ip'?bgp.trim():''
       setBGP('')
       const result=await deep(mode,t=>setReport([t]),once)
       setReport(result)
-      show(title+' · 本次诊断结束，结果见下方。')
+      checkFeedback(title+' · 本次诊断结束，结果见下方。')
       if(mode!=='regions'&&mode!=='https'&&mode!=='health')requestFrame('深度诊断')
     }catch{setReport(['诊断未完成，请检查网络及 MCP 读取权限。'])}
     finally{activeDeep=false;setBusy(false)}
   }
   async function inspect(){
     if(busy)return
-    setBusy(true)
-    try{setItems(await serviceDetails());show('已按当前分流读取缓存。详情见下方。')}
-    catch{setItems([]);show('无法核对策略，请检查 MCP 连接。')}
+    setBusy(true);checkFeedback("")
+    try{setItems(await serviceDetails());checkFeedback('已按当前分流读取缓存。详情见下方。')}
+    catch{setItems([]);checkFeedback('无法核对策略，请检查 MCP 连接。')}
     finally{setBusy(false)}
   }
   const [input, change] = useState('')
@@ -58,19 +83,19 @@ function Setup() {
   const [chosen,select]=useState(currentGroup())
   async function loadGroups(){
     if(busy)return
-    if(!hasKey())return show('请先验证并保存自己的 MCP Key。')
+    if(!hasKey())return groupFeedback('请先验证并保存自己的 MCP Key。')
     setBusy(true)
     try {
       const names=(await policies()).map(r=>r.name).filter(n=>typeof n==='string'&&n.length>0)
       list(names)
-      show(names.length?'点击下方组名设为测速目标，不会切换 Loon 策略。':'没有可选的策略组。')
-    }catch{show('请检查本机 MCP 的策略组读取权限。')}
+      groupFeedback(names.length?'点击下方组名设为测速目标，不会切换 Loon 策略。':'没有可选的策略组。')
+    }catch{groupFeedback('请检查本机 MCP 的策略组读取权限。')}
     finally{setBusy(false)}
   }
   function pickGroup(name:string){
     if(busy||activeSpeed)return
-    try{setRecord(null);notify("");chooseGroup(name);select(name);list([]);requestFrame('更换测速组');show('测速组已保存。可在下方手动测速。')}
-    catch{show('无法保存测速组，请检查钥匙串。')}
+    try{setRecord(null);notify("");chooseGroup(name);select(name);list([]);requestFrame('更换测速组');groupFeedback('测速组已保存。可在下方手动测速。')}
+    catch{groupFeedback('无法保存测速组，请检查钥匙串。')}
   }
   const [limit,selectLimit]=useState(budget())
   const [record,setRecord]=useState<SpeedReport|null>(null)
@@ -108,6 +133,8 @@ function Setup() {
   }
   const wide={maxWidth:'infinity' as const,alignment:'center' as const}
   const tint={light:'#1664C0',dark:'#77BCFF'}
+  const [reloadMsg,notice]=useState('')
+  const pill=(label:string,selected=false)=><Text font={14} fontWeight="semibold" lineLimit={1} minScaleFactor={0.72} frame={wide} foregroundStyle={selected?'#FFFFFF':tint} padding={{vertical:13}} background={<RoundedRectangle cornerRadius={11} fill={selected?'#1664C0':{light:'#E2EEFF',dark:'#263B59'}}/>}>{label}</Text>
   const surface={light:'#EFF5FE',dark:'#232E41'}
   function table(r:SpeedReport,first:number){
     return <HStack spacing={4}>{r.samples.slice(first,first+5).map((v,i)=>
@@ -139,101 +166,251 @@ function Setup() {
     if (!token) return show('请先粘贴 MCP Key。')
     setBusy(true)
     try {
-      const status = await read('loon_status', {}, token)
-      if (!status?.flowMode) throw Error()
-      saveToken(token)
+      const connection = await read('loon_status', {}, token)
+      if (!connection?.flowMode) throw Error()
+      saveToken(token);edit(false);go(0)
+      status('Key 已保存，正在检查本机接口…')
+      status('Key 已保存 · '+await manualBase().catch(()=> '请在诊断页重新检查'))
       change('')
       requestFrame('保存授权')
-      show('已连接 Loon，Key 已保存到钥匙串。请先在下方选择测速组。')
+      show('已连接 Loon，Key 已保存到钥匙串。请在测速页选择测速组。')
     } catch (e) {
       show(e instanceof Error && e.message === '检查授权' ? '授权失败，请重新复制 MCP Key。' :
         e instanceof Error && e.message === '钥匙串不可用' ? '无法保存，请检查钥匙串。' :
         '连接失败，请检查 Loon 本机 MCP 是否已开启，端口是否为 9270。')
-    } finally { setBusy(false) }
+    } finally { setBusy(false);start("") }
   }
   async function check(ipOnly=false) {
     if (busy) return
-    if (!hasKey()) return show('请先验证并保存 Key。')
+    if (!hasKey()) return status('请先验证并保存 Key。')
     setBusy(true)
+    start(ipOnly?"复查 IP":"完整联网检测");status("正在检测…")
     setItems([])
     setReport([])
     confirm(false)
     try {
-      const summary=await (ipOnly?refreshIP:diagnose)(show)
+      const summary=await (ipOnly?refreshIP:diagnose)(status)
       requestFrame(ipOnly?'IP 检测':'完整检测')
       if(!ipOnly)setItems(await serviceDetails().catch(()=>[]))
-      show(summary)
+      status(summary)
     }
-    catch { show('检测未完成，请检查本机 MCP、策略读取权限和钥匙串。') }
-    finally { setBusy(false) }
+    catch { status('检测未完成，请检查本机 MCP、策略读取权限和钥匙串。') }
+    finally { setBusy(false);start("") }
   }
-  return <NavigationStack><ScrollView><VStack alignment="leading" spacing={12} padding={20}>
-    <Text font={14} foregroundStyle="#3688EF">Loon Radar Share · 5.2.3</Text>
-    <VStack spacing={6} alignment="leading" padding={12} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={15} fill={{light:'#EEF5FF',dark:'#202E42'}}/>}>
-      <Text font={17} fontWeight="bold">Loon Radar Share 504 · 独立实例</Text>
-      <Text font={13}>请长按桌面组件，选择「编辑小组件」，将脚本改为「Loon Radar Share 504」，参数留空。已绑定 504 的组件无需改名。每个尺寸只记录最近一轮提交。同尺寸多块组件共用一行，桌面请逐块核对版本和快照时间。提交返回不保证桌面已重绘。</Text>
-      <Text font={12}>{binding}</Text>
-      <Text font={11}>竖屏和超大号展示节点流量。点选范围可切换当前隧道、今日及近 24 小时。</Text>
-      <Button title="核对桌面绑定 · 请求刷新" action={async()=>{
-        fastNext('核对桌面')
-        try{await Widget.reloadAll();setBinding(binding470())}catch{setBinding('请求重载失败，请检查桌面绑定')}
-      }}/>
-      <Button title="重读各尺寸提交记录" action={()=>{setBinding(binding470())}}/>
-      <Button title="强制重读基础数据并请求刷新" action={async()=>{
-        if(busy)return
-        if(!hasKey()){show('请先保存 MCP Key');return}
-        setBusy(true)
-        try{show(await force470());await Widget.reloadAll();setBinding(binding470());displayDiag(diagnostics())}
-        catch{show('刷新请求未完成，请查看最新记录')}finally{setBusy(false)}
-      }}/>
+  const [tab,go]=useState(0)
+  const [opened,open]=useState('')
+  const [editing,edit]=useState(false)
+  const [assist,setAssist]=useState(helpers526())
+  const [audit,setAudit]=useState('')
+  const [choiceNote,setChoiceNote]=useState('')
+  async function checkRequests(){
+    if(busy)return
+    setBusy(true);start('核对请求来源');setAudit('正在核对…')
+    try{setAudit(await audit525())}finally{setBusy(false);start('')}
+  }
+  async function switchRequests(full:boolean){
+    if(busy||full525()===full)return
+    setAudit('');flowStatus('');setCopyNote('')
+    if(!choose525(full)){setChoiceNote('保存失败，请重试');return}
+    await job('切换请求来源',async()=>{
+      await refreshBoard()
+      return previousBase()?'已采集 · '+label525(previousBase()?.stats):'选项已保存，请检查环境后刷新'
+    },setChoiceNote)
+  }
+  const [flowNote,flowStatus]=useState('')
+  const [netNote,status]=useState('')
+  const [groupNote,groupFeedback]=useState('')
+  const [checkNote,checkFeedback]=useState('')
+  const [task,start]=useState('')
+  const ready=hasKey()
+  const muted={light:'#52657D',dark:'#B1C3DA'}
+  const base=previousBase()
+  const age=base?Math.floor((Date.now()-base.when)/60000):-1
+  const time=(at:number)=>new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
+  const hint=(s:string)=><Text font={13} foregroundStyle={muted}>{s}</Text>
+  const action=(name:string,fn:()=>any,main=false)=><Button buttonStyle="plain" action={()=>{if(!busy)return fn()}}>{pill(busy&&task===name?'处理中…':name,main)}</Button>
+  const card=(title:string,body:any,tag='')=><VStack alignment="leading" spacing={11} padding={14} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={18} fill={surface}/>}>
+    <HStack><Text font={17} fontWeight="bold">{title}</Text><Spacer/>{tag?<Text font={12} foregroundStyle={tint} fontWeight="semibold">{tag}</Text>:null}</HStack>
+    {body}
+  </VStack>
+  const line=(name:string,value:string,fn:()=>any)=><Button buttonStyle="plain" action={()=>{if(!busy)return fn()}}>
+    <HStack spacing={8} padding={10} frame={{maxWidth:'infinity'}} background={<RoundedRectangle cornerRadius={11} fill={{light:'#FFFFFF',dark:'#162132'}}/>}>
+      <Text font={15} fontWeight="semibold" foregroundStyle={tint}>{name}</Text><Spacer/><Text font={13} foregroundStyle={muted}>{value}</Text>
+    </HStack></Button>
+  const fold=(label:string,body:()=>any,summary='')=><VStack alignment="leading" spacing={8}>
+    {line(label,opened===label?'收起 ⌃':summary+' ﹀',()=>{confirm(false);setBGP("");open(opened===label?'':label)})}
+    {opened===label?body():null}
+  </VStack>
+  const flip=(label:string,on:boolean,fn:()=>any)=>line(label,on?'✓ 已开 · 关闭':'已关 · 开启',fn)
+  async function job(title:string,run:()=>Promise<string>,send=status){
+    if(busy)return
+    if(!hasKey()){send('请先验证并保存 Key');return}
+    setBusy(true);start(title);send('正在'+title+'…');confirm(false)
+    try{
+      const note=await run()
+      try{await Widget.reloadAll();setReloadError("");send(note+' · 已请求桌面刷新')}
+      catch{send(note+' · 桌面重载失败，可单独重试')}
+    }catch{send('操作未完成，请检查 Loon 连接后重试')}
+    finally{setBinding(binding470());start('');setBusy(false)}
+  }
+  function ranking(i:number){
+    return job('刷新排行',async()=>{
+      if(i!==flowScope()&&!chooseScope(i))throw Error()
+      setRange(i)
+      const old=savedBoard(i)?.at
+      await refreshBoard(i)
+      const b=savedBoard(i)
+      return b&&b.id===previousBase()?.stats?.neId&&b.at!==old?'已更新'+ranges[i]+'排行':'未取得新排行，请核对采集时间'
+    },flowStatus)
+  }
+  function setup(){
+    return card('连接 Loon',<VStack alignment="leading" spacing={10}>
+      {ready?line('本机 MCP Key',editing?'取消更换 ⌃':'已保存 · 更换 ›',()=>{edit(!editing);change('')}):hint('第一步　打开 Loon 的本机 MCP，复制 Key 后粘贴到下方。')}
+      {!ready||editing?<VStack spacing={9}>
+        <SecureField title="MCP Key" prompt="粘贴 Loon MCP Key" value={input} onChanged={change} padding={13} background={<RoundedRectangle cornerRadius={11} fill={{light:'#FFFFFF',dark:'#142133'}}/>}/>
+        {action('验证并保存 Key',async()=>{start('验证并保存 Key');await save();start('')},true)}
+        {hint('Key 仅发往本机 127.0.0.1:9270。保存后不回显。')}
+      </VStack>:null}
+      {hint(message)}
+    </VStack>,ready?'已配置':'首次使用')
+  }
+  function groupPanel(){
+    return card('测速策略组',<VStack alignment="leading" spacing={9}>
+      <Text font={16} fontWeight="semibold">{chosen||'请选择测速组'}</Text>
+      {hint('仅用于测速和地区显示，不切换 Loon 策略。')}
+      {action(groups.length?'收起列表 ↑':'读取并选择测速组 ›',()=>groups.length?list([]):loadGroups())}
+      {groups.map((name,i)=><VStack key={String(i)}>{line(name,chosen===name?'✓ 已选':'选择 ›',()=>pickGroup(name))}</VStack>)}
+      {groupNote?hint(groupNote):null}
+    </VStack>)
+  }
+  const warning=binding.includes('旧版提交')
+  function bindingView(){
+    return <VStack alignment="leading" spacing={8}>
+      {hint('长按桌面小组件 → 编辑小组件 → 选择「Loon Radar Share 504」，参数留空。相同尺寸共用一条记录。')}
+      {binding.split('\n').map((t,i)=><Text key={String(i)} font={13} foregroundStyle={/旧版|逾期|未确认/.test(t)?{light:'#945100',dark:'#FFC879'}:muted}>{t}</Text>)}
+      {hint('提交返回后，桌面仍由系统调度。若只有某个尺寸长期停在旧版，核对完整名称后可尝试重新添加该组件。')}
+      {action('重读提交记录',()=>{setBinding(binding470());notice('已重读本地记录 · '+time(Date.now()))})}
+      {action('请求刷新所有尺寸',()=>job('请求刷新所有尺寸',async()=>{fastNext('核对桌面');return '请稍后重读记录'},notice))}
+      {action('强制重读基础数据',()=>job('强制重读基础数据',force470,notice))}
+      {reloadMsg?hint(reloadMsg):null}
     </VStack>
-    <Text font={26} fontWeight="bold">设置 MCP Key</Text>
-    <Text font={15}>{message}</Text>
-    <SecureField title="MCP Key" prompt="在这里粘贴 Loon MCP Key" value={input} onChanged={change}
-      padding={14} background={<RoundedRectangle cornerRadius={12} fill={{light:'#EAF2FF',dark:'#20344C'}}/>}/>
-    <Button action={save} buttonStyle="plain">
-      <Text font={17} fontWeight="semibold" foregroundStyle="#FFFFFF" padding={14}
-        frame={{maxWidth:'infinity'}} background={<RoundedRectangle cornerRadius={12} fill="#0967D2"/>}>
-        {busy ? '处理中…' : '验证并保存 Key'}
-      </Text>
-    </Button>
-    <Text font={13} foregroundStyle="#85858C">Key 仅发送到本机 127.0.0.1:9270，不回显。</Text>
-    <Text font={18} fontWeight="semibold">测速策略组</Text>
-    <Text font={13}>{chosen||"尚未选择。仅影响手动测速与测速组地区显示。"}</Text>
-    <Button title={groups.length?"收起列表":"读取并选择测速组"} action={()=>groups.length?list([]):loadGroups()}/>
-    {groups.map((name,i)=><Button key={String(i)} title={(chosen===name?"✓ ":"")+name} action={()=>pickGroup(name)}/>)}
-    <Text font={16} fontWeight="semibold">节点流量</Text>
-    <HStack spacing={10}>{ranges.map((label,i)=><Button key={String(i)} title={(range===i?'✓ ':'')+label} action={async()=>{
-      if(busy||!hasKey()||!chooseScope(i))return
-      setBusy(true);setRange(i);showTraffic('正在核对…')
-      try{await refreshBoard();showTraffic(boardDetails());await Widget.reloadAll()}catch{showTraffic('暂未完成，请重试')}finally{setRange(flowScope());setBusy(false)}
-    }}/>)}</HStack>
-    <Text font={11}>点选范围刷新排行。仅统计当前隧道保留的请求，按请求开始时间筛选。顶部累计值始终为当前隧道。条长与占比均按所选范围总量计算。运行时长取自最近快照中的 Loon 隧道。</Text>
-    <Button title={traffic?'收起节点流量':'查看节点流量明细 ›'} action={()=>showTraffic(traffic?'':boardDetails())}/>
-    {traffic?<VStack alignment="leading" spacing={6}><Text font={12}>{traffic}</Text><Text font={11}>按当前隧道保留请求的最终节点汇总，含直连。优先核对请求数最多的 12 项。拒绝、重名匹配、超时和未核对的流量计入其他。隧道重启或记录淘汰会改变总量。桌面显示节点名，分享截图前请检查。</Text></VStack>:null}
-    <Text font={18} fontWeight="semibold">小组件刷新诊断</Text>
-    <Text font={12}>本版按尺寸保留近 24 小时最多 120 次启动。30 秒未返回计为未确认，可能仍在运行。同一尺寸连续两次未启动，之后每隔至少一小时可再申请一次。竖屏超大号请看「竖屏」记录。标题旁的 ↻ 更新基础数据，必要时核对线路。常规表示未匹配快速请求，含首次运行。常规间隔排除手动快速提交，下次请求目标由系统安排执行。提交表示调用已返回，无法确认桌面已显示。首次直接显示正式布局，优先使用 15 分钟内的本地快照，过期时限时重读。刷新记录列出各尺寸的快照、提交、下次目标和常规间隔。早晚时间比较本轮启动与上一次请求目标。主线路延迟核对五种尺寸，下载只核对大号和两种超大号。记录只表示脚本提交，无法证明桌面已经更新。快照间隔按去重后的基础快照时间计算，精简模式单独记录。点击“手动刷新基础信息”更新数据。小组件参数填 safe 可使用精简模式，清空恢复完整界面。标题圆点旁是基础快照时间。时钟胶囊显示采集时的隧道运行时长。蓝色表示不足一分钟，灰色表示数据缺失、降级或快照已满 15 分钟。5.2.0 起偏差按近 24 小时内有目标的常规启动计算，旧版按提交计算，正数表示晚于目标。出口核对与底部属性检测分开计时。若仍见旧版标题，核对下方启动和提交版本及桌面绑定。出口变化仅用本机比较标记判断，不保存完整 IP。</Text>
-    <Button title="手动刷新基础信息" action={async()=>{
-      if(busy)return
-      setBusy(true);confirm(false)
-      try{show(await manualBase());displayDiag(diagnostics());await Widget.reloadAll()}finally{setBusy(false)}
-    }}/>
-    {(['version','clock','dot'] as const).map((key,i)=><Button key={key} title={['版本徽标','快照时间显示','新鲜度圆点'][i]+' · '+(ui500[key]?'开':'关')} action={()=>{apply500(toggle500(key));requestFrame('标题显示')}}/>)}
-    <Text font={11}>核对状态只统计同一出口的独立来源。地址不同的结果分开处理，地区、ASN 或可比标记冲突显示有分歧。双源不保证住宅属性。</Text>
-    <Button title={'快照时间 · '+(relative?'相对时间':'时刻')} action={()=>{showRelative(setRelative491(!relative));requestFrame('时间显示')}}/>
-    <Text font={11}>圆点表示渲染时的基础快照状态。绿为 15 分钟内，黄为 15–30 分钟，橙为读取不全或超过 30 分钟，红为超过 1 小时。相对时间随系统显示。小号和中号地区取自策略选择，平台卡片中的 ≈ 表示推断。IP 分数来自查询服务，仅作估算。</Text>
-    <Button title={'自动化维护入口 · '+(enabled518?'已允许':'关闭')} action={()=>set518(toggleMaintenance())}/>
-    <Text font={11}>默认关闭，不注册 Cron。开启后可由快捷指令调用本脚本的 Intent。仅按需刷新基础数据和诊断，最多每 5 分钟一次，不测速。需另行安排触发，可能使用蜂窝流量。</Text>
-    <Button title="各尺寸常规快照间隔与启动成功率 ›" action={()=>showCadence(['5.2.3','5.2.2','5.2.1','5.2.0','5.1.9','5.1.8','5.1.7','5.1.6','5.1.5','5.1.4','5.1.3','5.1.2'].map(v=>'v'+v+'\n'+intervalSummary(v)).join('\n\n'))}/>
-    {cadence?<Text font={12}>{'近 24 小时各尺寸按版本保留最多 120 个常规成功快照。旧版只计仍保留的记录。间隔单位为分钟，不代表桌面重绘。Loon 隧道内存仅统计最近 12 条记录中的本版新读数，不含组件自身内存。\n'+cadence}</Text>:null}
-    <Button title="查看最新刷新记录" action={()=>{setBinding(binding470());displayDiag(diagnostics())}}/>
-    {diag?<Text font={12}>{diag}</Text>:null}
-    <Text font={18} fontWeight="semibold">网络诊断</Text>
-    {details ? <Text font={13}>{details}</Text> : null}
-    <Text font={13}>基础信息约每 15 分钟刷新。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。分区交替，持续无进展时退避至 10 或 15 分钟。点击流媒体或 AI 标题单独限时重测该区，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。节点延迟与下载测速仅手动执行。实际时间由 iOS 调度。</Text>
+  }
+  function overview(){
+    return <VStack alignment="leading" spacing={14}>
+      {!chosen?line('选择测速策略组','前往测速 ›',()=>go(1)):null}
+      {card('基础快照',<VStack alignment="leading" spacing={10}>
+        <Text font={26} fontWeight="bold" monospacedDigit>{base?time(base.when):'暂无近期数据'}</Text>
+        {hint('最近完整快照 · '+label525(base?.stats)+'。分项时间见诊断页。')}
+        {line('Loon 环境检查',environment520()?.tip?'查看提示 ›':'查看详情 ›',()=>go(2))}
+        {action('刷新基础数据',()=>job('刷新基础数据',manualBase),true)}
+        <HStack spacing={8}>{action('复查 IP',()=>check(true))}{action('完整联网检测',()=>check(false))}</HStack>
+        {hint('联网检测会访问 IP 服务及平台公开页面，服务方可见出口 IP，建议使用 Wi-Fi。')}
+        {netNote?<Text font={14} foregroundStyle={tint}>{netNote}</Text>:null}
+        {items.length?line('查看平台检测依据','详情 ›',()=>{go(2);open('平台检测依据')}):null}
+        {warning?hint('检测到旧版提交。展开下方记录，核对脚本绑定并申请刷新。'):null}
+        {fold('桌面绑定与刷新',bindingView,warning?'有旧版':'各尺寸')}
+      </VStack>,age<0?'待刷新':age===0?'刚刚采集':age+' 分钟前'+(age>=20?' · 建议刷新':''))}
+      {card('节点流量',<VStack alignment="leading" spacing={10}>
+        <HStack spacing={5}>{ranges.map((label,i)=><Button key={String(i)} buttonStyle="plain" action={()=>{if(!busy)return ranking(i)}}>{pill((range===i?'✓ ':'')+label,range===i)}</Button>)}</HStack>
+        {flowView(range,false)}
+        {flowNote?hint(flowNote):null}
+        {action('刷新排行',()=>ranking(range))}
+        {line(opened==='查看节点明细'?'收起节点明细':'查看节点明细',opened==='查看节点明细'?'⌃':'原名与占比 ﹀',()=>open(opened==='查看节点明细'?'':'查看节点明细'))}
+        {opened==='查看节点明细'?flowView(range,true,true):null}
+        {fold('统计范围怎么算？',()=>hint('选择范围会刷新排行。顶部细条按各行占总流量的比例分段，顺序与下方列表相同。空间不足或统计未完成时隐藏。每行的蓝紫条按最大行缩放，蓝色下载、紫色上传。仅统计当前隧道保留的请求，按请求开始时间筛选。顶部累计始终为当前隧道。优先核对请求数最多的 12 项，无节点的流量（如部分 DoH）归入统计差额。重启和记录淘汰会影响总量。分享截图前请检查节点名。'))}
+      </VStack>,ranges[range])}
+    </VStack>
+  }
+  const [copyNote,setCopyNote]=useState('')
+  const [intervalCopy,setIntervalCopy]=useState('')
+  async function copy520(text:string,notify=setCopyNote){
+    try{
+      const p=(Runtime520 as any).Pasteboard??(globalThis as any).Pasteboard
+      const fn=p?.setString??p?.setText
+      if(!fn)throw Error()
+      const ok=await fn.call(p,text)
+      notify(ok===false?'复制失败，请手动记录':'已复制脱敏摘要')
+    }catch{notify('当前环境无法复制，请手动记录')}
+  }
+  function diagnosticsPage(){
+    return <VStack alignment="leading" spacing={13}>
+      {card('Loon 环境检查',<VStack alignment="leading" spacing={9}>
+        <Text font={13}>{summary520()}</Text>
+        {hint('仅检查本机接口。请求留存关闭时，按需在 Loon 开启并产生新请求。连接数和请求数口径不同。')}
+        {action('重新检查环境',async()=>{setCopyNote('');await job('检查环境',manualBase)},true)}
+        {environment520()?action('复制脱敏摘要',()=>copy520(summary520())):null}
+        {copyNote?hint(copyNote):null}
+      </VStack>)}
+      {card('请求来源核对',<VStack alignment="leading" spacing={9}>
+        {hint('按同一截止时间查询本隧道各来源。会话编号仅供对照，不计入总数。')}
+        {action('核对请求来源',checkRequests)}
+        {audit?<Text font={13} monospacedDigit>{audit}</Text>:null}
+      </VStack>,label525(base?.stats))}
+      {card('刷新诊断',<VStack alignment="leading" spacing={8}>
+        {hint('展开只读取本地记录。收起后再次展开可重读。')}
+        {hint(sourceCounts523())}
+        {fold('四尺寸协同记录',()=><Text font={13}>{cooperation526()}</Text>)}
+        {fold('平台自动补测',()=><Text font={13}>{autoCoverage()}</Text>,'组件 '+automaticCount())}
+        {fold('各尺寸刷新记录',()=><Text font={13}>{diagnostics()}</Text>)}
+        {fold('刷新间隔与版本对比',()=><VStack alignment="leading" spacing={9}>
+          {action('近三版对比',()=>{setIntervalCopy('');showCadence(compareIntervals())})}
+          {action('升级前三版对比',()=>{setIntervalCopy('');showCadence(compareIntervals(true))})}
+          {action('全部版本与启动成功率',()=>{setIntervalCopy('');showCadence(['5.2.26','5.2.25','5.2.24','5.2.23','5.2.22','5.2.21','5.2.20','5.2.19','5.2.18','5.2.17','5.2.16','5.2.15','5.2.14','5.2.13','5.2.12','5.2.11','5.2.10','5.2.9','5.2.8','5.2.7','5.2.6','5.2.5','5.2.4','5.2.3','5.2.2','5.2.1','5.2.0','5.1.9','5.1.8','5.1.7','5.1.6','5.1.5','5.1.4','5.1.3','5.1.2'].map(v=>'v'+v+'\n'+intervalSummary(v)).join('\n\n'))})}
+          {hint('近 24 小时，每个尺寸最多 120 个采集时间。可复制下方统计，未完成间隔不计入中位数。间隔以分钟计，桌面重绘由系统调度。')}
+          {cadence?action('复制当前间隔统计',()=>copy520(cadence,setIntervalCopy)):null}
+          {intervalCopy?hint(intervalCopy):null}
+          {cadence?<Text font={13}>{cadence}</Text>:null}
+        </VStack>)}
+        {fold('如何读懂诊断？',()=>hint('本版按尺寸保留近 24 小时最多 120 次常规启动，另保留最近 12 次快速启动。30 秒未返回计为未确认，可能仍在运行。连续两次未启动后，旧版提交可在 20 分钟后再申请一次，此后至少间隔一小时。竖屏超大号请看「竖屏」记录。标题旁的 ↻ 更新基础数据，必要时核对线路。常规表示未匹配快速请求，含首次运行。常规间隔排除手动快速提交，下次请求目标由系统安排执行。提交表示调用已返回，无法确认桌面已显示。首次直接显示正式布局，优先使用 5 分钟内的本地快照，过期时限时重读。刷新记录列出各尺寸的快照、提交、下次目标和常规间隔。早晚时间比较本轮启动与上一次请求目标。主线路延迟核对四种尺寸，下载只核对大号和竖屏超大号。记录只表示脚本提交，无法证明桌面已经更新。快照间隔按去重后的基础快照时间计算，精简模式单独记录。点击“手动刷新基础信息”更新数据。小组件参数填 safe 可使用精简模式，清空恢复完整界面。回转时钟旁是快照已过去的时间，绿色时钟是隧道运行时长。时钟按最近确认的隧道启动时间计时，重启后等新快照校正。旧快照或系统不支持时显示采集值。快照图标颜色按本轮渲染时的数据状态显示。5.2.0 起偏差按近 24 小时内有目标的常规启动计算，旧版按提交计算，正数表示晚于目标。出口核对与底部属性检测分开计时。若仍见旧版标题，核对下方启动和提交版本及桌面绑定。出口变化仅用本机比较标记判断，不保存完整 IP。'))}
+      </VStack>,'本地记录')}
+      {card('网络诊断',<VStack alignment="leading" spacing={9}>
+        {fold('平台检测依据',()=><VStack alignment="leading" spacing={9}>
+          {action('核对当前策略与缓存',inspect)}
+          {items.map((t,i)=><Text key={String(i)} font={13}>{t}</Text>)}
+        </VStack>)}
+        {fold('深度诊断',()=><VStack alignment="leading" spacing={10}>
+              <Text font={12} foregroundStyle="#85858C">按需执行 · 参考 MaYIHEI 的 Paperclip。地区一致性读取当前有效缓存。双源实测需 MCP 脚本执行权限，每个不同代理节点访问 IPScope 和 Cloudflare 各一次，服务方可见代理出口。直连跳过。结果保留 1 小时，策略变化失效。流媒体加测两部 Netflix 影片和 YouTube Premium 页面。AI 加测 ChatGPT 边缘地区。稳定性只测试 Google 与 Cloudflare 的公开 HTTPS 端点。</Text>
+    <Text font={12}>IPScope 的住宅宽带标记只支持“疑似住宅”。如需额外核对，可输入 IPBGP 专用 Key，仅下次点击“IP 多源核对与风险因素”时向官方 /v1/me 自查，可能消耗配额。请勿输入 Loon Key。不会保存此项。</Text>
+    <SecureField padding={12} background={<RoundedRectangle cornerRadius={10} fill={{light:"#FFFFFF",dark:"#162132"}}/>} title="IPBGP 专用 Key（可选）" prompt="留空跳过 IPBGP" value={bgp} onChanged={setBGP}/>
+    {choices.map(([id,title])=><VStack key={id}>{line(title,'运行 ›',()=>runDeep(id,title))}</VStack>)}
+    <Text font={15} fontWeight="semibold">指定出口 IP 核对与 BGP</Text>
+    <Text font={12}>同线路核对默认关闭。仅本次将当前出口 IP 作为查询参数发送给 ipapi.is、ipwho.is 和 RIPEstat，服务方可能记录。仅限与主样本匹配的代理线路，直连或未知时跳过。脚本不保存完整 IP。</Text>
+    <Text font={12}>备用核对仅在本次授权后，使用本机 MCP 脚本执行权限，经 YouTube 最终节点向 ipapi.is 和 ipwho.is 各提交一次当前 IPQuery 出口地址。跳过 BGP，不切换策略，不自动重试。Loon 和服务方可能记录查询地址。</Text>
+    {consent?<VStack spacing={8}>
+      {action("同意本次同线路查询及 BGP 核对",()=>runDeep("target","指定 IP 与 BGP"))}
+      {action("仅本次经 YouTube 备用核对",()=>runDeep("backup","备用线路核对"))}
+      {action("取消",()=>confirm(false))}
+    </VStack>:action('查看单次查询授权选项 ›',()=>confirm(true))}
+
+        </VStack>,'按需运行')}
+        {busy?hint('正在处理，请稍候…'):checkNote?hint(checkNote):null}
+            {report.length?<VStack alignment="leading" spacing={6} padding={12} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={{light:'#EEF4FC',dark:'#202B40'}}/>}>
+      <Text font={15} fontWeight="bold">{section}</Text>
+      {report.map((line,i)=><Text key={String(i)} font={13}>{line}</Text>)}
+      {action('收起报告',()=>setReport([]))}
+    </VStack>:null}
+
+        {fold('检测频率与数据说明',()=><VStack alignment="leading" spacing={9}>{hint(sampleDetails()||'暂无检测样本')}
+              <Text font={13}>基础信息常规请求目标为 10 分钟。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。分区交替，持续无进展时退避至 10 或 15 分钟。点击流媒体或 AI 标题单独限时重测该区，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。下载仅手动，定时延迟需单独开启。实际时间由 iOS 调度。</Text>
     <Text font={12}>优先使用 IPQuery 与 IPScope，按线路健康状态选用 ipapi.is、ipwho.is 和 IPinfo。DNS 查询 example.net。服务方可见来源 IP。仅在地址相同且地区、ASN 无冲突时补全缺失属性，评分只取主来源。地址用途未知时，向 PeeringDB 查询公开 ASN，使用网络级分类并标为「ASN 类型」。机构类型和 ASN 类型均不能证明是住宅 IP。</Text>
-    <Text font={18} fontWeight="bold">网络测速</Text>
-    <Text font={13}>Cloudflare · 参考 BiaoerD 的 NetSpeed 10s。经当前测速组下载，需 MCP 脚本执行权限。可能消耗蜂窝及代理流量，另有协议开销。</Text>
+    <Text font={12}>ipapi.is 按风险标记估算纯净度。IPQuery 以 100 减去其风险分，两者口径不同。ipwho.is 仅在响应含安全字段时参与对应标记核对。网络归属、住宅用途和风险分分别判断。底部时间为 IP 样本时间。点击组件底部 IP 检测可直接重查 IP。</Text>
+    <Text font={12}>“解锁”仅指样本片名或播放器，“可用”指样本曲目或地区支持。仅“可达”不计入成功。标题统计已测数量，优先提示异常、待核、待补中的前两项。验证、待登录、跳转、部分和未知计入待核，旧记录不计入已测。登录入口可达不代表已登录。匿名检测不验证账号、订阅或实际播放。检测会加载公开页面，建议在 Wi-Fi 下首次运行。≈ 表示同策略取样、同节点样本或节点推断。内容市场单列于详情，不作为出口。IP 检测独立执行，手动测速 6 小时后标为历史，24 小时后显示待测速。</Text>
+    <Text font={11}>时间图标表示渲染时的基础快照状态。灰为 10 分钟内，蓝为 10–20 分钟，琥珀色为 20–30 分钟，橙色为读取不全或已满 30 分钟，红色表示无数据或已满 1 小时。内存占比为隧道已用量除以已用量与可用量之和。默认显示动态快照年龄，保留手动时刻偏好。相对时间随系统显示，图标仅代表渲染时的状态。小号和中号地区取自策略选择，平台卡片中的 ≈ 表示推断。IP 分数来自查询服务，仅作估算。</Text>
+    <Text font={11}>核对状态只统计同一出口的独立来源。地址不同的结果分开处理，地区、ASN 或可比标记冲突显示有分歧。双源不保证住宅属性。</Text>
+        </VStack>)}
+      </VStack>)}
+    </VStack>
+  }
+  return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={16}>
+    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>v5.2.26 · 分享版</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
+    {ready?<HStack spacing={5}>{['概览','测速','诊断','设置'].map((label,i)=><Button key={label} buttonStyle="plain" action={()=>{if(!busy){go(i);open('');confirm(false);setBGP('');edit(false);change('')}}}>{pill(label,i===tab)}</Button>)}</HStack>:null}
+    {busy?hint('处理中，请稍候…'):null}
+    {reloadError?hint(reloadError):null}
+    {!ready?setup():tab===0?overview():tab===1?<VStack alignment="leading" spacing={12}>
+      {groupPanel()}
+      {card('网络测速',<VStack alignment="leading" spacing={10}>
+        {action('测节点延迟',()=>job('测节点延迟',async()=>{const result=await measureSelected();fastNext('节点延迟');return result||'已完成延迟检测'},notify))}
+            <Text font={13}>Cloudflare · 参考 BiaoerD 的 NetSpeed 10s。经当前测速组下载，需 MCP 脚本执行权限。可能消耗蜂窝及代理流量，另有协议开销。</Text>
     <HStack spacing={7}>{[32,64,128].map(n=>
       <Button key={String(n)} buttonStyle="plain" action={()=>{
         if(busy||activeSpeed)return
@@ -242,44 +419,94 @@ function Setup() {
     <Button buttonStyle="plain" action={()=>speedAction(limit)}>
       <Text font={16} fontWeight="bold" foregroundStyle="#FFFFFF" frame={wide} padding={13} background={<RoundedRectangle cornerRadius={12} fill="#176BD1"/>}>{progress>=0?'已等待 '+progress+' 秒 · 正在检测':'开始 10 秒深测 · 最多 '+limit+' MiB'}</Text>
     </Button>
-    <HStack><Button title="轻测 · 4 MiB" action={()=>speedAction(4)}/><Spacer/><Button title="查看上次深测" action={()=>speedAction(0)}/></HStack>
+    <HStack spacing={7}>{action('轻测 · 4 MiB',()=>speedAction(4))}{action('上次深测',()=>speedAction(0))}</HStack>
     {speedNote?<Text font={13} foregroundStyle={tint}>{speedNote}</Text>:null}
     {record?speedPanel(record):null}
     <Text font={12}>深测到达预算即结束，最后一个请求可能略超 10 秒。小组件左侧点测延迟，右侧始终轻测。两种下载互斥，最近成功值同步到卡片，失败保留历史，24 小时后隐藏。轻测后冷却 3 秒，深测后 10 秒。</Text>
-    <Button title="仅重查 IP" action={()=>check(true)}/>
-    <Button title="完整联网检测" action={()=>check(false)}/>
-    <Text font={12}>ipapi.is 按风险标记估算纯净度。IPQuery 以 100 减去其风险分，两者口径不同。ipwho.is 仅在响应含安全字段时参与对应标记核对。网络归属、住宅用途和风险分分别判断。底部时间为 IP 样本时间。点击组件底部 IP 检测可直接重查 IP。</Text>
-    <Text font={12}>“解锁”仅指样本片名或播放器，“可用”指样本曲目或地区支持。仅“可达”不计入成功。标题按可用、可达、受限、待验、部分、异常顺序显示前两类非零项，不含旧记录。可用含样本解锁，待验含验证、待登录和跳转，其余见卡片。登录入口可达不代表已登录。匿名检测不验证账号、订阅或实际播放。检测会加载公开页面，建议在 Wi-Fi 下首次运行。≈ 表示同策略取样、同节点样本或节点推断。内容市场单列于详情，不作为出口。IP 检测独立执行，手动测速 6 小时后标为历史，24 小时后显示待测速。</Text>
-    <Text font={20} fontWeight="bold">深度诊断</Text>
-    <Text font={12} foregroundStyle="#85858C">按需执行 · 参考 MaYIHEI 的 Paperclip。地区一致性读取当前有效缓存。双源实测需 MCP 脚本执行权限，每个不同代理节点访问 IPScope 和 Cloudflare 各一次，服务方可见代理出口。直连跳过。结果保留 1 小时，策略变化失效。流媒体加测两部 Netflix 影片和 YouTube Premium 页面。AI 加测 ChatGPT 边缘地区。稳定性只测试 Google 与 Cloudflare 的公开 HTTPS 端点。</Text>
-    <Text font={12}>IPScope 的住宅宽带标记只支持“疑似住宅”。如需额外核对，可输入 IPBGP 专用 Key，仅下次点击“IP 多源核对与风险因素”时向官方 /v1/me 自查，可能消耗配额。请勿输入 Loon Key。不会保存此项。</Text>
-    <SecureField title="IPBGP 专用 Key（可选）" prompt="留空跳过 IPBGP" value={bgp} onChanged={setBGP}/>
-    {choices.map(([id,title])=><Button key={id} title={title} action={()=>runDeep(id,title)}/>)}
-    <Text font={15} fontWeight="semibold">指定出口 IP 核对与 BGP</Text>
-    <Text font={12}>同线路核对默认关闭。仅本次将当前出口 IP 作为查询参数发送给 ipapi.is、ipwho.is 和 RIPEstat，服务方可能记录。仅限与主样本匹配的代理线路，直连或未知时跳过。脚本不保存完整 IP。</Text>
-    <Text font={12}>备用核对仅在本次授权后，使用本机 MCP 脚本执行权限，经 YouTube 最终节点向 ipapi.is 和 ipwho.is 各提交一次当前 IPQuery 出口地址。跳过 BGP，不切换策略，不自动重试。Loon 和服务方可能记录查询地址。</Text>
-    {consent?<VStack spacing={8}>
-      <Button title="同意本次同线路查询及 BGP 核对" action={()=>runDeep('target','指定 IP 与 BGP')}/>
-      <Button title="仅本次经 YouTube 备用核对" action={()=>runDeep('backup','备用线路核对')}/>
-      <Button title="取消" action={()=>confirm(false)}/>
-    </VStack>:<Button title="启用单次指定 IP 查询…" action={()=>{if(!busy&&hasKey())confirm(true);else if(!busy)show('请先保存 Key。')}}/>}
-    {report.length?<VStack alignment="leading" spacing={6} padding={12} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={{light:'#EEF4FC',dark:'#202B40'}}/>}>
-      <Text font={15} fontWeight="bold">{section}</Text>
-      {report.map((line,i)=><Text key={String(i)} font={13}>{line}</Text>)}
-      <Button title="收起报告" action={()=>{if(!busy)setReport([])}}/>
-    </VStack>:null}
-    <Text font={18} fontWeight="semibold">平台检测详情</Text>
-    <Button title={items.length?'重新核对缓存':'查看 12 个平台的检测依据'} action={inspect}/>
-    {items.map((t,i)=><Text key={String(i)} font={13} padding={10} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={10} fill={{light:'#EEF3FA',dark:'#222938'}}/>}>{t}</Text>)}
-    <Button title="关闭设置" action={() => dismiss()}/>
+
+      </VStack>)}
+    </VStack>:tab===2?diagnosticsPage():<VStack alignment="leading" spacing={14}>
+      {setup()}
+      {card('请求统计来源',<VStack alignment="leading" spacing={9}>
+        <HStack spacing={6}>{[true,false].map(v=><Button key={String(v)} buttonStyle="plain" action={()=>switchRequests(v)}>{pill((full525()===v?'✓ ':'')+(v?'全部请求':'常规请求'),full525()===v)}</Button>)}</HStack>
+        {hint('全部含普通、脚本和 DoH。常规不含 DoH。切换后重新采集基础数据和当前排行。')}
+        {hint('最近完整快照 · '+label525(base?.stats))}
+        {choiceNote?hint(choiceNote):null}
+      </VStack>)}
+      {card('小组件显示',<VStack spacing={9}>
+        {(['version','clock','dot'] as const).map((key,i)=><VStack key={key}>{flip(['版本徽标','快照时间','快照图标'][i],ui500[key],()=>{apply500(toggle500(key));requestFrame('标题显示')})}</VStack>)}
+        {line('切换快照格式',relative?'已过去时长 ⇄':'采集时刻 ⇄',()=>{showRelative(setRelative491(!relative));requestFrame('时间显示')})}
+        {hint('回转时钟对应基础快照，绿色时钟表示隧道运行时长。计时变化不代表数据重新采集。')}
+      </VStack>)}
+      {card('组件自维护',<VStack alignment="leading" spacing={9}>
+        {flip('跨尺寸协助补测与排行',assist,()=>setAssist(toggleHelpers526()))}
+        {hint('默认开启，无需快捷指令。系统唤醒时，小号和中号可补测一个平台并复查 IP、DNS。近一天用过竖屏时，其他尺寸可协助刷新排行。可能使用蜂窝流量，不自动下载测速。')}
+        {hint('关闭后保留原有大号与竖屏检测。实际执行时间由系统决定。')}
+      </VStack>)}
+      {card('定时维护',<VStack alignment="leading" spacing={9}>
+        {flip('允许后台维护',enabled518,()=>{set518(toggleMaintenance());setRunNote('')})}
+        {hint('默认关闭。小组件随系统调度自动刷新。独立维护需另配快捷指令自动化或能调用本脚本的定时工具。')}
+        {enabled518?<VStack alignment="leading" spacing={9}>
+          <Text font={14} fontWeight="semibold">{maintenanceState523()}</Text>
+          {action('立即执行一次维护',runNow523,true)}
+          {action('重读维护记录',()=>{setBinding(binding470());setRunNote('记录已重读 · '+new Date().toLocaleTimeString())})}
+          {runNote?hint(runNote):null}
+          {flip('维护时轻测延迟',bench,()=>setBench(toggleLatencyAuto()))}
+          {hint('维护可能使用蜂窝流量。同版 5 分钟内去重，轻测延迟至少间隔 30 分钟，不自动下载测速。')}
+          <Text font={14} fontWeight="semibold">建议触发周期</Text>
+          <HStack spacing={5}>{[10,15,30].map(n=><Button key={String(n)} buttonStyle="plain" action={()=>{if(!busy){setPeriod(choosePeriod523(n));setCronNote('')}}}>{pill((period===n?'✓ ':'')+n+' 分钟',period===n)}</Button>)}</HStack>
+          {hint('周期用于生成表达式及判断触发逾期。修改后请同步修改外部定时工具。')}
+          {action('复制 Cron 表达式',()=>copy520('*/'+period+' * * * *',v=>setCronNote(v.startsWith('已复制')?'已复制表达式':v)))}
+          {hint('*/'+period+' * * * * '+cronNote)}
+          {fold('配置快捷指令',()=>hint('在快捷指令中新建 Run Script 后台操作，选择「Loon Radar Share 504」，输入留空。运行一次后点重读维护记录，确认外部调用时间。再配置个人自动化或支持 Cron 的本机工具。请勿填写 Key，也不要选择 Run Script in App。'))}
+        </VStack>:null}
+      </VStack>)}
+
+      {card('桌面绑定',bindingView())}
+    </VStack>}
   </VStack></ScrollView></NavigationStack>
+}
+
+function flowView(scope:number,expanded:boolean,rowsOnly=false){
+ const b=savedBoard(scope),st=previousBase()?.stats
+ if(!b||!st||b.id!==st.neId)return rowsOnly?null:<Text font={14}>暂无当前隧道的排行，请刷新。</Text>
+ return <VStack alignment="leading" spacing={9}>
+   {!rowsOnly?<VStack alignment="leading" spacing={6}>
+     <Text font={24} fontWeight="bold" monospacedDigit>{flowBytes(b.total)}</Text>
+     <Text font={14} monospacedDigit>{'↓ '+flowBytes(b.down)+'    ↑ '+flowBytes(b.up)}</Text>
+     <Text font={12}>{[ranges[scope],new Date(b.at).toLocaleString(),boardStamp(b,st.at510)].filter(Boolean).join(' · ')}</Text>
+   </VStack>:null}
+   {expanded&&b.reasons?.length?<Text font={12}>{b.reasons.join('、')}</Text>:null}
+   {expanded?b.rows.map((r,i)=><VStack key={String(i)} alignment="leading" spacing={6} padding={11} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={{light:'#FFFFFF',dark:'#162132'}}/>}>
+     <Text font={15} fontWeight="semibold">{(r.kind?'统计差额 · ':'')+r.name}</Text>
+     <HStack spacing={6}><Text font={13} fontWeight="bold">{trafficPercent(r.down+r.up,b.total)}</Text><Spacer/>
+       <Text font={13} monospacedDigit foregroundStyle={{light:'#1260AF',dark:'#83C2FF'}}>{'↓ '+flowBytes(r.down)}</Text>
+       <Text font={13} monospacedDigit foregroundStyle={{light:'#7041AC',dark:'#C3A5FF'}}>{'↑ '+flowBytes(r.up)}</Text>
+     </HStack>
+   </VStack>):null}
+ </VStack>
+}
+function TrafficDetail({scope}:{scope:number}){
+ const dismiss=Navigation.useDismiss()
+ return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={18}>
+   <HStack><Text font={18} fontWeight="bold">节点流量详情</Text><Spacer/><Button title="关闭" action={()=>dismiss()}/></HStack>
+   {flowView(scope,true)}
+   <Text font={12}>占比按范围总量计算。顶部细条按总量分段，行内条按最大行缩放。这里只列出已精确匹配的节点和差额，最多核对请求数最多的 12 项。请勿公开含私人节点名称的截图。</Text>
+ </VStack></ScrollView></NavigationStack>
 }
 async function main() {
   try {
+    const q=Script.queryParameters
+    if(q?.view==='traffic'){
+      const n=Number(q.scope)
+      await Navigation.present({element:<TrafficDetail scope={[0,1,2].includes(n)?n:flowScope()}/>,modalPresentationStyle:'fullScreen'})
+      Script.exit()
+      return
+    }
     try{if(hasKey()&&await recover518())await Widget.reloadAll()}catch{}
     await Navigation.present({element:<Setup/>,modalPresentationStyle:'fullScreen'})
   } catch {
-    await (globalThis as any).Dialog?.alert({title:'Loon Radar Share 5.2.3',message:'设置页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
+    await (globalThis as any).Dialog?.alert({title:'Loon Radar Share 5.2.26',message:'设置页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
   }
   Script.exit()
 }

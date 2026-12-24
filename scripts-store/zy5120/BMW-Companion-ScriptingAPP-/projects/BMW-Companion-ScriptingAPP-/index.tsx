@@ -35,9 +35,10 @@ import { WidgetPreviewPage } from "./widget-preview-page"
 import { syncSchedules } from "./holiday-sync"
 import { holidayMode } from "./holiday-themes"
 import { checkOfficialCarImage, loadCachedCarImage } from "./bmw-client"
+import { CoffeeFooter } from "./coffee-card"
 import { BrandLogo } from "./brand-logo"
 import { refreshMapSnapshot } from "./map-snapshot"
-import { refreshConnectedSnapshot } from "./refresh"
+import { connectionStatusLabel, isLoginRequired, refreshConnectedSnapshot } from "./refresh"
 import { loadSession } from "./session-vault"
 import type { KnownState, TireState, VehicleSnapshot } from "./domain"
 import { CHANGELOG, CURRENT_VERSION, versionNewer, type VersionNote } from "./changelog"
@@ -53,11 +54,11 @@ import {
   freshnessColor,
   freshnessLabel,
   fuelPercentOf,
-  isTwoDoorModel,
+  doorWindowDetails,
   knownStateLabel,
   lockInfo,
   primaryEnergyPercent,
-  safetySummary,
+  displaySafety,
   tireSummaryText,
 } from "./formatters"
 import {
@@ -253,11 +254,19 @@ function fuelElectricityLabel(snapshot: VehicleSnapshot): string {
   return "油量"
 }
 
+// 有些燃油车只返回剩余升数，不能据此推断百分比。真实的 0 L 仍要显示。
+function remainingFuelText(snapshot: VehicleSnapshot): string | undefined {
+  const { type, remainingLiters } = snapshot.energy
+  if (type === "electric" || remainingLiters == null || !Number.isFinite(remainingLiters) || remainingLiters < 0) return
+  return `${Math.round(remainingLiters * 10) / 10} L`
+}
+
 // 能源量数值：按类型输出油量/电量（混动同时输出两者）；油量与电量独立，不相互兑底
 function fuelElectricityValue(snapshot: VehicleSnapshot): string {
-  const fuel = fuelPercentOf(snapshot)
-  const battery = batteryPercentOf(snapshot)
-  const fuelText = fuel != null ? `油量 ${Math.round(fuel)}%` : null
+  const fuel = snapshot.energy.type === "electric" ? undefined : fuelPercentOf(snapshot)
+  const battery = snapshot.energy.type === "fuel" ? undefined : batteryPercentOf(snapshot)
+  const oil = fuel != null ? `${Math.round(fuel)}%` : remainingFuelText(snapshot)
+  const fuelText = oil != null ? `油量 ${oil}` : null
   const batteryText = battery != null ? `电量 ${Math.round(battery)}%` : null
   const parts = [energyTypeLabel(snapshot), fuelText, batteryText].filter((value): value is string => Boolean(value))
   if (parts.length === 1) parts.push("暂无数据")
@@ -274,8 +283,9 @@ function energyTypeLabel(snapshot: VehicleSnapshot): string {
 }
 
 function EnergyHero({ snapshot }: { snapshot: VehicleSnapshot }) {
-  // 能源百分比缺失时保持 undefined（界面显示占位），不要把未知当 0%
+  // 百分比缺失时直接显示升数或占位，不创建会显示空油箱的 Gauge。
   const level = primaryEnergyPercent(snapshot)
+  const liters = remainingFuelText(snapshot)
   const range = snapshot.energy.rangeKm
   const electric = snapshot.energy.type === "electric"
   // 能耗按设置选择类别展示（上次行程 / 本月平均）；实际数据取自哪个周期，标题就显示哪个
@@ -312,16 +322,24 @@ function EnergyHero({ snapshot }: { snapshot: VehicleSnapshot }) {
       clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }}
       frame={{ maxWidth: Infinity, alignment: "leading" }}
     >
-      <Gauge
-        value={level ?? 0}
-        min={0}
-        max={100}
-        gaugeStyle="accessoryCircularCapacity"
-        tint={ACCENT}
-        label={<Image systemName={electric ? "bolt.fill" : "fuelpump.fill"} />}
-        currentValueLabel={<Text font="headline" fontWeight="bold">{level != null ? `${Math.round(level)}%` : "—"}</Text>}
-        frame={{ width: 76, height: 76 }}
-      />
+      {level != null && Number.isFinite(level) && level >= 0 && level <= 100 ? (
+        <Gauge
+          value={level}
+          min={0}
+          max={100}
+          gaugeStyle="accessoryCircularCapacity"
+          tint={ACCENT}
+          label={<Image systemName={electric ? "bolt.fill" : "fuelpump.fill"} />}
+          currentValueLabel={<Text font="headline" fontWeight="bold">{`${Math.round(level)}%`}</Text>}
+          frame={{ width: 76, height: 76 }}
+        />
+      ) : (
+        <VStack spacing={4} frame={{ width: 76, height: 76 }} foregroundStyle={ACCENT}
+          accessibilityLabel={liters ? `剩余油量 ${liters}` : `${fuelElectricityLabel(snapshot)}暂无数据`}>
+          <Image systemName={electric ? "bolt.fill" : "fuelpump.fill"} font={19} />
+          <Text font={21} fontWeight="bold" lineLimit={1} minScaleFactor={0.7} monospacedDigit>{liters ?? "—"}</Text>
+        </VStack>
+      )}
       <VStack alignment="leading" spacing={2} layoutPriority={2} frame={{ maxWidth: Infinity, alignment: "leading" }}>
         <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={1} minScaleFactor={0.7}>
           预计剩余续航
@@ -347,9 +365,7 @@ function EnergyHero({ snapshot }: { snapshot: VehicleSnapshot }) {
               </Text>
             </HStack>
           </VStack>
-        ) : (
-          <Text font="caption2" foregroundStyle="secondaryLabel" lineLimit={1}>能耗不可用</Text>
-        )}
+        ) : null}
       </VStack>
       {carImage ? (
         <Image
@@ -425,13 +441,10 @@ function StatusDetailsPage({ showClose = false }: { showClose?: boolean }) {
   const [snapshot, setSnapshot] = useState(() => loadSnapshot())
   const [refreshing, setRefreshing] = useState(false)
   const [refreshFailure, setRefreshFailure] = useState<{ text: string; needsLogin: boolean } | null>(null)
-  const safety = safetySummary(snapshot)
-  // 后排逐位置判断：仅明确两门车型或后排全部未知时才不展示后排；一侧未知一侧异常也要如实展示
-  const doorStates = snapshot.access.doorStates
-  const windowStates = snapshot.access.windowStates
-  const twoDoor = isTwoDoorModel(snapshot.identity.model)
-  const rearDoorVisible = Boolean(doorStates && !twoDoor && (doorStates.leftRear !== "unknown" || doorStates.rightRear !== "unknown"))
-  const rearWindowVisible = Boolean(windowStates && !twoDoor && (windowStates.leftRear !== "unknown" || windowStates.rightRear !== "unknown"))
+  const safety = displaySafety(snapshot, loadSettings().refreshIntervalMinutes ?? 30, !!refreshFailure)
+  const { doors, windows } = doorWindowDetails(snapshot)
+  const { parts: doorStates, showRear: rearDoorVisible } = doors
+  const { parts: windowStates, showRear: rearWindowVisible } = windows
   // 下拉刷新：从宝马服务重新拉取该车快照（失败沿用当前数据，并把原因告知用户）
   const refreshStatus = async () => {
     if (refreshing) return
@@ -440,6 +453,7 @@ function StatusDetailsPage({ showClose = false }: { showClose?: boolean }) {
       const next = await refreshConnectedSnapshot()
       setSnapshot(next)
       setRefreshFailure(null)
+      Widget.reloadAll()
     } catch (error) {
       setRefreshFailure(describeRefreshFailure(error))
     } finally {
@@ -504,11 +518,14 @@ function StatusDetailsPage({ showClose = false }: { showClose?: boolean }) {
               </HStack>
             ) : null}
           </>
-        ) : snapshot.access.doors !== "unknown" ? (
-          <AccessRow icon="car.top.door.front.left.open" label="车门" state={snapshot.access.doors} />
+        ) : doors.state !== "unknown" ? (
+          <AccessRow icon="car.top.door.front.left.open" label="车门" state={doors.state} />
         ) : (
-          <Text font="caption" foregroundStyle="secondaryLabel">该车辆未提供车门状态数据。</Text>
+          <Text font="caption" foregroundStyle="secondaryLabel">未收到车门分项数据。</Text>
         )}
+        {doors.parts && doors.summaryOnlyOpen ? (
+          <Text font="caption" foregroundStyle="#FF9F0A">车辆上报有车门未关闭，具体位置未确认。</Text>
+        ) : null}
       </Section>
       <Section header={<Text font="headline">车窗</Text>}>
         {windowStates ? (
@@ -524,11 +541,14 @@ function StatusDetailsPage({ showClose = false }: { showClose?: boolean }) {
               </HStack>
             ) : null}
           </>
-        ) : snapshot.access.windows !== "unknown" ? (
-          <AccessRow icon="car.window.left" label="车窗" state={snapshot.access.windows} />
+        ) : windows.state !== "unknown" ? (
+          <AccessRow icon="car.window.left" label="车窗" state={windows.state} />
         ) : (
-          <Text font="caption" foregroundStyle="secondaryLabel">该车辆未提供车窗状态数据。</Text>
+          <Text font="caption" foregroundStyle="secondaryLabel">未收到车窗分项数据。</Text>
         )}
+        {windows.parts && windows.summaryOnlyOpen ? (
+          <Text font="caption" foregroundStyle="#FF9F0A">车辆上报有车窗未关闭，具体位置未确认。</Text>
+        ) : null}
       </Section>
       <Section header={<Text font="headline">天窗与开闭件</Text>}>
         {snapshot.access.roof !== "unknown" ? <AccessRow icon="rectangle.split.3x1" label="天窗" state={snapshot.access.roof} /> : null}
@@ -725,6 +745,7 @@ function LocationPage({ showClose = false }: { showClose?: boolean }) {
 
 function SettingsPage() {
   const settings0 = loadSettings()
+  const [connectionLabel, setConnectionLabel] = useState(() => connectionStatusLabel())
   const holidayPreview = useMemo(() => <WidgetPreviewPage holiday />, [])
   // 组件刷新间隔（分钟）：快照超过该时长未更新时，组件渲染时自动拉新
   const [refreshMinutes, setRefreshMinutes] = useState(settings0.refreshIntervalMinutes ?? 30)
@@ -749,6 +770,7 @@ function SettingsPage() {
   return (
     <List
       navigationTitle="设置"
+      onAppear={() => setConnectionLabel(connectionStatusLabel())}
       navigationBarTitleDisplayMode="inline"
       sheet={{
         isPresented: showChangelog,
@@ -764,7 +786,7 @@ function SettingsPage() {
             <Image systemName="car.badge.key.fill" foregroundStyle={ACCENT} />
             <Text>连接与会话管理</Text>
             <Spacer />
-            <Text font="caption" foregroundStyle="secondaryLabel">{loadSession() ? "已连接" : "未连接"}</Text>
+            <Text font="caption" foregroundStyle="secondaryLabel">{connectionLabel}</Text>
           </HStack>
         </NavigationLink>
       </Section>
@@ -923,7 +945,8 @@ function DashboardPage() {
   const [refreshResult, setRefreshResult] = useState<"success" | "failure" | null>(null)
   const [refreshFailure, setRefreshFailure] = useState<{ text: string; needsLogin: boolean } | null>(null)
   const freshness = getFreshness(snapshot)
-  const safety = safetySummary(snapshot)
+  const accessDetails = doorWindowDetails(snapshot)
+  const safety = displaySafety(snapshot, loadSettings().refreshIntervalMinutes ?? 30, !!refreshFailure)
   const brand = vehicleBrand(snapshot)
   const detailsDestination = useMemo(() => <StatusDetailsPage />, [])
   const connectionDestination = useMemo(() => <ConnectionPage />, [])
@@ -936,14 +959,15 @@ function DashboardPage() {
     const next = loadSnapshot()
     setSnapshot(next)
     // 切换车辆/重新登录后清除上一辆车遗留的刷新失败提示与刷新结果
-    setRefreshFailure(null)
-    setRefreshResult(null)
+    const expired = isLoginRequired()
+    setRefreshFailure(expired ? { text: "登录已过期，请重新登录后再刷新。", needsLogin: true } : null)
+    setRefreshResult(expired ? "failure" : null)
   }
 
   const refresh = async () => {
     if (refreshing) return
     const session = loadSession()
-    if (!session) {
+    if (!session || isLoginRequired()) {
       // 连接模式（曾登录）但会话丢失：提示重新登录，不冒充刷新成功；仅演示模式才刷新演示数据
       if (loadRuntimeMode() === "connected") {
         setRefreshResult("failure")
@@ -1111,7 +1135,7 @@ function DashboardPage() {
               <VStack alignment="leading" spacing={2}>
                 <Text font="headline">车辆状态</Text>
                 <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={1} minScaleFactor={0.7}>
-                  {knownStateLabel(snapshot.access.doors, "车门")} · {knownStateLabel(snapshot.access.windows, "车窗")}
+                  {knownStateLabel(accessDetails.doors.state, "车门")} · {knownStateLabel(accessDetails.windows.state, "车窗")}
                 </Text>
               </VStack>
               <Spacer />
@@ -1130,6 +1154,7 @@ function DashboardPage() {
             </HStack>
           </NavigationLink>
         </VStack>
+        <CoffeeFooter />
       </VStack>
     </ScrollView>
   )

@@ -4,12 +4,12 @@
     "en": "Price Gap",
     "zh": "价差"
   },
-  "description": "Compare app and in-app purchase prices across regions, converted to your currency and sorted from lowest to highest.",
+  "description": "Compare App Store prices of apps, in-app purchases and subscriptions across regions, converted to your currency and sorted from lowest to highest, with widgets.",
   "localizedDescriptions": {
-    "en": "Compare app and in-app purchase prices across regions, converted to your currency and sorted from lowest to highest.",
-    "zh": "App 与内购比价：查看各地区售价，换算成同一货币后从低到高排列。"
+    "en": "Compare App Store prices of apps, in-app purchases and subscriptions across regions, converted to your currency and sorted from lowest to highest, with widgets.",
+    "zh": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。"
   },
-  "version": "1.1.0",
+  "version": "1.1.1",
   "entry": "index.tsx",
   "icon": "chart.bar.fill",
   "color": "rgba(16, 132, 88, 1)",

@@ -1,0 +1,19 @@
+{
+  "name": "数独之美",
+  "icon": "squareshape.split.3x3",
+  "color": "#0A84FF",
+  "version": "1.2.1",
+  "description": "极简 9×9 数独，支持每日挑战、笔记、提示、统计、成就与多主题切换。",
+  "localizedNames": {
+    "en": "数独之美",
+    "zh": "数独之美"
+  },
+  "localizedDescriptions": {
+    "en": "Minimalist 9x9 Sudoku with daily challenges, notes, hints, statistics, achievements, and themes.",
+    "zh": "极简 9×9 数独，支持每日挑战、笔记、提示、统计、成就与多主题切换。"
+  },
+  "contributors": [],
+  "intentInputTypes": [],
+  "remoteResource": null,
+  "author": null
+}

@@ -14,17 +14,19 @@ import {
   ZStack,
 } from "scripting"
 import type { VehicleSnapshot, WidgetAppearance } from "./domain"
-import { getHoliday, nextHolidayChange, type HolidayId } from "./holiday-calendar"
+import { fixedGreeting, getHoliday, nextHolidayChange, type HolidayId } from "./holiday-calendar"
 import { savedSchedules, syncSchedules } from "./holiday-sync"
-import { holidayMode, HOLIDAYS } from "./holiday-themes"
+import { holidayMode, HOLIDAYS, isHolidayId } from "./holiday-themes"
 import { holidayWallpaper } from "./holiday-art"
 import { meterSVG } from "./holiday-meter"
+import { letteringPNG } from "./holiday-lettering"
 import { fetchOfficialCarImage, loadCachedCarImage } from "./bmw-client"
 import { loadCustomWallpaper } from "./assets"
 import { isLightGradient, resolveWallpaperKind, wallpaperGradient } from "./wallpaper"
+import { isLockScreenFamily, LockScreenWidget } from "./lock-screen"
 import { BrandLogo } from "./brand-logo"
-import { batteryPercentOf, consumptionDisplay, doorWindowStatus, formatSyncTime, fuelPercentOf, lockInfo, primaryEnergyPercent, safetySummary } from "./formatters"
-import { refreshConnectedSnapshot } from "./refresh"
+import { batteryPercentOf, consumptionDisplay, doorWindowStatus, formatSyncTime, fuelPercentOf, lockInfo, primaryEnergyPercent, displaySafety } from "./formatters"
+import { refreshConnectedSnapshot, isLoginRequired } from "./refresh"
 import { loadAdaptiveWidgetMap, WidgetMapView, type WidgetMap } from "./map-snapshot"
 import {
   loadRuntimeMode,
@@ -41,6 +43,7 @@ const SUB_BG = "tertiarySystemBackground"
 
 // 与壁纸状态使用同一渲染周期，每次运行根据设备当地日期和预览参数重算。
 let HOLIDAY: HolidayId | null = null
+let SHOW_GREETING = false
 
 // 系统模式把两套资源交给 Scripting，在同一条时间线内随实际显示环境切换。
 // 原来的强制深色开关和手动预览都使用固定值，不受环境二次覆盖。
@@ -56,6 +59,17 @@ function themedWallpaper(id: HolidayId, small: boolean): UIImage | DynamicImageS
   const dark = holidayWallpaper(id, small, false)
   // 任一张解码失败，使用同样支持深浅切换的渐变，避免文字与背景同色。
   return light && dark ? { light, dark } : null
+}
+
+// 透明 PNG 保留 A、O、D 的字腔。与壁纸同样交给系统切换深浅色，解码失败时使用原生文字。
+function themedLetters(id: HolidayId): UIImage | DynamicImageSource<UIImage> | null {
+  try {
+    const load = (light: boolean) => UIImage.fromBase64String(letteringPNG(id, light))
+    if (APPEARANCE !== "system") return load(APPEARANCE === "light")
+    const light = load(true)
+    const dark = load(false)
+    return light && dark ? { light, dark } : null
+  } catch { return null }
 }
 
 function widgetAccent() {
@@ -173,26 +187,13 @@ function syncTimeText(snapshot: VehicleSnapshot): string {
   return formatSyncTime(snapshot.fetchedAt)
 }
 
-function fuelLevelText(snapshot: VehicleSnapshot): string {
-  const e = snapshot.energy
-  // 按能源类型取对应百分比（油/电不相互兑底）
-  const pctValue = e.type === "electric" ? batteryPercentOf(snapshot)
-    : e.type === "fuel" ? fuelPercentOf(snapshot)
-    : primaryEnergyPercent(snapshot)
-  const percent = pctValue != null ? `${Math.round(pctValue)}%` : ""
-  const liters = e.remainingLiters != null ? `${Math.round(e.remainingLiters)}L` : ""
-  // 燃油车剩余油量统一显示百分比（宝马接口的升数不一定返回，百分比总能取到）
-  if (e.type === "fuel") return percent || liters || "—"
-  if (liters && percent) return `${liters}/${percent}`
-  return liters || percent || "—"
-}
-
-function consumptionText(snapshot: VehicleSnapshot): string {
+function consumptionText(snapshot: VehicleSnapshot): string | undefined {
   // 按设置选择类别：上次行程 / 本月平均（实际数据来自哪个周期就显示哪个，与主程序一致）
   const mode = loadSettings().fuelConsumptionMode ?? "lastTrip"
   const display = consumptionDisplay(snapshot, mode)
   const raw = display?.text
-  if (raw == null) return "—"
+  // 没有油耗数据时返回 undefined，由调用方直接隐藏油耗项
+  if (raw == null) return undefined
   // 中号/大号组件空间有限，去掉“/100km”后缀（如 L/100km → L，kWh/100km → kWh；
   // 混动的字符串油耗同样去掉，如 “6.5 L/100km · 14.2 kWh/100km” → “6.5 L · 14.2 kWh”）。
   return raw.replace(/\/100km/g, "")
@@ -253,35 +254,6 @@ function TirePair({ label, tire }: { label: string; tire?: { pressureBar?: numbe
         {tire?.pressureBar != null ? tire.pressureBar.toFixed(1) : "—"}
       </Text>
     </HStack>
-  )
-}
-
-// ---------- 锁屏矩形 ----------
-
-function AccessoryRectangular({ snapshot }: { snapshot: VehicleSnapshot }) {
-  const info = lockInfo(snapshot)
-  return (
-    <VStack alignment="leading" spacing={3} widgetURL={deepLink("overview")} widgetAccentable>
-      <HStack spacing={5}>
-        <Text font="caption" fontWeight="semibold" lineLimit={1}>{snapshot.identity.displayName}</Text>
-        <Spacer minLength={0} />
-        <Image systemName="car.side.fill" font={12} foregroundStyle={widgetAccent()} />
-      </HStack>
-      <HStack spacing={6} alignment="firstTextBaseline">
-        <Text font="headline" fontWeight="bold">
-          {snapshot.energy.rangeKm != null ? `${snapshot.energy.rangeKm}㎞` : "—㎞"}
-        </Text>
-        <Text font="caption2" foregroundStyle={darkColor("secondaryLabel")}>{fuelLevelText(snapshot)}</Text>
-      </HStack>
-      <HStack spacing={4}>
-        <Image
-          systemName={info.driving ? "car.fill" : info.locked ? "lock.shield.fill" : "xmark.shield.fill"}
-          font={9}
-          foregroundStyle={(info.driving ? "#0A84FF" : info.locked ? "#30D158" : "#FF453A") as any}
-        />
-        <Text font="caption2" lineLimit={1}>{info.text} · {syncTimeText(snapshot)}</Text>
-      </HStack>
-    </VStack>
   )
 }
 
@@ -375,7 +347,7 @@ function SmallWidget({ snapshot, car }: { snapshot: VehicleSnapshot; car: UIImag
       <Spacer minLength={0} />
       <CarView car={car} />
       <HStack spacing={3}>
-        {HOLIDAY ? <HolidayGreeting id={HOLIDAY} /> : null}
+        {HOLIDAY && SHOW_GREETING ? <HolidayGreeting id={HOLIDAY} /> : null}
         <Spacer minLength={0} />
         <Text font={9} lineLimit={1} minScaleFactor={0.68} foregroundStyle={darkColor("secondaryLabel")}>{syncTimeText(snapshot)}</Text>
       </HStack>
@@ -430,9 +402,10 @@ function StatusBoard({ snapshot, car, privacy, height, stretch = false }: {
   stretch?: boolean
 }) {
   const dw = doorWindowStatus(snapshot)
-  // 统一安全判断（锁车/门窗/天窗/愼盖/后备箱/胎压/告警/数据新鲜度）+ 刷新失败时不得显示 ALL GOOD
-  const isAllGood = !HOLIDAY && !WIDGET_REFRESH_FAILED && safetySummary(snapshot).safe
   const settings = loadSettings()
+  const safety = displaySafety(snapshot, settings.refreshIntervalMinutes ?? 30, WIDGET_REFRESH_FAILED)
+  // 节日只决定字形，平日固定主题也保留两行普通字。
+  const lettering = HOLIDAY && SHOW_GREETING && safety.safe ? themedLetters(HOLIDAY) : null
   const compact = !!HOLIDAY && height != null && height < 135
   const tight = !!HOLIDAY && height != null && height < 149
   const expand = height != null || stretch
@@ -449,7 +422,7 @@ function StatusBoard({ snapshot, car, privacy, height, stretch = false }: {
         <Text font={HOLIDAY ? (compact ? 17 : 19) : "title3"} fontWeight="bold" lineLimit={1} minScaleFactor={0.6}>
           {snapshot.identity.displayName}
         </Text>
-        {HOLIDAY ? <HolidayGreeting id={HOLIDAY} /> : null}
+        {HOLIDAY && SHOW_GREETING ? <HolidayGreeting id={HOLIDAY} /> : null}
         <Spacer minLength={0} />
         {settings.showPlate !== false && (snapshot.identity.plate || snapshot.identity.plateMasked) ? (
           <Text font={8} foregroundStyle={darkColor("secondaryLabel")} lineLimit={1} minScaleFactor={0.6}
@@ -468,7 +441,7 @@ function StatusBoard({ snapshot, car, privacy, height, stretch = false }: {
           {/* 总里程 | 油耗 */}
           <HStack spacing={8} frame={{ maxWidth: Infinity, alignment: "leading" }}>
             <StatCard icon="gauge.with.dots.needle.67percent" value={snapshot.mileageKm != null ? `${snapshot.mileageKm.toLocaleString()}㎞` : "—"} />
-            <StatCard icon="flame.fill" value={consumptionText(snapshot)} />
+            {consumptionText(snapshot) != null ? <StatCard icon="flame.fill" value={consumptionText(snapshot) as string} /> : null}
           </HStack>
           {/* 日常布局沿用原续航与油量行，节日布局已将两项置顶。 */}
           {!HOLIDAY ? (
@@ -505,15 +478,28 @@ function StatusBoard({ snapshot, car, privacy, height, stretch = false }: {
           {/* 第六行：刷新时间 + 锁车状态 */}
           <HStack spacing={3} frame={{ maxWidth: Infinity, alignment: "leading" }}>
             <Image systemName="clock.fill" font={9} foregroundStyle={darkColor("secondaryLabel")} />
-            <Text font={9} lineLimit={1} minScaleFactor={0.7} foregroundStyle={darkColor("secondaryLabel")}>{syncTimeText(snapshot)}</Text>
+            <Text font={9} lineLimit={1} minScaleFactor={0.7} foregroundStyle={darkColor("secondaryLabel")}>{safety.reportTime ?? syncTimeText(snapshot)}</Text>
             <Spacer minLength={0} />
             <LockBadge snapshot={snapshot} />
           </HStack>
         </VStack>
 
-        {/* 右列：ALL GOOD 水印（右上，不压车图）+ 车辆图 + 状态胶囊 */}
+        {/* 右列：节日艺术字与日常水印共用一处。它们都在车图后方，不挤占底部提示。 */}
         <ZStack frame={{ maxWidth: Infinity, ...h }} padding={{ leading: 5 }}>
-          {isAllGood ? (
+          {lettering ? (
+            <VStack alignment="leading" spacing={0} frame={{ maxWidth: Infinity, maxHeight: Infinity, alignment: "topLeading" }}>
+              {/* 沿用原生两行文字的实际排版尺寸。只覆盖字形，外层才撑满右列。 */}
+              <Text font={24} fontWeight="bold" lineLimit={2} foregroundStyle="clear"
+                accessibilityLabel="ALL GOOD"
+                overlay={
+                  <Image image={lettering}
+                    renderingMode="original" widgetAccentedRenderingMode="fullColor" resizable />
+                }
+              >
+                {"ALL\nGOOD"}
+              </Text>
+            </VStack>
+          ) : safety.safe ? (
             <Text
               font={24}
               fontWeight="bold"
@@ -707,12 +693,14 @@ function LargeWidget({ snapshot, car, mapImage, privacy, infoHeight, wallpaper, 
 
 // 组件自动刷新：保存的快照超过设定间隔 → 向 BMW 拉取最新车况；
 // 任何失败（离线/会话失效/接口错误）都回退到已有快照，但会在界面上标记“刷新失败”。
-async function refreshWidgetSnapshotIfStale(snapshot: VehicleSnapshot): Promise<VehicleSnapshot> {
+async function refreshWidgetSnapshotIfStale(snapshot: VehicleSnapshot, lockScreen: boolean): Promise<VehicleSnapshot> {
   if (snapshot.source === "network") {
-    const age = Date.now() - Date.parse(snapshot.cachedAt)
+    const cached = Date.parse(snapshot.cachedAt)
+    const fetched = Date.parse(snapshot.fetchedAt)
+    const age = Date.now() - (lockScreen ? Math.min(cached, fetched) : cached)
     // 刷新间隔可在「设置 → 刷新间隔」自定义（默认 30 分钟）
     const intervalMinutes = loadSettings().refreshIntervalMinutes ?? 30
-    if (Number.isFinite(age) && age < intervalMinutes * 60 * 1000) return snapshot
+    if (Number.isFinite(age) && age >= 0 && age < intervalMinutes * 60_000 && (!lockScreen || Math.max(cached, fetched) <= Date.now())) return snapshot
   }
   try {
     return await refreshConnectedSnapshot()
@@ -724,6 +712,7 @@ async function refreshWidgetSnapshotIfStale(snapshot: VehicleSnapshot): Promise<
 
 async function main() {
   try {
+    WIDGET_REFRESH_FAILED = false
     let snapshot = loadWidgetSnapshot()
     const settings = loadSettings()
     const family = Widget.family
@@ -731,19 +720,49 @@ async function main() {
     APPEARANCE = parameter.appearancePreview === "light" || parameter.appearancePreview === "dark"
       ? parameter.appearancePreview : widgetAppearance(settings)
 
-    // 系统透明/模拟透明/模糊背景与锁屏优先。节日只在渲染时覆盖外观，不改用户自定义素材。
+    // 锁屏仅读本地日历，使用原生单色图标，不读取桌面背景、车图或地图。
+    const lockScreen = isLockScreenFamily(family)
     const systemDrawnBackground = Widget.isTransparentBackground === true ||
       (Widget as any).isTransparentMode === true || (Widget as any).isBlurMode === true
     const themedSize = family === "systemSmall" || family === "systemMedium" || family === "systemLarge"
-    const allowTheme = themedSize && !systemDrawnBackground
+    const allowTheme = lockScreen || (themedSize && !systemDrawnBackground)
     const privacy = resolvePrivacy(parameter, settings)
     const mode = allowTheme ? holidayMode(settings, parameter.holidayPreview) : null
     const automatic = mode === "auto"
-    if (automatic && !privacy && !parameter.holidayPreview) await syncSchedules(new Date(), true)
+    if (!lockScreen && automatic && !privacy && !parameter.holidayPreview) await syncSchedules(new Date(), true)
     const now = new Date()
-    const schedules = automatic ? savedSchedules(now.getFullYear()) : undefined
+    // 节日样式预览展示完整效果。「跟随当前设置」与桌面相同，固定模式仅读本地日历。
+    const fixed = mode && mode !== "auto" && !isHolidayId(parameter.holidayPreview) ? mode : null
+    const schedules = automatic || fixed ? savedSchedules(now.getFullYear()) : undefined
     HOLIDAY = mode === "auto" ? getHoliday(now, schedules) : mode
-    const wallpaperKind = systemDrawnBackground || family === "accessoryRectangular" || HOLIDAY
+    const greeting = fixed ? fixedGreeting(fixed, now, schedules) : null
+    SHOW_GREETING = greeting?.visible ?? !!HOLIDAY
+    const intervalMinutes = settings.refreshIntervalMinutes ?? 30
+    const boundary = automatic ? nextHolidayChange(now, schedules) : greeting?.change
+    // 换装或祝福语变化时，向 WidgetKit 请求在当地午夜重排。车况仍遵守原刷新间隔。
+    const present = (view: Parameters<typeof Widget.present>[0]) => {
+      const clock = Date.now()
+      const period = intervalMinutes * 60_000
+      let next = Math.min(clock + period, boundary?.getTime() ?? Infinity)
+      if (lockScreen && !WIDGET_REFRESH_FAILED && snapshot.source === "network") {
+        const fetched = Date.parse(snapshot.fetchedAt)
+        const due = Math.min(fetched, Date.parse(snapshot.cachedAt)) + period
+        // 命中缓存时保留原来的刷新期限。首分钟后请求一次本地重绘，后续由系统相对时间计时。
+        if (due > clock) next = Math.min(next, due)
+        if (family === "accessoryRectangular" && fetched <= clock && clock < fetched + 60_000) {
+          next = Math.min(next, fetched + 60_000)
+        }
+      }
+      Widget.present(view, { reloadPolicy: { policy: "after", date: new Date(next) } })
+    }
+    if (loadRuntimeMode() === "connected") snapshot = await refreshWidgetSnapshotIfStale(snapshot, lockScreen)
+    if (lockScreen) {
+      present(<LockScreenWidget family={family} url={deepLink("overview")} snapshot={snapshot}
+        privacy={privacy} holiday={SHOW_GREETING ? HOLIDAY : null}
+        interval={intervalMinutes} failed={WIDGET_REFRESH_FAILED} loginRequired={isLoginRequired()} />)
+      return
+    }
+    const wallpaperKind = systemDrawnBackground || HOLIDAY
       ? "none"
       : resolveWallpaperKind(settings)
     const gradientLight = wallpaperKind === "color"
@@ -762,10 +781,6 @@ async function main() {
     if (wallpaper) setBackground("photo")
     else if (gradient) setBackground("color", gradientLight, gradient)
     else setBackground("card")
-    // 组件按设定间隔刷新一次：快照过旧时自动拉新数据（失败则沿用旧数据）
-    if (loadRuntimeMode() === "connected") {
-      snapshot = await refreshWidgetSnapshotIfStale(snapshot)
-    }
     // 小/中/大号都需要车辆图；优先用本地缓存（自定义图 > App Group 官方图），首次无缓存时再请求
     const needsCar = family === "systemSmall" || family === "systemMedium" || family === "systemLarge" || family === "systemExtraLarge"
     const large = family === "systemLarge" || family === "systemExtraLarge"
@@ -788,9 +803,6 @@ async function main() {
 
     let content
     switch (family) {
-      case "accessoryRectangular":
-        content = <AccessoryRectangular snapshot={snapshot} />
-        break
       case "systemSmall":
         content = <SmallWidget snapshot={snapshot} car={car} />
         break
@@ -835,20 +847,16 @@ async function main() {
       )
     }
 
-    // 系统级重排间隔跟随设置（默认 30 分钟），与「设置 → 刷新间隔」保持一致
-    const intervalMinutes = settings.refreshIntervalMinutes ?? 30
-    // 主题启停日向 WidgetKit 请求在当地午夜重排，车况的网络刷新仍遵守原间隔。
-    const boundary = automatic ? nextHolidayChange(now, schedules) : null
-    const nextRefresh = Math.min(Date.now() + intervalMinutes * 60_000, boundary?.getTime() ?? Infinity)
-    Widget.present(content, {
-      reloadPolicy: { policy: "after", date: new Date(nextRefresh) },
-    })
+    present(content)
   } catch (error) {
     // 组件渲染失败兑底：展示最小占位，避免组件直接空白/无法添加
     console.warn("widget render failed:", error instanceof Error ? error.message : String(error))
     try {
+      const family = Widget.family
       Widget.present(
-        <VStack
+        isLockScreenFamily(family)
+          ? <LockScreenWidget family={family} url={deepLink("overview")} />
+          : <VStack
           alignment="center"
           spacing={6}
           padding={12}

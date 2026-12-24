@@ -4,19 +4,55 @@
 
 **[一键导入最新版](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Flatest%2Fdownload%2FLoonRadar-Share.scripting%22%5D)**　·　[直接下载最新版](https://github.com/zinhan666/LoonRadar/releases/latest/download/LoonRadar-Share.scripting)　·　[中文使用说明](USAGE.md)　·　[历史版本](https://github.com/zinhan666/LoonRadar/releases)
 
-在 Safari 打开导入链接。运行 **Loon Radar Share 504**，验证自己的 Loon MCP Key，选择测速组。添加 Scripting 小组件时选同名脚本，参数留空。504 是实例名。手动测速会消耗流量，自动化维护默认关闭。
+**首次使用**　用 iPhone 或 iPad 的 Safari 打开「一键导入最新版」，在 Scripting 中运行 **Loon Radar Share 504**。
+
+<details>
+<summary>展开首次连接步骤和界面预览</summary>
+
+1. 在 Loon 中开启本机 MCP，复制自己的 Key。在脚本的「连接 Loon」卡片中粘贴，点 **验证并保存 Key**。请勿在截图或反馈中公开 Key。
+2. 验证通过后，打开 **测速 → 读取并选择测速组**，点选组名。这里只指定测速目标，不会切换 Loon 的当前策略。
+3. 回到 **概览 → 刷新基础数据**，核对采集时间。想立即检测平台时，在 Wi-Fi 下点 **完整联网检测**。
+4. 在桌面添加 Scripting 小组件。长按组件，选择「编辑小组件」，脚本选 **Loon Radar Share 504**，参数留空。每种尺寸都要核对绑定。
+
+<img src="./ui-5218-setup.png" alt="首次连接示意，粘贴本机 MCP Key 后点验证并保存 Key" width="345">
+
+</details>
+
+## v5.2.26 更新
+
+- 无需快捷指令。系统唤醒时，小号和中号可协助补测一个平台、复查 IP 与 DNS。优先处理延后的 AI 项，同时保留流媒体轮次。
+- 近一天使用过竖屏超大号时，其他尺寸可独立更新节点排行。打开「诊断 → 四尺寸协同记录」查看执行情况。
+- [组件协助](USAGE.md#四尺寸协同自维护)默认开启，可能使用蜂窝流量。Cron 默认关闭，不自动下载测速，实际刷新时间由系统决定。
+
+[只有内存有值时如何排查](USAGE.md#只有内存有值)
+
+## 脚本页面与常用操作
+
+以下为通用版页面代码配合示例数据生成的布局预览，设置页展示上半部分。实际字体和间距随设备变化。点击图片可查看大图。
+
+| 概览 | 测速 |
+| :---: | :---: |
+| <img src="./ui-5218-overview.png" alt="概览页，刷新基础快照、复查 IP、检测平台和查看节点排行" width="318"> | <img src="./ui-5218-speed.png" alt="测速页，选择测速组、测节点延迟、轻测和深测" width="318"> |
+| 切换流量范围会刷新排行。点 **查看节点明细** 核对完整名称、占比及上下行流量。 | 点 **测节点延迟** 查看毫秒数。下载可选 **轻测 · 4 MiB** 或先选上限再开始深测，都会消耗流量。 |
+
+| 诊断 | 设置 |
+| :---: | :---: |
+| <img src="./ui-5218-diagnosis.png" alt="诊断页，平台自动补测、各尺寸刷新记录和版本对比" width="318"> | <img src="./ui-5218-settings.png" alt="设置页，更换 Key、切换快照格式和允许后台维护" width="318"> |
+| 展开 **平台自动补测** 查看本地记录。要立即检测，请回到概览。 | 点 **本机 MCP Key** 更换授权，点 **切换快照格式** 选择时刻或已过去时长。 |
+
+**桌面仍显示旧版？** 在「概览 → 桌面绑定与刷新」核对脚本名称，点 **请求刷新所有尺寸**，稍后点 **重读提交记录**。绿色时钟显示隧道运行时长，判断数据是否更新请看快照时间。[查看刷新排查步骤](USAGE.md#更新后检查桌面)
 
 ## 桌面实拍
 
-以下为历史版本的实际界面。截图中的地区、节点、流量和检测结果仅供示意。截图中的四位编号已于 v5.2.3 移除。
+以下为早期版本的实拍，展示四种布局。当前版本的按钮和时间显示略有不同。
 
-| 小号 · v5.1.9 | 中号 · v5.1.9 |
+| 小号 | 中号 |
 | :---: | :---: |
-| <img src="./radar-small.jpg" alt="小号，出口、延迟及分流地区" width="225"> | <img src="./radar-medium.jpg" alt="中号，流量、内存和策略地区" width="490"> |
+| <img src="https://raw.githubusercontent.com/zinhan666/LoonRadar/2d541e2fa0ecc59fce0a85fe512a019e01bc3046/radar-small.jpg" alt="小号，测速组、延迟及分流地区" width="225"> | <img src="https://raw.githubusercontent.com/zinhan666/LoonRadar/2d541e2fa0ecc59fce0a85fe512a019e01bc3046/radar-medium.jpg" alt="中号，流量、内存和策略地区" width="490"> |
 
-| 大号 · v5.1.9 | 竖屏超大号 · v5.1.6 |
+| 大号 | 竖屏超大号 |
 | :---: | :---: |
-| <img src="./radar-large.jpg" alt="大号，出口、测速、流媒体和 AI 服务" width="410"> | <img src="./radar-portrait.jpg" alt="竖屏超大号，节点下载、上传与占比" width="360"> |
+| <img src="https://raw.githubusercontent.com/zinhan666/LoonRadar/2d541e2fa0ecc59fce0a85fe512a019e01bc3046/radar-large.jpg" alt="大号，出口、测速、流媒体和 AI 服务" width="410"> | <img src="./radar-portrait-v5.2.9.jpg" alt="竖屏超大号，节点下载、上传与占比" width="360"> |
 
 ## 参考与致谢
 
@@ -31,45 +67,22 @@
 
 ## 安装与更新
 
-- 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，已安装的脚本不会自动更新。
+- 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v5.2.3 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.3) · [导入指定版 v5.2.3](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.2.3%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.2.3](https://github.com/zinhan666/LoonRadar/releases/download/v5.2.3/LoonRadar-Share.scripting)
+- [v5.2.26 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.26) · [导入指定版 v5.2.26](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.2.26%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.2.26](https://github.com/zinhan666/LoonRadar/releases/download/v5.2.26/LoonRadar-Share.scripting)
 - 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。图标已打包在安装包内。
 
 <details>
 <summary>维护者发布约定</summary>
 
-1. 校验通用版脚本版本、资源和文件清单，更新 main 中的 LoonRadar-Share.scripting 和相应说明。保留已有版本直链。
+1. 校验通用版脚本版本、资源和文件清单，更新 main 中的 LoonRadar-Share.scripting 和相应说明。首页只保留最新正式版的更新摘要，旧版记录保留在 Releases。
 2. 为对应提交创建独立版本标签。在每次正式 Release 附加同名文件 LoonRadar-Share.scripting，记录该版本 SHA-256。不要替换历史附件。
 3. 将正式版设为 Latest。检查固定地址最终跳转的标签，并对比下载哈希。预发布版不接管此入口。
 
 </details>
 
-## v5.2.3 更新
-
-- 移除标题和设置中的四位编号，保留版本号及各尺寸的启动、提交和快照时间。
-- 检测到隧道重启后，隔离旧基础快照及节点流量。新数据不完整时等待下一次刷新。
-- 组件可用时间不足时保留原记录。平台超时与连接失败的复查目标依次为 5、10、20、30 分钟，遵守服务端等待时间。实际唤醒由系统决定。
-- [上一版 v5.2.2](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.2)
-
-## v5.2.2 更新
-
-- 顶部时钟显示采集时的 Loon 隧道运行时长。小号位于第二行，其余四种尺寸位于刷新与设置之间。原有五项统计保持不变。
-- 节点表头恢复为「节点名称」。切换当前隧道、今日或近 24 小时，时钟始终表示当前隧道。
-- 复用现有基础快照，无额外请求。沿用固定导入和下载地址，按需手动更新。[上一版 v5.2.1](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.1)
-
-## v5.2.1 更新
-
-- 竖屏和横向超大号在升级或中断恢复的首帧优先显示基础信息，节点流量先读缓存。没有缓存时可点流量区刷新。
-- 旧版提交即使很新也可触发跨尺寸恢复。连续两次无新启动后，改为至少间隔一小时再试，实际执行取决于系统。
-- 核对绑定时分行显示版本和编号。[超大号仍停在旧版时如何检查](USAGE.md) · [v5.2.0 发布记录](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.0)
-
-## v5.2.0 更新
-
-- 同一目标尺寸一直没有启动时，跨尺寸恢复最多主动请求两次。新增启动偏差 P95、未确认次数和提交率。
-- 预算紧张时先测一个平台，连续跳过后尝试复用近期基础数据。设置页区分检测记录、有效证据与失败退避。
-- 下载、上传分别复核。流量变化期间标记「变化中」，在明细里解释未归属原因。
-- [v5.1.9 历史版本](https://github.com/zinhan666/LoonRadar/releases/tag/v5.1.9) · [自动回归测试](https://github.com/zinhan666/LoonRadar/actions)
+<details>
+<summary>开发者指南与审查清单</summary>
 
 ## 建议阅读顺序
 
@@ -77,7 +90,7 @@
 | --- | --- |
 | widget.tsx | 各尺寸入口、共享快照读取、提交与重载 |
 | checks.ts | 调度、过期恢复、分区补测、流量归属及分版本统计 |
-| radar.tsx | 大号和超大号布局、平台状态显示 |
+| radar.tsx | 大号和竖屏超大号布局、平台状态显示 |
 | client.ts | 本机 Loon MCP 调用、策略选择与手动测速 |
 | probes.ts、exit.ts | 平台检测证据、出口及 IP 数据来源 |
 | app_intents.tsx、intent.tsx | 交互按钮、可选维护入口 |
@@ -85,7 +98,7 @@
 
 ## 审查问题
 
-1. 手动刷新与多个尺寸同时启动时，哪些路径会推迟或重复 5 分钟补测和 15 分钟常规刷新？
+1. 手动刷新与多个尺寸同时启动时，哪些路径会推迟或重复 5 分钟补测和 10 分钟常规刷新？
 2. 20 分钟逾期恢复对重载失败、未提交、旧快照和并发写入的处理是否正确？
 3. 12 个平台在策略变化后是否只使受影响的缓存失效？区分可达、待验证与实际可用。
 4. 三种时间范围切换、跨日和隧道重连时，下载、上传及百分比能否对账？
@@ -93,10 +106,12 @@
 
 请用文件名、行号、复现条件、预期行为及最小修复建议说明问题。优先使用模拟时钟、模拟 MCP 响应和合成数据。仅凭源码无法确定真机后台唤醒频率。
 
+</details>
+
 ## 数据说明
 
-代码引用本机 Loon MCP 接口和外部网络服务。静态审查无需输入任何 Key。不要提交真实密钥、配置、请求记录、节点名称或个人截图。自动化维护入口默认关闭。来源说明见 script.json。
+代码引用本机 Loon MCP 接口和外部网络服务。静态审查无需输入任何 Key。不要提交真实密钥、配置、请求记录、节点名称或个人截图。独立定时维护默认关闭，组件协助默认开启。来源说明见 script.json。
 
 ## 审查结果
 
-[阅读刷新与缓存审查报告](REVIEW.md) · 包含 5.2.3 修复说明、回归用例和验证边界。离线复现见 [analysis.mjs](analysis.mjs)，使用 Node.js 24。
+[阅读刷新与缓存审查报告](REVIEW.md) · 包含修复说明、回归用例和验证边界。离线复现见 [analysis.mjs](analysis.mjs)，使用 Node.js 24。
