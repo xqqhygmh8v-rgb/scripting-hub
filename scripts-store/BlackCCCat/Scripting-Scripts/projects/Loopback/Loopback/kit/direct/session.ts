@@ -4,16 +4,17 @@
 
 import { createServer, type Socket } from "node:net";
 import { Script } from "scripting";
-import { fromUtf8, toBase64, toHex, utf8 } from "../../core/bytes";
+import { concat, fromUtf8, toBase64, toHex, utf8 } from "../../core/bytes";
 import { debugLog } from "../../core/debug";
 import { tx } from "../../core/i18n";
 import { equalBytes } from "../../core/srp";
 import { BufferedReader, withTimeout, type ByteStream } from "../../core/stream";
 import { connectTCP, wrapSocket } from "../../core/tcp";
-import type { Tunnel } from "../bridge";
+import { AFC, type Tunnel } from "../bridge";
 import { localTunnel } from "../localTunnel";
 import { PairingValidationError } from "../lockdownValidation";
 import { loadLockdownCredentials, type LockdownCredentials } from "../pairingFiles";
+import { decodePlist, encodeXmlPlist, isPlistDict } from "../plist";
 import { attachIpv6, loadStack, type Stack } from "../wasm/transport";
 
 export type DirectInterfaceKind = "wifi" | "hotspot" | "other";
@@ -48,7 +49,7 @@ const VIRTUAL_INTERFACE_PREFIX = /^(utun|ipsec|awdl|llw|nan|anpi|lo|pdp_ip)/;
 function isUsableIPv4(address: string): boolean {
   const parts = address.split(".");
   if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)) return false;
-  return address !== "0.0.0.0" && !address.startsWith("127.");
+  return address !== "0.0.0.0" && !address.startsWith("127.") && !address.startsWith("169.254.");
 }
 
 function interfaceRank(name: string): number {
@@ -78,6 +79,47 @@ export function directCandidateInterfaces(): DirectInterfaceCandidate[] {
     }
   }
   return found.sort((a, b) => interfaceRank(a.name) - interfaceRank(b.name) || a.name.localeCompare(b.name));
+}
+
+export type ConnectionRoute =
+  | { kind: "rp" }
+  | { kind: "direct" }
+  | { kind: "error"; message: string };
+
+/**
+ * Decide whether a new connection uses RP loopback or Lockdownd Direct.
+ * Only auto-switches when Proxy App is selected and the private toggle is on.
+ */
+export function resolveConnectionRoute(options: {
+  lockdownSelected: boolean;
+  source: "builtIn" | "proxyApp";
+  autoDirect: boolean;
+  hasLockdownRecord: boolean;
+}): ConnectionRoute {
+  if (options.lockdownSelected) return { kind: "direct" };
+  if (options.source !== "proxyApp" || !options.autoDirect) return { kind: "rp" };
+  if (typeof Device === "undefined" || typeof Device.networkInterfaces !== "function") return { kind: "rp" };
+  const interfaces = directCandidateInterfaces();
+  if (interfaces.some((item) => item.name === "en0")) return { kind: "rp" };
+  if (!interfaces.length) {
+    return {
+      kind: "error",
+      message: tx(
+        "当前未连接 Wi-Fi，且未检测到个人热点。请连接 Wi-Fi 或开启个人热点后重试。",
+        "Wi-Fi is disconnected and no Personal Hotspot was detected. Connect to Wi-Fi or turn on Personal Hotspot, then retry.",
+      ),
+    };
+  }
+  if (!options.hasLockdownRecord) {
+    return {
+      kind: "error",
+      message: tx(
+        "当前未连接 Wi-Fi，已切换为 Lockdownd 直连，但尚未导入有效的 Lockdownd 配对记录。请先在回环中导入记录或连接 Wi-Fi。",
+        "Wi-Fi is disconnected. Lockdownd Direct requires a valid Lockdownd pairing record. Import one in Loopback or connect to Wi-Fi.",
+      ),
+    };
+  }
+  return { kind: "direct" };
 }
 
 export function directVerifyMissing(): string[] {
@@ -426,7 +468,7 @@ export async function verifyLockdownOnce(options: {
     aborted = true;
     host?.cancel();
   };
-  options.signal?.addEventListener("abort", onAbort, { once: true });
+  options.signal?.addEventListener("abort", onAbort);
 
   try {
     if (options.signal?.aborted) throw createAbortError();
@@ -544,6 +586,105 @@ export async function verifyLockdownOnce(options: {
   return result;
 }
 
+function frameXmlPlist(obj: Record<string, string>): Uint8Array {
+  const body = encodeXmlPlist(obj);
+  const head = new Uint8Array(4);
+  new DataView(head.buffer).setUint32(0, body.length, false);
+  return concat(head, body);
+}
+
+/**
+ * Adapt a direct Classic lockdownd service stream (no RSDCheckin) so existing
+ * RSD clients can run their standard RSDCheckin + StartService handshake once
+ * and then stream raw service frames directly without CoreDeviceProxy.
+ */
+export function rsdCheckinShim(inner: ByteStream, serviceName: string): ByteStream {
+  let checkedIn = false;
+  let closed = false;
+  let pendingWrite: Uint8Array = new Uint8Array(0);
+  let replyBuffer: Uint8Array = new Uint8Array(0);
+  let waiter: (() => void) | null = null;
+
+  function wake() {
+    const fn = waiter;
+    waiter = null;
+    fn?.();
+  }
+
+  return {
+    async read(max: number) {
+      while (!replyBuffer.length) {
+        if (!checkedIn && !closed) {
+          await new Promise<void>((resolve) => {
+            waiter = resolve;
+          });
+          continue;
+        }
+        return inner.read(max);
+      }
+      const take = Math.min(max, replyBuffer.length);
+      const chunk = replyBuffer.slice(0, take);
+      replyBuffer = replyBuffer.subarray(take);
+      return chunk;
+    },
+    async write(bytes: Uint8Array) {
+      if (checkedIn) return inner.write(bytes);
+      if (closed) throw new Error("Direct service stream closed");
+      pendingWrite = pendingWrite.length ? concat(pendingWrite, bytes) : new Uint8Array(bytes);
+      if (pendingWrite.length < 4) return;
+      const frameSize = new DataView(pendingWrite.buffer, pendingWrite.byteOffset, 4).getUint32(0, false);
+      if (!frameSize || frameSize > 65536) {
+        await this.close();
+        throw new Error("Invalid RSDCheckin frame length");
+      }
+      if (pendingWrite.length < 4 + frameSize) return;
+      const message = decodePlist(pendingWrite.subarray(4, 4 + frameSize));
+      if (!isPlistDict(message) || message.Request !== "RSDCheckin") {
+        await this.close();
+        throw new Error("Expected RSDCheckin handshake");
+      }
+      const trailing = pendingWrite.subarray(4 + frameSize);
+      pendingWrite = new Uint8Array(0);
+      replyBuffer = concat(
+        frameXmlPlist({ Request: "RSDCheckin" }),
+        frameXmlPlist({ Request: "StartService", Service: serviceName }),
+      );
+      checkedIn = true;
+      wake();
+      if (trailing.length) await inner.write(trailing);
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      pendingWrite = new Uint8Array(0);
+      replyBuffer = new Uint8Array(0);
+      wake();
+      await inner.close();
+    },
+  };
+}
+
+async function openDirectAfc(host: DirectHost): Promise<ByteStream> {
+  const dataToken = randomToken();
+  const reply = await host.call({ cmd: "afc", dataToken }, 10_000);
+  if (reply.ok !== true) {
+    throw new Error(typeof reply.error === "string" && reply.error ? reply.error : "direct afc refused");
+  }
+  const port = Number(reply.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("direct afc returned invalid port");
+  }
+  const stream = await connectTCP("127.0.0.1", port, 5000);
+  try {
+    await stream.write(utf8(dataToken));
+    debugLog("direct", `afc fast-path ssl=${reply.ssl === true}`);
+    return rsdCheckinShim(stream, AFC);
+  } catch (error) {
+    await stream.close().catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function openDirectTunnel(options: {
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -572,7 +713,7 @@ export async function openDirectTunnel(options: {
     host?.cancel();
     void dataStream?.close().catch(() => undefined);
   };
-  options.signal?.addEventListener("abort", onAbort, { once: true });
+  options.signal?.addEventListener("abort", onAbort);
 
   try {
     if (options.signal?.aborted) throw createAbortError();
@@ -645,11 +786,22 @@ export async function openDirectTunnel(options: {
     });
 
     step(tx("正在读取 RSD 服务表…", "Reading RSD services…"));
+    const dialService = async (name: string, servicePort: number): Promise<ByteStream> => {
+      if (name === AFC) {
+        try {
+          return await openDirectAfc(activeHost);
+        } catch {
+          debugLog("direct", "afc fallback=CoreDeviceProxy");
+        }
+      }
+      return ipv6.connect(servicePort);
+    };
     const tunnel = await localTunnel("lockdown", {
       info: ipv6.info,
       mtu: ipv6.mtu,
       finished,
       connect: ipv6.connect,
+      dialService,
       close: closeAll,
     });
     debugLog("direct", `tunnel open iface=${kind ?? "none"} services=${tunnel.services.size} rsdPort=${serverRSDPort}`);

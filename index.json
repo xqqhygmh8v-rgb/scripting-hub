@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-24T13:38:51+00:00",
-  "count": 30,
-  "project_count": 119,
+  "updated_at": "2026-12-24T22:42:11+00:00",
+  "count": 29,
+  "project_count": 116,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -303,11 +303,11 @@
         },
         {
           "name": "回环",
-          "version": "2.6.2",
+          "version": "2.6.3",
           "description": "共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
           "entry": "index.tsx",
-          "files": 112,
+          "files": 113,
           "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
@@ -406,7 +406,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 41,
+      "stars": 42,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -474,7 +474,7 @@
         {
           "name": "喝水记录",
           "version": "2.0.0",
-          "description": "记录饮水和饮品摄入量，支持交互小组件与前台饮水健康同步",
+          "description": "轻量饮水 / 饮品记录工具，配套可交互桌面小组件，支持将「水」记录一键同步到 Apple 健康，桌面快捷按钮直接打卡。",
           "dir": "scripts-store/SylvanRoe/Scripting/projects/喝水记录",
           "entry": "index.tsx",
           "files": 9,
@@ -484,7 +484,7 @@
         {
           "name": "国家电网",
           "version": "1.0.2",
-          "description": "国家电网电费中号小组件，展示年度/月度电费电量与近日用电。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting",
+          "description": "国家电网电量中号小组件，展示年度/月度用电量与电费、阶梯进度、近日用电柱状图。",
           "dir": "scripts-store/SylvanRoe/Scripting/projects/SGCC",
           "entry": "index.tsx",
           "files": 10,
@@ -506,14 +506,14 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 24,
+      "stars": 29,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "5.2.26",
+          "version": "5.2.27",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
@@ -1163,7 +1163,7 @@
       "projects": [
         {
           "name": "肉视频",
-          "version": "1.9.0",
+          "version": "2.5.0",
           "description": "底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。",
           "dir": "scripts-store/Guanqi-Li/scripting-rou-video/projects/scripting-rou-video",
           "entry": "index.tsx",
@@ -1183,7 +1183,7 @@
       "projects": [
         {
           "name": "Delta GBA",
-          "version": "0.3.2",
+          "version": "0.3.3",
           "description": "离线 GBA 掌机模拟器（Delta 经典紫样式）：内置开源 44VBA/VBA-Next 单线程 WASM 内核，提供离线游戏架、即时存档与断点续玩、游戏内 .sav 管理、快捷快进、手柄和 LCD 滤镜。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Delta-GBA",
           "entry": "index.tsx",
@@ -1229,46 +1229,6 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "film",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "OpensourceGS/Scripting",
-      "url": "https://github.com/OpensourceGS/Scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "master",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Surge 管理工具",
-          "version": "2.1.5",
-          "description": "surge 的模块，分流本地管理工具",
-          "dir": "scripts-store/OpensourceGS/Scripting/projects/Surge 管理",
-          "entry": "index.tsx",
-          "files": 32,
-          "icon": "square.grid.2x2.fill",
-          "source": "tree"
-        },
-        {
-          "name": "app启动台",
-          "version": "1.1.0",
-          "description": "",
-          "dir": "scripts-store/OpensourceGS/Scripting/projects/app启动台",
-          "entry": "index.tsx",
-          "files": 13,
-          "icon": "thermometer.sun.fill",
-          "source": "tree"
-        },
-        {
-          "name": "轻账",
-          "version": "1.0.0",
-          "description": "极简零摩擦记账：原生 ObjC Runtime + FFI Vision OCR 识图、语音/一句话记账、截屏浮窗确认、交互式小组件与控制中心直达。",
-          "dir": "scripts-store/OpensourceGS/Scripting/projects/轻账",
-          "entry": "index.tsx",
-          "files": 20,
-          "icon": "yensign.circle.fill",
           "source": "tree"
         }
       ]
@@ -1483,11 +1443,11 @@
       "projects": [
         {
           "name": "BMW MINI Linker",
-          "version": "0.6.18",
+          "version": "0.6.21",
           "description": "A BMW-series vehicle widget made by 厦门硬骨头.",
           "dir": "scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-",
           "entry": "index.tsx",
-          "files": 44,
+          "files": 45,
           "icon": "car.side.fill",
           "source": "tree"
         }

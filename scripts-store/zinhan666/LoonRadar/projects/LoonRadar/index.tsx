@@ -1,3 +1,6 @@
+import {begin527,end527,detail527,watch527,enabled527,modes527,portraitMode527,setPortrait527,request527} from './checks'
+import {openTap,setOpenTap,refreshZone,noteTap} from './checks'
+import {probeText,tapInfo} from './checks'
 import {helpers526,toggleHelpers526,cooperation526} from './checks'
 import {full525,choose525,label525,audit525} from './checks'
 import {period523,choosePeriod523,maintenanceState523,sourceCounts523,maintain518,maintenanceResult} from './checks'
@@ -11,6 +14,40 @@ import { automaticCount, previousBase, savedBoard, boardStamp, trafficPercent, f
 
 let activeSpeed=false,activeDeep=false
 function Setup() {
+  const [portraitMode,setPortraitMode]=useState(portraitMode527())
+  const [portraitNote,showPortrait]=useState('')
+  const [viaApp,setViaApp]=useState(openTap())
+  const [tapResult,setTapResult]=useState('')
+  const q=Script.queryParameters
+  const [key,setKey]=useState(q?.view==='tap'?String(q.task||''):'')
+  const actions:[string,string,()=>Promise<any>][]=[
+    ['base','刷新基础数据',manualBase],['latency','测节点延迟',measureSelected],
+    ['download','下载轻测（最多 4 MiB）',()=>measureDownload(4)],
+    ['ip','复查 IP',()=>refreshIP(()=>{})],
+    ['media','检测流媒体',()=>refreshZone('media')],['ai','检测 AI 服务',()=>refreshZone('ai')],
+    ['board','刷新节点排行',()=>runBoard(false)],['range','切换统计范围并刷新',()=>runBoard(true)]
+  ]
+  const picked=actions.find(a=>a[0]===key)
+  async function runBoard(next:boolean){
+    const scope=(flowScope()+(next?1:0))%3
+    if(next&&!chooseScope(scope))return '切换范围失败'
+    setRange(scope)
+    const old=savedBoard(scope)?.at
+    await refreshBoard(scope)
+    const t=savedBoard(scope)?.at
+    return ranges[scope]+(t&&t!==old?' · 已更新排行':' · 未取得新排行')
+  }
+  async function runPicked(){
+    if(!picked||busy)return
+    const [id,label,work]=picked
+    const tag='app'+Date.now()+'-'+Math.random()
+    noteTap(tag,label,'收到点击')
+    await job(label,async()=>{
+      const result=await work()
+      if(id!=='base')fastNext(id==='board'||id==='range'?'节点流量':id==='latency'?'节点延迟':id==='download'?'下载轻测':label)
+      return result||'未取得新结果'
+    },msg=>{setTapResult(msg);noteTap(tag,label,'前台执行',msg)})
+  }
   const [reloadError,setReloadError]=useState('')
   async function requestFrame(source:string){
     setReloadError('')
@@ -245,13 +282,14 @@ function Setup() {
   async function job(title:string,run:()=>Promise<string>,send=status){
     if(busy)return
     if(!hasKey()){send('请先验证并保存 Key');return}
+    const owner527=begin527()
     setBusy(true);start(title);send('正在'+title+'…');confirm(false)
     try{
       const note=await run()
       try{await Widget.reloadAll();setReloadError("");send(note+' · 已请求桌面刷新')}
       catch{send(note+' · 桌面重载失败，可单独重试')}
     }catch{send('操作未完成，请检查 Loon 连接后重试')}
-    finally{setBinding(binding470());start('');setBusy(false)}
+    finally{end527(owner527);setBusy(false);start('');setBinding(binding470())}
   }
   function ranking(i:number){
     return job('刷新排行',async()=>{
@@ -286,9 +324,9 @@ function Setup() {
   const warning=binding.includes('旧版提交')
   function bindingView(){
     return <VStack alignment="leading" spacing={8}>
-      {hint('长按桌面小组件 → 编辑小组件 → 选择「Loon Radar Share 504」，参数留空。相同尺寸共用一条记录。')}
-      {binding.split('\n').map((t,i)=><Text key={String(i)} font={13} foregroundStyle={/旧版|逾期|未确认/.test(t)?{light:'#945100',dark:'#FFC879'}:muted}>{t}</Text>)}
-      {hint('提交返回后，桌面仍由系统调度。若只有某个尺寸长期停在旧版，核对完整名称后可尝试重新添加该组件。')}
+      {hint('长按桌面小组件 → 编辑小组件 → 选择「Loon Radar Share 504」，参数留空。同尺寸概览共用记录。竖屏可填 p1 至 p4 区分实例。')}
+      {binding.split('\n').map((t,i)=><VStack key={String(i)} padding={8} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={10} fill={{light:'#FFFFFF',dark:'#182334'}}/>}><Text font={13} foregroundStyle={/旧版|逾期|未确认/.test(t)?{light:'#945100',dark:'#FFC879'}:muted}>{t}</Text></VStack>)}
+      {hint('提交返回仅代表调用完成。竖屏滞留时请打开「诊断 → 竖屏恢复」。若只有某个尺寸长期停在旧版，核对完整名称后可尝试重新添加该组件。')}
       {action('重读提交记录',()=>{setBinding(binding470());notice('已重读本地记录 · '+time(Date.now()))})}
       {action('请求刷新所有尺寸',()=>job('请求刷新所有尺寸',async()=>{fastNext('核对桌面');return '请稍后重读记录'},notice))}
       {action('强制重读基础数据',()=>job('强制重读基础数据',force470,notice))}
@@ -346,22 +384,49 @@ function Setup() {
         {action('核对请求来源',checkRequests)}
         {audit?<Text font={13} monospacedDigit>{audit}</Text>:null}
       </VStack>,label525(base?.stats))}
+      {card('竖屏恢复',<VStack alignment="leading" spacing={9}>
+        {hint('默认标准模式，首次加载也显示完整仪表与图标。稳定简化绘制并保留排行和平台。诊断只显示基础信息。切换后等待系统重新加载。')}
+        <HStack spacing={5}>{modes527.map((name,i)=><Button key={name} buttonStyle="plain" action={async()=>{
+          if(busy)return
+          if(!setPortrait527(i)){showPortrait('模式保存失败');return}
+          setPortraitMode(i)
+          await job('切换竖屏模式',async()=>request527(),showPortrait)
+        }}>{pill(name,portraitMode===i)}</Button>)}</HStack>
+        {action('申请恢复竖屏超大号',()=>job('申请恢复竖屏超大号',async()=>{
+          const result=await manualBase()
+          return result+' · '+request527()
+        },showPortrait),true)}
+        {portraitNote?hint(portraitNote):null}
+        {hint('恢复会重读基础数据并请求系统刷新所有尺寸，不清除配置。若曾选诊断模式，先切回标准。')}
+        {fold('查看竖屏执行阶段',()=><Text font={13}>{detail527()}</Text>)}
+        {hint('同一脚本有多个竖屏时，分别设置参数 p1 至 p4，按标记核对。只测试点击可填 tap，完成后清空或恢复原参数。')}
+        {fold('参与自动恢复的尺寸',()=><VStack spacing={8}>
+          {['小','中','大','竖屏'].map(k=><VStack key={k}>{flip(k+' · 自动恢复',enabled527(k),()=>{
+            const on=!enabled527(k)
+            if(watch527(k,on)){setBinding(binding470());showPortrait(k+(on?' · 已允许自动恢复':' · 已暂停自动恢复'))}else showPortrait('未保存，请重试')
+          })}</VStack>)}
+          {hint('诊断模式会暂时暂停竖屏自动恢复。关闭仅忽略其他尺寸对它的恢复请求，保留它自己的正常刷新和历史记录。')}
+        </VStack>)}
+      </VStack>,modes527[portraitMode])}
+
       {card('刷新诊断',<VStack alignment="leading" spacing={8}>
         {hint('展开只读取本地记录。收起后再次展开可重读。')}
         {hint(sourceCounts523())}
         {fold('四尺寸协同记录',()=><Text font={13}>{cooperation526()}</Text>)}
         {fold('平台自动补测',()=><Text font={13}>{autoCoverage()}</Text>,'组件 '+automaticCount())}
+        {fold('桌面点击自检',()=><VStack spacing={6}><Text font={13}>{probeText()}</Text>{hint('将一个组件的参数改为 tap，点一次自检后收起再展开这里。清空参数恢复面板。')}</VStack>)}
+        {fold('最近桌面操作',()=><Text font={13}>{tapInfo()}</Text>)}
         {fold('各尺寸刷新记录',()=><Text font={13}>{diagnostics()}</Text>)}
         {fold('刷新间隔与版本对比',()=><VStack alignment="leading" spacing={9}>
           {action('近三版对比',()=>{setIntervalCopy('');showCadence(compareIntervals())})}
           {action('升级前三版对比',()=>{setIntervalCopy('');showCadence(compareIntervals(true))})}
-          {action('全部版本与启动成功率',()=>{setIntervalCopy('');showCadence(['5.2.26','5.2.25','5.2.24','5.2.23','5.2.22','5.2.21','5.2.20','5.2.19','5.2.18','5.2.17','5.2.16','5.2.15','5.2.14','5.2.13','5.2.12','5.2.11','5.2.10','5.2.9','5.2.8','5.2.7','5.2.6','5.2.5','5.2.4','5.2.3','5.2.2','5.2.1','5.2.0','5.1.9','5.1.8','5.1.7','5.1.6','5.1.5','5.1.4','5.1.3','5.1.2'].map(v=>'v'+v+'\n'+intervalSummary(v)).join('\n\n'))})}
+          {action('全部版本与启动成功率',()=>{setIntervalCopy('');showCadence(['5.2.27','5.2.26','5.2.25','5.2.24','5.2.23','5.2.22','5.2.21','5.2.20','5.2.19','5.2.18','5.2.17','5.2.16','5.2.15','5.2.14','5.2.13','5.2.12','5.2.11','5.2.10','5.2.9','5.2.8','5.2.7','5.2.6','5.2.5','5.2.4','5.2.3','5.2.2','5.2.1','5.2.0','5.1.9','5.1.8','5.1.7','5.1.6','5.1.5','5.1.4','5.1.3','5.1.2'].map(v=>'v'+v+'\n'+intervalSummary(v)).join('\n\n'))})}
           {hint('近 24 小时，每个尺寸最多 120 个采集时间。可复制下方统计，未完成间隔不计入中位数。间隔以分钟计，桌面重绘由系统调度。')}
           {cadence?action('复制当前间隔统计',()=>copy520(cadence,setIntervalCopy)):null}
           {intervalCopy?hint(intervalCopy):null}
           {cadence?<Text font={13}>{cadence}</Text>:null}
         </VStack>)}
-        {fold('如何读懂诊断？',()=>hint('本版按尺寸保留近 24 小时最多 120 次常规启动，另保留最近 12 次快速启动。30 秒未返回计为未确认，可能仍在运行。连续两次未启动后，旧版提交可在 20 分钟后再申请一次，此后至少间隔一小时。竖屏超大号请看「竖屏」记录。标题旁的 ↻ 更新基础数据，必要时核对线路。常规表示未匹配快速请求，含首次运行。常规间隔排除手动快速提交，下次请求目标由系统安排执行。提交表示调用已返回，无法确认桌面已显示。首次直接显示正式布局，优先使用 5 分钟内的本地快照，过期时限时重读。刷新记录列出各尺寸的快照、提交、下次目标和常规间隔。早晚时间比较本轮启动与上一次请求目标。主线路延迟核对四种尺寸，下载只核对大号和竖屏超大号。记录只表示脚本提交，无法证明桌面已经更新。快照间隔按去重后的基础快照时间计算，精简模式单独记录。点击“手动刷新基础信息”更新数据。小组件参数填 safe 可使用精简模式，清空恢复完整界面。回转时钟旁是快照已过去的时间，绿色时钟是隧道运行时长。时钟按最近确认的隧道启动时间计时，重启后等新快照校正。旧快照或系统不支持时显示采集值。快照图标颜色按本轮渲染时的数据状态显示。5.2.0 起偏差按近 24 小时内有目标的常规启动计算，旧版按提交计算，正数表示晚于目标。出口核对与底部属性检测分开计时。若仍见旧版标题，核对下方启动和提交版本及桌面绑定。出口变化仅用本机比较标记判断，不保存完整 IP。'))}
+        {fold('如何读懂诊断？',()=>hint('本版按尺寸保留近 24 小时最多 120 次常规启动，另保留最近 12 次快速启动。30 秒未返回计为未确认，可能仍在运行。旧版持续未启动时，协同重试间隔逐步从 5 分钟延长到 10、15、30 分钟。竖屏超大号请看「竖屏」记录。标题旁的 ↻ 更新基础数据，必要时核对线路。常规表示未匹配快速请求，含首次运行。常规间隔排除手动快速提交，下次请求目标由系统安排执行。提交表示调用已返回，无法确认桌面已显示。首次直接显示正式布局，优先使用 5 分钟内的本地快照，过期时限时重读。刷新记录列出各尺寸的快照、提交、下次目标和常规间隔。早晚时间比较本轮启动与上一次请求目标。主线路延迟核对四种尺寸，下载只核对大号和竖屏超大号。记录只表示脚本提交，无法证明桌面已经更新。快照间隔按去重后的基础快照时间计算，精简模式单独记录。点击“手动刷新基础信息”更新数据。小组件参数填 safe 可使用精简模式，清空恢复完整界面。回转时钟旁是快照已过去的时间，绿色时钟是隧道运行时长。时钟按最近确认的隧道启动时间计时，重启后等新快照校正。旧快照或系统不支持时显示采集值。快照图标颜色按本轮渲染时的数据状态显示。5.2.0 起偏差按近 24 小时内有目标的常规启动计算，旧版按提交计算，正数表示晚于目标。出口核对与底部属性检测分开计时。若仍见旧版标题，核对下方启动和提交版本及桌面绑定。出口变化仅用本机比较标记判断，不保存完整 IP。'))}
       </VStack>,'本地记录')}
       {card('网络诊断',<VStack alignment="leading" spacing={9}>
         {fold('平台检测依据',()=><VStack alignment="leading" spacing={9}>
@@ -402,7 +467,13 @@ function Setup() {
     </VStack>
   }
   return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={16}>
-    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>v5.2.26 · 分享版</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
+    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>v5.2.27 · 分享版</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
+    {ready&&picked?card('桌面操作',<VStack spacing={8} alignment="leading">
+      {hint(key==='base'||key==='board'||key==='range'?'核对本机 Loon 数据并请求桌面刷新。':'会联网检测，可能使用蜂窝和代理流量。')}
+      {action(picked[1],runPicked,true)}
+      {tapResult?hint(tapResult):null}
+      {action('收起操作',()=>{setKey('');setTapResult('')})}
+    </VStack>):null}
     {ready?<HStack spacing={5}>{['概览','测速','诊断','设置'].map((label,i)=><Button key={label} buttonStyle="plain" action={()=>{if(!busy){go(i);open('');confirm(false);setBGP('');edit(false);change('')}}}>{pill(label,i===tab)}</Button>)}</HStack>:null}
     {busy?hint('处理中，请稍候…'):null}
     {reloadError?hint(reloadError):null}
@@ -437,6 +508,13 @@ function Setup() {
         {(['version','clock','dot'] as const).map((key,i)=><VStack key={key}>{flip(['版本徽标','快照时间','快照图标'][i],ui500[key],()=>{apply500(toggle500(key));requestFrame('标题显示')})}</VStack>)}
         {line('切换快照格式',relative?'已过去时长 ⇄':'采集时刻 ⇄',()=>{showRelative(setRelative491(!relative));requestFrame('时间显示')})}
         {hint('回转时钟对应基础快照，绿色时钟表示隧道运行时长。计时变化不代表数据重新采集。')}
+      </VStack>)}
+      {card('桌面交互',<VStack alignment="leading" spacing={9}>
+        {flip('在脚本内执行按钮',viaApp,async()=>{
+          if(!setOpenTap(!viaApp)){setReloadError('设置未保存');return}
+          setViaApp(!viaApp);await requestFrame('更换交互方式')
+        })}
+        {hint('开启后点桌面按钮将打开对应操作，确认后执行。关闭后恢复桌面直接执行。待组件重新加载后生效。')}
       </VStack>)}
       {card('组件自维护',<VStack alignment="leading" spacing={9}>
         {flip('跨尺寸协助补测与排行',assist,()=>setAssist(toggleHelpers526()))}
@@ -503,10 +581,10 @@ async function main() {
       Script.exit()
       return
     }
-    try{if(hasKey()&&await recover518())await Widget.reloadAll()}catch{}
+    try{if(q?.view!=='tap'&&hasKey()&&await recover518())await Widget.reloadAll()}catch{}
     await Navigation.present({element:<Setup/>,modalPresentationStyle:'fullScreen'})
   } catch {
-    await (globalThis as any).Dialog?.alert({title:'Loon Radar Share 5.2.26',message:'设置页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
+    await (globalThis as any).Dialog?.alert({title:'Loon Radar Share 5.2.27',message:'设置页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
   }
   Script.exit()
 }

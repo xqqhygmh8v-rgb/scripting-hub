@@ -3,59 +3,58 @@ import { AppIntentManager, AppIntentProtocol, Widget } from 'scripting'
 import { measureSelected, measureDownload } from './client'
 import { flowScope,chooseScope,refreshBoard,refreshZone, refreshIP, manualBase, fastNext } from './checks'
 
-export const MediaIntent=AppIntentManager.register({
-  name:'LoonRadar504ShareMedia',protocol:AppIntentProtocol.AppIntent,
-  perform:async(_:undefined)=>{try{await refreshZone('media')}finally{fastNext('流媒体分区');await Widget.reloadAll()}}
-})
-export const AIIntent=AppIntentManager.register({
-  name:'LoonRadar504ShareAI',protocol:AppIntentProtocol.AppIntent,
-  perform:async(_:undefined)=>{try{await refreshZone('ai')}finally{fastNext('AI 分区');await Widget.reloadAll()}}
-})
-export const IPRefreshIntent = AppIntentManager.register({
-  name: 'LoonRadar504ShareIPRefreshIntent',
-  protocol: AppIntentProtocol.AppIntent,
-  perform: async (_: undefined) => {
-    try { await refreshIP(() => {}, true) }
-    finally { fastNext('IP 检测'); await Widget.reloadAll() }
-  },
-})
+import {begin527,end527,recordProbe,noteTap,savedBoard} from './checks'
+async function tap(name:string,work:()=>Promise<any>){
+ const tag=Date.now()+'-'+Math.random()
+ noteTap(tag,name,'收到点击')
+ const owner=begin527()
+ let msg='未取得新结果'
+ try{
+   const res=await work()
+   if(typeof res==='string'&&res)msg=res
+ }catch{msg='操作异常，请检查本机 MCP 和授权'}
+ finally{end527(owner)}
+ if(name!=='基础按钮')fastNext(name)
+ noteTap(tag,name,'正在请求桌面刷新',msg)
+ try{await Widget.reloadAll();noteTap(tag,name,'已请求桌面刷新',msg)}
+ catch{noteTap(tag,name,'桌面重载失败',msg)}
+}
+async function boardAction(switchRange=false){
+ const scope=(flowScope()+(switchRange?1:0))%3
+ if(switchRange&&!chooseScope(scope))return '切换范围失败'
+ const old=savedBoard(scope)?.at
+ await refreshBoard(scope)
+ const now=savedBoard(scope)?.at
+ return now&&now!==old?'排行已更新':'未取得新排行'
+}
+export const MediaIntent=AppIntentManager.register({name:'LoonRadar504ShareMedia',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('流媒体分区',()=>refreshZone('media'))})
+export const AIIntent=AppIntentManager.register({name:'LoonRadar504ShareAI',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('AI 分区',()=>refreshZone('ai'))})
+export const IPRefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareIPRefreshIntent',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('IP 检测',()=>refreshIP(()=>{},true))})
+export const RefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareLatencyIntent',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点延迟',()=>measureSelected())})
+export const DownloadIntent=AppIntentManager.register({name:'LoonRadar504ShareDownloadIntent',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('下载轻测',()=>measureDownload())})
+export const BaseIntent=AppIntentManager.register({name:'LoonRadar504ShareBase451',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('基础按钮',()=>manualBase())})
+export const RangeIntent=AppIntentManager.register({name:'LoonRadar504shareRange511',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction(true))})
+export const BoardIntent=AppIntentManager.register({name:'LoonRadar504shareBoardStable',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
 
-export const RefreshIntent = AppIntentManager.register({
-  name: 'LoonRadar504ShareLatencyIntent',
-  protocol: AppIntentProtocol.AppIntent,
-  perform: async (_: undefined) => {
-    try { await measureSelected() } finally { fastNext('节点延迟'); await Widget.reloadAll() }
-  },
-})
+export const PreviousBoard5224=AppIntentManager.register({name:'LoonRadar504shareBoard5224',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
 
-export const DownloadIntent = AppIntentManager.register({
-  name: 'LoonRadar504ShareDownloadIntent',
-  protocol: AppIntentProtocol.AppIntent,
-  perform: async (_: undefined) => {
-    try { await measureDownload() } finally { fastNext('下载轻测'); await Widget.reloadAll() }
-  },
-})
+export const PreviousBoard5225=AppIntentManager.register({name:'LoonRadar504shareBoard5225',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
 
-export const BaseIntent = AppIntentManager.register({
-  name: 'LoonRadar504ShareBase451',
-  protocol: AppIntentProtocol.AppIntent,
-  perform: async (_: undefined) => {
-    try{await manualBase()}finally{await Widget.reloadAll()}
-  }
-})
+export const PreviousBoard5226=AppIntentManager.register({name:'LoonRadar504shareBoard5226',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
 
-export const RangeIntent=AppIntentManager.register({
- name:'LoonRadar504shareRange511',protocol:AppIntentProtocol.AppIntent,
- perform:async(_:undefined)=>{
-   const scope=(flowScope()+1)%3
-   chooseScope(scope)
-   try{await refreshBoard(scope)}finally{fastNext('节点流量');await Widget.reloadAll()}
- }
-})
-
-export const BoardIntent=AppIntentManager.register({
- name:'LoonRadar504shareBoard5226',protocol:AppIntentProtocol.AppIntent,
- perform:async(_:undefined)=>{
-   try{await refreshBoard()}finally{fastNext('节点流量');await Widget.reloadAll()}
+export const DirectIntent=AppIntentManager.register({
+ name:'LoonRadar504ShareDirectActions',protocol:AppIntentProtocol.AppIntent,
+ perform:async (p:{action:string})=>{
+   switch(p?.action){
+    case 'probe':recordProbe();try{await Widget.reloadAll()}catch{}return
+    case 'base':return tap('基础按钮',()=>manualBase())
+    case 'latency':return tap('节点延迟',()=>measureSelected())
+    case 'download':return tap('下载轻测',()=>measureDownload())
+    case 'ip':return tap('IP 检测',()=>refreshIP(()=>{},true))
+    case 'range':return tap('节点流量',()=>boardAction(true))
+    case 'board':return tap('节点流量',()=>boardAction())
+    case 'ai':return tap('AI 分区',()=>refreshZone('ai'))
+    case 'media':return tap('流媒体分区',()=>refreshZone('media'))
+   }
  }
 })

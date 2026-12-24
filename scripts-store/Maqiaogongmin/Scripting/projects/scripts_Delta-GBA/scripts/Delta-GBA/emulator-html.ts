@@ -84,6 +84,7 @@ export function buildEmulatorHtml(initialPrefs: EmulatorPrefs): string {
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
+    -webkit-user-drag: none;
     user-select: none;
   }
 
@@ -2509,24 +2510,179 @@ export function buildEmulatorHtml(initialPrefs: EmulatorPrefs): string {
     }
   }
 
+  const btnEls = Array.from(document.querySelectorAll("[data-btn]"));
+  const menuBtnEl = document.getElementById("btn-menu");
+  const screenStageEl = document.getElementById("screen-stage");
+  const consoleEl = document.getElementById("console");
+
+  // Suppress iOS WKWebView long-press magnifier loupe, text selection, and callout menus during play.
+  for (const evtName of ["selectstart", "contextmenu", "dragstart", "gesturestart"]) {
+    consoleEl.addEventListener(evtName, (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      e.preventDefault();
+    }, { passive: false });
+  }
+
+  screenStageEl.addEventListener("touchstart", (e) => {
+    if (!isRunning) return;
+    if (e.target && e.target.closest("button")) return;
+    e.preventDefault();
+  }, { passive: false });
+
+  function isPointInRect(x, y, rect, pad = 0) {
+    return x >= rect.left - pad && x <= rect.right + pad && y >= rect.top - pad && y <= rect.bottom + pad;
+  }
+
+  function isInsideDpad(clientX, clientY) {
+    return isPointInRect(clientX, clientY, dpadZone.getBoundingClientRect(), 14);
+  }
+
   function hitTestButton(clientX, clientY) {
     const el = document.elementFromPoint(clientX, clientY);
-    if (!el) return null;
-    const btnEl = el.closest("[data-btn]");
-    return btnEl ? btnEl.getAttribute("data-btn") : null;
+    if (el) {
+      const btnEl = el.closest("[data-btn]");
+      if (btnEl) return btnEl.getAttribute("data-btn");
+    }
+    // Forgiving proximity fallback for fast simultaneous multi-finger presses.
+    let nearest = null;
+    let bestDist = 10;
+    for (const candidate of btnEls) {
+      const key = candidate.getAttribute("data-btn");
+      if (!key || key === "ab") continue;
+      const r = candidate.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const dx = clientX < r.left ? r.left - clientX : clientX > r.right ? clientX - r.right : 0;
+      const dy = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        nearest = key;
+      }
+    }
+    return nearest;
   }
 
   const deckEl = document.getElementById("controller-deck");
+  let dpadTouchId = null;
   let dpadPointer = null;
+  const utilityTouches = new Map(); // touchIdentifier -> "menu" | "fast"
+
+  function utilityHit(clientX, clientY) {
+    if (isPointInRect(clientX, clientY, menuBtnEl.getBoundingClientRect(), 8)) return "menu";
+    if (isPointInRect(clientX, clientY, fastToggle.getBoundingClientRect(), 6)) return "fast";
+    return null;
+  }
+
+  // Dedicated Touch Events engine for iOS/iPadOS:
+  // 1) Non-passive touchstart preventDefault() completely disables the iOS glass magnifier loupe.
+  // 2) Reconciling against e.touches guarantees simultaneous multi-button presses never stick or drop.
+  deckEl.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    if (!isRunning) return;
+    ensureAudio();
+    let buttonsChanged = false;
+
+    for (const t of e.changedTouches) {
+      const id = "t:" + t.identifier;
+      const util = utilityHit(t.clientX, t.clientY);
+      if (util) {
+        utilityTouches.set(t.identifier, util);
+        continue;
+      }
+      const button = hitTestButton(t.clientX, t.clientY);
+      if (button) {
+        activeTouches.set(id, button);
+        tapFaceButton(button, e.timeStamp);
+        haptic("light");
+        buttonsChanged = true;
+      } else if (dpadTouchId === null && isInsideDpad(t.clientX, t.clientY)) {
+        dpadTouchId = t.identifier;
+        updateDpadFromPoint(t.clientX, t.clientY);
+      }
+    }
+    if (buttonsChanged) recomputeTouchButtons();
+  }, { passive: false });
+
+  deckEl.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    if (!isRunning) return;
+    let buttonsChanged = false;
+
+    for (const t of e.changedTouches) {
+      if (utilityTouches.has(t.identifier)) continue;
+      if (dpadTouchId === t.identifier) {
+        updateDpadFromPoint(t.clientX, t.clientY);
+        continue;
+      }
+      const id = "t:" + t.identifier;
+      if (activeTouches.has(id)) {
+        const button = hitTestButton(t.clientX, t.clientY);
+        if (button !== activeTouches.get(id)) {
+          activeTouches.set(id, button);
+          if (button) haptic("light");
+          buttonsChanged = true;
+        }
+      }
+    }
+    if (buttonsChanged) recomputeTouchButtons();
+  }, { passive: false });
+
+  function handleTouchEndOrCancel(e, isCancel) {
+    e.preventDefault();
+    const liveIds = new Set();
+    for (const t of e.touches) liveIds.add(t.identifier);
+
+    for (const t of e.changedTouches) {
+      const util = utilityTouches.get(t.identifier);
+      if (util) {
+        utilityTouches.delete(t.identifier);
+        if (!isCancel && utilityHit(t.clientX, t.clientY) === util) {
+          if (util === "menu") openMenu();
+          else if (util === "fast") setSpeed(nextSpeed());
+        }
+      }
+    }
+
+    if (dpadTouchId !== null && !liveIds.has(dpadTouchId)) {
+      dpadTouchId = null;
+      clearDpad();
+    }
+
+    let buttonsChanged = false;
+    for (const key of Array.from(activeTouches.keys())) {
+      if (typeof key === "string" && key.startsWith("t:")) {
+        const rawId = Number(key.slice(2));
+        if (!liveIds.has(rawId)) {
+          activeTouches.delete(key);
+          buttonsChanged = true;
+        }
+      }
+    }
+    if (buttonsChanged) recomputeTouchButtons();
+  }
+
+  deckEl.addEventListener("touchend", (e) => handleTouchEndOrCancel(e, false), { passive: false });
+  deckEl.addEventListener("touchcancel", (e) => handleTouchEndOrCancel(e, true), { passive: false });
+
+  // Pointer Events fallback strictly for non-touch inputs (Mac mouse / trackpad / stylus).
+  function releaseMousePointer(pointerId) {
+    if (dpadPointer === pointerId) {
+      dpadPointer = null;
+      clearDpad();
+    }
+    if (activeTouches.delete("p:" + pointerId)) recomputeTouchButtons();
+  }
+
   deckEl.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
     if (e.button !== 0 || !isRunning || e.target.closest("#btn-menu, #btn-fast-toggle")) return;
     const button = hitTestButton(e.clientX, e.clientY);
-    if (!button && (dpadPointer !== null || !e.target.closest("#dpad-zone"))) return;
+    if (!button && (dpadPointer !== null || !isInsideDpad(e.clientX, e.clientY))) return;
     e.preventDefault();
-    deckEl.setPointerCapture(e.pointerId);
+    try { deckEl.setPointerCapture(e.pointerId); } catch {}
     ensureAudio();
     if (button) {
-      activeTouches.set(e.pointerId, button);
+      activeTouches.set("p:" + e.pointerId, button);
       tapFaceButton(button, e.timeStamp);
       haptic("light");
       recomputeTouchButtons();
@@ -2537,29 +2693,38 @@ export function buildEmulatorHtml(initialPrefs: EmulatorPrefs): string {
   });
 
   deckEl.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
     if (dpadPointer === e.pointerId) {
       updateDpadFromPoint(e.clientX, e.clientY);
       return;
     }
-    if (!activeTouches.has(e.pointerId)) return;
+    const id = "p:" + e.pointerId;
+    if (!activeTouches.has(id)) return;
     const button = hitTestButton(e.clientX, e.clientY);
-    if (button !== activeTouches.get(e.pointerId)) {
-      activeTouches.set(e.pointerId, button);
+    if (button !== activeTouches.get(id)) {
+      activeTouches.set(id, button);
       if (button) haptic("light");
       recomputeTouchButtons();
     }
   });
 
+  deckEl.addEventListener("pointerup", (e) => {
+    if (e.pointerType === "touch") return;
+    releaseMousePointer(e.pointerId);
+  });
+  deckEl.addEventListener("pointercancel", (e) => {
+    if (e.pointerType === "touch") return;
+    releaseMousePointer(e.pointerId);
+  });
   deckEl.addEventListener("lostpointercapture", (e) => {
-    if (dpadPointer === e.pointerId) {
-      dpadPointer = null;
-      clearDpad();
-    }
-    if (activeTouches.delete(e.pointerId)) recomputeTouchButtons();
+    if (e.pointerType === "touch") return;
+    releaseMousePointer(e.pointerId);
   });
 
   function resetTransientInput() {
+    dpadTouchId = null;
     dpadPointer = null;
+    utilityTouches.clear();
     activeTouches.clear();
     lastTap.clear();
     for (const k of KEY_LIST) kbButtons[k] = false;

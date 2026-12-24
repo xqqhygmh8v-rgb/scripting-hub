@@ -41,6 +41,7 @@ async function main() {
     controller = new WebViewController({
       allowsInlineMediaPlayback: true,
       mediaTypesRequiringUserActionForPlayback: "none",
+      dataDetectorTypes: ["none"],
       settings: {
         isScrollEnabled: false,
         bounces: false,

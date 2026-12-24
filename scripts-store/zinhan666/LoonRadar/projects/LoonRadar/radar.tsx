@@ -1,7 +1,8 @@
+import {DirectIntent} from './app_intents'
+import {openTap} from './checks'
 
 import * as Runtime from 'scripting'
 import { PathShape,HStack,VStack,ZStack,Text,Spacer,Image,Button,Link,Capsule,RoundedRectangle,Path,Script } from 'scripting'
-import { MediaIntent, AIIntent, RefreshIntent, IPRefreshIntent, DownloadIntent, BaseIntent } from './app_intents'
 import { currentGroup, groupLabel, display500, relative491, measurement, speedReading } from './client'
 import { success } from './probes'
 import { sites,tunnelBadge } from './checks'
@@ -151,17 +152,20 @@ export function PanelHeader(p:any){
   const brand=<HStack spacing={mini||narrow?2:4} frame={{width:(mini?73:narrow?61:93)+(version?(mini?34:narrow?37:46):0)}}>
     {mini||!narrow?<Image systemName="waveform.path.ecg" font={mini?11:14} foregroundStyle={blue}/>:null}
     <Text font={mini?10:narrow?10.5:13} fontWeight="bold" foregroundStyle={ink} lineLimit={1} frame={{width:mini?59:narrow?61:75}} minScaleFactor={0.76}>Loon Radar</Text>
-    {version?<Text frame={{width:mini?26:narrow?29:32}} minScaleFactor={0.78} font={mini?6.5:narrow?7:8.5} foregroundStyle={purple} fontWeight="bold" lineLimit={1} padding={{horizontal:mini||narrow?3:5,vertical:mini?1:2}} background={<Capsule fill={{light:'#EAE8FC',dark:'#3E395A'}}/>}>{'v5.2.26'}</Text>:null}
+    {version?<Text frame={{width:mini?26:narrow?29:32}} minScaleFactor={0.78} font={mini?6.5:narrow?7:8.5} foregroundStyle={purple} fontWeight="bold" lineLimit={1} padding={{horizontal:mini||narrow?3:5,vertical:mini?1:2}} background={<Capsule fill={{light:'#EAE8FC',dark:'#3E395A'}}/>}>{'v5.2.27'}</Text>:null}
   </HStack>
   return <HStack spacing={mini?3:narrow?2:4} padding={{horizontal:mini?0:2}}>
     {brand}
     {mini?<Spacer minLength={0}/>:null}
-    <Button intent={BaseIntent(undefined)} buttonStyle="plain">
-      <HStack spacing={1} padding={{horizontal:mini?2:3,vertical:2}} background={<Capsule fill={{light:'#E5F1FF',dark:'#203C5B'}}/>}>
+    {tapControl('base',()=>(<Button intent={DirectIntent({action:'base'})} buttonStyle="plain">
+      <HStack spacing={1} padding={{horizontal:mini?2:3,vertical:mini?2:3}} background={<Capsule fill={{light:'#E5F1FF',dark:'#203C5B'}}/>}>
         {!mini?<Fresh491 compact={narrow} tight={tight} health={health} stamp={p.stamp}/>:null}
-        <Image systemName="arrow.clockwise.circle.fill" font={16} foregroundStyle={blue} frame={{width:18,height:18}}/>
+        <Image systemName={openTap()?'arrow.up.right.circle.fill':'arrow.clockwise.circle.fill'} font={16} foregroundStyle={blue} frame={{width:18,height:18}}/>
       </HStack>
-    </Button>
+    </Button>),()=>(<HStack spacing={1} padding={{horizontal:mini?2:3,vertical:mini?2:3}} background={<Capsule fill={{light:'#E5F1FF',dark:'#203C5B'}}/>}>
+        {!mini?<Fresh491 compact={narrow} tight={tight} health={health} stamp={p.stamp}/>:null}
+        <Image systemName={openTap()?'arrow.up.right.circle.fill':'arrow.clockwise.circle.fill'} font={16} foregroundStyle={blue} frame={{width:18,height:18}}/>
+      </HStack>))}
     {!mini?<Spacer minLength={0}/>:null}
     {!mini?<TunnelClock caption={p.dashboard&&!narrow} startedAt={p.startedAt} compact={narrow} seconds={p.uptime} stamp={p.stamp} health={health}/>:null}
     {!mini?<Link url={p.setupURL}><Image systemName="gearshape.fill" font={12} foregroundStyle={blue} frame={{width:20,height:20}} background={<Capsule fill={{light:"#E4F1FF",dark:"#203C5B"}}/>}/></Link>:null}
@@ -181,6 +185,7 @@ export function Radar(p:any) {
   const stamp = ip ? new Date(last.ipWhen??last.when).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}) : '待检测'
   const rechecked=last?.ipRechecked&&Math.floor(last.ipRechecked/60000)!==Math.floor(last.ipWhen/60000)
   const ipNote=ipAge>=7200000?'待重新检测':stale?'历史':rechecked?'复核 '+new Date(last.ipRechecked).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):ip&&last?.source?'出口':''
+  const iconDir=(Script as any).directoryPath ?? (Script as any).directory
   const tile = (i:number) => {
     const [name,,appID]=sites[i], state=checks[i] ?? last?.why?.[i] ?? '待核对'
     const iconSize=[18,19,18,18,20,18,19,18,20,20,18,18][i]??18
@@ -189,7 +194,7 @@ export function Radar(p:any) {
     const detail=history?'历史':area&&area!=='—'?area:''
     return <HStack spacing={4} padding={{vertical:tall&&height>=590?6:5,horizontal:4}} frame={{...flex,minWidth:0}}
       background={<RoundedRectangle cornerRadius={9} fill={theme500.tile}/>}>
-      {p.light?<Text font={10} fontWeight="bold" frame={{width:18,height:18}} foregroundStyle={i<6?blue:purple}>{name.slice(0,2)}</Text>:<ZStack frame={{width:20,height:20}} clipped><RoundedRectangle cornerRadius={5} fill={{light:'#F2F5FA',dark:'#414755'}} frame={{width:20,height:20}}/><Image filePath={Path.join((Script as any).directoryPath ?? (Script as any).directory,'assets',appID+'.jpg')}
+      {p.light?<Text font={10} fontWeight="bold" frame={{width:18,height:18}} foregroundStyle={i<6?blue:purple}>{name.slice(0,2)}</Text>:p.stable?<Image filePath={Path.join(iconDir,'assets',appID+'.jpg')} resizable frame={{width:iconSize,height:iconSize}}/>:<ZStack frame={{width:20,height:20}} clipped><RoundedRectangle cornerRadius={5} fill={{light:'#F2F5FA',dark:'#414755'}} frame={{width:20,height:20}}/><Image filePath={Path.join(iconDir,'assets',appID+'.jpg')}
         resizable frame={{width:iconSize,height:iconSize}} clipShape={{type:'rect',cornerRadius:4}}/></ZStack>}
       <VStack alignment="leading" spacing={2} frame={flex}>
         <Text font={tall&&height>=590?9.5:9} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
@@ -200,12 +205,15 @@ export function Radar(p:any) {
   const progress=(i:number)=>checks.slice(i,i+6).filter((v,j)=>v&&v!=='未测'&&!last?.old?.[i+j]).length
   const coverage=(i:number)=>sectionStatus(checks,last?.old||[],i)
   const section=(i:number) => <VStack spacing={tileGap} padding={8} frame={flex} background={panel()}>
-    <Button buttonStyle="plain" intent={i?AIIntent(undefined):MediaIntent(undefined)}>
+    {tapControl((i?'ai':'media'),()=>(<Button buttonStyle="plain" intent={DirectIntent({action:i?'ai':'media'})}>
       <VStack spacing={1}>
       {title(i?'sparkles':'play.rectangle.fill',i?'AI 服务':'流媒体',i?purple:blue,coverage(i))}
       {progress(0)<6||progress(6)<6?bar(progress(i)/6,i?purple:blue,96):null}
       </VStack>
-    </Button>
+    </Button>),()=>(<VStack spacing={1}>
+      {title(i?'sparkles':'play.rectangle.fill',i?'AI 服务':'流媒体',i?purple:blue,coverage(i))}
+      {progress(0)<6||progress(6)<6?bar(progress(i)/6,i?purple:blue,96):null}
+      </VStack>))}
     <HStack spacing={tileGap}>{tile(i)}{tile(i+1)}</HStack>
     <HStack spacing={tileGap}>{tile(i+2)}{tile(i+3)}</HStack>
     <HStack spacing={tileGap}>{tile(i+4)}{tile(i+5)}</HStack>
@@ -244,7 +252,7 @@ export function Radar(p:any) {
           <Text font={14} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.65}>{cityLabel(ip?.city ?? last?.ipError ?? (last?.ipWhen?'未获取':'待检测'))}</Text>
           {label(last?.a||last?.aaaa ? (last?.dnsOld?'旧 ':'')+(last?.a?.kind==='缓存'?'DNS':last?.a?.kind??'DNS')+' · A '+dns(last?.a)+'  AAAA '+dns(last?.aaaa) : 'DNS 未检测',muted)}
         </VStack>
-        {gauge(ip?.score,stale||!!last?.routeUnverified||/冲突|分歧|待核对/.test(verify+(ip?.kind||''))||ip?.risk!=='低风险',p.light)}
+        {gauge(ip?.score,stale||!!last?.routeUnverified||/冲突|分歧|待核对/.test(verify+(ip?.kind||''))||ip?.risk!=='低风险',p.light||p.stable)}
       </HStack>
       <VStack padding={8} frame={flex} background={panel()}>
         <VStack alignment="leading" spacing={4} frame={diagnostic}>
@@ -257,7 +265,7 @@ export function Radar(p:any) {
         </Link>:<VStack spacing={4} frame={column}>
         {title('point.3.connected.trianglepath.dotted',currentGroup()||'测速策略',purple,groupLabel(p.rows))}
         <HStack spacing={4}>
-          <Button intent={RefreshIntent(undefined)} buttonStyle="plain" frame={column}>
+          {tapControl('latency',()=>(<Button intent={DirectIntent({action:'latency'})} buttonStyle="plain" frame={column}>
             <VStack spacing={2} frame={column}>
               <HStack spacing={2} frame={{height:18}}>
                 <Image systemName="bolt.fill" font={11} foregroundStyle={delayInk}/>
@@ -266,9 +274,16 @@ export function Radar(p:any) {
               </HStack>
               <Text font={8.5} foregroundStyle={tested&&reading.age>=0.5?amber:blue} lineLimit={1} minScaleFactor={0.65} padding={{horizontal:4,vertical:1}} background={<Capsule fill={theme500.tile}/>}>{tested?ageLabel(reading.age,tested,'重测'):'点测延迟'} ›</Text>
             </VStack>
-          </Button>
+          </Button>),()=>(<VStack spacing={2} frame={column}>
+              <HStack spacing={2} frame={{height:18}}>
+                <Image systemName="bolt.fill" font={11} foregroundStyle={delayInk}/>
+                <Text font={14} fontWeight="bold" monospacedDigit foregroundStyle={delayInk} lineLimit={1} minScaleFactor={0.62}>{ms==null?delay:String(ms)}</Text>
+                {ms!=null?<Text font={8} fontWeight="semibold" foregroundStyle={delayInk} lineLimit={1}>ms</Text>:null}
+              </HStack>
+              <Text font={8.5} foregroundStyle={tested&&reading.age>=0.5?amber:blue} lineLimit={1} minScaleFactor={0.65} padding={{horizontal:4,vertical:1}} background={<Capsule fill={theme500.tile}/>}>{tested?ageLabel(reading.age,tested,'重测'):'点测延迟'} ›</Text>
+            </VStack>))}
           {divider(25)}
-          <Button intent={DownloadIntent(undefined)} buttonStyle="plain" frame={column}>
+          {tapControl('download',()=>(<Button intent={DirectIntent({action:'download'})} buttonStyle="plain" frame={column}>
             <VStack spacing={2} frame={column}>
               <HStack spacing={2} frame={{height:18}}>
                 <Image systemName="arrow.down.circle.fill" font={11} foregroundStyle={speedInk}/>
@@ -277,7 +292,14 @@ export function Radar(p:any) {
               </HStack>
               <Text font={8.5} foregroundStyle={speed.time&&(speed.old||speed.age>=0.5)?amber:blue} lineLimit={1} minScaleFactor={0.65} padding={{horizontal:4,vertical:1}} background={<Capsule fill={theme500.tile}/>}>{speed.time?ageLabel(speed.old?Math.max(3,speed.age):speed.age,speed.time,'轻测'):'轻测 ≤4 MiB'} ›</Text>
             </VStack>
-          </Button>
+          </Button>),()=>(<VStack spacing={2} frame={column}>
+              <HStack spacing={2} frame={{height:18}}>
+                <Image systemName="arrow.down.circle.fill" font={11} foregroundStyle={speedInk}/>
+                <Text font={14} fontWeight="bold" monospacedDigit foregroundStyle={speedInk} lineLimit={1} minScaleFactor={0.62}>{speed.ok||speed.time?speed.value:speed.reason==='线路不符'?'重新测速':'点击测速'}</Text>
+                {speed.ok?<Text font={8} fontWeight="semibold" foregroundStyle={speedInk} lineLimit={1}>Mbps</Text>:null}
+              </HStack>
+              <Text font={8.5} foregroundStyle={speed.time&&(speed.old||speed.age>=0.5)?amber:blue} lineLimit={1} minScaleFactor={0.65} padding={{horizontal:4,vertical:1}} background={<Capsule fill={theme500.tile}/>}>{speed.time?ageLabel(speed.old?Math.max(3,speed.age):speed.age,speed.time,'轻测'):'轻测 ≤4 MiB'} ›</Text>
+            </VStack>))}
         </HStack>
         </VStack>}
         </VStack>
@@ -295,17 +317,30 @@ export function Radar(p:any) {
       {property('估算风险',ip?.risk??'—',stale?muted:ip?.risk==='高风险'?{light:'#BC3030',dark:'#FF8383'}:ip?.risk==='中风险'?amber:ip?.risk==='低风险'?green:muted)}
       {divider(19)}
       <VStack frame={column}>
-        <Button intent={IPRefreshIntent(undefined)} buttonStyle="plain">
-          <VStack spacing={2} frame={column} padding={{vertical:2}} background={<RoundedRectangle cornerRadius={8} fill={{light:'#E8E5FE',dark:'#39354F'}}/>}>
+        {tapControl('ip',()=>(<Button intent={DirectIntent({action:'ip'})} buttonStyle="plain">
+          <VStack spacing={2} frame={column} padding={{vertical:3}} background={<RoundedRectangle cornerRadius={8} fill={{light:'#E8E5FE',dark:'#39354F'}}/>}>
             <HStack spacing={3}>
               <Image systemName="arrow.clockwise" font={8} foregroundStyle={purple}/>
               <Text font={8} foregroundStyle={purple} lineLimit={1}>{last?.cached?'复查 IP':'测 IP ›'}</Text>
             </HStack>
             <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={stale?amber:purple} lineLimit={1}>{!ip && last?.ipError?'重试':stamp}</Text>
           </VStack>
-        </Button>
+        </Button>),()=>(<VStack spacing={2} frame={column} padding={{vertical:3}} background={<RoundedRectangle cornerRadius={8} fill={{light:'#E8E5FE',dark:'#39354F'}}/>}>
+            <HStack spacing={3}>
+              <Image systemName="arrow.clockwise" font={8} foregroundStyle={purple}/>
+              <Text font={8} foregroundStyle={purple} lineLimit={1}>{last?.cached?'复查 IP':'测 IP ›'}</Text>
+            </HStack>
+            <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={stale?amber:purple} lineLimit={1}>{!ip && last?.ipError?'重试':stamp}</Text>
+          </VStack>))}
       </VStack>
     </HStack>
   </VStack>
   return dashboard
+}
+
+export function tapControl(key:string,native:()=>any,content:()=>any){
+ if(!openTap())return native()
+ const name=(Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504'
+ const url=Script.createRunURLScheme(name,{view:'tap',task:key})
+ return <Link url={url}>{content()}</Link>
 }
