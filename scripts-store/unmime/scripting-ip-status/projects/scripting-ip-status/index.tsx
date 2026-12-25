@@ -28,6 +28,7 @@ import {
   refreshStatus,
   saveApiKeys,
   tagColor,
+  getIpMasked,
 } from "./data"
 import type { IpStatus, RefreshState } from "./data"
 import {
@@ -117,11 +118,11 @@ function WidgetPreview(props: {
       <EmptyState onRefresh={props.onRefresh} refreshState={props.refreshState} />
     )
   ) : props.size === "small" ? (
-    <SmallIp data={props.data} width={contentWidth} onRefresh={props.onRefresh} refreshState={props.refreshState} />
+    <SmallIp data={props.data} width={contentWidth} onRefresh={props.onRefresh} refreshState={props.refreshState} masked={getIpMasked()} />
   ) : props.size === "medium" ? (
-    <MediumIp data={props.data} width={contentWidth} onRefresh={props.onRefresh} refreshState={props.refreshState} />
+    <MediumIp data={props.data} width={contentWidth} onRefresh={props.onRefresh} refreshState={props.refreshState} masked={getIpMasked()} />
   ) : (
-    <LargeIp data={props.data} width={contentWidth} onRefresh={props.onRefresh} refreshState={props.refreshState} />
+    <LargeIp data={props.data} width={contentWidth} onRefresh={props.onRefresh} refreshState={props.refreshState} masked={getIpMasked()} />
   )
   return (
     <HStack frame={{ maxWidth: "infinity", alignment: "center" }}>

@@ -1,27 +1,10 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-25T05:38:59+00:00
+最近同步时间：2026-12-25T13:29:31+00:00
 
-收录 31 个仓库 / 130 个可导入的 Scripting 项目。
+收录 32 个仓库 / 122 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
-
-### AI 与翻译（12）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| Microterm in Scripting | 2.5.0 | 在 Scripting 里运行本地 AArch64 Debian Linux 沙盒（Microterm VM）：全屏终端、与宿主双向同步的 /workspace，以及供 Agent 调用的 ScriptSession 服务（exec、readFile、writeFile、list、delete、status、start、show、hide、stop）。快照恢复秒级启动，隐藏终端后 VM 继续运行。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| VTuber Music | 3.1.0 | 按艺人浏览原创曲、翻唱和歌回，探索最新发行、歌单、电台与音乐趋势。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| VTuber Now | 2.1.0 | 查看 VTuber 直播、预告、回放、视频与多语切片，支持内嵌 YouTube 和系统播放器直链播放。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| Xcode Localizable Translation | — | — | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 回环 | 2.4.3 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 宝宝喂养记录 | 1.1.0 | 查看宝宝喂养趋势，并配置宝宝信息、追加喂养/大便/补充剂记录。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 申请 Scripting TestFlight | 1.0.1 | 通过购买收据、Pro 状态页面和 App Store 五星短评截图申请 Scripting TestFlight 测试资格。收据 OCR 会识别 Apple ID 邮箱和订单号，并生成包含全部附件的邮件草稿。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 脚本库 | 1.2.1 | 读取 Scripting 统一脚本索引，浏览官方与社区发现的脚本，并通过 URL Scheme 一键安装。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 脚本速搜 | 1.3.0 | 用快捷键唤起可拖动的液态玻璃浮动面板，搜索并运行已安装脚本；空输入时展示可清空的最近使用 3 个脚本与完整脚本列表。界面支持中文和英文，其他语言使用英文。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 视频转实况照片 | 1.0.0 | 选择视频、调整封面和时长，然后直接保存为实况照片。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 边框流光 | 1.0.0 | 沿着任意视图边框运行的光束，使用 Canvas 绘制。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
-| 隐码 | 0.2.0 | 截图隐私遮盖：自动识别手机号、身份证、银行卡等敏感信息并打码，全程在设备本地完成。 | [ScriptingApp/scripts](https://github.com/ScriptingApp/scripts) | 11 | tree |
 
 ### 媒体与下载（1）
 
@@ -29,7 +12,7 @@
 |---|---|---|---|---|---|
 | 肉视频 | 2.5.0 | 底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。 | [Guanqi-Li/scripting-rou-video](https://github.com/Guanqi-Li/scripting-rou-video) | 0 | tree |
 
-### 小组件（111）
+### 小组件（114）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -61,25 +44,25 @@
 | WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 回环 | 2.6.3 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
+| 回环 | 2.6.5 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 汉典 | 3.0.2 | 汉典 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 睡眠追踪 | 3.0.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
+| 睡眠追踪 | 3.1.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 翻译器 | 3.1.7 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
 | Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
 | Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
+| Loon Radar Share 504 | 5.2.34 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 41 | tree |
 | DashBoard-Kit | 1.5.0 | 多组件看板套件：同一后台配置管理，支持方案A桌面参数切换多种看板 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 今日油价 | 1.5.0 | 实时全国各省市汽柴油价格监控与调价预测桌面小组件，支持系统定位与自定义省份。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 喝水记录 | 2.0.0 | 轻量饮水 / 饮品记录工具，配套可交互桌面小组件，支持将「水」记录一键同步到 Apple 健康，桌面快捷按钮直接打卡。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 国家电网 | 1.0.2 | 国家电网电量中号小组件，展示年度/月度用电量与电费、阶梯进度、近日用电柱状图。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 网上电网 | 1.2.1 | 网上国网电费中号小组件，全面复刻三栏显示内容自由定制功能，可展示年度/月度电费电量与近日用电/账户余额。移植自 Scriptable 脚本（@脑瓜 v2.3.3）。 https://github.com/SylvanRoe/Scripting | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
-| Loon Radar Share 504 | 5.2.34 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 33 | tree |
 | BigMe.Pro | 1.0.2 | BigMe.Pro 机场流量小组件，支持两种UI样式，可显示订阅信息、流量使用情况和有效期 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | EdgeOne | 1.0.0 | 腾讯云 EdgeOne：总流量、总请求、带宽峰值、命中率。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | HomeKit 演示 | 1.0.0 | HomeKit 演示脚本：浏览家、配件、服务、特征值与场景，并在脚本里读写控制。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
@@ -102,30 +85,34 @@
 | 菜鸟驿站 | 1.0.0 | 淘宝 Cookie 直连菜鸟接口（Loon 自动提取 Cookie）：取件码、驿站分组、桌面小组件与灵动岛实时活动。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 选择选项 | 1.0.0 | 用于在 Assistant 工具里让用户进行单选或多选确认。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 金价收益 | 1.0.0 | — | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
+| BMW MINI Linker | 0.6.28 | A BMW-series vehicle widget made by 厦门硬骨头. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 3 | tree |
 | Discord Prism | 0.4.0 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
+| FlipCal | 0.1.0 | 撕历 · 倒数日与节假日（简/繁/英/日）：今天与农历、下一个法定假期倒计时与调休提醒、自定义倒数日与发薪日。深色黑胶翻页钟，浅色红头撕历纸。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | GitHub Pulse | 0.2.4 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | LDStatus | 0.2.3 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | NetECG | 0.1.2 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
+| SkyDeck | 0.2.2 | 天象台：月相 / 日出日落 / 月出月落 / 流星雨 / 潮汐 / 观星窗口（简/繁/英/日）。天文本地计算、离线可用，云量与潮汐走 Open-Meteo。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | StatusMetro | 0.2.0 | AI 服务状态地铁线路图（简/繁/英/日）：把各家服务画成地铁站，绿正常/黄降级/红故障/灰维护。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | Steam Pulse | 0.1.5 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | TrainBoard | 0.1.3 | 12306 余票大屏：小号 LED 牌显示下一趟车倒计时与余票，中号 3 趟翻牌行，大号站台大屏。数据由主脚本页同步，不登录不下单。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | RefreshSideStore | 1.0.7 | SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore | [dompling/Scripting](https://github.com/dompling/Scripting) | 2 | tree |
+| 睡眠统计 | 1.0.0 | 打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。 | [andukoo/Sleep-Widget](https://github.com/andukoo/Sleep-Widget) | 1 | tree |
+| Surge 策略组机场 | 1.0.0 | 各策略组选中节点加三家机场用量到期，大号合并小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| Surge 网络诊断雷达 | 1.0.3 | 出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| Surge 面板 | 1.0.6 | 通过 Surge HTTP API 显示模式、累计流量、内存、出口、DNS 缓存、活跃连接、延迟与服务可达性的桌面小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| WorkBuddy 模型倍率 | 1.0.2 | 显示 WorkBuddy 各模型积分倍率，数据由飞牛每小时导出，需 Tailscale 连接。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| WorkBuddy 积分 | 1.0.0 | 显示 WorkBuddy 剩余积分、到期倒计时和每天需消耗量，数据由飞牛每小时导出，需 Tailscale 连接。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| WorkBuddy 积分倍率 | 1.0.1 | 积分剩余、到期倒计时与全部模型倍率合并大号小组件，需 Tailscale。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| 世界时钟 | 1.0.2 | 显示北京、胡志明、纽约、葡萄牙时间。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| 复制即译 | 1.0.0 | 复制文字，运行快捷指令，粘贴译文。中文译越南语、越南语译中文，走自建 Magpie 网关，Key 只存本机钥匙串。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| 日历行程 | 1.0.4 | 一眼看今天剩余行程和未来 7 天安排，数据来自 iOS 日历。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| 机场用量 | 1.0.3 | 显示三家机场订阅的流量用量、剩余流量和到期倒计时，订阅链接只存本机钥匙串。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
+| 越南盾人民币汇率 | 1.0.3 | 越南盾与人民币汇率小组件，含常用金额对照，数据每日更新。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
 | 上班吗 | 1.0.1 | 明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 1 | tree |
 | 价差 | 1.1.1 | App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 1 | tree |
 | 下雨吗？ | 1.1.1 | 只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。 | [Trovoy/will-it-rain](https://github.com/Trovoy/will-it-rain) | 1 | tree |
 | 日历 | 1.9.12 | 纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | Konachan 动漫图 | 9.0.2 | Konachan 随机动漫壁纸小组件，支持分级、标签、时段与画幅筛选。 | [a13609y/scripting-widgets](https://github.com/a13609y/scripting-widgets) | 0 | tree |
-| Surge 策略组机场 | 1.0.0 | 各策略组选中节点加三家机场用量到期，大号合并小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| Surge 网络诊断雷达 | 1.0.3 | 出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| Surge 面板 | 1.0.6 | 通过 Surge HTTP API 显示模式、累计流量、内存、出口、DNS 缓存、活跃连接、延迟与服务可达性的桌面小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| WorkBuddy 模型倍率 | 1.0.2 | 显示 WorkBuddy 各模型积分倍率，数据由飞牛每小时导出，需 Tailscale 连接。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| WorkBuddy 积分 | 1.0.0 | 显示 WorkBuddy 剩余积分、到期倒计时和每天需消耗量，数据由飞牛每小时导出，需 Tailscale 连接。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| WorkBuddy 积分倍率 | 1.0.1 | 积分剩余、到期倒计时与全部模型倍率合并大号小组件，需 Tailscale。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| 世界时钟 | 1.0.2 | 显示北京、胡志明、纽约、葡萄牙时间。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| 复制即译 | 1.0.0 | 复制文字，运行快捷指令，粘贴译文。中文译越南语、越南语译中文，走自建 Magpie 网关，Key 只存本机钥匙串。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| 日历行程 | 1.0.4 | 一眼看今天剩余行程和未来 7 天安排，数据来自 iOS 日历。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| 机场用量 | 1.0.3 | 显示三家机场订阅的流量用量、剩余流量和到期倒计时，订阅链接只存本机钥匙串。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
-| 越南盾人民币汇率 | 1.0.3 | 越南盾与人民币汇率小组件，含常用金额对照，数据每日更新。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 0 | tree |
 | 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
 | 小组件奥捷智行 | 3.0.2 | 小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
 | 小组件奥智联 | 3.0.2 | 小组件奥智联 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
@@ -134,16 +121,15 @@
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
 | Muse 用量面板 | 1.3.0 | 桌面与锁屏小组件显示 Muse 每周额度、追加额度、今日/累计 token、逐时逐日趋势、云存储。首次运行选托管方式（免登录托管或 GitHub secret Gist），复制内置提示词发给自己的 Muse，它会实装每小时数据同步并回给你数据地址，粘贴保存即可。 | [sngxpro3/muse-panel-share](https://github.com/sngxpro3/muse-panel-share) | 0 | tree |
-| IP 状态 | 1.0.0 | 实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商 | [unmime/scripting-ip-status](https://github.com/unmime/scripting-ip-status) | 0 | tree |
+| IP 状态 | 1.1.0 | 实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商 | [unmime/scripting-ip-status](https://github.com/unmime/scripting-ip-status) | 0 | tree |
 | AI 用量 | 2.51 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.11.4 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
 | DeepSeek用量 | 1.2.3 | DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。 | [xiaoxiangzima/deepseek-usage-widget](https://github.com/xiaoxiangzima/deepseek-usage-widget) | 0 | tree |
 | 国网电费 | 1.0.7 | 网上国网余额、用电和阶梯小组件。只在本机直连国网接口，不经过任何第三方服务器。 | [YePiXpert/scripting-scripts](https://github.com/YePiXpert/scripting-scripts) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
-| A股指数看板 | 2.4.0 | 液态玻璃风格 A 股指数看板：六大指数、近 5/10/20/30/60 日走势、涨跌幅、成交额与智能刷新；支持小组件内刷新、切换周期、切换主指数。 | [zpiz/scripting](https://github.com/zpiz/scripting) | 0 | tree |
-| 家庭设备看板 | 2.4.0 | 纯净渐变 + 液态玻璃风格局域网设备看板，支持常规 NAS 多端口探活、自定义设备管理、渐变主题切换与防遮挡紧凑布局。 | [zpiz/scripting](https://github.com/zpiz/scripting) | 0 | tree |
+| A股指数看板 | 2.9.5 | A 股指数看板：六大指数、近 5/10/20/30/60 日走势、涨跌幅、成交额与智能刷新；支持小组件内刷新、切换周期、切换主指数；内置 GitHub 更新检查。 | [zpiz/scripting](https://github.com/zpiz/scripting) | 0 | tree |
+| 家庭设备看板 2.5 | 2.5.2 | 纯净渐变 + 液态玻璃风格局域网设备看板，支持常规 NAS 多端口探活、自定义设备管理、渐变主题切换与防遮挡紧凑布局。 | [zpiz/scripting](https://github.com/zpiz/scripting) | 0 | tree |
 | 阿里云 CDT 监控 | 1.8.0 | 阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。 | [ZTTYBB/scripting-aliyun-cdt](https://github.com/ZTTYBB/scripting-aliyun-cdt) | 0 | tree |
-| BMW MINI Linker | 0.6.24 | A BMW-series vehicle widget made by 厦门硬骨头. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 0 | tree |
 
 ### 效率工具（6）
 
@@ -154,13 +140,26 @@
 | 坦克塔防 HD | 0.4.1 | 高清手绘精灵重制版：竖屏滑轨主炮分阶进化 + 局外军械库与仓库维修 + 星级差额金币与重玩冲星 + 电子循环BGM与分层音效。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
 | 数独之美 | 1.2.1 | 极简 9×9 数独，支持每日挑战、笔记、提示、统计、成就与多主题切换。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
 | 豆瓣书影音 | 0.3.5 | 查豆瓣影视、图书和音乐，浏览评论，把喜欢的海报或封面放上主屏幕。 | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
-| 青灯考途 | 0.2.0 | 聊斋志异题材竖屏肉鸽卡牌构筑游戏（第一章：暮雨兰若 · 儒生篇） | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
+| 青灯考途 | 0.6.2 | 聊斋志异题材竖屏肉鸽卡牌构筑游戏（v0.6.1 视听优化版：进入即播循环配乐、首页音量开关、全角色普通话配音与路线A数值） | [Maqiaogongmin/Scripting](https://github.com/Maqiaogongmin/Scripting) | 0 | tree |
+
+### 模板与示例（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| 链接净化 | 1.0.0 | 粘贴一段分享文案或链接，自动提取其中所有 http/https 链接并净化：去掉 utm_*、spm、share_*、from、ref、fbclid、gclid 等跟踪参数，保留 id、token 等必要参数，同时去掉尾部多余标点。逐条展示净化前后对比与去掉的参数个数，支持一键复制；多个链接可逐个复制或全部复制。内置淘宝分享、小红书分享、带 UTM 的链接、多链接混排等示例。纯本地运行，不联网、不收集数据，只使用剪贴板权限。 | [xqqhygmh8v-rgb/link-purifier](https://github.com/xqqhygmh8v-rgb/link-purifier) | 0 | tree |
 
 ## 清理记录
 
 | 时间 | 类型 | 对象 | 原因 |
 |---|---|---|---|
-| 2026-12-25T05:38:59+00:00 | file | scripts-store/SylvanRoe/Scripting/projects/DashBoard-Kit/DashBoard-Kit/DashBoard-Kit.scripting | 已不在任何有效项目中 |
-| 2026-12-25T05:38:59+00:00 | file | scripts-store/SylvanRoe/Scripting/projects/SGCC/SGCC/SGCC.scripting | 已不在任何有效项目中 |
-| 2026-12-25T05:38:59+00:00 | file | scripts-store/SylvanRoe/Scripting/projects/喝水记录/喝水记录/喝水记录.scripting | 已不在任何有效项目中 |
-| 2026-12-25T05:38:59+00:00 | file | scripts-store/SylvanRoe/Scripting/projects/今日油价/今日油价/今日油价.scripting | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/wallpaper.ts | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget.tsx | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/wallpaper-crop-sheet.tsx | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/介绍.md | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/简介.md | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-time.tsx | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/简介-三段.md | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/holiday-day-art.ts | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/vector-source.ts | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/vector-tile.ts | 已不在任何有效项目中 |
+| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-preview-page.tsx | 已不在任何有效项目中 |

@@ -1,0 +1,352 @@
+{
+  "model": "gemini-3.8-flash-tts",
+  "characters": {
+    "scholar": {
+      "display_name": "青灯考途-沈青崖",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A clear, composed, upright young Chinese scholar in his early 20s with warm scholarly elegance, crisp Mandarin diction, steady breath control, and quiet moral resolve suitable for a classical Chinese supernatural tale."
+    },
+    "weasel": {
+      "display_name": "青灯考途-讨封黄皮子",
+      "gender": "male",
+      "voice_id": "voice_ei9032m3ke4r",
+      "voice_prompt": "A sly, raspy, eerie elderly Chinese folk trickster spirit with a slightly nasal, cunning timbre, playful yet unsettling cadence, like a folklore weasel demon testing a traveler on a rainy night."
+    },
+    "paperman": {
+      "display_name": "青灯考途-纸扎挑夫",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A hollow, dry, papery, uncanny Chinese male ghost voice with stiff wooden phrasing, eerie whispery resonance, and chilly lifeless cadence."
+    },
+    "shutu": {
+      "display_name": "青灯考途-墨影书吏",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A bright, clever, agile adult male Mandarin voice in his late 20s with crisp enunciation, witty theatrical inflection, and lively classical storytelling cadence."
+    },
+    "bride_puppet": {
+      "display_name": "青灯考途-阴亲纸新娘",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A haunting, melancholic, soft-spoken young adult Chinese female voice with a delicate, breathy, slightly trembling tone and eerie classical operatic grace."
+    },
+    "weasel_elder": {
+      "display_name": "青灯考途-雨夜灰狐魅",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A sharp, sly, cunning middle-aged Chinese male voice with a smooth yet edgy timbre, quick theatrical inflection, and mysterious folklore intensity."
+    },
+    "huapi": {
+      "display_name": "青灯考途-画皮客",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A bewitching, silky, theatrical adult Chinese female voice that sounds sweetly charming on the surface with a cold, mysterious dramatic edge underneath."
+    },
+    "bell_corpse": {
+      "display_name": "青灯考途-赶尸铃客",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A deep, cold, commanding middle-aged Chinese male voice with gravelly authority, rhythmic ritual chanting cadence, and solemn nocturnal gravitas."
+    },
+    "taoist": {
+      "display_name": "青灯考途-玄尘子",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A resonant, weathered, confident Chinese wandering Taoist priest in his 40s with crisp martial authority, slightly gruff warmth, and heroic jianghu cadence."
+    },
+    "fox": {
+      "display_name": "青灯考途-苏小青",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A graceful, poised, lyrical adult Chinese female voice in her late 20s with a soft velvety Mandarin tone, rich emotional nuance, and refined classical drama cadence."
+    },
+    "monk_boss": {
+      "display_name": "青灯考途-无相老僧",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A deep, resonant, dignified elderly Chinese male voice in his 60s with grave temple acoustics, slow solemn cadence, and commanding classical authority."
+    },
+    "boss_wenkui": {
+      "display_name": "青灯考途-墨骨文魁",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A sharp, proud, articulate adult Chinese male voice in his 30s with aristocratic theatrical projection, crisp Mandarin diction, and cold dramatic intensity."
+    },
+    "boss_jiuwei": {
+      "display_name": "青灯考途-九尾赤魅",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A regal, smoky, expressive adult Chinese female voice in her 30s with rich low-mid timbre, languid aristocratic poise, and commanding classical stage presence."
+    },
+    "narrator": {
+      "display_name": "青灯考途-志怪说书人",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A seasoned, calm, atmospheric Chinese classical folklore storyteller in his 50s with rich low-mid timbre, measured literary pacing, and subtle nocturnal gravitas."
+    }
+  },
+  "lines": [
+    {
+      "key": "vo_scholar_skill",
+      "character": "scholar",
+      "text": "<breath> 青灯照幽，<short pause> 妖祟破绽尽显！",
+      "style": "clear, resolute, righteous young scholar casting a lantern ward, crisp and firm"
+    },
+    {
+      "key": "vo_scholar_low_hp",
+      "character": "scholar",
+      "text": "<cough> 此灯未灭，<short pause> 我便不能倒在兰若！",
+      "style": "wounded, breathless yet fiercely determined, gritty resolve"
+    },
+    {
+      "key": "vo_scholar_victory",
+      "character": "scholar",
+      "text": "<sigh> 邪祟既退，<short pause> 且整衣冠再行前路。",
+      "style": "relieved, composed, dignified classical scholar catching his breath"
+    },
+    {
+      "key": "vo_weasel_intro",
+      "character": "weasel",
+      "text": "<chuckle> 书生，<short pause> 你看我这身旧袍，像人，<short pause> 还是像仙？",
+      "style": "sly, eerie, teasing folk spirit testing a traveler, unhurried and unsettling"
+    },
+    {
+      "key": "vo_weasel_defeat",
+      "character": "weasel",
+      "text": "<grunt> 读书人好硬的嘴骨头…… <short pause> 算我今夜走眼！",
+      "style": "annoyed, flustered, retreating grudgingly with a raspy sneer"
+    },
+    {
+      "key": "vo_paperman_intro",
+      "character": "paperman",
+      "text": "吉时已到，<short pause> 公子这副皮囊，借小人扛进城去罢……",
+      "style": "hollow, eerily polite, lifeless and creepy slow cadence"
+    },
+    {
+      "key": "vo_paperman_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "纸灯骤灭，<short pause> 残纸随雨散作一地灰烬。",
+      "style": "calm, atmospheric classical folklore narration, quiet ending cadence"
+    },
+    {
+      "key": "vo_shutu_intro",
+      "character": "shutu",
+      "text": "公子，您落下的考卷…… <short pause> 奴才给您送来了，<giggle>",
+      "style": "creepy, playful, mocking ghost child servant, eerie faux politeness"
+    },
+    {
+      "key": "vo_shutu_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "书匣跌落，<short pause> 满地黑墨化作一缕青烟消散。",
+      "style": "calm, atmospheric classical folklore narration"
+    },
+    {
+      "key": "vo_bride_puppet_intro",
+      "character": "bride_puppet",
+      "text": "郎君既掀了盖头…… <short pause> 今夜便留下来拜堂罢。",
+      "style": "soft, haunting, sorrowful yet chillingly possessive whisper"
+    },
+    {
+      "key": "vo_bride_puppet_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "红盖头飘落青阶，<short pause> 只余一张褪色的冥婚红帖。",
+      "style": "melancholic, quiet classical folklore narration"
+    },
+    {
+      "key": "vo_weasel_elder_intro",
+      "character": "weasel_elder",
+      "text": "<snicker> 讨封不成，<short pause> 便借公子三年文运一用！",
+      "style": "sharp, greedy, sinister fox demon launching a sudden strike"
+    },
+    {
+      "key": "vo_weasel_elder_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "灰影哀鸣一声，<short pause> 蹿入廊外大雨不见踪影。",
+      "style": "calm, atmospheric classical folklore narration"
+    },
+    {
+      "key": "vo_huapi_intro",
+      "character": "huapi",
+      "text": "<chuckle> 公子看奴家这眉画得可还对称？<short pause> 若不喜，换公子的皮来画如何？",
+      "style": "sweetly flirtatious at first, turning chillingly sinister on the second sentence"
+    },
+    {
+      "key": "vo_huapi_charge",
+      "character": "huapi",
+      "text": "别动呀公子，<short pause> 这最后一笔朱砂，须得蘸着心头血才艳！",
+      "style": "playfully cruel, excited, menacing dark allure"
+    },
+    {
+      "key": "vo_huapi_break",
+      "character": "huapi",
+      "text": "<gasp> 啊！你竟敢划花奴家费心绘就的皮囊！",
+      "style": "furious, shrieking shock and rage, mask cracking"
+    },
+    {
+      "key": "vo_huapi_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "美人皮寸寸撕裂，<short pause> 露出底下青面獠牙的枯影，惨嚎化灰。",
+      "style": "dramatic yet measured classical folklore narration"
+    },
+    {
+      "key": "vo_bell_corpse_intro",
+      "character": "bell_corpse",
+      "text": "一铃定魂，二铃追命，<short pause> 书生且随阴队同往黄泉罢。",
+      "style": "cold, rhythmic, authoritative necromancer chant, slow and ominous"
+    },
+    {
+      "key": "vo_bell_corpse_charge",
+      "character": "bell_corpse",
+      "text": "三铃齐震，百鬼归队，<short pause> 书生速速纳魂来！",
+      "style": "commanding, booming ritual incantation, intense threat"
+    },
+    {
+      "key": "vo_bell_corpse_break",
+      "character": "bell_corpse",
+      "text": "<gasp> 铃音竟被震碎了？！",
+      "style": "shocked, rattled disbelief, composure broken"
+    },
+    {
+      "key": "vo_bell_corpse_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "青铜铃滚落泥水，<short pause> 背后几道僵影应声倒地化作稻草。",
+      "style": "calm, atmospheric classical folklore narration"
+    },
+    {
+      "key": "vo_taoist_intro",
+      "character": "taoist",
+      "text": "既不识贫道好意，<short pause> 那便让我掂掂你这身浩然正气！",
+      "style": "bold, stern, commanding Taoist priest issuing a martial challenge"
+    },
+    {
+      "key": "vo_taoist_charge",
+      "character": "taoist",
+      "text": "九天应元，借雷镇邪！<short pause> 书生，接贫道这道天雷符！",
+      "style": "fierce, resonant Taoist spell-casting shout, powerful authority"
+    },
+    {
+      "key": "vo_taoist_break",
+      "character": "taoist",
+      "text": "<grunt> 唔！好俊的破招手段，<short pause> 竟打散了贫道真炁！",
+      "style": "grunting in impact, surprised respect mixed with pain"
+    },
+    {
+      "key": "vo_taoist_defeat",
+      "character": "taoist",
+      "text": "<cough> 好一个刚直书生。<short pause> 这破庙里的水，比你想的深得多。",
+      "style": "weary, admiring, solemn warning in a low gravelly voice"
+    },
+    {
+      "key": "vo_fox_intro",
+      "character": "fox",
+      "text": "<sigh> 公子既袖藏赤焰符而来，<short pause> 那便莫怪小青在幽帐里与你清算旧账……",
+      "style": "hurt, icy elegance, quiet restrained anger"
+    },
+    {
+      "key": "vo_fox_charge",
+      "character": "fox",
+      "text": "幽帐起火，九尾焚香…… <short pause> 公子可接得住小青这一劫？",
+      "style": "intense, seductive yet dangerous, rising emotional power"
+    },
+    {
+      "key": "vo_fox_break",
+      "character": "fox",
+      "text": "<gasp> 呀…… 狐火散了，<short pause> 公子好狠的心肠！",
+      "style": "startled, pained, heartbroken reproach"
+    },
+    {
+      "key": "vo_fox_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "纱幔散落，她跌坐青阶，<short pause> 青灯摇曳欲灭却仍含泪望你。",
+      "style": "gentle, poignant classical folklore narration"
+    },
+    {
+      "key": "vo_monk_boss_intro",
+      "character": "monk_boss",
+      "text": "施主既入兰若，何必再赴京城功名场？<short pause> 留下三魂，听老衲诵经罢。",
+      "style": "deep, unhurried, hypocritically serene ancient monk with eerie menace underneath"
+    },
+    {
+      "key": "vo_monk_boss_charge",
+      "character": "monk_boss",
+      "text": "千年枯禅压顶来，阿弥陀佛，<short pause> 施主且放下执念罢！",
+      "style": "booming, oppressive, solemn Buddhist chant full of crushing power"
+    },
+    {
+      "key": "vo_monk_boss_break",
+      "character": "monk_boss",
+      "text": "<cough> 这青灯微火，<short pause> 怎能破老衲百年禅定？！",
+      "style": "shaken, outraged, raspy disbelief"
+    },
+    {
+      "key": "vo_monk_boss_phase2",
+      "character": "monk_boss",
+      "text": "<grunt> 伪善书生！<short pause> 今日便化作老衲槐下养料！",
+      "style": "monstrous, wrathful, booming demonic roar dropping all pretense of serenity"
+    },
+    {
+      "key": "vo_monk_boss_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "枯枝寸寸化灰，残月穿云照进破殿。<short pause> 兰若寺的雨，终于停了。",
+      "style": "solemn, relieving, poetic classical folklore finale narration"
+    },
+    {
+      "key": "vo_boss_wenkui_intro",
+      "character": "boss_wenkui",
+      "text": "满腹仁义，能敌几分科场血墨？<short pause> 且让本魁亲批你这份卷子！",
+      "style": "arrogant, bitter, imperious spectral scholar with biting sarcasm"
+    },
+    {
+      "key": "vo_boss_wenkui_charge",
+      "character": "boss_wenkui",
+      "text": "朱笔悬空，生死定稿！<short pause> 书生，且受本魁一笔勾魂！",
+      "style": "grand, furious, commanding pronouncement of doom"
+    },
+    {
+      "key": "vo_boss_wenkui_break",
+      "character": "boss_wenkui",
+      "text": "<grunt> 哼！墨锋竟被折断，<short pause> 倒有几分真材实料！",
+      "style": "startled pride, grudging acknowledgment through gritted teeth"
+    },
+    {
+      "key": "vo_boss_wenkui_defeat",
+      "character": "narrator",
+      "is_narrator": true,
+      "text": "朱笔折断，红袍枯骨缓缓向你拱手一揖，<short pause> 化作漫天金墨消散于地宫。",
+      "style": "dignified, bittersweet classical folklore narration"
+    },
+    {
+      "key": "vo_boss_jiuwei_intro",
+      "character": "boss_jiuwei",
+      "text": "<breath> 好浓的执念香气…… <short pause> 书生，这地宫红烛已为你点好，可愿共饮一杯合卺酒？",
+      "style": "sultry, languid, intoxicatingly seductive fox queen"
+    },
+    {
+      "key": "vo_boss_jiuwei_charge",
+      "character": "boss_jiuwei",
+      "text": "九尾燃灯，红烛照骨…… <short pause> 书生，乖乖化作妾身掌中灰吧！",
+      "style": "playfully ruthless, blazing demonic majesty and dark amusement"
+    },
+    {
+      "key": "vo_boss_jiuwei_break",
+      "character": "boss_jiuwei",
+      "text": "<gasp> 嘶——竟敢斩断妾身的赤焰尾纱，<short pause> 好大的胆子！",
+      "style": "sharp hiss of shock turning into dangerous, amused fury"
+    },
+    {
+      "key": "vo_boss_jiuwei_defeat",
+      "character": "boss_jiuwei",
+      "text": "<chuckle> 记住这缕焦香，<short pause> 我们在京城再会……",
+      "style": "lingering, smoky, teasing farewell with mysterious poise"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "睡眠统计",
+  "icon": "moon.stars.fill",
+  "color": "rgba(98, 89, 217, 1)",
+  "version": "1.0.0",
+  "description": "打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。",
+  "entry": "index.tsx",
+  "runInApp": true,
+  "contributors": [],
+  "localizedNames": {},
+  "localizedDescriptions": {}
+}

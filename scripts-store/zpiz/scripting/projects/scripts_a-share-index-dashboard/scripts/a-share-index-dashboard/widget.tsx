@@ -72,13 +72,20 @@ function ListRow({ row, period, height }: any) {
   const series = quote ? chartSeries(quote, period) : []
   const pct = quote ? (quote.isPreviousClose ? "0.00%" : fmtPct(quote.changePct)) : "--"
   const chg = quote ? (quote.isPreviousClose ? "昨收" : fmtSigned(quote.change)) : "--"
-  const sparkH = Math.max(14, Math.min(20, height - 2))
+  const sparkH = Math.max(14, Math.min(26, height - 2))
   return <Button intent={SetHeroIntent({ index: row.index })} buttonStyle="plain" frame={{ maxWidth: "infinity" }}>
-    <HStack spacing={6} frame={{ height, maxWidth: "infinity" }}>
-      <Text font={11.5} fontWeight="semibold" lineLimit={1} minScaleFactor={0.82} foregroundStyle="label" frame={{ width: 62, alignment: "leading" }}>{row.name}</Text>
-      <Sparkline values={series} tone={tone} height={sparkH} lineWidth={1.6} dot={false} area={false} />
-      <Text font={11.5} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.78} foregroundStyle="label" frame={{ width: 54, alignment: "trailing" }}>{quote ? fmtPrice(quote.price) : "--"}</Text>
-      <Text font={9.5} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.8} foregroundStyle={TONE[tone].text} frame={{ width: 40, alignment: "trailing" }}>{chg}</Text>
+    <HStack spacing={5} frame={{ height, maxWidth: "infinity" }}>
+      <Text font={11.5} fontWeight="semibold" lineLimit={1} minScaleFactor={0.82} foregroundStyle="label" frame={{ width: 54, alignment: "leading" }}>{row.name}</Text>
+      {/* v2.9.4：大/极大尺寸迷你折线在名称与价格之间的空白区展开并居中。
+          左右文字列收紧定宽，中间用弹性容器（maxWidth infinity + alignment center）
+          吃满剩余空白，容器左右等距内边距让折线视觉上居中，不再偏左；
+          Sparkline 不传 width 自适应容器宽度（同预览页 v2.9.2 的做法）。
+          ListRow 只被 LargeView（大/极大）使用，小/中尺寸走独立视图不受影响。 */}
+      <HStack spacing={0} padding={{ leading: 8, trailing: 8 }} frame={{ maxWidth: "infinity", height, alignment: "center" }}>
+        <Sparkline values={series} tone={tone} height={sparkH} lineWidth={1.7} dot={false} area={false} />
+      </HStack>
+      <Text font={11.5} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.78} foregroundStyle="label" frame={{ width: 52, alignment: "trailing" }}>{quote ? fmtPrice(quote.price) : "--"}</Text>
+      <Text font={9.5} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.8} foregroundStyle={TONE[tone].text} frame={{ width: 38, alignment: "trailing" }}>{chg}</Text>
       <PctPill text={pct} tone={tone} font={9.5} padX={5} padY={1.5} />
     </HStack>
   </Button>
@@ -181,7 +188,7 @@ function LargeView({ model, hero, others, period, bw, bh }: any) {
   const retTone = ret === null ? "flat" : ret > 0 ? "up" : ret < 0 ? "down" : "flat"
   const changeText = quote ? (quote.isPreviousClose ? "昨收" : fmtSigned(quote.change)) : "暂无数据"
   const pctText = quote ? (quote.isPreviousClose ? "0.00%" : fmtPct(quote.changePct)) : "--"
-  const rowH = 22
+  const rowH = bh > 430 ? 30 : 22
   const visible = others.slice(0, 5)
   const rows: any[] = []
   visible.forEach((row: any, i: number) => {

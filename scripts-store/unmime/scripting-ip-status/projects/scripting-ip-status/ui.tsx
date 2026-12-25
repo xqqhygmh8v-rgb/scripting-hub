@@ -4,7 +4,7 @@ import { Button, HStack, Image, ProgressView, Rectangle, Spacer, Text, VStack, Z
 declare const MapSnapshotter: any
 declare const MapSearch: any
 import type { DynamicShapeStyle, Font } from "scripting"
-import { CATEGORY_COLOR, CATEGORY_LABEL, SCRIPT_VERSION, badgeParts, displayOwner, formatTime, fraudColor, ispZh, tagColor, mainScore, mapRegion, mapTileGrid, mapTilePlacement, mapTileUrl, refreshStatusText, sleep, stackLabel, statusTimeText } from "./data"
+import { CATEGORY_COLOR, CATEGORY_LABEL, SCRIPT_VERSION, badgeParts, displayOwner, formatTime, fraudColor, ispZh, tagColor, mainScore, mapRegion, mapTileGrid, mapTilePlacement, mapTileUrl, refreshStatusText, sleep, stackLabel, statusTimeText, displayIp } from "./data"
 import type { IpStatus, RefreshState } from "./data"
 
 export const C = {
@@ -440,6 +440,17 @@ export function QualityRow(props: { data: IpStatus; width: number; compact?: boo
   )
 }
 
+
+/** IP 大字行：桌面小组件传入 ipButton 时整行可点切换部分隐藏，详情预览只显示。 */
+function IpLine(props: { ip: string; masked?: boolean; fontSize: number; ipButton?: (node: any) => any }) {
+  const text = (
+    <Text font={props.fontSize} fontWidth="compressed" allowsTightening fontWeight="black" foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.5}>
+      {displayIp(props.ip, !!props.masked)}
+    </Text>
+  )
+  return props.ipButton ? props.ipButton(text) : text
+}
+
 /**
  * 小号：徽章行 / IP 大字加粗 / 分数纯数字 / 位置·运营商 / 底部单行，
  * 内容放大填满（2026-12-23 真机：空白太多、小字浅灰看不清、
@@ -447,7 +458,7 @@ export function QualityRow(props: { data: IpStatus; width: number; compact?: boo
  * 底部改单行合并文本 + minScaleFactor 自适应缩放，永不省略号截断；
  * 小字放大并改纯黑（深色纯白）。
  */
-export function SmallIp(props: { data: IpStatus; width: number; refreshState?: RefreshState; refreshButton?: any; onRefresh?: () => void }) {
+export function SmallIp(props: { data: IpStatus; width: number; refreshState?: RefreshState; refreshButton?: any; onRefresh?: () => void; masked?: boolean; ipButton?: (node: any) => any }) {
   const data = props.data
   const score = mainScore(data)
   const color = fraudColor(score)
@@ -464,9 +475,7 @@ export function SmallIp(props: { data: IpStatus; width: number; refreshState?: R
         {props.refreshButton ?? <RefreshButton onRefresh={props.onRefresh} refreshState={props.refreshState} />}
       </HStack>
       <Spacer />
-      <Text font={ipFont} fontWidth="compressed" allowsTightening fontWeight="black" foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.5}>
-        {data.ip}
-      </Text>
+      <IpLine ip={data.ip} masked={props.masked} fontSize={ipFont} ipButton={props.ipButton} />
       <Text font={34} fontWeight="black" foregroundStyle={color} lineLimit={1} monospacedDigit>
         {score === null ? "—" : score}
       </Text>
@@ -529,7 +538,7 @@ export function TagRow(props: { data: IpStatus }) {
   )
 }
 
-export function MediumIp(props: { data: IpStatus; width: number; refreshState?: RefreshState; refreshButton?: any; onRefresh?: () => void }) {
+export function MediumIp(props: { data: IpStatus; width: number; refreshState?: RefreshState; refreshButton?: any; onRefresh?: () => void; masked?: boolean; ipButton?: (node: any) => any }) {
   const data = props.data
   const score = mainScore(data)
   const owner = displayOwner(data)
@@ -537,9 +546,7 @@ export function MediumIp(props: { data: IpStatus; width: number; refreshState?: 
   return (
     <VStack alignment="leading" spacing={3} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "center" }}>
       <TopRow data={data} badgeSize={14} vendorColo refreshState={props.refreshState} refreshButton={props.refreshButton} onRefresh={props.onRefresh} />
-      <Text font={data.ip.length <= 15 ? 42 : data.ip.length <= 24 ? 30 : 23} fontWidth="compressed" allowsTightening fontWeight="black" foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.5}>
-        {data.ip}
-      </Text>
+      <IpLine ip={data.ip} masked={props.masked} fontSize={data.ip.length <= 15 ? 42 : data.ip.length <= 24 ? 30 : 23} ipButton={props.ipButton} />
       <TagRow data={data} />
       <HStack spacing={16} alignment="center" frame={{ maxWidth: "infinity", alignment: "leading" }}>
         <Text font={32} fontWeight="black" foregroundStyle={fraudColor(score)} lineLimit={1} monospacedDigit>
@@ -566,14 +573,14 @@ export function MediumIp(props: { data: IpStatus; width: number; refreshState?: 
  * 左分数 + 右位置·归属·标签 / 明细行（ASN、双栈、节点、各源分数）/
  * 底部各源状态。分区清晰、填满版面，字号层级与小/中号一致。
  */
-export function LargeIp(props: { data: IpStatus; width: number; refreshState?: RefreshState; refreshButton?: any; onRefresh?: () => void }) {
+export function LargeIp(props: { data: IpStatus; width: number; refreshState?: RefreshState; refreshButton?: any; onRefresh?: () => void; masked?: boolean; ipButton?: (node: any) => any }) {
   const data = props.data
   const score = mainScore(data)
   const owner = displayOwner(data)
   const rows: Array<[string, string]> = [
     ["ASN", data.asn || "—"],
-    ["IPv4", data.ipv4 || "—"],
-    ["IPv6", data.ipv6 || "—"],
+    ["IPv4", data.ipv4 ? displayIp(data.ipv4, !!props.masked) : "—"],
+    ["IPv6", data.ipv6 ? displayIp(data.ipv6, !!props.masked) : "—"],
     ["节点", data.colo || "—"],
     ["综合分", data.quality === null ? "—" : `${data.quality} / 100`],
     ["ProxyCheck", data.risk === null ? "—" : `risk ${data.risk} / 100`],
@@ -582,9 +589,7 @@ export function LargeIp(props: { data: IpStatus; width: number; refreshState?: R
   return (
     <VStack alignment="leading" spacing={5} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>
       <TopRow data={data} badgeSize={15} vendorColo refreshState={props.refreshState} refreshButton={props.refreshButton} onRefresh={props.onRefresh} />
-      <Text font={data.ip.length <= 15 ? 42 : data.ip.length <= 24 ? 32 : 24} fontWidth="compressed" allowsTightening fontWeight="black" foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.5}>
-        {data.ip}
-      </Text>
+      <IpLine ip={data.ip} masked={props.masked} fontSize={data.ip.length <= 15 ? 42 : data.ip.length <= 24 ? 32 : 24} ipButton={props.ipButton} />
       <TagRow data={data} />
       <HStack spacing={16} alignment="center" frame={{ maxWidth: "infinity", alignment: "leading" }}>
         <Text font={46} fontWeight="black" foregroundStyle={fraudColor(score)} lineLimit={1} monospacedDigit>

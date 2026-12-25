@@ -4,7 +4,7 @@
 
 > 当前为 **0.4.0 测试版**。离线业务测试不等于 Scripting 真机验证；OAuth 回调、原生 UI 和主屏幕显示仍需在你的设备验收。
 
-[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-latest.zip%22%5D)
+[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2FCrack22%2Fscripting%2Fblob%2Fmain%2Fdownloads%2FDiscordPrism-latest.zip%22%5D)
 
 ## 固定更新
 

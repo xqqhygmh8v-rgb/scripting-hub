@@ -11,6 +11,8 @@
 
 数据源 IPPure、ProxyCheck、IPLocate。ProxyCheck 的 key 自己在详情页填，不填也能用，就是少一点信息。
 
+点小组件上的 IP 可以切换部分隐藏（保留前两段/前两组），再点恢复。
+
 ## License
 
 MIT

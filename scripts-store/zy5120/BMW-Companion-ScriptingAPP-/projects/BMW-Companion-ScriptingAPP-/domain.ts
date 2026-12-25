@@ -1,3 +1,4 @@
+import type { Crop } from "./crop-geometry"
 import type { HolidayId } from "./holiday-calendar"
 
 export type EnergyType = "fuel" | "electric" | "hybrid" | "unknown"
@@ -109,6 +110,7 @@ export interface VehicleSnapshot {
 // 自定义壁纸：无 / 相册图片 / 双色上下渐变
 export type WallpaperKind = "none" | "photo" | "color"
 
+export type ImageQuality = "compact" | "clear" | "original"
 export type WidgetAppearance = "system" | "light" | "dark"
 
 export interface CompanionSettings {
@@ -133,6 +135,8 @@ export interface CompanionSettings {
   // 旧版总开关保持原值。自动模式默认开启，关闭总开关时保留模式和手动选择。
   holidayThemesEnabled?: boolean
   holidayThemesAutomatic?: boolean
+  holidaySimple?: boolean
+  imageQuality?: ImageQuality
   fixedHolidayTheme?: HolidayId
   // 手动能源类型覆盖（按 VIN 兑底，key 为 VIN；自动识别失败/有误时用户可手动指定）
   energyTypeOverrides?: Record<string, "fuel" | "electric" | "hybrid">
@@ -160,6 +164,9 @@ export interface CompanionSettings {
   customCarImageUrlByVin?: Record<string, string>
   customCarImageEnabledByVin?: Record<string, boolean>
   customCarImageUpdatedAtByVin?: Record<string, string>
+  customCarCrops?: Record<string, Crop>
+  customLogoCrops?: Record<string, Crop>
+  wallpaperCrops?: { small: Crop; wide: Crop }
   // 自定义壁纸（从系统相册选择，保存到 App Group；作为组件背景铺满显示）
   // legacy：早期版本只有这个开关，现已由 wallpaperKind 取代（仅用于兼容迁移）
   customWallpaperEnabled?: boolean

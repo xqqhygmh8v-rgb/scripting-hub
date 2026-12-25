@@ -2,8 +2,11 @@
 import {
   Button,
   Circle,
+  EditButton,
+  ForEach,
   HStack,
   Image,
+  Link,
   List,
   Navigation,
   NavigationStack,
@@ -23,11 +26,14 @@ import {
 } from "scripting"
 import {
   ACCENT_PRESETS,
+  APP_VERSION,
   DeviceConfig,
   ICON_PRESETS,
   ProbeMode,
+  UpdateCheckResult,
   WIDGET_THEME_LIST,
   WidgetThemeId,
+  checkGitHubUpdate,
   clearProbeHistory,
   ensureHttpUrl,
   extractHostFromUrl,
@@ -341,6 +347,25 @@ function DashboardSettingsApp() {
   const [statusBanner, setStatusBanner] = useState<string>("")
   const [confirmReset, setConfirmReset] = useState<boolean>(false)
   const [snapshot, setSnapshot] = useState(() => getCachedDashboard())
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null)
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false)
+
+  async function handleCheckUpdate() {
+    setCheckingUpdate(true)
+    try {
+      const result = await checkGitHubUpdate()
+      setUpdateResult(result)
+      if (!result.ok) {
+        setStatusBanner(result.error)
+      } else if (result.hasUpdate) {
+        setStatusBanner(`发现新版本 v${result.latestVersion}，可点击下方链接下载导入`)
+      } else {
+        setStatusBanner(`当前已是最新版本 v${result.currentVersion}`)
+      }
+    } finally {
+      setCheckingUpdate(false)
+    }
+  }
 
   async function syncAndReload(message: string) {
     setBusyMessage("正在刷新小组件...")
@@ -400,15 +425,13 @@ function DashboardSettingsApp() {
     }
   }
 
-  async function moveDevice(index: number, delta: -1 | 1) {
-    const targetIndex = index + delta
-    if (targetIndex < 0 || targetIndex >= devices.length) return
-    const next = [...devices]
-    const [moved] = next.splice(index, 1)
-    next.splice(targetIndex, 0, moved)
-    const saved = saveDeviceConfigs(next)
+  function handleMoveDevices(indices: number[], newOffset: number) {
+    const movingItems = indices.map((idx) => devices[idx])
+    const remaining = devices.filter((_, idx) => !indices.includes(idx))
+    remaining.splice(newOffset, 0, ...movingItems)
+    const saved = saveDeviceConfigs(remaining)
     setDevices(saved)
-    await syncAndReload("设备顺序已更新")
+    void syncAndReload("设备顺序已更新")
   }
 
   async function handleSelectTheme(nextTheme: WidgetThemeId) {
@@ -455,15 +478,8 @@ function DashboardSettingsApp() {
         navigationTitle="家庭设备看板"
         navigationBarTitleDisplayMode="inline"
         toolbar={{
-          topBarLeading: <Button title="完成" action={() => dismiss()} />,
-          topBarTrailing: (
-            <Button
-              title="添加"
-              action={() => {
-                void openEditor(null)
-              }}
-            />
-          ),
+          topBarLeading: <Button title="关闭" action={() => dismiss()} />,
+          confirmationAction: devices.length > 1 ? [<EditButton />] : undefined,
         }}
       >
         {busyMessage || statusBanner ? (
@@ -478,22 +494,25 @@ function DashboardSettingsApp() {
           header={<Text>{`设备列表（共 ${devices.length} 台）`}</Text>}
           footer={
             <Text>
-              点击任意设备可自定义名称、IP、探活方式、图标和颜色；Small / Medium 小组件展示前 2 台，Large 展示前 3 台。
+              点击任意设备可自定义名称、IP、探活方式、图标和颜色；点击右上角编辑或长按拖动可调整排序。Small / Medium 小组件展示前 2 台，Large 展示前 3 台。
             </Text>
           }
         >
-          {devices.map((device, index) => {
-            const cachedResult = snapshot?.devices.find((d) => d.config.id === device.id)
-            const dotColor = cachedResult ? stateHex(cachedResult.state) : "#8E8E93"
-            const latencyText = cachedResult
-              ? cachedResult.latency !== null
-                ? `${cachedResult.latency} ms`
-                : "未响应"
-              : "未检测"
+          <ForEach
+            count={devices.length}
+            itemBuilder={(index) => {
+              const device = devices[index]
+              const cachedResult = snapshot?.devices.find((d) => d.config.id === device.id)
+              const dotColor = cachedResult ? stateHex(cachedResult.state) : "#8E8E93"
+              const latencyText = cachedResult
+                ? cachedResult.latency !== null
+                  ? `${cachedResult.latency} ms`
+                  : "未响应"
+                : "未检测"
 
-            return (
-              <VStack key={device.id} alignment="leading" spacing={6} padding={{ vertical: 2 }}>
+              return (
                 <Button
+                  key={device.id}
                   action={() => {
                     void openEditor(device)
                   }}
@@ -528,34 +547,10 @@ function DashboardSettingsApp() {
                     <Image systemName="chevron.right" font={12} foregroundStyle="tertiaryLabel" />
                   </HStack>
                 </Button>
-
-                {devices.length > 1 ? (
-                  <HStack spacing={14}>
-                    {index > 0 ? (
-                      <Button
-                        title="上移"
-                        action={() => {
-                          void moveDevice(index, -1)
-                        }}
-                      />
-                    ) : null}
-                    {index < devices.length - 1 ? (
-                      <Button
-                        title="下移"
-                        action={() => {
-                          void moveDevice(index, 1)
-                        }}
-                      />
-                    ) : null}
-                    <Spacer />
-                    <Text font="caption2" foregroundStyle="tertiaryLabel">
-                      {probeModeLabel(device.mode)}
-                    </Text>
-                  </HStack>
-                ) : null}
-              </VStack>
-            )
-          })}
+              )
+            }}
+            onMove={handleMoveDevices}
+          />
 
           <Button
             title="＋ 添加新设备"
@@ -636,6 +631,60 @@ function DashboardSettingsApp() {
               void handlePreview("systemLarge")
             }}
           />
+        </Section>
+
+        <Section
+          header={<Text>版本信息</Text>}
+          footer={
+            <Text>
+              {`当前版本 v${APP_VERSION}，已内置 GitHub 仓库 zpiz/scripting；若发现新版本，点击下载链接即可在系统提示中导入覆盖更新。`}
+            </Text>
+          }
+        >
+          <HStack>
+            <Text foregroundStyle="secondaryLabel">当前版本</Text>
+            <Spacer />
+            <Text fontWeight="semibold">{`v${APP_VERSION}`}</Text>
+          </HStack>
+
+          <Button
+            title={checkingUpdate ? "正在检查 GitHub 更新..." : "检查 GitHub 新版本"}
+            action={() => {
+              void handleCheckUpdate()
+            }}
+          />
+
+          {updateResult && updateResult.ok ? (
+            <VStack alignment="leading" spacing={6} padding={{ vertical: 4 }}>
+              <HStack>
+                <Text font="subheadline" fontWeight="semibold">
+                  {updateResult.hasUpdate
+                    ? `发现新版本 v${updateResult.latestVersion}`
+                    : `已是最新版本 (v${updateResult.currentVersion})`}
+                </Text>
+                <Spacer />
+                <Text font="caption" foregroundStyle="secondaryLabel">
+                  {updateResult.sourceLabel}
+                </Text>
+              </HStack>
+
+              {updateResult.hasUpdate && updateResult.releaseNotes ? (
+                <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={4}>
+                  {updateResult.releaseNotes}
+                </Text>
+              ) : null}
+
+              {updateResult.hasUpdate ? (
+                <Link url={updateResult.downloadUrl}>
+                  <Text foregroundStyle="#0A84FF" fontWeight="semibold">
+                    {updateResult.isDirectPackage
+                      ? `下载并导入 v${updateResult.latestVersion} (.scripting)`
+                      : `前往 GitHub 获取 v${updateResult.latestVersion}`}
+                  </Text>
+                </Link>
+              ) : null}
+            </VStack>
+          ) : null}
         </Section>
 
         <Section header={<Text>数据维护</Text>}>

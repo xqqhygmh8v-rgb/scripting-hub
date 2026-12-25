@@ -24,13 +24,14 @@
 // 省额度策略：每次刷新先用 ipify/trace 查出口 IP（不限量），IP 没变且
 // 判定缓存未过期（6 小时）时复用判定、只更新时间；手动点刷新强制全源重查。
 
-export const SCRIPT_VERSION = "v.1.0.0"
+export const SCRIPT_VERSION = "v.1.1.0"
 // 每次改检测逻辑必须升缓存版本：打开详情是非强制刷新，IP 没变会复用
 // 旧判定（含失败源），不升版本用户导入新版仍看到旧结果（1.3.3 实锤）。
-const CACHE_KEY = "ip-status-cache-v63"
+const CACHE_KEY = "ip-status-cache-v64"
 const REFRESH_STATE_KEY = "ip-status-refresh-state-v1"
 const LAST_REFRESH_KEY = "ip-status-last-refresh-v1"
 const KEYS_KEY = "ip-status-api-keys-v1"
+const IP_MASKED_KEY = "ip-status-ip-masked-v1"
 
 /** 判定缓存有效期：IP 不变时 6 小时内复用，不消耗检测源额度。 */
 export const VERDICT_CACHE_MS = 6 * 60 * 60 * 1000
@@ -107,6 +108,31 @@ function setLastRefresh(value: LastRefresh): void {
   try {
     Storage.set(LAST_REFRESH_KEY, value)
   } catch (_) {}
+}
+
+/** IP 部分隐藏：IPv4 保留前两段、IPv6 保留前两组，后面打码。 */
+export function maskIp(ip: string): string {
+  if (!ip || ip === "—") return ip
+  if (ip.includes(".")) {
+    const parts = ip.split(".")
+    return parts.length === 4 ? `${parts[0]}.${parts[1]}.***.***` : ip
+  }
+  if (ip.includes(":")) {
+    const parts = ip.split(":").filter(Boolean)
+    return parts.length >= 2 ? `${parts[0]}:${parts[1]}:****:****` : "****"
+  }
+  return ip
+}
+export function displayIp(ip: string, masked: boolean): string {
+  return masked ? maskIp(ip) : ip
+}
+export function getIpMasked(): boolean {
+  try { return Storage.get<boolean>(IP_MASKED_KEY) === true } catch (_) { return false }
+}
+export function toggleIpMasked(): boolean {
+  const next = !getIpMasked()
+  try { Storage.set(IP_MASKED_KEY, next) } catch (_) {}
+  return next
 }
 
 export function sleep(ms: number): Promise<void> {

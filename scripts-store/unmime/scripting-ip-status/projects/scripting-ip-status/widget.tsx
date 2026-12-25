@@ -11,11 +11,13 @@ import {
   loadStatus,
   fraudColor,
   mainScore,
+  displayIp,
+  getIpMasked,
 } from "./data"
 import type { IpStatus, RefreshState } from "./data"
 import { EmptyState, LargeIp, MediumIp, SmallIp, WIDGET_LAYOUT, WidgetShell, f, takeMapSnapshot } from "./ui"
 import type { MapImage } from "./ui"
-import { RefreshIntent } from "./app_intents"
+import { RefreshIntent, ToggleIpMaskIntent } from "./app_intents"
 
 const RELOAD_AFTER_MS = 15 * 60 * 1000
 // 布局参数与详情页预览共用 ui.tsx 的 WIDGET_LAYOUT + WidgetShell，
@@ -83,7 +85,7 @@ function present(node: any, refreshState: RefreshState) {
 }
 
 /** 锁屏 / 待机配件：类型 + 质量分 + IP。 */
-function AccessoryView(props: { data: IpStatus | null }) {
+function AccessoryView(props: { data: IpStatus | null; masked?: boolean }) {
   if (!props.data) {
     return (
       <Text font={f(12)} bold lineLimit={1}>
@@ -108,7 +110,7 @@ function AccessoryView(props: { data: IpStatus | null }) {
         </Text>
       </HStack>
       <Text font={f(10)} lineLimit={1} minScaleFactor={0.4}>
-        {data.ip}
+        {displayIp(data.ip, !!props.masked)}
       </Text>
     </VStack>
   )
@@ -117,7 +119,7 @@ function AccessoryView(props: { data: IpStatus | null }) {
 function WidgetView(props: { data: IpStatus | null; refreshState: RefreshState; mapImage?: MapImage | null }) {
   const family = Widget.family
   if (family === "accessoryCircular" || family === "accessoryRectangular" || family === "accessoryInline") {
-    return <AccessoryView data={props.data} />
+    return <AccessoryView data={props.data} masked={getIpMasked()} />
   }
   const size =
     family === "systemMedium"
@@ -126,14 +128,20 @@ function WidgetView(props: { data: IpStatus | null; refreshState: RefreshState; 
         ? "large"
         : "small"
   const width = Widget.displaySize.width - WIDGET_LAYOUT[size].padding * 2
+  const masked = getIpMasked()
+  const ipButton = (node: any) => (
+    <Button intent={ToggleIpMaskIntent(undefined)} buttonStyle="plain">
+      {node}
+    </Button>
+  )
   const body = !props.data ? (
     <EmptyState refreshState={props.refreshState} refreshButton={<WidgetEmptyRefreshButton refreshState={props.refreshState} />} />
   ) : size === "medium" ? (
-    <MediumIp data={props.data} width={width} refreshState={props.refreshState} refreshButton={<WidgetRefreshButton refreshState={props.refreshState} />} />
+    <MediumIp data={props.data} width={width} refreshState={props.refreshState} refreshButton={<WidgetRefreshButton refreshState={props.refreshState} />} masked={masked} ipButton={ipButton} />
   ) : size === "large" ? (
-    <LargeIp data={props.data} width={width} refreshState={props.refreshState} refreshButton={<WidgetRefreshButton refreshState={props.refreshState} />} />
+    <LargeIp data={props.data} width={width} refreshState={props.refreshState} refreshButton={<WidgetRefreshButton refreshState={props.refreshState} />} masked={masked} ipButton={ipButton} />
   ) : (
-    <SmallIp data={props.data} width={width} refreshState={props.refreshState} refreshButton={<WidgetRefreshButton refreshState={props.refreshState} />} />
+    <SmallIp data={props.data} width={width} refreshState={props.refreshState} refreshButton={<WidgetRefreshButton refreshState={props.refreshState} />} masked={masked} ipButton={ipButton} />
   )
   return (
     <WidgetShell size={size} surface="widget" data={props.data} mapImage={props.mapImage}>

@@ -133,8 +133,12 @@ export const STORAGE_KEYS = {
   notifyEnabled: "homelab_v2_notify_enabled",
   lastStates: "homelab_v2_last_states",
   theme: "homelab_v2_theme",
+  githubRepo: "homelab_v2_github_repo",
 } as const
 
+export const APP_VERSION = "2.5.2"
+export const DEFAULT_GITHUB_REPO = "zpiz/scripting"
+export const SCRIPT_SUBPATH = "scripts/family-device-dashboard"
 export const MAX_HISTORY = 12
 export const DEFAULT_REFRESH_MINUTES = 10
 
@@ -662,4 +666,145 @@ export function setAlertNotificationEnabled(enabled: boolean): void {
 
 export function clearProbeHistory(): void {
   saveHistoryMap({})
+}
+
+export type UpdateCheckResult =
+  | {
+      ok: true
+      hasUpdate: boolean
+      currentVersion: string
+      latestVersion: string
+      releaseNotes: string
+      downloadUrl: string
+      isDirectPackage: boolean
+      sourceLabel: string
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+export function getGitHubRepo(): string {
+  return safeGet<string>(STORAGE_KEYS.githubRepo, DEFAULT_GITHUB_REPO).trim()
+}
+
+export function setGitHubRepo(repo: string): string {
+  const normalized = normalizeGitHubRepo(repo)
+  safeSet(STORAGE_KEYS.githubRepo, normalized)
+  return normalized
+}
+
+export function normalizeGitHubRepo(input: string): string {
+  const trimmed = input.trim()
+  if (!trimmed) return ""
+  const urlMatch = trimmed.match(/github\.com\/([^/\s]+\/[^/\s#?]+)/i)
+  const raw = urlMatch ? urlMatch[1] : trimmed
+  return raw.replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "")
+}
+
+export function compareSemver(localVer: string, remoteVer: string): number {
+  const parse = (v: string) =>
+    v
+      .trim()
+      .replace(/^v/i, "")
+      .split("-")[0]
+      .split(".")
+      .map((n) => {
+        const num = Number(n.replace(/[^\d]/g, ""))
+        return Number.isFinite(num) ? num : 0
+      })
+
+  const a = parse(localVer)
+  const b = parse(remoteVer)
+  const len = Math.max(a.length, b.length, 3)
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0
+    const bv = b[i] ?? 0
+    if (av < bv) return -1
+    if (av > bv) return 1
+  }
+  return 0
+}
+
+export async function checkGitHubUpdate(repoInput?: string): Promise<UpdateCheckResult> {
+  const repo = normalizeGitHubRepo(repoInput || DEFAULT_GITHUB_REPO)
+  if (!repo || !repo.includes("/")) {
+    return {
+      ok: false,
+      error: "请先填写 GitHub 仓库（格式：用户名/仓库名）",
+    }
+  }
+
+  try {
+    const releaseRes = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      timeout: 8,
+      headers: { Accept: "application/vnd.github+json" },
+    })
+
+    if (releaseRes.ok) {
+      const release = await releaseRes.json()
+      const latestVersion = String(release?.tag_name || release?.name || "").replace(/^v/i, "").trim()
+      if (!latestVersion) {
+        return { ok: false, error: "未在 Release 中识别到版本号" }
+      }
+      const assets = Array.isArray(release?.assets) ? release.assets : []
+      const pkgAsset = assets.find((item: any) => {
+        const lower = String(item?.name || "").toLowerCase()
+        return lower.endsWith(".scripting") && (lower.includes("family") || lower.includes("家庭设备") || assets.length === 1)
+      }) || assets.find((item: any) => String(item?.name || "").toLowerCase().endsWith(".scripting"))
+      const downloadUrl = String(
+        pkgAsset?.browser_download_url || release?.html_url || `https://github.com/${repo}/releases`,
+      )
+      const releaseNotes = String(release?.body || "").trim().slice(0, 200)
+      return {
+        ok: true,
+        hasUpdate: compareSemver(APP_VERSION, latestVersion) < 0,
+        currentVersion: APP_VERSION,
+        latestVersion,
+        releaseNotes,
+        downloadUrl,
+        isDirectPackage: Boolean(pkgAsset?.browser_download_url),
+        sourceLabel: "GitHub Release",
+      }
+    }
+
+    // 若仓库尚未发布 Release，回退读取仓库内对应子目录或根目录的 script.json
+    const candidatePaths = [
+      `https://raw.githubusercontent.com/${repo}/main/${SCRIPT_SUBPATH}/script.json`,
+      `https://raw.githubusercontent.com/${repo}/master/${SCRIPT_SUBPATH}/script.json`,
+      `https://raw.githubusercontent.com/${repo}/main/script.json`,
+      `https://raw.githubusercontent.com/${repo}/master/script.json`,
+    ]
+    for (const rawUrl of candidatePaths) {
+      const rawRes = await fetch(rawUrl, { timeout: 8 })
+      if (rawRes.ok) {
+        const meta = await rawRes.json()
+        const latestVersion = String(meta?.version || "").replace(/^v/i, "").trim()
+        if (!latestVersion) continue
+        const branchName = rawUrl.includes("/master/") ? "master" : "main"
+        return {
+          ok: true,
+          hasUpdate: compareSemver(APP_VERSION, latestVersion) < 0,
+          currentVersion: APP_VERSION,
+          latestVersion,
+          releaseNotes: String(meta?.description || "").trim(),
+          downloadUrl: rawUrl.includes(SCRIPT_SUBPATH)
+            ? `https://github.com/${repo}/tree/${branchName}/${SCRIPT_SUBPATH}`
+            : `https://github.com/${repo}`,
+          isDirectPackage: false,
+          sourceLabel: `${branchName} 分支 script.json`,
+        }
+      }
+    }
+
+    return {
+      ok: false,
+      error: `检查失败（HTTP ${releaseRes.status}），请确认仓库为公开仓库或地址正确`,
+    }
+  } catch {
+    return {
+      ok: false,
+      error: "无法连接 GitHub，请检查网络环境",
+    }
+  }
 }

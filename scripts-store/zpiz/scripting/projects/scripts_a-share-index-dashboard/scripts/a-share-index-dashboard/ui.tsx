@@ -105,9 +105,20 @@ export const BLUE_BACKDROP = {
   ],
 }
 
-// 注意：背景只通过 background={{ content: <BackdropFill /> }} 挂载，不参与布局测量；
+// App 全屏页的兜底底色：同时用作根视图 background 与 presentationBackground。
+// 即使渐变层在个别机型/系统版本上没有铺满，露出的也只会是这个蓝色，而不是系统白色。
+export const PAGE_BOTTOM = { light: "#B9D2FF", dark: "#12306B" }
+
+// 注意：小组件里背景仍通过 background={{ content: <BackdropFill /> }} 挂载，不参与布局测量；
 // BackdropFill 用 GeometryReader 取真实区域尺寸，避免 displaySize 与实际绘制区域不一致时露出底色。
-export function Backdrop({ bw, bh }: { bw: number; bh: number }) {
+// fadeBottom：在底部压一层模糊的 PAGE_BOTTOM 色，让背景底边成为统一颜色，与 presentationBackground 衔接。
+//
+// v2.7 底部露白根因：App 页把 BackdropFill 挂在根 ZStack 的 background 修饰符里。
+// background 内容的尺寸被父视图（安全区内的 frame）约束，GeometryReader 上的
+// ignoresSafeArea 只把绘制原点移到屏幕左上角，proxy.size 仍是安全区高度，
+// 于是渐变底边停在「屏幕高 - 顶部安全区 - 底部安全区」处，下方露出系统白色。
+// 修复见下方 PageBackdrop：背景改为 ZStack 的同级全屏层并向下过绘。
+export function Backdrop({ bw, bh, fadeBottom = false }: { bw: number; bh: number; fadeBottom?: boolean }) {
   const d = Math.max(bw, bh)
   const p = BLUE_BACKDROP
   return <ZStack alignment="topLeading" frame={{ width: bw, height: bh, alignment: "topLeading" }} clipped>
@@ -126,18 +137,71 @@ export function Backdrop({ bw, bh }: { bw: number; bh: number }) {
       fill={{ gradient: p.sheen, startPoint: { x: 0, y: 0 }, endPoint: { x: 0.85, y: 1 } }}
       frame={{ width: bw, height: bh }}
     />
+    {fadeBottom
+      ? <Rectangle
+          fill={PAGE_BOTTOM}
+          frame={{ width: bw + 60, height: 84 }}
+          offset={{ x: -30, y: bh - 58 }}
+          blur={16}
+        />
+      : null}
   </ZStack>
 }
 
-export function BackdropFill() {
+export function BackdropFill({ fadeBottom = false }: { fadeBottom?: boolean }) {
   return <GeometryReader ignoresSafeArea>
     {(proxy: any) => {
       const s = proxy && proxy.size ? proxy.size : null
       const bw = s && s.width > 0 ? s.width : 393
       const bh = s && s.height > 0 ? s.height : 852
-      return <Backdrop bw={bw} bh={bh} />
+      return <Backdrop bw={bw} bh={bh} fadeBottom={fadeBottom} />
     }}
   </GeometryReader>
+}
+
+// App 全屏页背景层（v2.7）：作为根 ZStack 的第一个子视图与 ScrollView 同级，
+// 而不是挂在 background 修饰符里，避免被父视图安全区 frame 裁掉底部。
+// ignoresSafeArea 让它延伸到状态栏与 Home Indicator 区域（官方 Safe Area 文档：
+// 背景层正是 ignoresSafeArea 的推荐用途）；高度再向下过绘 180pt，
+// 覆盖 proxy.size 只报安全区高度时缺失的上下安全区之和，多出部分被屏幕裁掉，
+// 渐变只是被轻微拉伸，不影响观感。配合根视图 background / presentationBackground
+// 的 PAGE_BOTTOM 兜底与 ScrollView 的 scrollContentBackground="hidden"，
+// 滚动到底部也不会再露出白色。
+export function PageBackdrop() {
+  return <GeometryReader ignoresSafeArea accessibilityHidden>
+    {(proxy: any) => {
+      const s = proxy && proxy.size ? proxy.size : null
+      const bw = s && s.width > 0 ? s.width : 393
+      const bh = s && s.height > 0 ? s.height : 852
+      return <Backdrop bw={bw} bh={bh + 180} fadeBottom />
+    }}
+  </GeometryReader>
+}
+
+// 左上角关闭按钮（v2.8）：原生 iOS 26/27 Liquid Glass 按钮样式 + 可见兜底。
+// v2.7 真机上按钮完全消失：glassEffect 挂在 ZStack 上疑似让内容尺寸塌陷为 0
+// （标题直接顶到左边缘），且 role="close" / UIGlass 导入都增加了不确定性。
+// v2.8 改用官方文档的 buttonStyle="glass"（系统 Liquid Glass 材质 + 按压动效），
+// 同时给标签一个写死的 44x44 尺寸、明确的半透明白底、描边和深色图标：
+// 即使某个 Scripting 版本不认 glass 样式，按钮也一定看得见、点得到。
+export function CloseButton({ action }: { action: () => void }) {
+  return <Button
+    action={action}
+    buttonStyle="glass"
+    accessibilityLabel="关闭"
+    frame={{ width: 44, height: 44 }}
+  >
+    <HStack
+      spacing={0}
+      alignment="center"
+      frame={{ width: 44, height: 44 }}
+      background={{ style: { light: "rgba(255,255,255,0.72)", dark: "rgba(40,60,105,0.72)" }, shape: "circle" }}
+      overlay={<Circle stroke={{ shapeStyle: GLASS_RIM, strokeStyle: { lineWidth: 1 } }} />}
+      shadow={SHADOW_SOFT}
+    >
+      <Image systemName="xmark" resizable scaleToFit frame={{ width: 16, height: 16 }} fontWeight="bold" foregroundStyle="label" />
+    </HStack>
+  </Button>
 }
 
 // ---------------------------------------------------------------- 迷你走势图（原生矢量：渐变面积 + 平滑曲线 + 虚线基准 + 端点光点）

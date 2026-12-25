@@ -1,0 +1,21 @@
+{
+  "name": "链接净化",
+  "icon": "wand.and.stars",
+  "color": "rgba(0, 122, 255, 1)",
+  "version": "1.0.0",
+  "author": "xqqhygmh8v-rgb",
+  "runInApp": true,
+  "entry": "index.tsx",
+  "permissions": [
+    "clipboard"
+  ],
+  "description": "Paste any share text or link, automatically extract every http/https link, strip common tracking parameters (utm_*, spm, share_*, from, ref, fbclid, gclid, etc.) while keeping needed id/token parameters and trimming trailing punctuation. Shows a before/after comparison with the number of removed parameters, supports one-tap copy for a single link, per-link copy and copy-all for multiple links, and includes built-in Taobao, Xiaohongshu, UTM and multi-link examples. Runs fully offline and only uses the clipboard permission.",
+  "localizedNames": {
+    "zh": "链接净化",
+    "en": "Link Purifier"
+  },
+  "localizedDescriptions": {
+    "zh": "粘贴一段分享文案或链接，自动提取其中所有 http/https 链接并净化：去掉 utm_*、spm、share_*、from、ref、fbclid、gclid 等跟踪参数，保留 id、token 等必要参数，同时去掉尾部多余标点。逐条展示净化前后对比与去掉的参数个数，支持一键复制；多个链接可逐个复制或全部复制。内置淘宝分享、小红书分享、带 UTM 的链接、多链接混排等示例。纯本地运行，不联网、不收集数据，只使用剪贴板权限。",
+    "en": "Paste share text or links to extract every http/https link and clean it: remove common tracking parameters (utm_*, spm, share_*, from, ref, fbclid, gclid, etc.), keep needed id/token parameters, and trim trailing punctuation. Shows before/after comparison and removed parameter count, with one-tap copy, per-link copy and copy-all, plus built-in Taobao, Xiaohongshu, UTM and multi-link examples. Fully offline; clipboard permission only."
+  }
+}

@@ -3,7 +3,7 @@
 // 靠 perform 返回后系统自动重载显示对勾/感叹号；每轮手动 reloadAll ≤1。
 // 桌面点刷新强制全源重查（force），不复用判定缓存。
 import { AppIntentManager, AppIntentProtocol, Widget } from "scripting"
-import { refreshStatus } from "./data"
+import { refreshStatus, toggleIpMasked } from "./data"
 
 export const RefreshIntent = AppIntentManager.register({
   name: "RefreshIpStatusIntent",
@@ -11,6 +11,18 @@ export const RefreshIntent = AppIntentManager.register({
   perform: async (_params: undefined) => {
     try {
       await refreshStatus(() => Widget.reloadAll(), { force: true })
+    } catch (_) {}
+  },
+})
+
+/** 点小组件上的 IP 切换部分隐藏（保留前两段/前两组）。 */
+export const ToggleIpMaskIntent = AppIntentManager.register({
+  name: "ToggleIpMaskIntent",
+  protocol: AppIntentProtocol.AppIntent,
+  perform: async (_params: undefined) => {
+    try {
+      toggleIpMasked()
+      Widget.reloadAll()
     } catch (_) {}
   },
 })
