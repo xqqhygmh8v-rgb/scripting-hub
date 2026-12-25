@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-25T13:29:31+00:00",
-  "count": 32,
-  "project_count": 122,
+  "updated_at": "2026-12-25T22:42:25+00:00",
+  "count": 33,
+  "project_count": 123,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -227,7 +227,7 @@
           "description": "Surge 模块管理：管理、分类、下载/更新 Surge .sgmodule 模块，支持递归子文件夹、链接格式识别、本地模块、并发更新和 HTTP 远程开关控制。 快捷指令：可用 Scripting 的“运行脚本”调用本脚本来更新模块。 参数示例： 1. 不传参数，或传 all / 全部：更新全部远程模块。 2. 传分类名，例如 广告拦截：只更新该分类。 3. 传 JSON：{\"category\":\"广告拦截\",\"dir\":\"子文件夹名称\",\"name\":\"模块名称\"} 4.…",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Surge-Module-Manager",
           "entry": "index.tsx",
-          "files": 77,
+          "files": 80,
           "icon": "square.grid.2x2.fill",
           "source": "tree"
         },
@@ -303,11 +303,11 @@
         },
         {
           "name": "回环",
-          "version": "2.6.5",
+          "version": "2.6.8",
           "description": "共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
           "entry": "index.tsx",
-          "files": 114,
+          "files": 97,
           "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
@@ -404,6 +404,26 @@
       ]
     },
     {
+      "repo": "zinhan666/LoonRadar",
+      "url": "https://github.com/zinhan666/LoonRadar",
+      "stars": 43,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Loon Radar Share 504",
+          "version": "5.2.34",
+          "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏…",
+          "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
+          "entry": "index.tsx",
+          "files": 25,
+          "icon": "waveform.path.ecg",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
       "stars": 42,
@@ -439,26 +459,6 @@
           "entry": "index.tsx",
           "files": 21,
           "icon": "gauge.with.dots.needle.67percent",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "zinhan666/LoonRadar",
-      "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 41,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Loon Radar Share 504",
-          "version": "5.2.34",
-          "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏…",
-          "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
-          "entry": "index.tsx",
-          "files": 25,
-          "icon": "waveform.path.ecg",
           "source": "tree"
         }
       ]
@@ -754,6 +754,26 @@
       ]
     },
     {
+      "repo": "chaoscard/Scripting",
+      "url": "https://github.com/chaoscard/Scripting",
+      "stars": 3,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "Pix-Scripting",
+          "version": "1.9.2",
+          "description": "液态玻璃风格 Pixiv 客户端",
+          "dir": "scripts-store/chaoscard/Scripting/projects/Pix-Scripting",
+          "entry": "index.tsx",
+          "files": 173,
+          "icon": "paintpalette",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "zy5120/BMW-Companion-ScriptingAPP-",
       "url": "https://github.com/zy5120/BMW-Companion-ScriptingAPP-",
       "stars": 3,
@@ -769,6 +789,26 @@
           "entry": "index.tsx",
           "files": 250,
           "icon": "car.side.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "andukoo/Sleep-Widget",
+      "url": "https://github.com/andukoo/Sleep-Widget",
+      "stars": 2,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "睡眠统计",
+          "version": "1.0.0",
+          "description": "打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。",
+          "dir": "scripts-store/andukoo/Sleep-Widget/projects/Sleep-Widget",
+          "entry": "index.tsx",
+          "files": 14,
+          "icon": "moon.stars.fill",
           "source": "tree"
         }
       ]
@@ -889,26 +929,6 @@
           "entry": "index.tsx",
           "files": 56,
           "icon": "arrow.trianglehead.2.clockwise.rotate.90",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "andukoo/Sleep-Widget",
-      "url": "https://github.com/andukoo/Sleep-Widget",
-      "stars": 1,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "睡眠统计",
-          "version": "1.0.0",
-          "description": "打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。",
-          "dir": "scripts-store/andukoo/Sleep-Widget/projects/Sleep-Widget",
-          "entry": "index.tsx",
-          "files": 14,
-          "icon": "moon.stars.fill",
           "source": "tree"
         }
       ]

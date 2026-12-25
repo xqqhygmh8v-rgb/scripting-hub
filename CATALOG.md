@@ -1,10 +1,16 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-25T13:29:31+00:00
+最近同步时间：2026-12-25T22:42:25+00:00
 
-收录 32 个仓库 / 122 个可导入的 Scripting 项目。
+收录 33 个仓库 / 123 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
+
+### 其他（1）
+
+| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
+|---|---|---|---|---|---|
+| Pix-Scripting | 1.9.2 | 液态玻璃风格 Pixiv 客户端 | [chaoscard/Scripting](https://github.com/chaoscard/Scripting) | 3 | tree |
 
 ### 媒体与下载（1）
 
@@ -44,7 +50,7 @@
 | WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 回环 | 2.6.5 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
+| 回环 | 2.6.8 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
@@ -54,10 +60,10 @@
 | 翻译器 | 3.1.7 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
+| Loon Radar Share 504 | 5.2.34 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 43 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
 | Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
 | Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
-| Loon Radar Share 504 | 5.2.34 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 41 | tree |
 | DashBoard-Kit | 1.5.0 | 多组件看板套件：同一后台配置管理，支持方案A桌面参数切换多种看板 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 今日油价 | 1.5.0 | 实时全国各省市汽柴油价格监控与调价预测桌面小组件，支持系统定位与自定义省份。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
 | 喝水记录 | 2.0.0 | 轻量饮水 / 饮品记录工具，配套可交互桌面小组件，支持将「水」记录一键同步到 Apple 健康，桌面快捷按钮直接打卡。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 38 | tree |
@@ -86,6 +92,7 @@
 | 选择选项 | 1.0.0 | 用于在 Assistant 工具里让用户进行单选或多选确认。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 金价收益 | 1.0.0 | — | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | BMW MINI Linker | 0.6.28 | A BMW-series vehicle widget made by 厦门硬骨头. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 3 | tree |
+| 睡眠统计 | 1.0.0 | 打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。 | [andukoo/Sleep-Widget](https://github.com/andukoo/Sleep-Widget) | 2 | tree |
 | Discord Prism | 0.4.0 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | FlipCal | 0.1.0 | 撕历 · 倒数日与节假日（简/繁/英/日）：今天与农历、下一个法定假期倒计时与调休提醒、自定义倒数日与发薪日。深色黑胶翻页钟，浅色红头撕历纸。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | GitHub Pulse | 0.2.4 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
@@ -96,7 +103,6 @@
 | Steam Pulse | 0.1.5 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | TrainBoard | 0.1.3 | 12306 余票大屏：小号 LED 牌显示下一趟车倒计时与余票，中号 3 趟翻牌行，大号站台大屏。数据由主脚本页同步，不登录不下单。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | RefreshSideStore | 1.0.7 | SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore | [dompling/Scripting](https://github.com/dompling/Scripting) | 2 | tree |
-| 睡眠统计 | 1.0.0 | 打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。 | [andukoo/Sleep-Widget](https://github.com/andukoo/Sleep-Widget) | 1 | tree |
 | Surge 策略组机场 | 1.0.0 | 各策略组选中节点加三家机场用量到期，大号合并小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
 | Surge 网络诊断雷达 | 1.0.3 | 出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
 | Surge 面板 | 1.0.6 | 通过 Surge HTTP API 显示模式、累计流量、内存、出口、DNS 缓存、活跃连接、延迟与服务可达性的桌面小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
@@ -152,14 +158,20 @@
 
 | 时间 | 类型 | 对象 | 原因 |
 |---|---|---|---|
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/wallpaper.ts | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget.tsx | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/wallpaper-crop-sheet.tsx | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/介绍.md | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/简介.md | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-time.tsx | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/简介-三段.md | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/holiday-day-art.ts | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/vector-source.ts | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/vector-tile.ts | 已不在任何有效项目中 |
-| 2026-12-25T13:29:31+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-preview-page.tsx | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/ddi.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/ddi_protocol.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_ensure_files.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/presentation.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_b.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_redownload.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_b_services.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_status.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_download.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/api_support.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/vpn.ts | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-11-20_14-10_developer-image.md | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-26_06-43_ensure-tunnel-flow.md | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-21_11-01_loopback-controller.md | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-21_13-45_loopback-productization.md | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-11-20_23-39_api-availability.md | 已不在任何有效项目中 |
+| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-26_06-32_vpn-preparation.md | 已不在任何有效项目中 |
