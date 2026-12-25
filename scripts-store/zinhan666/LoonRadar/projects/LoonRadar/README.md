@@ -18,11 +18,11 @@
 
 </details>
 
-## v5.2.27 更新
+## v5.2.34 更新
 
-- 竖屏超大号默认使用**标准完整模式**，参数留空即可。首次加载保留仪表、节点排行、平台图标和交互按钮。
-- 桌面仍显示旧版时，打开 [诊断 → 竖屏恢复](USAGE.md#超大号仍显示旧版本)，可申请刷新、核对实例或切换稳定模式。
-- 手动刷新与检测优先。保留四尺寸协同维护，Cron 默认关闭。
+- 竖屏超大号默认使用经典原生交互。点顶部刷新更新基础快照，点节点流量右侧刷新更新排行，均可留在桌面操作。
+- 节点流量优先批量读取。统计期间流量变化时，按剩余时间复核分组与总量。原始节点名称保留在明细中。
+- 四尺寸共享快照，诊断单列疑似点击联动。竖屏仍显示旧画面时，可按[竖屏恢复说明](USAGE.md#超大号仍显示旧版本)核对实例。Cron 默认关闭。
 
 [只有内存有值时如何排查](USAGE.md#只有内存有值)
 
@@ -69,7 +69,7 @@
 
 - 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v5.2.27 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.27) · [导入指定版 v5.2.27](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.2.27%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.2.27](https://github.com/zinhan666/LoonRadar/releases/download/v5.2.27/LoonRadar-Share.scripting)
+- [v5.2.34 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.34) · [导入指定版 v5.2.34](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.2.34%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.2.34](https://github.com/zinhan666/LoonRadar/releases/download/v5.2.34/LoonRadar-Share.scripting)
 - 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。图标已打包在安装包内。
 
 <details>

@@ -10,7 +10,7 @@ export function saveToken(token: string) {
   vault.set(slot, token)
   if (vault.get(slot) !== token) throw Error('钥匙串不可用')
 }
-type Tool = 'loon_request_list' | 'loon_request_status' | 'loon_script_run' | 'loon_rule_match_batch' | 'loon_dns_query' | 'loon_status' | 'loon_policy_list' | 'loon_request_stats' | 'loon_memory' | 'loon_benchmark_node'
+type Tool = 'loon_request_top' | 'loon_request_list' | 'loon_request_status' | 'loon_script_run' | 'loon_rule_match_batch' | 'loon_dns_query' | 'loon_status' | 'loon_policy_list' | 'loon_request_stats' | 'loon_memory' | 'loon_benchmark_node'
 let id = 0
 // Serialize Loon rule simulations across both diagnostics and trend sampling.
 let matchTail480:Promise<void>=Promise.resolve()
@@ -263,7 +263,7 @@ export function speedReading(rows:any[]|null){
       const date=new Date(v.when)
       const time=[date.getHours(),date.getMinutes()].map(x=>String(x).padStart(2,'0')).join(':')
       const ok=Number.isFinite(v.mbps)&&v.mbps>0
-      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time,age,old:!!v.failedAt||age>=6||date.toDateString()!==new Date().toDateString(),ok,deep:!!v.deep,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
+      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time:date.toDateString()===new Date().toDateString()?time:'昨天 '+time,age,old:!!v.failedAt||age>=6||date.toDateString()!==new Date().toDateString(),ok,deep:!!v.deep,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
     }
   }catch{}
   return empty

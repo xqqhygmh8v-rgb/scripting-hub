@@ -1,0 +1,17 @@
+{
+  "color": "#0EA5E9",
+  "description": "实时监控当前出口 IP：IPPure 纯净度风险分、住宅/机房、原生/广播判定，位置与运营商",
+  "entry": "index.tsx",
+  "icon": "network",
+  "localizedDescriptions": {
+    "en": "Live egress IP monitor: residential/datacenter/mobile/VPN verdict, quality score, location and ISP",
+    "zh": "实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商"
+  },
+  "localizedNames": {
+    "en": "IP Status",
+    "zh": "IP 状态"
+  },
+  "name": "IP 状态",
+  "runInApp": true,
+  "version": "1.0.0"
+}

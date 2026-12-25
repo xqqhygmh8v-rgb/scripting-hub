@@ -1,6 +1,6 @@
 {
   "name": "家庭设备看板",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "entry": "index.tsx",
   "icon": "network",
   "color": "rgba(108, 124, 255, 1)",

@@ -1,5 +1,5 @@
 // 版本号与更新日志（用于「更新展示」sheet 与设置页版本号）
-export const CURRENT_VERSION = "0.6.21"
+export const CURRENT_VERSION = "0.6.24"
 
 export interface VersionNote {
   version: string
@@ -10,6 +10,27 @@ export interface VersionNote {
 // 按新→旧排列，最多保留近 5 条（slice 兜底，超出自动截断；发版时也建议删除最旧条目）。
 // 新增版本时在顶部加一条，并把 CURRENT_VERSION 同步更新。
 export const CHANGELOG: VersionNote[] = [
+  {
+    version: "0.6.24",
+    title: "优化软件体验",
+    notes: [],
+  },
+  {
+    version: "0.6.23",
+    title: "精简预览入口",
+    notes: [
+      "移除设置里重复的「节日主题预览」页面，统一使用「自定义外观 → 组件预览」。",
+    ],
+  },
+  {
+    version: "0.6.22",
+    title: "更换宝马登录方式",
+    notes: [
+      "登录与刷新改为向第三方服务器请求验证，不再经过旧的登录服务。",
+      "登录时自动完成滑块验证。",
+      "首次登录前会弹出新的登录验证说明，需要重新同意一次。",
+    ],
+  },
   {
     version: "0.6.21",
     title: "优化桌面车图显示",

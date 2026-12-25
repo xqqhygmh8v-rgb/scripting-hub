@@ -1,0 +1,42 @@
+{
+  "iconImage" : null,
+  "description" : "Apply for Scripting TestFlight access by providing a purchase receipt, Pro status screenshot, and App Store five-star review screenshot. Receipt OCR extracts the Apple ID email and order number, then opens a prefilled Mail draft with all required attachments.",
+  "localizedDescriptions" : {
+    "fr" : "",
+    "it" : "",
+    "zh" : "通过购买收据、Pro 状态页面和 App Store 五星短评截图申请 Scripting TestFlight 测试资格。收据 OCR 会识别 Apple ID 邮箱和订单号，并生成包含全部附件的邮件草稿。",
+    "ja" : "",
+    "de" : "",
+    "es" : "",
+    "ru" : "",
+    "pt" : "",
+    "en" : "Apply for Scripting TestFlight access with a purchase receipt, Pro status screenshot, and App Store five-star review screenshot. Receipt OCR extracts the Apple ID email and order number, then prepares a Mail draft with all required attachments."
+  },
+  "name" : "Apply Scripting TestFlight",
+  "contributors" : [
+
+  ],
+  "localizedNames" : {
+    "fr" : "",
+    "it" : "",
+    "zh" : "申请 Scripting TestFlight",
+    "ja" : "",
+    "de" : "",
+    "es" : "",
+    "ru" : "",
+    "pt" : "",
+    "en" : "Apply for Scripting TestFlight"
+  },
+  "intentInputTypes" : [
+
+  ],
+  "entry" : "index.tsx",
+  "permissions" : null,
+  "runInApp" : false,
+  "author" : null,
+  "remoteDefinitionId" : null,
+  "remoteResource" : null,
+  "color" : "rgba(28, 140, 255,1)",
+  "version" : "1.0.1",
+  "icon" : "airplane.departure"
+}

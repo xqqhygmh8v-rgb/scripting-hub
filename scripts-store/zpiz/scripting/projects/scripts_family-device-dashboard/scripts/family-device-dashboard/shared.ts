@@ -1,5 +1,5 @@
-// 家庭设备看板 2.2 · 共享数据层、纯渐变主题与常规 NAS 多端口探活逻辑
-import { Notification, Storage, fetch } from "scripting"
+// 家庭设备看板 2.4 · 共享数据层、纯渐变主题与常规 NAS 多端口探活逻辑
+import { FileManager, Notification, Path, Storage, fetch } from "scripting"
 
 export type ProbeMode = "nas-auto" | "http-reachable" | "health-json"
 export type DeviceState = "ok" | "degraded" | "unreachable"
@@ -167,8 +167,27 @@ export const DEFAULT_DEVICES: DeviceConfig[] = [
 
 function safeGet<T>(key: string, fallback: T): T {
   try {
-    const value = Storage.get<T>(key)
-    return value === undefined || value === null ? fallback : value
+    const raw = Storage.get<unknown>(key)
+    if (raw === undefined || raw === null) return fallback
+    if (typeof raw === "string") {
+      if (typeof fallback === "string") return raw as unknown as T
+      const trimmed = raw.trim()
+      if (!trimmed) return fallback
+      try {
+        return JSON.parse(trimmed) as T
+      } catch {
+        if (typeof fallback === "boolean") {
+          if (trimmed === "true") return true as unknown as T
+          if (trimmed === "false") return false as unknown as T
+        }
+        if (typeof fallback === "number") {
+          const num = Number(trimmed)
+          if (Number.isFinite(num)) return num as unknown as T
+        }
+        return fallback
+      }
+    }
+    return raw as T
   } catch {
     return fallback
   }
@@ -176,10 +195,86 @@ function safeGet<T>(key: string, fallback: T): T {
 
 function safeSet<T>(key: string, value: T): void {
   try {
-    Storage.set(key, value)
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      Storage.set(key, value)
+      return
+    }
+    // 复杂对象/数组先转为 JSON 字符串，避免小组件 Storage 无法直接持久化嵌套结构
+    Storage.set(key, JSON.stringify(value))
   } catch {
     // 小组件上下文偶发受限时静默忽略持久化错误
   }
+}
+
+function getAppGroupHistoryPath(): string | null {
+  try {
+    const dir = (FileManager as any)?.appGroupDocumentsDirectory
+    if (typeof dir === "string" && dir.length > 0 && typeof Path?.join === "function") {
+      return Path.join(dir, "homelab_v2_history.json")
+    }
+  } catch {
+    // 忽略路径解析失败
+  }
+  return null
+}
+
+function readHistoryFromAppGroup(): Record<string, ProbeSample[]> {
+  const filePath = getAppGroupHistoryPath()
+  if (!filePath) return {}
+  try {
+    const fm = FileManager as any
+    if (typeof fm?.existsSync === "function" && !fm.existsSync(filePath)) return {}
+    if (typeof fm?.readAsStringSync === "function") {
+      const raw = fm.readAsStringSync(filePath)
+      if (typeof raw === "string" && raw.trim()) {
+        const parsed = JSON.parse(raw)
+        return parsed && typeof parsed === "object" ? parsed : {}
+      }
+    }
+  } catch {
+    // 忽略文件读取异常
+  }
+  return {}
+}
+
+function writeHistoryToAppGroup(historyMap: Record<string, ProbeSample[]>): void {
+  const filePath = getAppGroupHistoryPath()
+  if (!filePath) return
+  try {
+    const fm = FileManager as any
+    if (typeof fm?.writeAsStringSync === "function") {
+      fm.writeAsStringSync(filePath, JSON.stringify(historyMap))
+    }
+  } catch {
+    // 忽略文件写入异常
+  }
+}
+
+function loadHistoryMap(): Record<string, ProbeSample[]> {
+  const fromStorage = safeGet<Record<string, ProbeSample[]>>(STORAGE_KEYS.history, {})
+  const fromFile = readHistoryFromAppGroup()
+  const merged: Record<string, ProbeSample[]> = {}
+  const keys = new Set([...Object.keys(fromStorage || {}), ...Object.keys(fromFile || {})])
+  for (const key of keys) {
+    const sList = Array.isArray(fromStorage?.[key]) ? fromStorage[key] : []
+    const fList = Array.isArray(fromFile?.[key]) ? fromFile[key] : []
+    // 合并并按时间戳去重排序，保留最近 MAX_HISTORY 条
+    const byTs = new Map<number, ProbeSample>()
+    for (const item of [...sList, ...fList]) {
+      if (item && typeof item.ts === "number") {
+        byTs.set(item.ts, item)
+      }
+    }
+    merged[key] = Array.from(byTs.values())
+      .sort((a, b) => a.ts - b.ts)
+      .slice(-MAX_HISTORY)
+  }
+  return merged
+}
+
+function saveHistoryMap(historyMap: Record<string, ProbeSample[]>): void {
+  safeSet(STORAGE_KEYS.history, historyMap)
+  writeHistoryToAppGroup(historyMap)
 }
 
 export function extractHostFromUrl(rawUrl: string): string {
@@ -498,7 +593,7 @@ export async function loadDashboard(options?: {
 }): Promise<DashboardModel> {
   const configs = getDeviceConfigs()
   const now = Date.now()
-  const historyMap = safeGet<Record<string, ProbeSample[]>>(STORAGE_KEYS.history, {})
+  const historyMap = loadHistoryMap()
   const probed = await Promise.all(configs.map((cfg) => probeSingle(cfg)))
 
   const devices: DeviceResult[] = configs.map((config, index) => {
@@ -521,7 +616,7 @@ export async function loadDashboard(options?: {
     }
   })
 
-  safeSet(STORAGE_KEYS.history, historyMap)
+  saveHistoryMap(historyMap)
 
   const onlineCount = devices.filter((d) => d.state === "ok").length
   const onlineLatencies = devices
@@ -566,5 +661,5 @@ export function setAlertNotificationEnabled(enabled: boolean): void {
 }
 
 export function clearProbeHistory(): void {
-  safeSet(STORAGE_KEYS.history, {})
+  saveHistoryMap({})
 }
