@@ -9,7 +9,28 @@ import type { ShiftEditor } from './shift-editor'
 import { VERSION } from './version'
 import { toastContent, ToastState, ToastType } from './toast'
 import { requestWidgetRefresh } from './widget-refresh'
-import { card, cinnabar, greenWash, ink, jade, paper, redWash, rest, restWash, secondary, song } from './theme'
+import { card, cinnabar, ink, paper, redWash, rest, restWash, secondary, song, work, workWash } from './theme'
+
+// 随机分配整组前景与底色，浅深模式切换时保持同一色系。
+function shuffledIconColors() {
+  const colors = [
+    { fgColor: cinnabar, bgColor: redWash },
+    { fgColor: work, bgColor: workWash },
+    { fgColor: rest, bgColor: restWash },
+    { fgColor: { light: '#876007', dark: '#f5cb65' }, bgColor: { light: '#fff5d5', dark: '#443819' } },
+    { fgColor: { light: '#00678d', dark: '#71d5fa' }, bgColor: { light: '#e0f6ff', dark: '#173c4c' } },
+    { fgColor: { light: '#4849bf', dark: '#aaaaff' }, bgColor: { light: '#ededff', dark: '#303059' } },
+    { fgColor: { light: '#8437b1', dark: '#d59bff' }, bgColor: { light: '#f7ecff', dark: '#452855' } },
+    { fgColor: { light: '#ae2863', dark: '#ff92c1' }, bgColor: { light: '#ffeaf3', dark: '#50263b' } },
+  ]
+  for (let i = colors.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const swap = colors[i]
+    colors[i] = colors[j]
+    colors[j] = swap
+  }
+  return colors
+}
 
 function formatSyncTime(ts: number, now = Date.now()): string {
   if (!ts || !Number.isFinite(ts)) return ''
@@ -39,6 +60,12 @@ function formatCacheSummary(summary: HolidayCacheSummary): string {
   const label = `${ranges.join('、')} 年 · ${totalDays} 条`
   return skipped ? `${label} · ${skipped}项未读` : label
 }
+function settingIcon(icon: string, { fgColor, bgColor }: { fgColor: { light: string; dark: string }; bgColor: { light: string; dark: string } }) {
+  return <ZStack alignment="center" frame={{ width: 32, height: 32 }}
+    background={<RoundedRectangle cornerRadius={10} fill={bgColor} />} fixedSize>
+    <Image systemName={icon} font={14} fontWeight="semibold" foregroundStyle={fgColor} />
+  </ZStack>
+}
 function SettingIconRow({
   icon, title, subtitle, trailing, trailingNode, fgColor, bgColor, showChevron = false, fullRow = false,
 }: {
@@ -49,10 +76,7 @@ function SettingIconRow({
   // 列表按钮由系统接管整行，标签的矩形命中区同时覆盖 Spacer 和上下内边距。
   return <HStack alignment="center" spacing={12} padding={{ top: 5, bottom: 5 }}
     {...(fullRow ? { frame: { maxWidth: 'infinity' as const }, contentShape: 'rect' as const } : {})}>
-    <ZStack alignment="center" frame={{ width: 32, height: 32 }}
-      background={<RoundedRectangle cornerRadius={10} fill={bgColor} />} fixedSize>
-      <Image systemName={icon} font={14} fontWeight="semibold" foregroundStyle={fgColor} />
-    </ZStack>
+    {settingIcon(icon, { fgColor, bgColor })}
     <VStack alignment="leading" spacing={2}>
       <Text font={15} fontWeight="medium" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.75}>{title}</Text>
       {subtitle ? <Text font={12} foregroundStyle={secondary} lineLimit={1}>{subtitle}</Text> : null}
@@ -84,6 +108,9 @@ export function SettingsPage({
   onRefreshHolidays: () => Promise<HolidayReport>
   onClearHolidays: () => HolidayReport
 }) {
+  // 同一页面内不因同步、提示或设置变化而重新洗牌。
+  const icons = useMemo(shuffledIconColors, [])
+  const shiftSymbol = 'clock.arrow.circlepath'
   const [toastState, setToastState] = useState<ToastState>(null)
   const [syncing, setSyncing] = useState(false)
   const [revision, rescan] = useState(0)
@@ -187,11 +214,11 @@ export function SettingsPage({
       <Section header={<HStack>
         <Text>外观与排布</Text>
         <Spacer />
-        <Text font={11} fontWeight="medium" foregroundStyle={jade} monospacedDigit
+        <Text font={11} fontWeight="medium" foregroundStyle={cinnabar} monospacedDigit
           padding={{ top: 2, bottom: 2, leading: 7, trailing: 7 }}
-          background={<Capsule fill={greenWash} />}>{`v${VERSION}`}</Text>
+          background={<Capsule fill={redWash} />}>{`v${VERSION}`}</Text>
       </HStack>}>
-        <Picker listRowBackground={<Rectangle fill={card} />} label={<CompactIconLabel title="每周首日" symbol="calendar" fgColor={jade} bgColor={greenWash} />}
+        <Picker listRowBackground={<Rectangle fill={card} />} label={<CompactIconLabel title="每周首日" symbol="calendar" {...icons[0]} />}
           pickerStyle="menu" tint={secondary}
           value={settings.weekStart} onChanged={(value: number) => {
             persist({ weekStart: value }, true)
@@ -199,7 +226,7 @@ export function SettingsPage({
           {[1, 2, 3, 4, 5, 6, 0].map(day => <Text tag={day}>{`星期${WEEKDAY_NAMES[day]}`}</Text>)}
         </Picker>
         <HStack listRowBackground={<Rectangle fill={card} />}>
-          <CompactIconLabel title="今日显示" symbol="circle.square" fgColor={cinnabar} bgColor={redWash} /><Spacer />
+          <CompactIconLabel title="今日显示" symbol="circle.square" {...icons[1]} /><Spacer />
           <Picker title="今日显示" pickerStyle="segmented" frame={{ width: 134 }} value={settings.todayShape}
             onChanged={(value: 'circle' | 'square') => { persist({ todayShape: value }) }}>
             <Text tag="circle">圆形</Text><Text tag="square">圆角方形</Text>
@@ -207,20 +234,20 @@ export function SettingsPage({
         </HStack>
 
         <HStack listRowBackground={<Rectangle fill={card} />}>
-          <CompactIconLabel title="休班显示" symbol="briefcase.fill" fgColor={rest} bgColor={restWash} /><Spacer />
+          <CompactIconLabel title="休班显示" symbol="briefcase.fill" {...icons[2]} /><Spacer />
           <Picker title="休班显示" pickerStyle="segmented" frame={{ width: 112 }} value={settings.holidayStyle}
             onChanged={(value: 'text' | 'dot') => { persist({ holidayStyle: value }) }}>
             <Text tag="text">文字</Text><Text tag="dot">圆点</Text>
           </Picker>
         </HStack>
         <NavigationLink listRowBackground={<Rectangle fill={card} />} destination={<ShiftSettingsPage
-          editor={shiftEditor} onSaved={setShiftState} settings={settings} holidays={holidays} />}>
+          editor={shiftEditor} onSaved={setShiftState} settings={settings} holidays={holidays}
+          displayIcon={settingIcon(shiftSymbol, icons[3])} />}>
           <SettingIconRow
-            icon="clock.arrow.circlepath"
+            icon={shiftSymbol}
             title="倒班设置"
             trailingNode={<Text font={13} foregroundStyle={shiftState.error ? 'systemOrange' : secondary}>{shiftSummary}</Text>}
-            fgColor={jade}
-            bgColor={greenWash}
+            {...icons[3]}
           />
         </NavigationLink>
         {shiftState.error ? <Text font={13} foregroundStyle="systemOrange">{shiftState.error}</Text> : null}
@@ -231,8 +258,7 @@ export function SettingsPage({
           <SettingIconRow fullRow
             icon="square.grid.2x2"
             title="预览桌面小组件"
-            fgColor={rest}
-            bgColor={restWash}
+            {...icons[4]}
             showChevron
           />
         </Button>
@@ -240,8 +266,7 @@ export function SettingsPage({
           <SettingIconRow fullRow
             icon="arrow.clockwise"
             title="立即刷新桌面小组件"
-            fgColor={jade}
-            bgColor={greenWash}
+            {...icons[5]}
           />
         </Button>
 
@@ -251,8 +276,7 @@ export function SettingsPage({
             title={syncing ? '正在同步假日数据…' : '立即同步假日数据'}
             subtitle={syncSubtitle}
             trailingNode={syncing ? <ProgressView /> : undefined}
-            fgColor={jade}
-            bgColor={greenWash}
+            {...icons[6]}
           />
         </Button>
         <Button listRowBackground={<Rectangle fill={card} />} buttonStyle="automatic" contentShape="rect" disabled={syncing} action={() => { void handleHolidayAction(true) }}>
@@ -260,8 +284,7 @@ export function SettingsPage({
             icon="trash"
             title="清理假日缓存"
             trailing={cacheSummary ? formatCacheSummary(cacheSummary) : undefined}
-            fgColor={cinnabar}
-            bgColor={redWash}
+            {...icons[7]}
           />
         </Button>
       </Section>

@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T12:48:22+00:00",
+  "updated_at": "2026-12-26T21:38:30+00:00",
   "count": 35,
   "project_count": 126,
   "repos": [
@@ -13,41 +13,41 @@
       "projects": [
         {
           "name": "AI Usage",
-          "version": "1.9.0",
+          "version": "26.1226.1",
           "description": "整合 Codex、Grok、Claude、Antigravity、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 多账号用量。支持可配置的普通和多账号主屏幕小组件，以及需要 Scripting Pro 的可选主页常驻入口。",
           "dir": "scripts-store/StarYunLee/Scripting/projects/AI Usage",
           "entry": "index.tsx",
-          "files": 231,
+          "files": 234,
           "icon": "chart.bar.doc.horizontal.fill",
           "source": "tree"
         },
         {
           "name": "GitHub Stars",
-          "version": "1.1.1",
+          "version": "26.1226.1",
           "description": "浏览与管理 GitHub Stars、自定义列表和本人仓库，支持仓库资料维护、多年度贡献热力图与常用语言分析。",
           "dir": "scripts-store/StarYunLee/Scripting/projects/GitHub Stars",
           "entry": "index.tsx",
-          "files": 36,
+          "files": 38,
           "icon": "star.square.fill",
           "source": "tree"
         },
         {
           "name": "Icon Library",
-          "version": "1.1.2",
+          "version": "26.1226.1",
           "description": "管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。",
           "dir": "scripts-store/StarYunLee/Scripting/projects/Icon Library",
           "entry": "index.tsx",
-          "files": 49,
+          "files": 51,
           "icon": "square.grid.2x2.fill",
           "source": "tree"
         },
         {
           "name": "Itemory",
-          "version": "1.0.0",
+          "version": "26.1226.1",
           "description": "为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。",
           "dir": "scripts-store/StarYunLee/Scripting/projects/Itemory",
           "entry": "index.tsx",
-          "files": 110,
+          "files": 111,
           "icon": "shippingbox.fill",
           "source": "tree"
         },
@@ -406,7 +406,7 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 45,
+      "stars": 47,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -783,7 +783,7 @@
       "projects": [
         {
           "name": "Pix-Scripting",
-          "version": "1.9.3",
+          "version": "1.9.4",
           "description": "液态玻璃风格 Pixiv 客户端",
           "dir": "scripts-store/chaoscard/Scripting/projects/Pix-Scripting",
           "entry": "index.tsx",
@@ -1104,6 +1104,26 @@
       ]
     },
     {
+      "repo": "unmime/scripting-ip-status",
+      "url": "https://github.com/unmime/scripting-ip-status",
+      "stars": 1,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "IP 状态",
+          "version": "1.1.0",
+          "description": "实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商",
+          "dir": "scripts-store/unmime/scripting-ip-status/projects/scripting-ip-status",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "network",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Wangsc1/calendar",
       "url": "https://github.com/Wangsc1/calendar",
       "stars": 1,
@@ -1113,7 +1133,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.9.14",
+          "version": "1.9.18",
           "description": "纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
@@ -1313,7 +1333,7 @@
         },
         {
           "name": "青灯考途",
-          "version": "0.7.4",
+          "version": "0.7.5",
           "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹，斩妖除魔。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu",
           "entry": "index.tsx",
@@ -1424,26 +1444,6 @@
       ]
     },
     {
-      "repo": "unmime/scripting-ip-status",
-      "url": "https://github.com/unmime/scripting-ip-status",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "IP 状态",
-          "version": "1.1.0",
-          "description": "实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商",
-          "dir": "scripts-store/unmime/scripting-ip-status/projects/scripting-ip-status",
-          "entry": "index.tsx",
-          "files": 8,
-          "icon": "network",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Wangsc1/ai-usage",
       "url": "https://github.com/Wangsc1/ai-usage",
       "stars": 0,
@@ -1453,7 +1453,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.57",
+          "version": "2.58",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",

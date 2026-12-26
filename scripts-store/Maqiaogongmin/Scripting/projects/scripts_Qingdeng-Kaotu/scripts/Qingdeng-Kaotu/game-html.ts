@@ -757,13 +757,14 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   100% { opacity: 0; transform: translate(-50%, -50%) scale(2.8); }
 }
 .vfx-spark {
-  position: fixed; width: 7px; height: 7px; border-radius: 999px;
+  position: fixed; width: 7px; height: 7px; border-radius: 50%;
+  margin: -3.5px 0 0 -3.5px;
   pointer-events: none; z-index: 49;
   animation: sparkFly 0.42s ease-out forwards;
 }
 @keyframes sparkFly {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); }
+  from { box-shadow: var(--start); opacity: 1; }
+  to { box-shadow: var(--end); opacity: 0; }
 }
 .vfx-beam {
   position: fixed; width: 10px; border-radius: 999px;
@@ -2149,19 +2150,27 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     vfx.appendChild(wrap);
     setTimeout(() => wrap.remove(), 380);
 
+    // Draw all eight sparks as circular shadows so WebKit needs only one animation per hit.
+    const sparks = document.createElement("div");
+    sparks.className = "vfx-spark";
+    // Keep the shadow source outside the burst so its box never clips a spark.
+    const offset = 100;
+    sparks.style.left = (cx - offset) + "px";
+    sparks.style.top = cy + "px";
+    const from = [], to = [];
     for (let i = 0; i < 8; i++) {
-      const sp = document.createElement("div");
-      sp.className = "vfx-spark";
-      sp.style.left = cx + "px";
-      sp.style.top = cy + "px";
-      sp.style.background = i % 2 === 0 ? c1 : "#ffe8b6";
+      const color = i % 2 === 0 ? c1 : "#ffe8b6";
       const a = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
       const dist = 36 + Math.random() * 44;
-      sp.style.setProperty("--dx", Math.round(Math.cos(a) * dist) + "px");
-      sp.style.setProperty("--dy", Math.round(Math.sin(a) * dist) + "px");
-      vfx.appendChild(sp);
-      setTimeout(() => sp.remove(), 440);
+      const dx = Math.round(Math.cos(a) * dist);
+      const dy = Math.round(Math.sin(a) * dist);
+      from.unshift(offset + "px 0 0 0 " + color);
+      to.unshift((offset + dx) + "px " + dy + "px 0 -2.8px " + color);
     }
+    sparks.style.setProperty("--start", from.join(","));
+    sparks.style.setProperty("--end", to.join(","));
+    vfx.appendChild(sparks);
+    setTimeout(() => sparks.remove(), 440);
   }
 
   function spawnRingVfx(targetEl, color) {
@@ -2380,7 +2389,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     "挑灯": "儒生战斗主动技（冷却 3 回合），立即施加 2 层破绽（受伤 +50%）。",
     "仁心": "善念与克制的积累。仁心 ≥ 5 自动觉醒机缘「残破莲灯」；击败无相老僧时仁心 ≥ 5 且不低于执念，将叩开兰若地宫秘门，窥见仁心真结局。",
     "执念": "果决与禁忌交易的积累。击败无相老僧时执念 ≥ 4 且高于仁心，将叩开红烛地宫秘门，窥见执念真结局。",
-    "灵气": "符生与丹生施放符咒、药剂所消耗的灵力。每回合开始自动恢复至灵气上限（溢出部分保留）。",
+    "灵气": "符生与丹生施放符咒、药剂所消耗的灵力。开战初具灵气（符生 6 / 丹生 4），此后每回合固定回复（符生 +4 / 丹生 +3，上限为灵气上限；主动聚灵溢出部分保留）。",
     "闪避": "抵挡敌方下一次非蓄力攻击最多 8 点伤害（消耗 1 层，溢出部分由护甲或生命承受），并触发相关闪避器物与机缘；无法躲避敌方「蓄力」重击。回合开始最多留存 2 层。",
     "流血": "敌方每次受到攻击伤害时，额外受到等同当前流血层数的穿刺伤害；敌方回合结束时层数减半。",
     "灼烧": "敌方回合结束时受到等同当前灼烧层数（受赤焰铜灯加成）的穿刺伤害，随后层数 -1。",
@@ -4210,13 +4219,13 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     const actIdx = Math.max(0, Math.min(2, (r.act || 1) - 1));
     const hpTable = [
       [1.00, 1.00, 1.00],
-      [1.18, 1.26, 1.34],
-      [1.28, 1.38, 1.48],
-      [1.38, 1.50, 1.62]
+      [1.20, 1.32, 1.44],
+      [1.35, 1.52, 1.70],
+      [1.50, 1.72, 1.95]
     ];
     const hpMult = hpTable[Math.min(3, tier)][actIdx];
     const isHard = !!(baseEnemy.isBoss || baseEnemy.isElite);
-    const atkBonus = tier === 1 ? (isHard ? 2 : 1) : (tier === 2 ? (isHard ? 3 : 2) : (tier >= 3 ? (isHard ? 4 : 3) : 0));
+    const atkBonus = tier === 1 ? (isHard ? 2 : 1) : (tier === 2 ? (isHard ? 4 : 2) : (tier >= 3 ? (isHard ? 5 : 3) : 0));
     const chargeBonus = tier === 1 ? 2 : (tier === 2 ? 3 : (tier >= 3 ? 4 : 0));
     const tierArmor = baseEnemy.isBoss
       ? (tier === 1 ? 8 : (tier === 2 ? 12 : (tier >= 3 ? 16 : 0)))
@@ -4267,7 +4276,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       activeCounter: null,
       armor: 0,
       ap: r.maxAp,
-      mana: r.usesMana ? (r.maxMana || 0) : 0,
+      mana: 0,
       playerDodge: 0,
       turn: 0,
       battleSkillCd: 0,
@@ -4689,9 +4698,19 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     combat.ap = baseAp;
 
     if (r.usesMana) {
-      combat.mana = Math.max(combat.mana || 0, r.maxMana || 0);
+      const cidMana = getRunClassId();
+      const capM = r.maxMana || 0;
+      if (combat.turn === 1) {
+        const startM = cidMana === "fusheng" ? 6 : 4;
+        combat.mana = Math.min(capM, startM);
+      } else {
+        const regenM = cidMana === "fusheng" ? 4 : 3;
+        if ((combat.mana || 0) < capM) {
+          combat.mana = Math.min(capM, (combat.mana || 0) + regenM);
+        }
+      }
       if (combat.turn === 1 && hasBlessing("bl_fs_mana_cross")) {
-        combat.mana += Math.ceil((r.maxMana || 0) * 0.5);
+        combat.mana += Math.ceil(capM * 0.5);
       }
       if (hasBlessing("bl_fs_mana_crystal")) combat.mana += 2;
       if (hasBlessing("bl_ds_blood_sacrifice")) combat.mana += 2;
@@ -4981,6 +5000,15 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
     combat.hand.splice(handIdx, 1);
     combat.cardsPlayedThisTurn++;
+    if ((store.run.tier || 0) >= 2 && combat.cardsPlayedThisTurn >= 4 && combat.enemyHp > 0) {
+      combat.enemyArmor += 2;
+      if ((store.run.tier || 0) >= 3) {
+        store.run.hp = Math.max(1, store.run.hp - 1);
+        floatPop("🩸 妖煞反噬 敌+2甲 -1血", "#ff7d6b", "player");
+      } else {
+        floatPop("🛡️ 妖煞反噬 敌+2甲", "#e0be7c", "enemy");
+      }
+    }
     if (def.type === "action") combat.actionsPlayedThisTurn++;
     if (def.type === "spell") combat.spellsPlayedThisTurn++;
     const isPot = isPotionCard(def);
@@ -5836,12 +5864,12 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
           } else if (combat.activeCounter && (combat.activeCounter.kind === "dodge_draw" || combat.activeCounter.kind === "dodge_strike" || combat.activeCounter.kind === "spell_chill")) {
             const ac = combat.activeCounter;
             combat.activeCounter = null;
-            const mitigated = ac.kind === "spell_chill" ? dmg : Math.min(dmg, 10);
+            const mitigated = ac.kind === "spell_chill" ? Math.min(dmg, 12) : Math.min(dmg, 10);
             dmg = Math.max(0, dmg - mitigated);
             playSfx("counter");
             spawnRingVfx(document.getElementById("player-bar"), "#6ee0b2");
             spawnCounterBeam();
-            floatPop(ac.kind === "spell_chill" ? "❄️ 奇门移咒！" : (dmg === 0 ? "🗡️ 巧劲反制！" : "🗡️ 巧劲抵挡 " + mitigated), "#a6ecff", "player");
+            floatPop(ac.kind === "spell_chill" ? (dmg === 0 ? "❄️ 奇门移咒！" : "❄️ 移咒抵挡 " + mitigated) : (dmg === 0 ? "🗡️ 巧劲反制！" : "🗡️ 巧劲抵挡 " + mitigated), "#a6ecff", "player");
             renderCombat();
             await wait(150);
             if (!combat || combat.id !== cid) return;
@@ -5849,7 +5877,6 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
               dealDamageToEnemy(ac.val, false, "以巧破力");
               drawCards(ac.draw || 1);
             } else if (ac.kind === "dodge_strike") {
-              gainPlayerDodge(1);
               dealDamageToEnemy(ac.val, false, "回风拂柳");
             } else if (ac.kind === "spell_chill") {
               dealDamageToEnemy(calcSpellDmg(ac.val), false, "奇门移咒");
@@ -5903,9 +5930,13 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
           }
           let rem = dmg;
           if (combat.armor > 0) {
-            const blk = Math.min(combat.armor, rem);
+            const maxBlk = (isCharge && (r.tier || 0) >= 2) ? Math.floor(rem / 2) : rem;
+            const blk = Math.min(combat.armor, maxBlk);
             combat.armor -= blk;
             rem -= blk;
+            if (isCharge && (r.tier || 0) >= 2 && rem > 0) {
+              floatPop("💥 蓄力破甲！", "#ff9e7d", "player");
+            }
           }
           if (rem > 0) {
             r.hp = Math.max(0, r.hp - rem);
@@ -6636,8 +6667,14 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
   function openLevelUpModal(onDone) {
     const r = store.run;
+    r.levelPicks = r.levelPicks || {};
     playSfx("levelup");
-    const pool = DATA.levelUpChoices.filter(c => !(c.id === "equip_slot" && r.equipSlots >= 4) && !(c.id === "max_mana" && !r.usesMana));
+    const onceIds = { max_ap: true, draw_plus: true, max_mana: true };
+    const pool = DATA.levelUpChoices.filter(c =>
+      !(c.id === "equip_slot" && r.equipSlots >= 4) &&
+      !(c.id === "max_mana" && !r.usesMana) &&
+      !(onceIds[c.id] && (r.levelPicks[c.id] || 0) >= 1)
+    );
     const picks = shuffle(pool).slice(0, 3);
     openModal(
       '<h3 class="modal-title">✨ 境界提升 · Lv.' + r.level + '</h3>' +
@@ -6654,6 +6691,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     document.querySelectorAll("[data-lv-pick]").forEach(btn => {
       btn.onclick = () => {
         const ch = picks[Number(btn.getAttribute("data-lv-pick"))];
+        r.levelPicks[ch.id] = (r.levelPicks[ch.id] || 0) + 1;
         if (ch.id === "equip_slot") r.equipSlots = Math.min(4, r.equipSlots + 1);
         else if (ch.id === "max_ap") r.maxAp += 1;
         else if (ch.id === "draw_plus") r.drawCount += 1;

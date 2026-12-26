@@ -1,5 +1,6 @@
 // App、组件原生文字与 SVG 共用文字配色。班次仍使用用户配置的独立配色。
 export const ink = { light: '#172e32', dark: '#f5f5f5' } as const
+export const weekendTitle = { light: ink.light, dark: '#ffffff' } as const
 export const secondary = { light: '#5e7072', dark: '#c0c0c0' } as const
 export const muted = { light: '#69797b', dark: '#ababab' } as const
 export const faded = { light: '#89999a', dark: '#858585' } as const
@@ -18,10 +19,9 @@ export const widgetBadgePaper = { light: card.light, dark: paper.dark } as const
 export const soft = { light: '#ecf0ed', dark: '#242424' } as const
 export const rule = { light: '#e6e9e5', dark: '#353535' } as const
 export const selection = { light: '#dce1de', dark: '#474747' } as const
+// App 强调色与详情卡的今日数字保持一致。
 export const cinnabar = { light: '#c83e2f', dark: '#ff8b79' } as const
-export const redWash = { light: '#fbece7', dark: '#452f31' } as const
-export const jade = { light: '#15766b', dark: '#84d9c4' } as const
-export const greenWash = { light: '#def0e9', dark: '#204440' } as const
+export const redWash = { light: '#fff1ed', dark: '#452f31' } as const
 export const rest = { light: '#276db0', dark: '#81bfff' } as const
 export const restWash = { light: '#e8f3ff', dark: '#213e59' } as const
 export const work = { light: '#ae501a', dark: '#ffaf7c' } as const

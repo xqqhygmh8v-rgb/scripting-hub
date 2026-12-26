@@ -294,8 +294,9 @@ export const NEW_CLASS_CARDS = [
       3
     ],
     "price": 16,
-    "descTemplate": "抽 {v} 张牌，并获得 {s} 点行动力。",
+    "descTemplate": "抽 {v} 张牌，并获得 {s} 点行动力。（移除）",
     "effectKey": "draw_gain_ap",
+    "exhaust": true,
     "archetype": "combo",
     "starter": true,
     "secondary": [
@@ -315,7 +316,7 @@ export const NEW_CLASS_CARDS = [
     "cost": [
       1,
       1,
-      0
+      1
     ],
     "values": [
       1,
@@ -373,7 +374,7 @@ export const NEW_CLASS_CARDS = [
     "cost": [
       1,
       1,
-      0
+      1
     ],
     "values": [
       1,
@@ -480,7 +481,7 @@ export const NEW_CLASS_CARDS = [
     "cost": [
       1,
       1,
-      0
+      1
     ],
     "values": [
       1,
@@ -502,18 +503,19 @@ export const NEW_CLASS_CARDS = [
     "art": "card_js_agility",
     "maxStar": 3,
     "cost": [
-      0,
-      0,
-      0
+      1,
+      1,
+      1
     ],
     "values": [
-      1,
       2,
-      2
+      2,
+      3
     ],
     "price": 20,
-    "descTemplate": "获得 {v} 点行动力，并抽 {s} 张牌。",
+    "descTemplate": "获得 {v} 点行动力，并抽 {s} 张牌。（移除）",
     "effectKey": "gain_ap_draw",
+    "exhaust": true,
     "archetype": "combo",
     "unlockable": true,
     "secondary": [
@@ -727,7 +729,7 @@ export const NEW_CLASS_CARDS = [
     "cost": [
       1,
       1,
-      0
+      1
     ],
     "values": [
       6,
@@ -735,7 +737,7 @@ export const NEW_CLASS_CARDS = [
       13
     ],
     "price": 22,
-    "descTemplate": "反制：敌方下次攻击无效，获得 1 层「闪避」并反击 {v} 点伤害。",
+    "descTemplate": "反制：敌方下次攻击抵挡最多 10 点伤害，并反击 {v} 点伤害。",
     "effectKey": "counter_dodge_strike",
     "archetype": "dodge",
     "unlockable": true
@@ -781,7 +783,7 @@ export const NEW_CLASS_CARDS = [
     "cost": [
       1,
       1,
-      0
+      1
     ],
     "values": [
       4,
@@ -810,7 +812,7 @@ export const NEW_CLASS_CARDS = [
     "cost": [
       1,
       1,
-      0
+      1
     ],
     "values": [
       1,
@@ -863,7 +865,7 @@ export const NEW_CLASS_CARDS = [
     "cost": [
       1,
       1,
-      0
+      1
     ],
     "values": [
       1,

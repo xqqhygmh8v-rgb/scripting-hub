@@ -27,7 +27,7 @@
 
 面向 [Scripting App](https://scriptingapp.github.io/) 的非官方多平台 AI 用量应用。把 Codex、Grok、Claude、Antigravity、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 的多账号用量、主屏幕小组件和自动刷新集中在一个应用里。
 
-当前版本：`1.9.0`
+当前版本：`26.1226.1`
 
 > 本项目不是 OpenAI、xAI、Anthropic、Google 或 Scripting App 官方产品，与上述平台无隶属或合作关系。
 
@@ -74,6 +74,12 @@ https://raw.githubusercontent.com/StarYunLee/Scripting/main/AI-Usage.scripting
 ```
 
 现有远程更新地址保持不变，已安装的用户可以直接在 Scripting 中更新。
+
+## 脚本权限
+
+日常查看用量和刷新小组件无需先开通剪贴板或备份文件访问。点击粘贴授权信息或复制设备码、组件参数、日志时才会请求剪贴板权限。无法读取时，仍可在输入框中手动填写或使用系统粘贴。
+
+导入备份时请求文件权限。导出时由系统保存面板选择位置。若曾拒绝，可在「Scripting → 设置 → 脚本权限 → AI Usage」中调整，再重新操作。
 
 ## 快速开始
 
@@ -155,11 +161,11 @@ https://raw.githubusercontent.com/StarYunLee/Scripting/main/AI-Usage.scripting
 - iOS 竖向整屏 Extra Large（`systemExtraLargePortrait`）采用两列六行，最多 12 个账号；横向 Extra Large 仍回退为 Large 布局。
 - 每个账号最多选择 2 个额度窗口，窗口标题会简写为 `5h`、`7d` 等形式；完整名称仍在账号详情中显示。
 - 账号标识默认显示邮箱前缀、手机号后四位，长名称保留首尾；同平台标识重复时补充域名线索或稳定后缀。
-- 看板底部显示最近刷新时间和刷新按钮，账号超出当前尺寸时显示隐藏数量。
+- 看板底部显示当前尺寸可见账号中最新的有效数据更新时间；刷新按钮只更新当前尺寸显示的账号，演示看板按钮不联网。账号超出当前尺寸时显示隐藏数量。
 
 配置入口：「设置 → 多账号小组件」可以开关账号标识、进入「账号配置」逐账号选择是否展示及额度窗口，或复制看板参数。
 
-多账号看板读取本地缓存快照，设置修改后即时生效；需要更新数据时，在 App 内下拉刷新或点击看板底部的刷新按钮。
+多账号看板先读取本地缓存。开启自动刷新后，每次系统调度最多请求 2 个账号：当前尺寸的可见到期账号参与轮换，无缓存账号通过独立队列获取首份数据；两类任务同时存在时各使用 1 个名额。未授权或处于退避期的账号按原有规则暂停自动请求。选择「手动」后不自动联网，仍可在 App 内下拉刷新或点击看板底部按钮更新数据。系统可能延后调度。
 
 ### 组件风格
 
@@ -191,7 +197,7 @@ https://raw.githubusercontent.com/StarYunLee/Scripting/main/AI-Usage.scripting
 3. 脚本选择 `AI Usage`。
 4. 关闭「运行前询问」。
 
-该动作会拉取全部已授权账号的最新用量，并请求刷新主屏幕小组件。也可以使用系统 App Intent 按平台或全量刷新。
+该动作经 `intent.tsx` 拉取全部已授权账号的最新用量，并请求刷新主屏幕小组件。桌面看板按钮使用 `app_intents.tsx`，按当前尺寸刷新可见账号；它与快捷指令的全部账号入口范围不同。
 
 ## 数据来源
 

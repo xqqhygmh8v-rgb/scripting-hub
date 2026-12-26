@@ -1,7 +1,7 @@
 import {
   Button,
-  Circle,
   FlowLayout,
+  GlassEffectContainer,
   HStack,
   Image,
   LazyVGrid,
@@ -16,13 +16,14 @@ import {
   TextField,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   VStack,
   ZStack,
   type Color,
 } from "scripting"
-import { appGlass, appThemeColor } from "./components/glass"
+import { appGlass, appInteractiveGlass, appThemeColor } from "./components/glass"
 import { sheetDetents, sheetTopBar } from "./components/pageChrome"
 import { SheetScaffold } from "./components/SheetScaffold"
 import {
@@ -519,6 +520,14 @@ function CommentInputBar(props: {
   const [emoteTab, setEmoteTab] = useState<string>("emoji")
   const [stampCategoryKey, setStampCategoryKey] = useState<string>("all")
   const themeColor = appThemeColor("systemBlue")
+  const canSend = !posting && Boolean(text.trim())
+  const sendActiveGlass = useMemo(
+    () => ({
+      glass: UIGlass.regular().tint(themeColor).interactive(true),
+      shape: "circle" as const,
+    }),
+    [themeColor]
+  )
 
   // 当外部回复目标切换时，收起表情面板
   useEffect(() => {
@@ -582,85 +591,92 @@ function CommentInputBar(props: {
         </HStack>
       ) : null}
 
-      {/* 文本输入与表情切换底栏 */}
-      <HStack
-        spacing={8}
-        alignment="center"
-        frame={{ maxWidth: "infinity" }}
-      >
-        <Button
-          buttonStyle="plain"
-          frame={{ width: 42, height: 42 }}
-          glassEffect={appGlass("circle")}
-          contentShape="circle"
-          action={() => {
-            triggerHaptic("selection")
-            setShowEmotePanel((prev) => !prev)
-          }}
-          popover={{
-            isPresented: showEmotePanel,
-            onChanged: setShowEmotePanel,
-            arrowEdge: "bottom",
-            presentationCompactAdaptation: "popover",
-            content: (
-              <EmotePickerPanel
-                tab={emoteTab}
-                onTabChanged={setEmoteTab}
-                categoryKey={stampCategoryKey}
-                onCategoryChanged={setStampCategoryKey}
-                onSelectEmoji={(emojiCode) => setText((prev) => prev + emojiCode)}
-                onSelectStamp={handleSendStamp}
-                disabled={posting}
-              />
-            ),
-          }}
-        >
-          <Image
-            systemName="face.smiling"
-            font="title3"
-            foregroundStyle={themeColor}
-          />
-        </Button>
+      {/* 文本输入与表情切换底栏：静止保持独立（间距 8 > 融桥阈值 7），点击或长按交互膨胀时触发液态粘黏 */}
+      <GlassEffectContainer spacing={7}>
         <HStack
+          spacing={8}
           alignment="center"
-          padding={{ horizontal: 14, vertical: 8 }}
-          glassEffect={appGlass("capsule")}
-          frame={{ maxWidth: "infinity", minHeight: 42 }}
+          frame={{ maxWidth: "infinity" }}
         >
-          <TextField
-            key={replyTarget ? `reply-${replyTarget.seq}` : "comment-default"}
-            title="评论"
-            value={text}
-            onChanged={setText}
-            onSubmit={handleSendText}
-            prompt={replyTarget ? `回复 @${replyTarget.name}…` : "写下你的评论…"}
-            submitLabel="send"
-            textFieldStyle="plain"
-            autofocus={replyTarget != null}
-            frame={{ maxWidth: "infinity" }}
-          />
+          <Button
+            buttonStyle="plain"
+            frame={{ width: 40, height: 40 }}
+            glassEffect={appInteractiveGlass("circle")}
+            contentShape="circle"
+            action={() => {
+              triggerHaptic("selection")
+              setShowEmotePanel((prev) => !prev)
+            }}
+            popover={{
+              isPresented: showEmotePanel,
+              onChanged: setShowEmotePanel,
+              arrowEdge: "bottom",
+              presentationCompactAdaptation: "popover",
+              content: (
+                <EmotePickerPanel
+                  tab={emoteTab}
+                  onTabChanged={setEmoteTab}
+                  categoryKey={stampCategoryKey}
+                  onCategoryChanged={setStampCategoryKey}
+                  onSelectEmoji={(emojiCode) => setText((prev) => prev + emojiCode)}
+                  onSelectStamp={handleSendStamp}
+                  disabled={posting}
+                />
+              ),
+            }}
+          >
+            <ZStack frame={{ width: 40, height: 40 }} alignment="center">
+              <Image
+                systemName="face.smiling"
+                font={22}
+                foregroundStyle={themeColor}
+              />
+            </ZStack>
+          </Button>
+          <HStack
+            alignment="center"
+            frame={{ maxWidth: "infinity", height: 40 }}
+            glassEffect={appInteractiveGlass("capsule")}
+            contentShape="capsule"
+          >
+            <HStack
+              alignment="center"
+              padding={{ horizontal: 14 }}
+              frame={{ maxWidth: "infinity", height: 40 }}
+            >
+              <TextField
+                key={replyTarget ? `reply-${replyTarget.seq}` : "comment-default"}
+                title="评论"
+                value={text}
+                onChanged={setText}
+                onSubmit={handleSendText}
+                prompt={replyTarget ? `回复 @${replyTarget.name}…` : "写下你的评论…"}
+                submitLabel="send"
+                textFieldStyle="plain"
+                autofocus={replyTarget != null}
+                frame={{ maxWidth: "infinity" }}
+              />
+            </HStack>
+          </HStack>
+          <Button
+            buttonStyle="plain"
+            frame={{ width: 40, height: 40 }}
+            glassEffect={canSend ? sendActiveGlass : appInteractiveGlass("circle")}
+            contentShape="circle"
+            disabled={!canSend}
+            action={handleSendText}
+          >
+            <ZStack frame={{ width: 40, height: 40 }} alignment="center">
+              <Image
+                systemName="arrow.up"
+                font={22}
+                fontWeight="semibold"
+                foregroundStyle={canSend ? "white" : "tertiaryLabel"}
+              />
+            </ZStack>
+          </Button>
         </HStack>
-        <Button
-          buttonStyle="plain"
-          frame={{ width: 42, height: 42 }}
-          glassEffect={!posting && text.trim() ? undefined : appGlass("circle")}
-          contentShape="circle"
-          disabled={posting || !text.trim()}
-          action={handleSendText}
-        >
-          <ZStack frame={{ width: 42, height: 42 }} alignment="center">
-            {!posting && text.trim() ? (
-              <Circle fill={themeColor} frame={{ width: 42, height: 42 }} />
-            ) : null}
-            <Image
-              systemName="arrow.up"
-              font="title3"
-              fontWeight="semibold"
-              foregroundStyle={!posting && text.trim() ? "white" : "tertiaryLabel"}
-            />
-          </ZStack>
-        </Button>
-      </HStack>
+      </GlassEffectContainer>
     </VStack>
   )
 }
