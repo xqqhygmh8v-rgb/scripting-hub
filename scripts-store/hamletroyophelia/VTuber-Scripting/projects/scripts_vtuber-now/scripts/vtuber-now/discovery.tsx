@@ -1,3 +1,4 @@
+import {softType} from "./typography"
 import {Picture} from "./picture"
 import type {Stream} from "./types"
 import {useColorScheme,SVG,Button,HStack,Image,LazyVStack,ScrollView,Spacer,Text,VStack,ZStack,RoundedRectangle,GeometryReader,useState,useEffect,useMemo} from "scripting"
@@ -70,8 +71,8 @@ export function WorksBoard({entries,play,busy,query=""}:{entries:Pick<Entry,"id"
             <HStack spacing={10} frame={{minHeight:82}} contentShape="rect">
               <WorkCover video={v} rank={i+1}/>
               <VStack spacing={4} alignment="leading" frame={{maxWidth:"infinity",alignment:"leading"}}>
-                <Text font={15} fontWeight="semibold" multilineTextAlignment="leading" lineLimit={2}>{v.title}</Text>
-                <Text font={12} lineLimit={1} foregroundStyle="secondaryLabel">{e.name}</Text>
+                <Text {...softType(v.title,15,"semibold")} multilineTextAlignment="leading" lineLimit={2}>{v.title}</Text>
+                <Text {...softType(e.name,12,"medium")} lineLimit={1} foregroundStyle="secondaryLabel">{e.name}</Text>
                 <HStack spacing={4}>
                   <Text monospacedDigit font={13} fontWeight="semibold" lineLimit={1} minScaleFactor={.85} layoutPriority={1}>{compact(value)+" "+sortLabels[metric]}</Text>
                   <Spacer minLength={0}/>

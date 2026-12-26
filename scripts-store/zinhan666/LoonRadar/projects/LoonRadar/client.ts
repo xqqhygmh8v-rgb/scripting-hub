@@ -136,8 +136,10 @@ export function measurement(rows:any[]|null){
     const age=(Date.now()-v?.when)/3600000
     if(v?.node===node&&(!v.group||v.group===speedTarget(rows)?.group)&&age>=0&&age<24&&typeof v.value==='string'){
       const t=new Date(v.when)
-      const hhmm=[t.getHours(),t.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':')
-      return {value:v.value,time:t.toDateString()===new Date().toDateString()?hhmm:'昨天 '+hhmm,age,at:Number(v.when)}
+      const clock=[t.getHours(),t.getMinutes()]
+      if(age<1/6)clock.push(t.getSeconds())
+      const time=clock.map(n=>String(n).padStart(2,'0')).join(':')
+      return {value:v.value,time:age<1/6||t.toDateString()===new Date().toDateString()?time:'昨天 '+time,age,at:Number(v.when)}
     }
   }catch{}
   return {...empty,value:'点刷新'}
@@ -261,15 +263,17 @@ export function speedReading(rows:any[]|null){
     if(age>=24)return {...empty,reason:'结果过期'}
     if(age>=0&&age<24){
       const date=new Date(v.when)
-      const time=[date.getHours(),date.getMinutes()].map(x=>String(x).padStart(2,'0')).join(':')
+      const fields=[date.getHours(),date.getMinutes()]
+      if(age<1/6&&!v.deep)fields.push(date.getSeconds())
+      const time=fields.map(x=>String(x).padStart(2,'0')).join(':')
       const ok=Number.isFinite(v.mbps)&&v.mbps>0
-      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time:date.toDateString()===new Date().toDateString()?time:'昨天 '+time,age,old:!!v.failedAt||age>=6||date.toDateString()!==new Date().toDateString(),ok,deep:!!v.deep,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
+      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time:age<1/6&&!v.deep||date.toDateString()===new Date().toDateString()?time:'昨天 '+time,age,old:!!v.failedAt||age>=6||date.toDateString()!==new Date().toDateString(),ok,deep:!!v.deep,failed:!!v.failedAt,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
     }
   }catch{}
   return empty
 }
 let downloading=false
-export async function measureDownload(limit=4){
+export async function measureDownload(limit=4,step?:(phase:string)=>void){
   if(![4,...caps].includes(limit))return '无效流量档位'
   if(downloading)return '正在测速'
   downloading=true
@@ -277,19 +281,36 @@ export async function measureDownload(limit=4){
   let sent=false
   const tag=String(Date.now())+'-'+Math.random()
   try{
-    const prior=JSON.parse(vault.get(lock)||'null')
+    let prior=JSON.parse(vault.get(lock)||'null')
+    // A tap just after a latency check may still see the other intent's lock.
+    // Wait only for that owner. Never queue another transfer after a download.
+    const latencyOwner=prior?.tag
+    for(let i=0;!deep&&i<10&&prior?.kind==='latency'&&prior.tag===latencyOwner&&
+        prior.until>Date.now()&&prior.until-Date.now()<=45000&&typeof (globalThis as any).setTimeout==='function';i++){
+      if(!i)step?.('等待延迟检测结束')
+      await new Promise<void>(done=>(globalThis as any).setTimeout(()=>done(),120))
+      prior=JSON.parse(vault.get(lock)||'null')
+    }
     if(prior?.until>Date.now()&&prior.until-Date.now()<=45000)return prior.done?'请稍后再测':'正在测速'
     vault.set(lock,JSON.stringify({tag,until:Date.now()+45000}))
+    step?.('核对测速策略')
     const target=speedTarget(await policies())
     if(!target)return '请先选定有效的代理策略组'
     if(JSON.parse(vault.get(lock)||'null')?.tag!==tag)return '正在测速'
     let result:Summary|null=null
+    let reason=''
     try{
 
+      step?.('请求 Loon 执行测速')
       sent=true
       const r=await read('loon_script_run',{code:transferCode(limit),argument:target.group,timeout:deep?17:7})
+      step?.('收到测速响应')
       result=summarize(JSON.parse(r?.result?.out||'{}'),limit)
-    }catch{}
+    }catch(e:any){
+      const why=String(e?.message||'')
+      reason=/检查权限|检查授权/.test(why)?'脚本权限不足':/超时|timeout/i.test(why+' '+String(e?.name||''))?'测速超时':''
+    }
+    step?.('复核测速线路')
     const after=speedTarget(await policies())
     if(after?.node!==target.node||after?.group!==target.group||JSON.parse(vault.get(lock)||'null')?.tag!==tag)return '策略已变化，结果已丢弃'
     const when=Date.now()
@@ -297,17 +318,22 @@ export async function measureDownload(limit=4){
       const old=readSpeed(speedSlot,target)
       if(old?.mbps>0){
         vault.set(speedSlot,JSON.stringify({...old,failedAt:when}))
-        return '本次未完成，保留同节点上次成功值，已标为历史'
+        return (reason||'本次未完成')+'，保留同节点上次成功值，已标为历史'
       }
       vault.set(speedSlot,JSON.stringify({...target,mbps:0,when,deep}))
-      return '未完成，请检查网络和 MCP 脚本执行权限'
+      return reason||'未完成，请检查网络和 MCP 脚本执行权限'
     }
     const data={...target,...result,when,deep}
     vault.set(deep?deepSlot:speedSlot+'.quick',JSON.stringify(data))
     vault.set(speedSlot,JSON.stringify(data))
     if(readSpeed(speedSlot,target)?.when!==when)return '无法确认卡片缓存写入'
     return (deep?'深测':'轻测')+'均速 '+result.mbps.toFixed(1)+' Mbps · '+result.count+' MiB · '+(result.elapsed/1000).toFixed(3)+' 秒'
-  }catch{return '请检查本机 MCP 和策略读取权限'}
+  }catch(e:any){
+    const why=String(e?.message||'')
+    if(/检查权限|检查授权/.test(why))return '策略读取权限不足'
+    if(/超时|timeout/i.test(why+' '+String(e?.name||'')))return '策略读取超时'
+    return '请检查本机 MCP 和策略读取权限'
+  }
   finally{
 
     downloading=false
@@ -329,16 +355,21 @@ function parseLatency(data:any,node:string){
 }
 const latencyLock=speedSlot+'.lock'
 async function exclusive(work:()=>Promise<string>){
-  let tag=String(Date.now())+Math.random()
+  const tag=String(Date.now())+Math.random()
+  let restoreUntil=0
   try{
     const prev=JSON.parse(vault.get(latencyLock)||'null')
-    if(prev?.until>Date.now()&&prev.until-Date.now()<=45000)return '测速进行中或冷却中'
-    vault.set(latencyLock,JSON.stringify({tag,until:Date.now()+45000}))
+    if(prev?.until>Date.now()&&prev.until-Date.now()<=45000){
+      // A completed download cools down future transfers, not a TCP benchmark.
+      if(prev.done!==true)return '测速进行中或冷却中'
+      restoreUntil=prev.until
+    }
+    vault.set(latencyLock,JSON.stringify({tag,kind:'latency',until:Date.now()+45000}))
     if(JSON.parse(vault.get(latencyLock)||'null')?.tag!==tag)return '测速进行中'
 
     return await work()
   }catch{return '测速未完成，请检查 MCP'}
-  finally{try{if(JSON.parse(vault.get(latencyLock)||'null')?.tag===tag)vault.set(latencyLock,'null')}catch{}}
+  finally{try{if(JSON.parse(vault.get(latencyLock)||'null')?.tag===tag)vault.set(latencyLock,restoreUntil>Date.now()?JSON.stringify({done:true,until:restoreUntil}):'null')}catch{}}
 }
 async function bench(node:string){
   for(let i=0;i<3;i++){

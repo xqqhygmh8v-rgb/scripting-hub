@@ -1,3 +1,5 @@
+import {memberColor} from "./oshi"
+import {softType,nameInk} from "./typography"
 import {Picture} from "./picture"
 import {MemberRoute,CreditLink} from "./memberRoute"
 import {orgKey,getOrg,isHolo} from "./org"
@@ -243,7 +245,7 @@ function MediaDetail({v}:{v:Content}){
         </ZStack>
       </Button>
       <VStack alignment="leading" spacing={14} padding={{horizontal:18,bottom:24}}>
-        <Text font={19} fontWeight="bold">{v.title}</Text>
+        <Text {...softType(v.title,19,"semibold")}>{v.title}</Text>
         <Text font={13} foregroundStyle="secondaryLabel">{[v.publishedAt,v.duration,v.viewCount,v.topic?.replace(/_/g," ")].filter(Boolean).join(" · ")}</Text>
         <CreditLink credit={{name:v.talent,channelId:v.channel,avatar:v.avatar,clip:v.type==="clip",video:v.id}}/>
         {v.sourceCredits?.map(c=><CreditLink key={c.channelId||c.video} credit={c} meta="原片成员"/>)}
@@ -272,7 +274,7 @@ function MediaTile({v,watchVideo,showKind}:{showKind?:boolean,v:Content,watchVid
       </ZStack>
     </VideoLink>
     <VStack alignment="leading" spacing={9} padding={{horizontal:15,vertical:13}} frame={{maxWidth:"infinity",alignment:"leading"}}>
-      <VideoLink id={v.id} label={"查看详情 "+v.title} detail={<MediaDetail v={v}/>}><Text font={16} fontWeight="bold" lineLimit={2} multilineTextAlignment="leading" frame={{maxWidth:"infinity",minHeight:32,alignment:"leading"}}>{v.title}</Text></VideoLink>
+      <VideoLink id={v.id} label={"查看详情 "+v.title} detail={<MediaDetail v={v}/>}><Text {...softType(v.title,16,"semibold")} lineLimit={2} multilineTextAlignment="leading" frame={{maxWidth:"infinity",minHeight:32,alignment:"leading"}}>{v.title}</Text></VideoLink>
       {credits?.length?<VStack spacing={0} alignment="leading">
         {credits.map(c=><CreditLink key={c.channelId||c.video} credit={c} meta="原片成员"/>)}
       </VStack>:!!v.sourceNames?.length&&<Text font={12} lineLimit={1} foregroundStyle={palette.blue}>{"原片 · "+v.sourceNames.join("、")}</Text>}
@@ -284,7 +286,7 @@ function MediaTile({v,watchVideo,showKind}:{showKind?:boolean,v:Content,watchVid
           {!!v.avatar && <Picture imageUrl={v.avatar} resizable scaleToFill frame={{width:36,height:36}} clipShape="circle"/>}
         </ZStack>
       <VStack alignment="leading" spacing={4} frame={{maxWidth:"infinity",alignment:"leading"}}>
-        <Text font={14} fontWeight="semibold" lineLimit={1}>{v.talent}</Text>
+        <Text {...softType(v.talent,14,"semibold")} {...nameInk(memberColor(getOrg(),v.channel||"",v.talent),palette.card!=="#FFFFFF")} lineLimit={1}>{v.talent}</Text>
         <Text font={12} lineLimit={1} foregroundStyle="secondaryLabel">{[v.publishedAt,v.viewCount,v.topic?.replace(/_/g," ")].filter(Boolean).join(" · ")}</Text>
       </VStack>
         </HStack>
@@ -566,8 +568,8 @@ function Collabs({name,channelId}:{name:string,channelId?:string}){
         <Image systemName="calendar" foregroundStyle="#3784FA" font={22} frame={{width:34}}/>
         <VStack alignment="leading" spacing={4} frame={{maxWidth:"infinity",alignment:"leading"}}>
           <Text font={13} foregroundStyle="#3784FA">{v.publishedAt||"时间待定"}</Text>
-          <Text font={15} fontWeight="semibold" multilineTextAlignment="leading" lineLimit={2}>{v.title}</Text>
-          {!!v.talent&&<Text font={12} lineLimit={1} foregroundStyle="secondaryLabel">{v.talent}</Text>}
+          <Text {...softType(v.title,15,"semibold")} multilineTextAlignment="leading" lineLimit={2}>{v.title}</Text>
+          {!!v.talent&&<Text {...softType(v.talent,12,"medium")} lineLimit={1} foregroundStyle="secondaryLabel">{v.talent}</Text>}
         </VStack>
         <Image systemName="arrow.up.right" font={13} foregroundStyle="secondaryLabel"/>
       </HStack>

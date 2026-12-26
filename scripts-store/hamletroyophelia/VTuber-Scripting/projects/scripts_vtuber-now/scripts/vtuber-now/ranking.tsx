@@ -1,3 +1,4 @@
+import {softType,nameInk} from "./typography"
 import {ProgressView,LazyVStack,ScrollView,GeometryReader,RoundedRectangle,Button,useColorScheme,HStack,VStack,Image,Text,DragGesture,Spacer,useEffect,useState,useMemo,type VirtualNode} from "scripting"
 import {Trend,Switch,useReveal,revealDuration,compact,signed,iso,type Point} from "./trend"
 
@@ -175,7 +176,7 @@ function RankCard({row,rank,context,movement,rise,toggle}:{
         <Button buttonStyle="plain" accessibilityLabel={e.name+" 的趋势"} action={toggle}>
           <VStack spacing={5} frame={{maxWidth:"infinity",minHeight:52}} contentShape="rect">
             <HStack spacing={4}>
-              <Text font={15} fontWeight="semibold" lineLimit={1} minScaleFactor={.86} frame={{maxWidth:"infinity",alignment:"leading"}}>{e.name}</Text>
+              <Text {...softType(e.name,15,"semibold")} {...nameInk(e.color,dark)} lineLimit={1} minScaleFactor={.86} frame={{maxWidth:"infinity",alignment:"leading"}}>{e.name}</Text>
               <Text monospacedDigit contentTransition="numericText" font={17} fontWeight="bold" frame={{width:numberWidth,alignment:"trailing"}} foregroundStyle={growth?ink:"label"} lineLimit={1} minScaleFactor={.72} layoutPriority={1}>{growth?difference:compact(value)}</Text>
             </HStack>
             <HStack spacing={4}>

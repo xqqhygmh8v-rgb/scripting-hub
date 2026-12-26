@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-25T22:42:25+00:00",
-  "count": 33,
-  "project_count": 123,
+  "updated_at": "2026-12-26T05:33:48+00:00",
+  "count": 35,
+  "project_count": 126,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -303,11 +303,11 @@
         },
         {
           "name": "回环",
-          "version": "2.6.8",
+          "version": "2.6.12",
           "description": "共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback",
           "entry": "index.tsx",
-          "files": 97,
+          "files": 98,
           "icon": "point.3.connected.trianglepath.dotted",
           "source": "tree"
         },
@@ -413,7 +413,7 @@
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "5.2.34",
+          "version": "5.2.53",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
@@ -754,6 +754,26 @@
       ]
     },
     {
+      "repo": "zy5120/BMW-Companion-ScriptingAPP-",
+      "url": "https://github.com/zy5120/BMW-Companion-ScriptingAPP-",
+      "stars": 4,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "BMW MINI Linker",
+          "version": "0.6.28",
+          "description": "A BMW-series vehicle widget made by 厦门硬骨头.",
+          "dir": "scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-",
+          "entry": "index.tsx",
+          "files": 250,
+          "icon": "car.side.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "chaoscard/Scripting",
       "url": "https://github.com/chaoscard/Scripting",
       "stars": 3,
@@ -769,26 +789,6 @@
           "entry": "index.tsx",
           "files": 173,
           "icon": "paintpalette",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "zy5120/BMW-Companion-ScriptingAPP-",
-      "url": "https://github.com/zy5120/BMW-Companion-ScriptingAPP-",
-      "stars": 3,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "BMW MINI Linker",
-          "version": "0.6.28",
-          "description": "A BMW-series vehicle widget made by 厦门硬骨头.",
-          "dir": "scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-",
-          "entry": "index.tsx",
-          "files": 250,
-          "icon": "car.side.fill",
           "source": "tree"
         }
       ]
@@ -1113,7 +1113,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.9.12",
+          "version": "1.9.13",
           "description": "纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
@@ -1224,6 +1224,36 @@
       ]
     },
     {
+      "repo": "hamletroyophelia/VTuber-Scripting",
+      "url": "https://github.com/hamletroyophelia/VTuber-Scripting",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "媒体与下载",
+      "projects": [
+        {
+          "name": "VTuber Music",
+          "version": "3.0.0",
+          "description": "中：浏览 VTuber 音乐动态，播放歌回、MV、歌单与电台；查看艺人发行、资料库、音乐排行和趋势。 EN: Explore VTuber music, karaoke streams, MVs, playlists and radio; browse artists, releases, library, rankings and trends.",
+          "dir": "scripts-store/hamletroyophelia/VTuber-Scripting/projects/scripts_vtuber-music",
+          "entry": "index.tsx",
+          "files": 58,
+          "icon": "music.note",
+          "source": "tree"
+        },
+        {
+          "name": "VTuber Now",
+          "version": "2.0.0",
+          "description": "查看 VTuber 直播、预告、回放、视频与多语切片，支持内嵌 YouTube 和系统播放器直链播放。",
+          "dir": "scripts-store/hamletroyophelia/VTuber-Scripting/projects/scripts_vtuber-now",
+          "entry": "index.tsx",
+          "files": 64,
+          "icon": "play.tv.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Maqiaogongmin/Scripting",
       "url": "https://github.com/Maqiaogongmin/Scripting",
       "stars": 0,
@@ -1237,7 +1267,7 @@
           "description": "离线 GBA 掌机模拟器（Delta 经典紫样式）：内置开源 44VBA/VBA-Next 单线程 WASM 内核，提供离线游戏架、即时存档与断点续玩、游戏内 .sav 管理、快捷快进、手柄和 LCD 滤镜。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Delta-GBA",
           "entry": "index.tsx",
-          "files": 7,
+          "files": 8,
           "icon": "gamecontroller.fill",
           "source": "tree"
         },
@@ -1287,8 +1317,28 @@
           "description": "聊斋志异题材竖屏肉鸽卡牌构筑游戏（v0.6.1 视听优化版：进入即播循环配乐、首页音量开关、全角色普通话配音与路线A数值）",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu",
           "entry": "index.tsx",
-          "files": 9,
+          "files": 10,
           "icon": "flame.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "morgan91204/scriptable-movie-schedule",
+      "url": "https://github.com/morgan91204/scriptable-movie-schedule",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "片刻",
+          "version": "2026.12.26.1330",
+          "description": "選影城或電影、挑場次，一鍵加入 iOS 行事曆並設定提醒。",
+          "dir": "scripts-store/morgan91204/scriptable-movie-schedule/projects/scripting",
+          "entry": "index.tsx",
+          "files": 11,
+          "icon": "film.stack",
           "source": "tree"
         }
       ]
@@ -1387,7 +1437,7 @@
           "description": "实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商",
           "dir": "scripts-store/unmime/scripting-ip-status/projects/scripting-ip-status",
           "entry": "index.tsx",
-          "files": 7,
+          "files": 8,
           "icon": "network",
           "source": "tree"
         }
@@ -1403,7 +1453,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.51",
+          "version": "2.57",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",

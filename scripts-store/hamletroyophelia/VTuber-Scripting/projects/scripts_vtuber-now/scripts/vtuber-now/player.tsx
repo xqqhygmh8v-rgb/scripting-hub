@@ -1,3 +1,4 @@
+import {softType} from "./typography"
 import {VideoWindow} from "./videoWindow"
 import {Picture} from "./picture"
 import {YouTubeIcon} from "./channelInfo"
@@ -201,7 +202,7 @@ function Viewer({video,close,request,viewport}:{video:Video,close:()=>void,reque
       {(profile||previous)&&<Button buttonStyle="plain" accessibilityLabel={profile?"返回视频":profiles.current[profiles.current.length-1]?"返回成员主页":"返回上个视频"} action={()=>{resize(false);previousVideo()}}><Image systemName="chevron.left" frame={{width:44,height:44}} contentShape="rect"/></Button>}
       {author&&!v.uncertain&&!profile?<Button buttonStyle="plain" accessibilityLabel={author+" 的主页"} action={()=>{resize(false);showProfile({name:author,video:v.id,channelId:v.channel,avatar:v.avatar,clip})}}>
         <HStack frame={{height:44}} spacing={3} contentShape="rect"><Text font={15} fontWeight="semibold" lineLimit={1} minScaleFactor={.85}>{author}</Text><Image systemName="chevron.right" font={11}/></HStack>
-      </Button>:<Text lineLimit={1} font={14}>{profile?.name||"VTuber Now"}</Text>}<Spacer/>
+      </Button>:<Text {...softType(profile?.name||"VTuber Now",14,"medium")} lineLimit={1}>{profile?.name||"VTuber Now"}</Text>}<Spacer/>
       <Button buttonStyle="plain" accessibilityLabel="在 YouTube 打开" action={external}>
         <VStack frame={{width:44,height:44}} contentShape="rect"><YouTubeIcon/></VStack>
       </Button>
@@ -243,7 +244,7 @@ function LivePanel({v,expanded,go}:{v:Video,expanded:boolean,go:(video:Video)=>v
   const showLinks=useWarmPanel(expanded&&clips,0)
   const fade={animation:Animation.easeOut(panelTiming.fade),value:clips}
   return <VStack spacing={0} frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}}>
-    <Text font={16} fontWeight="semibold" lineLimit={2} multilineTextAlignment="leading"
+    <Text {...softType(v.title,16,"semibold")} lineLimit={2} multilineTextAlignment="leading"
       frame={{maxWidth:"infinity",alignment:"leading"}} padding={{horizontal:14,bottom:6}}>{v.title}</Text>
     <HStack spacing={20} padding={{horizontal:14}}>
       {["直播弹幕","关联切片"].map((title,i)=>{
@@ -295,7 +296,7 @@ function Links({v,clip,go,embedded}:{embedded?:boolean,v:Video,clip:boolean,go:(
   },[v.id,round])
   return <ScrollView frame={{maxWidth:"infinity",maxHeight:"infinity"}}>
       <VStack alignment="leading" spacing={12} padding={14} frame={{maxWidth:"infinity",alignment:"leading"}}>
-        {!embedded&&<Text multilineTextAlignment="leading" font={17} fontWeight="bold">{v.title}</Text>}
+        {!embedded&&<Text {...softType(v.title,17,"semibold")} multilineTextAlignment="leading">{v.title}</Text>}
         {!embedded&&<Divider/>}
         <HStack spacing={6} frame={{minHeight:44}}><Text fontWeight="bold" font={16}>{embedded?"切片":clip?"原片":"关联烤肉"}</Text>
           {!!rows.length&&<Text foregroundStyle="systemBlue" font={14}>{shown.length}</Text>}<Spacer/>
@@ -311,7 +312,7 @@ function Links({v,clip,go,embedded}:{embedded?:boolean,v:Video,clip:boolean,go:(
             <Picture priority imageUrl={"https://i.ytimg.com/vi/"+r.id+"/mqdefault.jpg"} resizable scaleToFill frame={{width:108,height:61}} clipped clipShape={{type:"rect",cornerRadius:8}}/>
           </Button>
             <VStack spacing={2} alignment="leading" frame={{maxWidth:"infinity",alignment:"leading"}}>
-              <Button buttonStyle="plain" action={()=>go(r)}><Text frame={{maxWidth:"infinity",minHeight:30,alignment:"leading"}} contentShape="rect" font={14} lineLimit={2} fontWeight="semibold" multilineTextAlignment="leading">{r.title}</Text></Button>
+              <Button buttonStyle="plain" action={()=>go(r)}><Text {...softType(r.title,14,"semibold")} frame={{maxWidth:"infinity",minHeight:30,alignment:"leading"}} contentShape="rect" lineLimit={2} multilineTextAlignment="leading">{r.title}</Text></Button>
               {!!r.author&&<CreditLink credit={{name:r.author,video:r.id,channelId:r.channel,avatar:r.avatar,clip:r.clip}} meta={[r.lang==="zh"?"中文":r.lang,r.date?.slice(0,10)].filter(Boolean).join(" · ")}/>}
             </VStack>
           </HStack>)}

@@ -1,6 +1,6 @@
 {
   "name": "VTuber Now",
-  "runInApp": true,
+  "runInApp": false,
   "color": "#2FBFE6",
   "icon": "play.tv.fill",
   "description": "Browse VTuber live streams, schedules, archives, videos and multilingual clips, with inline YouTube playback and native playback for direct links.",

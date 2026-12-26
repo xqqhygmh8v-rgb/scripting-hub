@@ -46,15 +46,31 @@ export async function refreshChannels(force=false){
   try{return await request}finally{if(inflight===request)inflight=undefined}
 }
 const canon=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/[\s.・_-]/g,"")
+// Directory refreshes replace the array. Keep ambiguity explicit for shared aliases.
+const indexes=new WeakMap<Channel[],ReturnType<typeof channelIndex>>()
+function channelIndex(list:Channel[]){
+  const ids=new Map<string,Channel>()
+  const exact=new Map<string,Channel|null>(),normalized=new Map<string,Channel|null>()
+  function add(map:Map<string,Channel|null>,name:string,c:Channel){
+    if(name)map.set(name,map.has(name)&&map.get(name)!==c?null:c)
+  }
+  for(const c of list){
+    if(!ids.has(c.id))ids.set(c.id,c)
+    for(const value of [c.name,c.english_name]){
+      if(value){add(exact,value,c);add(normalized,canon(value),c)}
+    }
+  }
+  return {ids,exact,normalized}
+}
 export function findChannel(name:string,list=directory()){
-  const id=list.find(c=>c.id===name)
+  let index=indexes.get(list)
+  if(!index){index=channelIndex(list);indexes.set(list,index)}
+  const id=index.ids.get(name)
   if(id)return id
-  const exact=list.filter(c=>c.name===name||c.english_name===name)
-  if(exact.length)return exact.length===1?exact[0]:undefined
+  if(index.exact.has(name))return index.exact.get(name)??undefined
   const key=canon(name)
   if(!key)return
-  const normalized=list.filter(c=>canon(c.name)===key||canon(c.english_name||"")===key)
-  if(normalized.length)return normalized.length===1?normalized[0]:undefined
+  if(index.normalized.has(key))return index.normalized.get(key)??undefined
   if(key.length<3)return
   const match=list.filter(c=>canon(c.name).includes(key)||c.english_name?.toLowerCase().split(/\s+/).includes(key))
   return match.length===1?match[0]:undefined

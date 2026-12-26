@@ -1,5 +1,8 @@
+import {getOrg} from "./org"
+import {memberColor} from "./oshi"
+import {softType,nameInk} from "./typography"
 import {MusicTrend} from "./musicTrend"
-import {Button,HStack,Image,Script,SVG,Text,VStack,useEffect,useState} from "scripting"
+import {Button,HStack,Image,Script,SVG,Text,VStack,useColorScheme,useEffect,useState} from "scripting"
 import {dex,dexKey} from "./dexClient"
 
 type Details={id:string,name?:string,english_name?:string,group?:string,org?:string,twitter?:string,twitch?:string,description?:string,
@@ -86,6 +89,7 @@ function PlatformIcon({label}:{label:string}){
 }
 export function ChannelInfo({id,initial,heading,share=false}:{id:string,initial?:Details,heading?:Heading,share?:boolean}){
   const [data,set]=useState(()=>cache().get(id)?.info)
+  const darkName=useColorScheme()==="dark"
   const [expanded,expand]=useState(false)
   useEffect(()=>{
     let alive=true
@@ -103,7 +107,7 @@ export function ChannelInfo({id,initial,heading,share=false}:{id:string,initial?
   }
   return <VStack spacing={12} frame={{maxWidth:"infinity"}}>
     {title&&<VStack spacing={4}>
-      <Text font={23} fontWeight="bold" lineLimit={2} minScaleFactor={.8} multilineTextAlignment="center">{title.title}</Text>
+      <Text {...softType(title.title,23,"bold")} {...nameInk(memberColor(getOrg(),id,title.title),darkName,true)} lineLimit={2} minScaleFactor={.8} multilineTextAlignment="center">{title.title}</Text>
       {!!title.subtitle&&<Text font={14} lineLimit={2} multilineTextAlignment="center" foregroundStyle="secondaryLabel">{title.subtitle}</Text>}
     </VStack>}
     {heading&&<MusicTrend key={id} id={id} name={title?.title||heading.name} alias={c.english_name||heading.alias||""} org={c.org}/>}

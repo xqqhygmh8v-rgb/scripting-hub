@@ -1,3 +1,4 @@
+import {softType,nameInk} from "./typography"
 import {Picture} from "./picture"
 import {ChannelArt} from "./channelArt"
 import {getOrg} from "./org"
@@ -36,7 +37,7 @@ export function MemberBanner({p,status,theme:given}:{theme?:ReturnType<typeof me
   return <HStack spacing={14} padding={{horizontal:6,vertical:8}} frame={{maxWidth:"infinity"}}>
     <ZStack padding={2} background={theme.color} clipShape="circle"><Portrait p={{...p,color:theme.color}} size={68}/></ZStack>
     <VStack alignment="leading" spacing={4} frame={{maxWidth:"infinity",alignment:"leading"}}>
-      <Text font={23} fontWeight="heavy" foregroundStyle="label" lineLimit={2} minScaleFactor={.8}>{p.name}</Text>
+      <Text {...softType(p.name,23,"bold")} {...nameInk(theme.color,dark,true)} lineLimit={2} minScaleFactor={.8}>{p.name}</Text>
       {!!p.group&&<Text font={13} foregroundStyle="secondaryLabel" lineLimit={1}>{p.group}</Text>}
       <Text font={13} fontWeight="semibold" foregroundStyle={theme.ink} lineLimit={1}>{status}</Text>
     </VStack>
@@ -109,7 +110,7 @@ export function IdolPage({ name, channelId, avatar, onChanged }: { name: string;
           <HStack spacing={10} padding={10} background={palette.card} clipShape={{type:"rect",cornerRadius:16}}>
             <Picture imageUrl={current.thumbnail} resizable frame={{width:104,height:59}} clipShape={{type:"rect",cornerRadius:9}}/>
             <VStack alignment="leading" spacing={5} frame={{maxWidth:"infinity",alignment:"leading"}}>
-              <StatusPill stream={current}/><Text font={14} fontWeight="semibold" multilineTextAlignment="leading" lineLimit={2}>{current.title||name}</Text>
+              <StatusPill stream={current}/><Text {...softType(current.title||name,14,"semibold")} multilineTextAlignment="leading" lineLimit={2}>{current.title||name}</Text>
             </VStack>
           </HStack>
         </Button>}

@@ -1,3 +1,6 @@
+import {TabStage} from "./glassDock"
+import {DesktopSidebar,sidebarWidth} from "./desktop"
+import {softType,nameInk} from "./typography"
 import {Picture} from "./picture"
 import {useColorScheme,type VirtualNode} from "scripting"
 import {memberTheme,memberColor} from "./oshi"
@@ -47,7 +50,7 @@ import { CategoryBar, LiveRail, Dock, VideoCard, VideoCover, usePalette } from "
 import {Library,FollowUpdates} from "./library"
 import {shelves,isShelf} from "./media"
 import {clock} from "./schedule"
-import { alertsEnabled,setAlerts,syncFollowNotifications } from "./notifications"
+import { pendingReminderCount,alertsEnabled,setAlerts,syncFollowNotifications } from "./notifications"
 const PINK = "#FF6A9B"
 installMemberPages()
 function FollowShelf({names,changed}:{names:string[],changed:()=>void}){
@@ -70,9 +73,28 @@ function FollowShelf({names,changed}:{names:string[],changed:()=>void}){
   </VStack>
 }
 
+function ReminderStatus(){
+  const [count,setCount]=useState<number>()
+  const check=Storage.get<{at:number,source:string,partial:boolean,cached:boolean}>(orgKey("alert_check"),{shared:true})
+  useEffect(()=>{
+    let active=true
+    pendingReminderCount().then(n=>{if(active)setCount(n)}).catch(()=>{if(active)setCount(-1)})
+    return ()=>{active=false}
+  },[])
+  const last=check?(check.source==="widget"?"小组件":"快捷指令")+" · "+new Date(check.at).toLocaleString()+
+    (check.partial?" · 部分日程":check.cached?" · 已核对缓存":""):"尚未后台检查"
+  return <VStack padding={14} spacing={8} alignment="leading" background="secondarySystemGroupedBackground" clipShape={{type:"rect",cornerRadius:16}}>
+    <HStack><Text fontWeight="semibold">预告与开播提醒</Text><Spacer/>
+      <Text foregroundStyle="secondaryLabel">{!alertsEnabled()?"已关闭":count==null?"核对中":count<0?"无法读取":"系统待发 "+count+" 场"}</Text>
+    </HStack>
+    <Text font="footnote" foregroundStyle="secondaryLabel">{last}</Text>
+    <Text font="footnote" foregroundStyle="secondaryLabel">新预告、改期和临时开播需添加桌面小组件，或用快捷指令自动化运行 VTuber Now。</Text>
+  </VStack>
+}
 function DataSourceSettings({changed}:{changed?:()=>void}){
   return <ScrollView toolbarVisibility={{visibility:"visible",bars:["navigationBar"]}} navigationTitle="数据源设置" navigationBarTitleDisplayMode="inline" background="systemGroupedBackground">
     <VStack spacing={14} padding={16}>
+      {!Device.isMac&&<ReminderStatus/>}
       <DexAccess accent="#2674EF" changed={()=>{Storage.set(orgKey("holo_updated"),0,{shared:true});changed?.()}}/>
       <Text font="subheadline" foregroundStyle="secondaryLabel">{"上次日程 · "+(Storage.get<string>(orgKey("holo_source"),{shared:true})||"等待刷新")}</Text>
     </VStack>
@@ -88,7 +110,7 @@ function RankedWorks({id,open,date,play}:{id:string,open:boolean,date:number,pla
       <HStack spacing={8} frame={{maxWidth:"infinity",height:66}} contentShape="rect">
         <WorkCover video={v}/>
         <VStack alignment="leading" spacing={4} frame={{maxWidth:"infinity",alignment:"leading"}}>
-          <Text font={14} fontWeight="semibold" multilineTextAlignment="leading" lineLimit={2}>{v.title}</Text>
+          <Text {...softType(v.title,14,"semibold")} multilineTextAlignment="leading" lineLimit={2}>{v.title}</Text>
           <Text monospacedDigit font={12} lineLimit={1} minScaleFactor={.8} foregroundStyle="secondaryLabel">{compact(v.views)+" 播放 · "+v.date.slice(5).replace("-","/")}</Text>
         </VStack>
       </HStack>
@@ -175,7 +197,20 @@ function ChannelRanking({channels,changed,play,section}:{section:number,play:Ret
   </VStack>
 }
 
-function IdolsListPage({streams,changed,play}:{play:ReturnType<typeof useVideoSheet>["play"],streams:Stream[],changed:()=>void}) {
+// LazyVGrid defers native layout, but mapping the entire roster still builds every JS view.
+function FeedGrid<T>({items,member=false,render}:{items:T[],member?:boolean,render:(item:T,appear?:()=>void)=>VirtualNode}){
+  const batch=member?16:5
+  const [limit,extend]=useState(batch)
+  const count=Device.isMac?items.length:Math.min(limit,items.length)
+  const more=()=>extend(previous=>Math.max(previous,limit+batch))
+  return <LazyVGrid columns={[{size:{type:"adaptive",min:member?270:285},spacing:member?12:14,alignment:"top"}]}
+    spacing={member?1:16} clipShape={member?{type:"rect",cornerRadius:20}:undefined}>
+    {items.slice(0,count).map((item,i)=>render(item,count<items.length&&i===count-(member?5:2)?more:undefined))}
+  </LazyVGrid>
+}
+
+function IdolsListPage({streams,changed,play,compact}:{compact:boolean,play:ReturnType<typeof useVideoSheet>["play"],streams:Stream[],changed:()=>void}) {
+  const darkName=useColorScheme()==="dark"
   const [term,setTerm]=useState("")
   const [scope,setScope]=useState("全部")
   const palette=usePalette()
@@ -202,20 +237,20 @@ function IdolsListPage({streams,changed,play}:{play:ReturnType<typeof useVideoSh
   },[streams,followed,channels])
   const q=term.trim().normalize("NFKC").toLowerCase()
   const shown=allProfiles.filter(({profile:p,alias,inactive})=>alias.includes(q)&&(scope==="全部"|| (scope==="关注"?followed.includes(p.name):scope==="已停更"?inactive:live.has(p.name))))
-  const header=<VStack spacing={14}>
-      <HStack><Text font={30} fontWeight="bold">成员</Text><Spacer/>
+  const header=<VStack spacing={compact?5:12}>
+      <HStack frame={{height:44}}><Text font={30} fontWeight="bold">成员</Text><Spacer/>
         <Text font={12} foregroundStyle="secondaryLabel">{allProfiles.length+" 位  ·  "+live.size+" 位直播中"}</Text>
       </HStack>
       <Switch labels={["名单","增长","直播排行"]} index={page} on={setPage} color="#057EB4"/>
   </VStack>
   // Give the active board the space left by the header and the safe-area dock.
   if(page!==0)return <VStack navigationTitle={Device.isMac?"VTuber Now":""} navigationBarTitleDisplayMode="inline"
-    spacing={10} padding={{horizontal:18,top:10,bottom:6}} frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}}>
+    spacing={10} padding={{horizontal:18,top:compact?4:10,bottom:6}} frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}}>
     {header}
     <ChannelRanking section={page-1} play={play} key={getOrg()} channels={channels} changed={changed}/>
   </VStack>
   return <ScrollView navigationTitle={Device.isMac?"VTuber Now":""} navigationBarTitleDisplayMode="inline">
-    <VStack spacing={14} padding={{horizontal:18,top:10,bottom:24}}>
+    <VStack spacing={14} padding={{horizontal:18,top:compact?4:10,bottom:24}}>
       {header}
       <HStack spacing={8} padding={11} background={palette.card} clipShape="capsule">
         <Image systemName="magnifyingglass" foregroundStyle="secondaryLabel"/>
@@ -224,20 +259,19 @@ function IdolsListPage({streams,changed,play}:{play:ReturnType<typeof useVideoSh
       </HStack>
       <CategoryBar options={channels.some(c=>c.inactive)?["全部","直播中","关注","已停更"]:["全部","直播中","关注"]} filter={scope} setFilter={setScope}/>
       {!shown.length && <Text foregroundStyle="secondaryLabel" padding={24}>{q?"没有找到该成员":scope==="关注"?"还没有关注成员":"暂无直播成员"}</Text>}
-      <LazyVGrid columns={[{size:{type:"adaptive",min:270},spacing:12}]} spacing={1} clipShape={{type:"rect",cornerRadius:20}}>
-        {shown.map(({profile:p,channelId})=>{
+      <FeedGrid key={scope+":"+q} items={shown} member render={({profile:p,channelId},appear)=>{
           const active=live.has(p.name)
           const next=scheduleByName.get(p.name)
           const likes=followed.includes(p.name)
-          return <NavigationLink key={channelId||p.name} buttonStyle="plain" destination={<IdolPage name={p.name} channelId={channelId} avatar={p.illustration} onChanged={changed}/>}>
+          return <NavigationLink onAppear={appear} key={channelId||p.name} buttonStyle="plain" destination={<IdolPage name={p.name} channelId={channelId} avatar={p.illustration} onChanged={changed}/>}>
             <HStack spacing={12} padding={{horizontal:13,vertical:10}} background={palette.card}>
               <Portrait p={p} size={46} live={active}/>
               <VStack alignment="leading" spacing={4} frame={{maxWidth:"infinity",alignment:"leading"}}>
                 <HStack spacing={5}>
-                  <Text font={15} fontWeight="bold" lineLimit={1}>{p.name}</Text>
+                  <Text {...softType(p.name,16,"semibold")} {...nameInk(memberColor(getOrg(),channelId||"",p.name),darkName)} lineLimit={1}>{p.name}</Text>
                   {likes&&<Image systemName="heart.fill" font={12} foregroundStyle="#F13457"/>}
                 </HStack>
-                <Text font={12} foregroundStyle="secondaryLabel" lineLimit={1}>{next?.title||p.group}</Text>
+                <Text {...softType(next?.title||p.group,13,"regular")} foregroundStyle="secondaryLabel" lineLimit={1}>{next?.title||p.group}</Text>
               </VStack>
               {active?<HStack spacing={4} padding={{horizontal:8,vertical:5}} background="#FC315619" clipShape="capsule">
                 <Image systemName="waveform" font={11} foregroundStyle="#FB345A"/>
@@ -245,8 +279,7 @@ function IdolsListPage({streams,changed,play}:{play:ReturnType<typeof useVideoSh
               </HStack>:next?<Text font={12} foregroundStyle={palette.blue}>{next.day+" "+next.time}</Text>:<Image systemName="chevron.right" font={12} foregroundStyle="tertiaryLabel"/>}
             </HStack>
           </NavigationLink>
-        })}
-      </LazyVGrid>
+        }}/>
     </VStack>
   </ScrollView>
 }
@@ -259,6 +292,7 @@ const topics:Record<string,RegExp>={
 
 function StreamDetail({ stream, width, onFollowChanged }: { stream: Stream; width:number; onFollowChanged?: () => void }) {
   const viewer=useVideoSheet()
+  const darkName=useColorScheme()==="dark"
   const theme=memberTheme(getOrg(),stream.channel||memberChannel(stream.talent)?.id||"",useColorScheme()==="dark",stream.talent)
   const clipsURL = `https://holo-clips.com/watch/${stream.id}`
   return (
@@ -270,13 +304,13 @@ function StreamDetail({ stream, width, onFollowChanged }: { stream: Stream; widt
             <HStack padding={10}><StatusPill stream={stream}/></HStack>
           </ZStack>
         </Button>
-        <Text font={18} fontWeight="bold" multilineTextAlignment="leading" frame={{maxWidth:"infinity",alignment:"leading"}} padding={{horizontal:16}}>{stream.title||stream.talent}</Text>
+        <Text {...softType(stream.title||stream.talent,18,"semibold")} multilineTextAlignment="leading" frame={{maxWidth:"infinity",alignment:"leading"}} padding={{horizontal:16}}>{stream.title||stream.talent}</Text>
         <VStack spacing={12} padding={{ horizontal: 18 }}>
           <NavigationLink destination={<IdolPage name={stream.talent} channelId={stream.channel} avatar={stream.avatar} onChanged={onFollowChanged} />} buttonStyle="plain">
             <HStack spacing={14} padding={16} frame={{ maxWidth: "infinity" }} background="secondarySystemGroupedBackground" clipShape={{ type: "rect", cornerRadius: 18, style: "continuous" }}>
               <Picture imageUrl={stream.avatar} resizable={true} scaleToFill={true} frame={{ width: 56, height: 56 }} clipShape="circle" />
               <VStack alignment="leading" spacing={4} frame={{ maxWidth: "infinity" }}>
-                <Text font={18} fontWeight="bold" foregroundStyle="label">{stream.talent}</Text>
+                <Text {...softType(stream.talent,18,"semibold")} {...nameInk(theme.color,darkName)}>{stream.talent}</Text>
                 <Text font={13} foregroundStyle="secondaryLabel">成员主页 · 关注 · 频道会员</Text>
               </VStack>
               <Image systemName="chevron.right" font={14} foregroundStyle={theme.ink} />
@@ -324,7 +358,9 @@ export default function Home(){
   const [org,setOrg]=useState(getOrg())
   return playbackRoot(<GeometryReader>{proxy=><Main key={org} switchOrg={setOrg} width={proxy.size.width} compact={proxy.size.height<540} narrow={proxy.size.width<365}/>}</GeometryReader>)
 }
-function Main({compact,narrow,width=390,switchOrg}:{switchOrg?:(s:string)=>void,compact:boolean,narrow:boolean,width?:number}) {
+function Main({compact,narrow,width:windowWidth=390,switchOrg}:{switchOrg?:(s:string)=>void,compact:boolean,narrow:boolean,width?:number}) {
+  const rail=sidebarWidth(Device.isMac,windowWidth)
+  const width=windowWidth-rail
   const viewer=useVideoSheet()
   const {items,loading,error,updated,reload}=useFeed()
   const [selectedStream,selectStream]=useState(()=>{
@@ -340,9 +376,9 @@ function Main({compact,narrow,width=390,switchOrg}:{switchOrg?:(s:string)=>void,
   const [scope,setScope]=useState("全部")
   const [tab, setTab] = useState(0)
   const [followedVersion, setFollowedVersion] = useState(0)
-  const followed=useMemo(()=>loadFollowed(),[items,followedVersion,tab])
+  const followed=useMemo(()=>loadFollowed(),[items,followedVersion])
   const streams=useMemo(()=>ranked(items,followed),[items,followed])
-  const alertFailed=Storage.get<boolean>("holo_alert_failed")
+  const alertFailed=Storage.get<boolean>("holo_alert_failed",{shared:true})
   const palette=usePalette()
   const [on,setOn]=useState(()=>alertsEnabled())
   const hot=tab===0&&filter==="热门"
@@ -401,7 +437,7 @@ function Main({compact,narrow,width=390,switchOrg}:{switchOrg?:(s:string)=>void,
         </HStack>}
         <HStack spacing={4} padding={{horizontal:10}}>
           {tab ? <CategoryBar options={["全部","直播中","预告",...shelves]} filter={scope} setFilter={setScope} narrow/> :
-            <CategoryBar options={["全部","直播中","预告","热门",...shelves]} filter={filter} setFilter={setFilter} narrow={narrow} home/>}
+            rail?<Text font={20} fontWeight="bold">{filter==="全部"?"首页":filter}</Text>:<CategoryBar options={["全部","直播中","预告","热门",...shelves]} filter={filter} setFilter={setFilter} narrow={narrow} home/>}
           <Spacer/>
           {!tab&&!library&&!hot&&<Menu buttonStyle="plain" label={<Image systemName={topic==="全部"?"line.3.horizontal.decrease.circle":"line.3.horizontal.decrease.circle.fill"} font={18} foregroundStyle={topic==="全部"?"secondaryLabel":palette.blue} frame={{width:28,height:32}}/>}>
             {filter==="直播中"&&<Button title={audienceOrder?"改为关注优先":"按在线人数排序"} action={()=>orderLive(!audienceOrder)}/>}
@@ -416,16 +452,34 @@ function Main({compact,narrow,width=390,switchOrg}:{switchOrg?:(s:string)=>void,
           </Button>}
         </HStack>
   </VStack>
-  return <NavigationStack>
+  const [routeKey,resetRoute]=useState(0)
+  function browse(next:number,category="全部"){
+    setTab(next);setSearching(false);setQuery("")
+    if(next===0){setFilter(category);setTopic("全部")}
+    if(next===1)setScope("全部")
+    resetRoute(n=>n+1)
+  }
+  const sidebar=rail>0&&<DesktopSidebar width={rail} section="浏览"
+    main={[
+      {name:"首页",icon:"house.fill",active:tab===0&&filter==="全部",action:()=>browse(0)},
+      {name:"关注",icon:"heart.fill",active:tab===1,count:followed.length,action:()=>browse(1)},
+      {name:"成员",icon:"person.2.fill",active:tab===2,action:()=>browse(2)}
+    ]}
+    more={["直播中","预告","热门",...shelves].map((name,i)=>({
+      name,icon:["dot.radiowaves.left.and.right","calendar","flame.fill","clock.arrow.circlepath","play.rectangle.fill","scissors"][i],
+      active:tab===0&&filter===name,action:()=>browse(0,name),
+      count:i<2?streams.filter(v=>v.isLive===(i===0)).length:undefined
+    }))}/>
+  const pane=<NavigationStack key={routeKey}>
     <ZStack sheet={selectedStream?detailSheet:viewer.sheet} toolbarVisibility={Device.isMac?undefined:{visibility:"hidden",bars:["navigationBar"]}}>
       {!Device.isMac && <RoundedRectangle cornerRadius={0} fill={palette.surface} ignoresSafeArea={{regions:"container"}}/>}
-      <VStack spacing={0} frame={{maxWidth:"infinity",maxHeight:"infinity"}} background={palette.surface} safeAreaInset={{bottom:{spacing:0,content:
+      <VStack spacing={0} frame={{maxWidth:"infinity",maxHeight:"infinity"}} background={palette.surface} safeAreaInset={rail?undefined:{bottom:{spacing:0,content:
         <HStack spacing={8} padding={{horizontal:12,bottom:compact?5:8}}>
           <Dock width={Math.min(480,width-24)} compact={compact} tab={tab} select={i=>{if(i===tab)return;setTab(i);setQuery("");setSearching(false)}}/>
         </HStack>
       }}}>
-    <ZStack>
-    {hot?<VStack spacing={10} padding={{top:compact?4:10,bottom:6}} frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}} navigationTitle={Device.isMac?"VTuber Now":""} navigationBarTitleDisplayMode="inline">
+    <TabStage width={width} tab={tab} count={3} keep={!searching&&!hot&&!library&&!followFeed} page={
+    hot?<VStack spacing={10} padding={{top:compact?4:10,bottom:6}} frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}} navigationTitle={Device.isMac?"VTuber Now":""} navigationBarTitleDisplayMode="inline">
       {header}
       <VStack padding={{horizontal:14}}><HotWorks play={viewer.play} query={query}/></VStack>
     </VStack>:tab<2 ? <ScrollView refreshable={refreshPage} navigationTitle={Device.isMac?"VTuber Now":""} navigationBarTitleDisplayMode="inline">
@@ -458,23 +512,26 @@ function Main({compact,narrow,width=390,switchOrg}:{switchOrg?:(s:string)=>void,
             <Text font={17} fontWeight="bold">{g.label}</Text>
             <Text font={14} foregroundStyle="secondaryLabel">{String(g.items.length)}</Text><Spacer/>
           </HStack>}
-        <LazyVGrid columns={[{size:{type:"adaptive",min:285},spacing:14,alignment:"top"}]} spacing={16}>
-          {(followFeed&&grouped?g.items.slice(0,2):g.items).map(s=><VideoCard watch={viewer.watch} following={followed.includes(s.talent)} compact={compact} key={s.id} s={s} changed={changed} artist={<IdolPage name={s.talent} channelId={s.channel} avatar={s.avatar} onChanged={changed}/>} detail={<StreamDetail width={width} stream={s} onFollowChanged={changed}/>}/>)}
-        </LazyVGrid>
+        <FeedGrid key={term+":"+topic+":"+(tab?scope:filter)} items={followFeed&&grouped?g.items.slice(0,2):g.items}
+          render={(s,appear)=><VStack key={s.id} spacing={0} onAppear={appear}><VideoCard watch={viewer.watch} following={followed.includes(s.talent)} compact={compact} key={s.id} s={s} changed={changed} artist={<IdolPage name={s.talent} channelId={s.channel} avatar={s.avatar} onChanged={changed}/>} detail={<StreamDetail width={width} stream={s} onFollowChanged={changed}/>}/></VStack>}/>
         {followFeed&&grouped&&g.items.length>2&&<Button buttonStyle="plain" title={"查看全部"+g.label} padding={10} action={()=>setScope(g.items[0].isLive?"直播中":"预告")}/>}
         </VStack>)}
         {followFeed&&<FollowUpdates key={scope+":"+followed.join("|")} names={followed} scope={scope} query={query} refresh={refreshID} play={viewer.play}/>}
         </VStack>}
       </VStack>
-    </ScrollView>:<IdolsListPage play={viewer.play} streams={streams} changed={changed}/>}
-    </ZStack>
+    </ScrollView>:<IdolsListPage compact={compact} play={viewer.play} streams={streams} changed={changed}/>
+    }/>
       </VStack>
     </ZStack>
   </NavigationStack>
+  return Device.isMac?<HStack spacing={0}>
+    {sidebar}
+    <VStack key="detail" spacing={0} frame={{width,maxHeight:"infinity"}}>{pane}</VStack>
+  </HStack>:pane
 }
 async function run() {
   if (Device.isMac) {
-    await Navigation.present({element:<Home/>,width:428,height:792})
+    await Navigation.present({element:<Home/>,width:1060,height:760})
   } else {
     await Navigation.present({
       element:<Home/>,

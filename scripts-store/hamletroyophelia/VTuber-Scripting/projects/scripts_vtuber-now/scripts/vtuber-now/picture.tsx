@@ -1,7 +1,7 @@
 import {Image,fetch,useEffect,useState,VStack,type ImageProps,type CommonViewProps} from "scripting"
 
 // Device-local, disposable artwork only. No signed media URLs or credentials.
-const limits={files:240,bytes:24*1024*1024,item:3*1024*1024,parallel:3,
+const limits={files:240,bytes:24*1024*1024,item:3*1024*1024,parallel:3,upgradeDelay:240,widgetDelay:650,
   avatar:7*86400000,cover:86400000,stale:14*86400000}
 const prefix="vt_picture_v1_"
 type Entry={key:string,at:number,size:number}
@@ -107,8 +107,20 @@ async function download(id:string,url:string,listeners:Set<()=>boolean>){
     else active--
   }
 }
-export async function picture(url:string,show:(image:UIImage)=>void,alive:()=>boolean,priority=false){
-  if(!/^https:\/\/(?:i\d?\.ytimg\.com|yt3\.(?:ggpht\.com|googleusercontent\.com)|hololive\.hololivepro\.com|schedule\.hololive\.tv)\//i.test(url))return null
+function allowedImage(url:string){
+  if(!/^https:\/\/holodex\.net\/statics\/channelImg\/UC[\w-]{22}\/200\.png$/.test(url)&&!/^https:\/\/(?:i\d?\.ytimg\.com|yt3\.(?:ggpht\.com|googleusercontent\.com)|hololive\.hololivepro\.com|schedule\.hololive\.tv)\//i.test(url))return false
+  return true
+}
+
+// Widget timelines cannot rely on a mounted view completing a network request.
+export async function widgetImage(url:string){
+  if(!allowedImage(url))return null
+  const image=await UIImage.fromURL(url)
+  if(!image)return null
+  try{return image.preparingThumbnail({width:224,height:224})||image}catch{return image}
+}
+export async function picture(url:string,show:(image:UIImage)=>void,alive:()=>boolean,priority=false,upgrade=false){
+  if(!allowedImage(url))return null
   if(!alive())return null
   const cached=recent(url)
   if(cached)return cached
@@ -126,6 +138,14 @@ export async function picture(url:string,show:(image:UIImage)=>void,alive:()=>bo
     }else{discard(old.key);images.delete(id)}
   }
   if((missing.get(id)||0)>Date.now())return stale
+  // Cached artwork is immediate. Give small previews the first network slots.
+  if(upgrade&&!pending.has(id)){
+    await new Promise<void>(resolve=>setTimeout(resolve,limits.upgradeDelay))
+    if(!alive())return stale
+    const hit=recent(url)
+    if(hit)return hit
+    if((missing.get(id)||0)>Date.now())return stale
+  }
   let job=pending.get(id)
   if(!job){
     const listeners=new Set([alive])
@@ -138,17 +158,73 @@ export async function picture(url:string,show:(image:UIImage)=>void,alive:()=>bo
   if(image&&alive())retain(url,image,Date.now()+ttl)
   return image||stale
 }
-type Props=Extract<ImageProps,{imageUrl:unknown}>&CommonViewProps&{imageUrl:string,priority?:boolean}
-export function Picture({imageUrl,priority,placeholder,onError,...props}:Props){
+type Props=Extract<ImageProps,{imageUrl:unknown}>&CommonViewProps&{imageUrl:string,priority?:boolean,upgrade?:boolean}
+export function Picture({imageUrl,priority,upgrade,placeholder,onError,...props}:Props){
   const [hit,set]=useState<{url:string,image:UIImage|null} | undefined>(()=>{const image=recent(imageUrl);return image?{url:imageUrl,image}:undefined})
   useEffect(()=>{
     if(hit?.url===imageUrl&&hit.image&&recent(imageUrl)===hit.image)return
     let active=true
     const show=(image:UIImage|null)=>{if(active)set({url:imageUrl,image})}
-    void picture(imageUrl,show,()=>active,priority).then(show,()=>show(null))
+    void picture(imageUrl,show,()=>active,priority,upgrade).then(show,()=>show(null))
     return ()=>{active=false}
-  },[imageUrl,priority])
+  },[imageUrl,priority,upgrade])
   if(!hit||hit.url!==imageUrl)return placeholder??<VStack frame={props.frame} background="secondarySystemFill"/>
   if(hit.image)return <Image {...props} image={hit.image}/>
+  // A missing HD variant should never evict the preview or retry via native Image.
+  if(upgrade&&placeholder&&allowedImage(imageUrl))return placeholder
   return <Image {...props} imageUrl={imageUrl} placeholder={placeholder} onError={onError}/>
+}
+
+// The extension can be offline when iOS requests a timeline. Publish only
+// bounded, decoded thumbnails, keyed by source rather than by list position.
+const tileKey="vt_now_thumbs_v1", tileOptions={shared:true}
+type Tile={id:string,at:number,jpeg:string}
+function tiles():Tile[]{
+  try{
+    const list=Storage.get<Tile[]>(tileKey,tileOptions)
+    return Array.isArray(list)?list.filter(t=>t&&typeof t.jpeg==="string"&&Date.now()-t.at<limits.stale):[]
+  }catch{return []}
+}
+export function widgetReader(){
+  const saved=new Map(tiles().map(t=>[t.id,t.jpeg]))
+  return (src:string)=>{
+    const bytes=saved.get(cacheID(src))
+    try{return bytes?UIImage.fromBase64String(bytes):null}catch{return null}
+  }
+}
+function tile(src:string,image:UIImage):Tile|undefined{
+  try{
+    const data=image.toJPEGData(.78)
+    if(data&&data.length>0&&data.length<=40000)
+      return {id:cacheID(src),at:Date.now(),jpeg:data.toBase64String()}
+  }catch{/* A non-encodable image is still usable in this timeline. */}
+}
+function storeTiles(added:Tile[]){
+  if(!added.length)return false
+  const merged=[...added,...tiles().filter(t=>!added.some(a=>a.id===t.id))]
+  return Storage.set(tileKey,merged.slice(0,16),tileOptions)!==false
+}
+export function saveWidgetImages(fresh:Map<string,UIImage>){
+  try{
+    storeTiles(Array.from(fresh,([src,image])=>tile(src,image)).filter((t):t is Tile=>!!t))
+  }catch{/* Storage limits must not prevent presentation. */}
+}
+export async function warmWidget(urls:string[],alive:()=>boolean){
+  await new Promise<void>(resolve=>setTimeout(resolve,limits.widgetDelay))
+  if(!alive())return false
+  const previous=tiles()
+  const wanted=[...new Set(urls.filter(Boolean))].slice(0,10)
+  const fresh=await Promise.all(wanted.map(async src=>{
+    const id=cacheID(src)
+    if(previous.some(t=>t.id===id&&Date.now()-t.at<limits.cover))return
+    try{
+      const image=await picture(src,()=>{},alive)
+      if(!image||!alive())return
+      const thumb=image.preparingThumbnail({width:224,height:224})||image
+      return tile(src,thumb)
+    }catch{/* Retain the last good thumbnails. */}
+  }))
+  const added=fresh.filter((t):t is Tile=>!!t)
+  if(!alive()||!added.length)return false
+  return storeTiles(added)
 }

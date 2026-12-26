@@ -4,6 +4,8 @@
 
 **[一键导入最新版](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Flatest%2Fdownload%2FLoonRadar-Share.scripting%22%5D)**　·　[直接下载最新版](https://github.com/zinhan666/LoonRadar/releases/latest/download/LoonRadar-Share.scripting)　·　[中文使用说明](USAGE.md)　·　[历史版本](https://github.com/zinhan666/LoonRadar/releases)
 
+[四种尺寸实拍](#桌面实拍)　·　[设置定时维护](#设置定时维护)　·　[核对维护结果](USAGE.md#核对定时维护结果)
+
 **首次使用**　用 iPhone 或 iPad 的 Safari 打开「一键导入最新版」，在 Scripting 中运行 **Loon Radar Share 504**。
 
 <details>
@@ -18,11 +20,12 @@
 
 </details>
 
-## v5.2.34 更新
+## v5.2.53 更新
 
-- 竖屏超大号默认使用经典原生交互。点顶部刷新更新基础快照，点节点流量右侧刷新更新排行，均可留在桌面操作。
-- 节点流量优先批量读取。统计期间流量变化时，按剩余时间复核分组与总量。原始节点名称保留在明细中。
-- 四尺寸共享快照，诊断单列疑似点击联动。竖屏仍显示旧画面时，可按[竖屏恢复说明](USAGE.md#超大号仍显示旧版本)核对实例。Cron 默认关闭。
+- **定时维护遇到统计超时**　全量查询超时且时间充足时，按同一截止时刻分别读取常规和 DoH 请求，核对隧道和数据后合并。统计仍超时时，已核实的隧道状态、策略和内存可先更新，旧流量保留原采样时间。
+- **四尺寸同步**　小号、中号、大号和竖屏超大号共享快照，错峰请求刷新。保持当前尺寸，在「诊断 → 维护后各尺寸提交」查看各自的启动与提交。桌面重绘时间由 iOS 决定。
+- **测速与标题**　调整大号窄屏标题和隧道计时显示。大号、竖屏近 10 分钟的延迟重测和下载轻测结果显示到秒。轻测完成后可立即重测延迟，重复下载仍有冷却。
+- **平台补测**　小号和中号在协同开启时也能接续处理待补测的 AI 平台。竖屏保留原生刷新和双行节点流量。定时维护默认关闭，下载测速只在手动操作时运行。
 
 [只有内存有值时如何排查](USAGE.md#只有内存有值)
 
@@ -44,15 +47,33 @@
 
 ## 桌面实拍
 
-以下为早期版本的实拍，展示四种布局。当前版本的按钮和时间显示略有不同。
+以下为早期测试版的四尺寸实拍，标题和测速时间以当前版本为准。公开下载版本以 [Releases](https://github.com/zinhan666/LoonRadar/releases/latest) 为准。截图中的时间、节点、测速结果和待补测数量来自各自采样时刻。
 
 | 小号 | 中号 |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/zinhan666/LoonRadar/2d541e2fa0ecc59fce0a85fe512a019e01bc3046/radar-small.jpg" alt="小号，测速组、延迟及分流地区" width="225"> | <img src="https://raw.githubusercontent.com/zinhan666/LoonRadar/2d541e2fa0ecc59fce0a85fe512a019e01bc3046/radar-medium.jpg" alt="中号，流量、内存和策略地区" width="490"> |
+| <img src="./radar-small.jpg" alt="小号，测速组、延迟及分流地区" width="225"> | <img src="./radar-medium.jpg" alt="中号，流量、内存和策略地区" width="490"> |
 
 | 大号 | 竖屏超大号 |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/zinhan666/LoonRadar/2d541e2fa0ecc59fce0a85fe512a019e01bc3046/radar-large.jpg" alt="大号，出口、测速、流媒体和 AI 服务" width="410"> | <img src="./radar-portrait-v5.2.9.jpg" alt="竖屏超大号，节点下载、上传与占比" width="360"> |
+| <img src="./radar-large.jpg" alt="大号，出口、测速、流媒体和 AI 服务" width="410"> | <img src="./radar-portrait.jpg" alt="竖屏超大号，节点流量排行、上下行占比和 AI 服务" width="360"> |
+
+## 设置定时维护
+
+日常使用可以保留默认设置。小组件会随 iOS 调度刷新。希望在指定时间补采数据时，按以下步骤添加后台任务。
+
+1. **允许维护**　打开 Loon Radar → 设置 → 定时维护，开启「允许后台维护」。首次使用请先验证本机 Loon 连接。
+2. **建一条快捷指令**　打开「快捷指令」→「+」→ 搜索 Scripting → 选择 **Run Script**，脚本选桌面绑定的 **Loon Radar Share 504**，输入留空。命名为「Loon Radar 维护」。
+3. **先试跑**　在快捷指令中点 ▶︎。回到脚本的「定时维护」点「重读维护记录」，确认「外部调用」时间有变化。
+4. **选择触发方式**　按下表配置其中一种。
+
+| 希望何时执行 | 在哪里设置 |
+| --- | --- |
+| 每天固定时间，例如 08:00 | 快捷指令 → 自动化 → 新建 → 特定时间 → 每天 → 立即运行 → 选择「Loon Radar 维护」并保存。多个时间点可分别添加。 |
+| 每 15 分钟 | 在支持五段 Cron 且能在本机运行快捷指令的工具中，选择「Loon Radar 维护」，填写 `*/15 * * * *` 并启用任务。 |
+
+**脚本里的「15 分钟」只生成表达式并设置逾期提示。** 到点后重读维护记录，再到「诊断 → 维护后各尺寸提交」核对大号和竖屏记录，最后对照桌面快照。维护可能使用蜂窝流量，下载轻测仍需手动点击。iOS 决定桌面实际重绘时间。
+
+[查看分步设置、常见问题与关闭方法](USAGE.md#可选定时维护)　·　[Apple 个人自动化指南](https://support.apple.com/zh-cn/guide/shortcuts/apdfbdbd7123/ios)
 
 ## 参考与致谢
 
@@ -69,7 +90,7 @@
 
 - 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v5.2.34 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.34) · [导入指定版 v5.2.34](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.2.34%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.2.34](https://github.com/zinhan666/LoonRadar/releases/download/v5.2.34/LoonRadar-Share.scripting)
+- [v5.2.53 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.53) · [导入指定版 v5.2.53](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.2.53%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.2.53](https://github.com/zinhan666/LoonRadar/releases/download/v5.2.53/LoonRadar-Share.scripting)
 - 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。图标已打包在安装包内。
 
 <details>

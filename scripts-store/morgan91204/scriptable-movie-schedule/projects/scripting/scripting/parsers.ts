@@ -61,6 +61,16 @@ export function parseTwIndex(doc: Document): TwCinema[] {
 /** 場次通單一影城某天的片單 */
 export function parseTwDay(doc: Document): TwDay {
   const clean = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim();
+  // 片名被來源截斷（威秀的活動片名常常只給前 44 個字，例：「…Autumn「超 Hea」）：括號沒收尾就補「…」和收尾的括號，讓人看得出後面還有字
+  const uncut = (t: string) => {
+    const pair: Record<string, string> = { "「": "」", "『": "』", "（": "）", "(": ")", "《": "》", "【": "】", "〈": "〉" };
+    const open: string[] = [];
+    for (const ch of Array.from(t)) {
+      if (pair[ch]) open.push(pair[ch]);
+      else if (open.length && ch === open[open.length - 1]) open.pop();
+    }
+    return open.length ? t.replace(/[\s\-–—:：,，、.]+$/, "") + "…" + open.reverse().join("") : t;
+  };
   const timeRe = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   const heading = Array.from(doc.querySelectorAll("h2"))
     .map((e) => clean(e.textContent))
@@ -87,7 +97,7 @@ export function parseTwDay(doc: Document): TwDay {
   for (const card of Array.from(doc.querySelectorAll(".card"))) {
     const titleEl = card.querySelector(".card-title");
     if (!titleEl) continue;
-    const title = clean(titleEl.textContent);
+    const title = uncut(clean(titleEl.textContent));
     const badges = Array.from(card.querySelectorAll(".badge-sm")).map((e) => clean(e.textContent));
     const rt = badges.find((s) => /^\d+\s*分$/.test(s));
     const rating = badges.find((s) => /級$/.test(s)) || "";
@@ -292,6 +302,31 @@ export function parseNwac(doc: Document): NwacEvent[] {
   }
   return out;
 }
+export interface Fz15Row { md: string; time: string; title: string; sid: string; kind: string; runtime: number; rating: string }
+/** 府中15 紀錄片放映院的「放映場次表」：一場一列（月/日(星期)、時間、片名＋售／報／索、片長、分級）。
+ *  年份不在表上，由呼叫的人照查詢的日期區間補 */
+export function parseFz15(doc: Document): Fz15Row[] {
+  const clean = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim();
+  const out: Fz15Row[] = [];
+  for (const tr of Array.from(doc.querySelectorAll("tr"))) {
+    const cell = tr.querySelector("td.film_title");
+    if (!cell) continue;
+    const cats = Array.from(tr.querySelectorAll("td.cat")).map((td) => clean(td.textContent));
+    const md = ((cats[0] || "").match(/^(\d{1,2})\/(\d{1,2})/) || []).slice(1).map((x) => x.padStart(2, "0")).join("-");
+    const time = ((cats[1] || "").match(/^(\d{1,2}):(\d{2})$/) || []).slice(1).map((x, i) => (i ? x : x.padStart(2, "0"))).join(":");
+    const a = cell.querySelector("a");
+    const title = clean(a?.getAttribute("title") || a?.textContent);
+    const sid = ((a?.getAttribute("href") || "").match(/[?&]sid=([0-9A-Za-z]+)/) || [])[1] || "";
+    const k = cell.querySelector(".ticketing_method");
+    const kind = /\bsell\b/.test(k?.getAttribute("class") || "") ? "sell" : /\bapply\b/.test(k?.getAttribute("class") || "") ? "apply" : /\brequest\b/.test(k?.getAttribute("class") || "") ? "request" : clean(k?.textContent);
+    const rest = cats.slice(2);
+    const runtime = Number((rest.join(" ").match(/(\d{1,3})\s*min/i) || [])[1] || 0);
+    const rating = rest.find((x) => /級$/.test(x)) || "";
+    if (!md || !time || !title) continue;
+    out.push({ md, time, title, sid, kind, runtime, rating });
+  }
+  return out;
+}
 /** 內惟戲院單片介紹頁：「片長：90min」「級別：保護級6」 */
 export function parseNwacFilm(doc: Document): { runtime: number; rating: string } {
   const text = String(doc.querySelector(".specification")?.textContent || doc.body.textContent || "").replace(/\s+/g, " ");
@@ -382,6 +417,7 @@ export interface TwMovie {
   comingSoon: boolean; // 還沒上映（場次通的「即將上映」裡，已經上映過、只是今天沒場次的不算，見 noShowToday）
   release?: string; // 上映日期 YYYY-MM-DD（伺服器查好的，沒有就是不知道）
   noShowToday?: boolean; // 已經上映，今天沒有場次、之後幾天才有
+  pre?: boolean; // 還沒到上映日、但已經有場次（搶先場、口碑場、海報場這種）：留在現正上映清單，不標「上映中」，寫上映日
   only?: string; // 場次通的片單上沒有、只在少數戲院演的片（官網來源、只有開眼有的戲院、秀泰／國賓獨家）：清單上要標出來，例「僅內惟戲院」「僅 2 間戲院」
   onlyAt?: string[]; // 那幾間戲院的代碼
   next?: string; // 今天沒有場次時，最近一場是哪一天（只在少數戲院演的片用）
@@ -401,6 +437,7 @@ export interface TwMovieCinema {
   address: string;
   versions: Version[];
   full?: boolean; // 已經從影城頁補齊所有版本（電影頁每間影城只列一種版本）
+  missAt?: number; // 影城頁剛剛讀失敗的時間：一分鐘內不再試
 }
 export interface TwMovieDay {
   title: string;
@@ -415,25 +452,39 @@ export interface TwMovieDay {
   cast?: string; // 演員（多位用頓號接）
   date: string;
   dates: string[];
+  late?: string[]; // 只有凌晨場的日期（畫面寫「12/31 深夜」）
+  nights?: string[]; // 有凌晨場的日期（隔天那一頁提醒用）
   cinemas: TwMovieCinema[];
 }
 
 /** 場次通「全部電影」頁：上映中＋即將上映 */
 export function parseTwMovies(doc: Document): TwMovie[] {
   const clean = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim();
+  // 片名被來源截斷（威秀的活動片名常常只給前 44 個字，例：「…Autumn「超 Hea」）：括號沒收尾就補「…」和收尾的括號，讓人看得出後面還有字
+  const uncut = (t: string) => {
+    const pair: Record<string, string> = { "「": "」", "『": "』", "（": "）", "(": ")", "《": "》", "【": "】", "〈": "〉" };
+    const open: string[] = [];
+    for (const ch of Array.from(t)) {
+      if (pair[ch]) open.push(pair[ch]);
+      else if (open.length && ch === open[open.length - 1]) open.pop();
+    }
+    return open.length ? t.replace(/[\s\-–—:：,，、.]+$/, "") + "…" + open.reverse().join("") : t;
+  };
+  // 英文片名裡的全形字被來源換成問號（Autumn?Chou）：這種讀不懂，不顯示
+  const enOk = (t: string) => (/[A-Za-z0-9]\?[A-Za-z]|\uFFFD/.test(t) ? "" : t);
   const out: TwMovie[] = [];
   for (const sec of Array.from(doc.querySelectorAll("section"))) {
     const h2 = clean(sec.querySelector("h2")?.textContent);
     if (!/上映中|即將上映/.test(h2)) continue;
     for (const a of Array.from(sec.querySelectorAll('a[href^="/movies/"]'))) {
       const m = (a.getAttribute("href") || "").match(/^\/movies\/([^/]+)\/$/);
-      const title = clean(a.querySelector(".card-title, h3")?.textContent);
+      const title = uncut(clean(a.querySelector(".card-title, h3")?.textContent));
       if (!m || !title || out.some((x) => x.slug === m[1])) continue;
       const badges = Array.from(a.querySelectorAll(".badge")).map((e) => clean(e.textContent));
       out.push({
         slug: decodeURIComponent(m[1]),
         title,
-        en: clean(a.querySelector("p")?.textContent),
+        en: enOk(clean(a.querySelector("p")?.textContent)),
         rating: badges.find((b) => /級$/.test(b)) || "",
         runtime: Number((badges.find((b) => /分鐘$/.test(b)) || "").replace(/\D/g, "") || 0),
         cinemaCount: Number((badges.find((b) => /間影城$/.test(b)) || "").replace(/\D/g, "") || 0),
@@ -447,6 +498,18 @@ export function parseTwMovies(doc: Document): TwMovie[] {
 /** 場次通單一電影某天的頁面：哪些影城有放、各版本場次 */
 export function parseTwMovieDay(doc: Document): TwMovieDay {
   const clean = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim();
+  // 片名被來源截斷（威秀的活動片名常常只給前 44 個字，例：「…Autumn「超 Hea」）：括號沒收尾就補「…」和收尾的括號，讓人看得出後面還有字
+  const uncut = (t: string) => {
+    const pair: Record<string, string> = { "「": "」", "『": "』", "（": "）", "(": ")", "《": "》", "【": "】", "〈": "〉" };
+    const open: string[] = [];
+    for (const ch of Array.from(t)) {
+      if (pair[ch]) open.push(pair[ch]);
+      else if (open.length && ch === open[open.length - 1]) open.pop();
+    }
+    return open.length ? t.replace(/[\s\-–—:：,，、.]+$/, "") + "…" + open.reverse().join("") : t;
+  };
+  // 英文片名裡的全形字被來源換成問號（Autumn?Chou）：這種讀不懂，不顯示
+  const enOk = (t: string) => (/[A-Za-z0-9]\?[A-Za-z]|\uFFFD/.test(t) ? "" : t);
   let title = "", en = "", rating = "", runtime = 0, image = "", release = "", intro = "", director = "", cast = "";
   const names = (v: unknown) => (Array.isArray(v) ? v : v ? [v] : []).map((p) => clean(p && typeof p === "object" ? (p as { name?: string }).name : p)).filter(Boolean).slice(0, 8).join("、");
   const address: Record<string, string> = {};
@@ -470,6 +533,8 @@ export function parseTwMovieDay(doc: Document): TwMovieDay {
     } catch (_) {}
   }
   if (!title) title = clean(doc.querySelector("h1")?.textContent);
+  title = uncut(title);
+  en = enOk(en);
   const heading = Array.from(doc.querySelectorAll("h2")).map((e) => clean(e.textContent)).find((s) => /\d{4}-\d{2}-\d{2}\s*場次/.test(s)) || "";
   const date = (heading.match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
   const dates: string[] = date ? [date] : [];

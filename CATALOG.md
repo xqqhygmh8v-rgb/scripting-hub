@@ -1,22 +1,25 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-25T22:42:25+00:00
+最近同步时间：2026-12-26T05:33:48+00:00
 
-收录 33 个仓库 / 123 个可导入的 Scripting 项目。
+收录 35 个仓库 / 126 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 其他（1）
+### 其他（2）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
 | Pix-Scripting | 1.9.2 | 液态玻璃风格 Pixiv 客户端 | [chaoscard/Scripting](https://github.com/chaoscard/Scripting) | 3 | tree |
+| 片刻 | 2026.12.26.1330 | 選影城或電影、挑場次，一鍵加入 iOS 行事曆並設定提醒。 | [morgan91204/scriptable-movie-schedule](https://github.com/morgan91204/scriptable-movie-schedule) | 0 | tree |
 
-### 媒体与下载（1）
+### 媒体与下载（3）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
 | 肉视频 | 2.5.0 | 底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。 | [Guanqi-Li/scripting-rou-video](https://github.com/Guanqi-Li/scripting-rou-video) | 0 | tree |
+| VTuber Music | 3.0.0 | 中：浏览 VTuber 音乐动态，播放歌回、MV、歌单与电台；查看艺人发行、资料库、音乐排行和趋势。 EN: Explore VTuber music, karaoke streams, MVs, playlists and radio; browse artists, releases, library, rankings and trends. | [hamletroyophelia/VTuber-Scripting](https://github.com/hamletroyophelia/VTuber-Scripting) | 0 | tree |
+| VTuber Now | 2.0.0 | 查看 VTuber 直播、预告、回放、视频与多语切片，支持内嵌 YouTube 和系统播放器直链播放。 | [hamletroyophelia/VTuber-Scripting](https://github.com/hamletroyophelia/VTuber-Scripting) | 0 | tree |
 
 ### 小组件（114）
 
@@ -50,7 +53,7 @@
 | WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 回环 | 2.6.8 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
+| 回环 | 2.6.12 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
@@ -60,7 +63,7 @@
 | 翻译器 | 3.1.7 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
 | 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Loon Radar Share 504 | 5.2.34 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 43 | tree |
+| Loon Radar Share 504 | 5.2.53 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 43 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
 | Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
 | Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 42 | tree |
@@ -91,7 +94,7 @@
 | 菜鸟驿站 | 1.0.0 | 淘宝 Cookie 直连菜鸟接口（Loon 自动提取 Cookie）：取件码、驿站分组、桌面小组件与灵动岛实时活动。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 选择选项 | 1.0.0 | 用于在 Assistant 工具里让用户进行单选或多选确认。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 金价收益 | 1.0.0 | — | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
-| BMW MINI Linker | 0.6.28 | A BMW-series vehicle widget made by 厦门硬骨头. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 3 | tree |
+| BMW MINI Linker | 0.6.28 | A BMW-series vehicle widget made by 厦门硬骨头. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 4 | tree |
 | 睡眠统计 | 1.0.0 | 打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。 | [andukoo/Sleep-Widget](https://github.com/andukoo/Sleep-Widget) | 2 | tree |
 | Discord Prism | 0.4.0 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | FlipCal | 0.1.0 | 撕历 · 倒数日与节假日（简/繁/英/日）：今天与农历、下一个法定假期倒计时与调休提醒、自定义倒数日与发薪日。深色黑胶翻页钟，浅色红头撕历纸。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
@@ -117,7 +120,7 @@
 | 上班吗 | 1.0.1 | 明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 1 | tree |
 | 价差 | 1.1.1 | App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 1 | tree |
 | 下雨吗？ | 1.1.1 | 只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。 | [Trovoy/will-it-rain](https://github.com/Trovoy/will-it-rain) | 1 | tree |
-| 日历 | 1.9.12 | 纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
+| 日历 | 1.9.13 | 纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | Konachan 动漫图 | 9.0.2 | Konachan 随机动漫壁纸小组件，支持分级、标签、时段与画幅筛选。 | [a13609y/scripting-widgets](https://github.com/a13609y/scripting-widgets) | 0 | tree |
 | 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
 | 小组件奥捷智行 | 3.0.2 | 小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色 | [emilylakewa/scripting-car-widgets](https://github.com/emilylakewa/scripting-car-widgets) | 0 | tree |
@@ -128,7 +131,7 @@
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
 | Muse 用量面板 | 1.3.0 | 桌面与锁屏小组件显示 Muse 每周额度、追加额度、今日/累计 token、逐时逐日趋势、云存储。首次运行选托管方式（免登录托管或 GitHub secret Gist），复制内置提示词发给自己的 Muse，它会实装每小时数据同步并回给你数据地址，粘贴保存即可。 | [sngxpro3/muse-panel-share](https://github.com/sngxpro3/muse-panel-share) | 0 | tree |
 | IP 状态 | 1.1.0 | 实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商 | [unmime/scripting-ip-status](https://github.com/unmime/scripting-ip-status) | 0 | tree |
-| AI 用量 | 2.51 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
+| AI 用量 | 2.57 | 基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.11.4 | 基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
 | DeepSeek用量 | 1.2.3 | DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。 | [xiaoxiangzima/deepseek-usage-widget](https://github.com/xiaoxiangzima/deepseek-usage-widget) | 0 | tree |
 | 国网电费 | 1.0.7 | 网上国网余额、用电和阶梯小组件。只在本机直连国网接口，不经过任何第三方服务器。 | [YePiXpert/scripting-scripts](https://github.com/YePiXpert/scripting-scripts) | 0 | tree |
@@ -158,20 +161,4 @@
 
 | 时间 | 类型 | 对象 | 原因 |
 |---|---|---|---|
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/ddi.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/ddi_protocol.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_ensure_files.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/presentation.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_b.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_redownload.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_b_services.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_status.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/accept_phase_a_download.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/api_support.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/tests/vpn.ts | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-11-20_14-10_developer-image.md | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-26_06-43_ensure-tunnel-flow.md | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-21_11-01_loopback-controller.md | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-21_13-45_loopback-productization.md | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-11-20_23-39_api-availability.md | 已不在任何有效项目中 |
-| 2026-12-25T22:42:25+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Loopback/Loopback/specs/2026-10-26_06-32_vpn-preparation.md | 已不在任何有效项目中 |
+| 2026-12-26T05:33:48+00:00 | file | scripts-store/Maqiaogongmin/Scripting/releases/nba-glass-v0.6.8/NBA-Glass.zip | 已不在任何有效项目中 |

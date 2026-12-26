@@ -3,18 +3,26 @@ import { AppIntentManager, AppIntentProtocol, Widget } from 'scripting'
 import { measureSelected, measureDownload } from './client'
 import { flowScope,chooseScope,refreshBoard,refreshZone, refreshIP, manualBase, fastNext } from './checks'
 
-import {capture532,queue532,begin527,end527,recordProbe,noteTap,savedBoard} from './checks'
-async function tap(name:string,work:()=>Promise<any>){
+import {finishLight549,capture532,queue532,begin527,end527,recordProbe,noteTap,savedBoard} from './checks'
+type LightTap549={family:string,slot?:string,stamp?:number,frame?:number}
+async function tap(name:string,work:(step:(phase:string)=>void)=>Promise<any>,display?:LightTap549){
+ const received=Date.now()
  const tag=Date.now()+'-'+Math.random()
  noteTap(tag,name,'收到点击')
  const owner=begin527()
  let msg='未取得新结果'
  try{
    noteTap(tag,name,'执行中')
-   const res=await work()
+   const res=await work(phase=>noteTap(tag,name,phase))
    if(typeof res==='string'&&res)msg=res
  }catch{msg='操作异常，请检查本机 MCP 和授权'}
  finally{end527(owner)}
+ // Persist the result before asking for a timeline. Older widgets supply no payload.
+ if(name==='下载轻测'&&display?.family){
+   try{
+     if(!finishLight549(display,tag,received,msg))msg+=' · 尺寸登记失败'
+   }catch{msg+=' · 尺寸登记异常'}
+ }
  if(name!=='基础按钮')fastNext(name==='切换统计范围'?'节点流量':name)
  noteTap(tag,name,'执行结束',msg)
  noteTap(tag,name,'正在请求桌面刷新',msg)
@@ -51,7 +59,7 @@ export const MediaIntent=AppIntentManager.register({name:'LoonRadar504ShareMedia
 export const AIIntent=AppIntentManager.register({name:'LoonRadar504ShareAI',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('AI 分区',()=>refreshZone('ai'))})
 export const IPRefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareIPRefreshIntent',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('IP 检测',()=>refreshIP(()=>{},true))})
 export const RefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareLatencyIntent',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点延迟',()=>measureSelected())})
-export const DownloadIntent=AppIntentManager.register({name:'LoonRadar504ShareDownloadIntent',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('下载轻测',()=>measureDownload())})
+export const DownloadIntent=AppIntentManager.register({name:'LoonRadar504ShareDownloadIntent',protocol:AppIntentProtocol.AppIntent,perform:async(p:LightTap549|undefined)=>tap('下载轻测',step=>measureDownload(4,step),p)})
 export const BaseIntent=AppIntentManager.register({name:'LoonRadar504ShareBase451',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('基础按钮',()=>manualBase())})
 export const Base532Intent=AppIntentManager.register({name:'LoonRadar504ShareBase451V532',protocol:AppIntentProtocol.AppIntent,perform:async(p:{family:string,slot?:string,scope?:number,stamp?:number,frame?:number})=>refresh532(p,'基础按钮')})
 export const RangeIntent=AppIntentManager.register({name:'LoonRadar504shareRange511',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('切换统计范围',()=>boardAction(true))})

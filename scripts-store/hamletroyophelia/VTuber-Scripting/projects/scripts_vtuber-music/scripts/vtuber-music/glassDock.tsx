@@ -1,4 +1,88 @@
-import {AppEvents,Button,DragGesture,HStack,Image,RoundedRectangle,Text,VStack,ZStack,useColorScheme,useEffect,useMemo,useRef,useState} from "scripting"
+import {type VirtualNode,AppEvents,Button,DragGesture,HStack,Image,RoundedRectangle,Text,VStack,ZStack,useColorScheme,useEffect,useMemo,useRef,useState} from "scripting"
+
+// Keep the scroll hosts in fixed slots. Only the active page receives fresh content.
+// Details, searches and rankings must not continue their work behind another tab.
+const timing={slide:.235,lead:8,mount:8}
+export function TabStage({tab,count,width,page,keep=true}:{tab:number,count:number,width:number,page:VirtualNode,keep?:boolean}){
+  const pages=useRef<(VirtualNode|undefined)[]>([])
+  const retained=useRef<boolean[]>([])
+  const [position,move]=useState(tab)
+  const [,release]=useState(0)
+  const pair=useRef({from:tab,to:tab})
+  // Mount new content in a stationary off-screen slot before moving the strip.
+  useEffect(()=>{
+    if(Device.isMac||tab===position)return
+    const start=setTimeout(()=>move(tab),timing.mount)
+    return ()=>clearTimeout(start)
+  },[tab,position])
+  useEffect(()=>{
+    const old=pair.current.from
+    if(Device.isMac||old===position||retained.current[old])return
+    const end=setTimeout(()=>{
+      if(old!==pair.current.to&&!retained.current[old]){
+        pages.current[old]=undefined
+        release(n=>n+1)
+      }
+    },timing.slide*1000+30)
+    return ()=>clearTimeout(end)
+  },[position])
+  if(pair.current.to!==position)pair.current={from:pair.current.to,to:position}
+  if(Device.isMac)return <ZStack alignment="top" frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}}
+    animation={{animation:Animation.easeOut(.18),value:tab}}>
+    <VStack key={"page-"+tab} spacing={0} transition={Transition.opacity()}
+      frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}}>{page}</VStack>
+  </ZStack>
+  for(let i=0;i<count;i++){
+    if(i!==tab&&i!==position&&i!==pair.current.from&&!retained.current[i])pages.current[i]=undefined
+  }
+  retained.current[tab]=keep
+  pages.current[tab]=page
+  return <ZStack alignment="top" frame={{maxWidth:"infinity",maxHeight:"infinity",alignment:"top"}} clipped>
+    {Array.from({length:count},(_,index)=>{
+      const active=index===position
+      return <ZStack key={"page-"+index} alignment="top"
+        opacity={active||pair.current.from===index?1:0}
+        allowsHitTesting={active&&tab===position} accessibilityHidden={!active}>
+      <ZStack alignment="top" frame={{width,maxHeight:"infinity",alignment:"top"}} clipped
+        offset={{x:Math.sign(index-position)*width,y:0}}
+        animation={{animation:Animation.easeOut(timing.slide),value:active}}>
+        <RoundedRectangle cornerRadius={0} fill="clear" frame={{width,maxHeight:"infinity"}} allowsHitTesting={false}/>
+        {pages.current[index]}
+      </ZStack>
+      </ZStack>
+    })}
+  </ZStack>
+}
+
+// Start the lens in its own render before asking the app to reconcile the next page.
+function useDockSelection(tab:number,select:(index:number)=>void){
+  const [pending,setPending]=useState<number>()
+  const timer=useRef<ReturnType<typeof setTimeout>>()
+  const latest=useRef(select)
+  latest.current=select
+  const cancel=()=>{
+    if(timer.current!==undefined)clearTimeout(timer.current)
+    timer.current=undefined
+  }
+  useEffect(()=>cancel,[])
+  const choose=(index:number)=>{
+    if(Device.isMac){select(index);return}
+    const interrupted=timer.current!==undefined
+    cancel()
+    if(index===tab){
+      setPending(undefined)
+      if(!interrupted)select(index)
+      return
+    }
+    setPending(index)
+    timer.current=setTimeout(()=>{
+      timer.current=undefined
+      latest.current(index)
+      setPending(undefined)
+    },timing.lead)
+  }
+  return {current:pending??tab,choose}
+}
 
 // Drag the stationary selected button, never the moving shape. Only release changes pages.
 export function usePillDrag(index:number,count:number,cell:number,select:(i:number)=>void,dock=false){
@@ -69,10 +153,11 @@ export function lensFrame(width:number,count:number,compact:boolean,position:num
 
 // Glass and touch targets have separate coordinate spaces. Only the visible
 // part inside the lens magnifies, with a separate focal point for each icon to keep text legible.
-export function GlassDock({items,width,tab,select,compact=false,accent}:{
+export function GlassDock({items,width,tab:committed,select:commit,compact=false,accent}:{
   items:string[][],width:number,tab:number,select:(index:number)=>void,compact?:boolean,accent:`#${string}`
 }){
   const dark=useColorScheme()==="dark"
+  const {current:tab,choose:select}=useDockSelection(committed,commit)
   const count=items.length
   const drag=usePillDrag(tab,count,(width-2*optics.inset)/count,select,true)
   const moving=drag.dragging

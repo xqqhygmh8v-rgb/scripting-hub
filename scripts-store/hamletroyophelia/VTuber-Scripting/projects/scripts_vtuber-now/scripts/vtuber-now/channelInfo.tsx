@@ -1,9 +1,10 @@
+import {softType,nameInk} from "./typography"
 import {MemberActivity} from "./discovery"
 import {memberColor} from "./oshi"
 import {getOrg} from "./org"
 import {Trend} from "./trend"
 import {backfill,points,record} from "./channelHistory"
-import {Button,HStack,Image,Script,SVG,Text,VStack,useEffect,useState} from "scripting"
+import {Button,HStack,Image,Script,SVG,Text,VStack,useColorScheme,useEffect,useState} from "scripting"
 import {dex,dexKey} from "./dexClient"
 
 type Details={id:string,name?:string,english_name?:string,group?:string,org?:string,twitter?:string,twitch?:string,description?:string,
@@ -91,6 +92,7 @@ export function ChannelInfo({id,initial,heading,share=false,showLinks=true}:{sho
   const [data,set]=useState(()=>{const old=cache().get(id);if(old)record([old.info],old.at);return old?.info})
   const [filled,mark]=useState<boolean>()
   const [pending,wait]=useState(true)
+  const darkName=useColorScheme()==="dark"
   const [expanded,expand]=useState(false)
   useEffect(()=>{
     let alive=true
@@ -111,7 +113,7 @@ export function ChannelInfo({id,initial,heading,share=false,showLinks=true}:{sho
   }
   return <VStack spacing={12} frame={{maxWidth:"infinity"}}>
     {title&&<VStack spacing={4}>
-      <Text font={23} fontWeight="bold" lineLimit={2} minScaleFactor={.8} multilineTextAlignment="center">{title.title}</Text>
+      <Text {...softType(title.title,23,"bold")} {...nameInk(memberColor(getOrg(),id,title.title),darkName,true)} lineLimit={2} minScaleFactor={.8} multilineTextAlignment="center">{title.title}</Text>
       {!!title.subtitle&&<Text font={14} lineLimit={2} multilineTextAlignment="center" foregroundStyle="secondaryLabel">{title.subtitle}</Text>}
     </VStack>}
     {valid(id)&&<Trend key={id} title="频道趋势" series={[

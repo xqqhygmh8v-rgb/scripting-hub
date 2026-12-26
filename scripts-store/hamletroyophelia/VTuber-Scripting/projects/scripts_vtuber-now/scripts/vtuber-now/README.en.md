@@ -8,7 +8,10 @@ VTuber Now brings together live streams, schedules, archives, uploaded videos an
 
 1. Choose an organization on Home and tap the heart on a stream card.
 2. Switch between live and upcoming streams in Following. Home also lists followed streams first.
-3. Enable the bell and allow Scripting notifications. The initial refresh does not announce existing schedules. iOS schedules the next 24 reminders for followed streams, even when the script is closed. Add the VTuber Now Home Screen widget to check for new announcements and unscheduled streams in the selected group. iOS controls refresh timing, so alerts can be delayed and short streams may be missed.
+3. Enable the bell and allow Scripting notifications. Up to 24 known upcoming streams are scheduled locally. Reminders can fire while the script is closed and reflect the scheduled time, which may differ from the actual start.
+4. Add the VTuber Now widget to your Home Screen. On refresh it checks followed members of the selected organization for new announcements, confirmed or changed start times and unscheduled streams. The first check silently records existing announcements. iOS controls refresh timing, so alerts can be late or miss short streams.
+5. Optionally create a time-based automation in Shortcuts. Select Scripting’s **Run Script** action, choose VTuber Now and select **Run Immediately**. Each trigger checks once without opening the interface. The Home gear shows the last background check and pending reminder count.
+Expand a local notification to see the thumbnail, title and start time. Rescheduled streams show the previous time when known. Tap the notification to open the stream. Banners use the member portrait when available. Text reminders still work without artwork.
 
 ## Pages
 
@@ -28,7 +31,9 @@ See live and upcoming streams from creators you follow in the selected organizat
 The optional menu-bar status entry surfaces live activity. Click it for a compact feed and stream details. The main app remains usable independently.
 
 ### Widget
-Small, medium and large widgets show up to 1, 2 and 5 local live streams, prioritizing followed members. Streams are no longer shown as live when the data is over 30 minutes old. Tap an item for details. Refresh timing depends on the system.
+Small, medium and large widgets show up to 1, 2 and 5 live or upcoming streams, prioritizing followed members. Streams are no longer shown as live when the data is over 30 minutes old. Tap an item for details. Refresh timing depends on the system. Separate inline, circular and rectangular layouts are available on the Lock Screen.
+
+Layout and deep link references for these native Scripting widgets include [Apple Widgets](https://developer.apple.com/design/human-interface-guidelines/widgets), [Claude for iOS](https://support.claude.com/en/articles/18999074-make-your-own-home-screen-widgets-with-claude-for-ios), [claude-widget-ios](https://github.com/stanleyswiss/claude-widget-ios), [WidgetExamples](https://github.com/pawello2222/WidgetExamples/tree/main/Widgets/DeepLinkWidget).
 
 ## Playback
 
@@ -50,6 +55,8 @@ Channel, stream and video data by [Holodex](https://holodex.net/) · [HolodexNet
 [Spool](https://github.com/emoonadev/Spool) · [YoutubeVideoPlayer](https://github.com/SwiftLogic/YoutubeVideoPlayer) · [youtube-clone-swiftui](https://github.com/agisrh/youtube-clone-swiftui)
 
 [Component details and data sources](../../README.en.md#credits) · [License notices](../../THIRD_PARTY_NOTICES.md)
+
+[See the type comparison and in-app previews](../../README.en.md#typography)
 
 <a id="gallery"></a>
 ## Screenshots

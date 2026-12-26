@@ -16,6 +16,9 @@ export interface Platform {
   cachedImage(url: string): string | null;
   /** 把圖片抓到手機快取（已有就直接回傳），失敗回傳 null */
   cacheImage(url: string): Promise<string | null>;
+  /** 這段內容的版本編號，跟 data 分支 versions.json 同一種算法（git 的內容編號前 16 碼：sha1("blob <位元組數>\0" + 內容)）。
+   *  只有網頁版提供；沒有這個函式的平台不啟用版本清單（core.ts 的 dataSame／dataGet），行為和請求跟以前完全一樣 */
+  dataVersion?(text: string): Promise<string>;
 }
 
 let current: Platform | null = null;

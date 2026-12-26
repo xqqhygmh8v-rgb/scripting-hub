@@ -8,7 +8,10 @@ VTuber Now 汇集直播、预告、回放、投稿视频与多语切片，支持
 
 1. 在首页选团体，点击直播卡片上的爱心关注主播。
 2. 打开「关注」，在「直播中」和「预告」之间切换。首页也会优先显示已关注的场次。
-3. 打开铃铛并允许 Scripting 发送通知。首次加载不会补发旧预告。最近 24 场关注直播的预定提醒由 iOS 按时发送，关闭脚本后仍可收到。将 VTuber Now 小组件添加到主屏幕，系统刷新时还会检查当前团体的新预告和临时开播。刷新可能延迟或错过短直播。
+3. 打开铃铛并允许 Scripting 发送通知。已知预告会提前登记到系统，最多 24 场。关闭脚本后仍可按预定时间提醒，实际开播时间可能有变化。
+4. 将 VTuber Now 小组件放到主屏幕。系统刷新时会检查当前团体的关注成员，新预告、确定开播时间、改期和临时开播都会提醒。首次检查不会集中补发已有预告。刷新时间由 iOS 决定，可能延迟或错过短直播。
+5. 可选，在「快捷指令 → 自动化」中选择触发时间，添加 Scripting 的「运行脚本」动作并选择 VTuber Now，设为立即运行。每次触发检查一次，无需打开脚本界面。进入首页齿轮查看上次后台检查和系统待发数量。
+长按本地通知可查看直播封面、标题和时间。改期时会显示已知的原时间和新时间。点击通知打开对应直播间。通知横幅优先显示成员头像。图片不可用时仍会发送文字提醒。
 
 ## 页面说明
 
@@ -28,7 +31,9 @@ VTuber Now 汇集直播、预告、回放、投稿视频与多语切片，支持
 可选菜单栏状态入口显示直播动态。点击打开紧凑列表及场次详情。主脚本仍可独立运行。
 
 ### 小组件
-小、中、大组件最多显示 1、2、5 项本机直播，优先显示已关注成员。数据同步超过 30 分钟的场次不再列为直播。点击条目进入详情，更新时机取决于系统刷新。
+小、中、大组件最多显示 1、2、5 项直播或预告，优先显示已关注成员。数据同步超过 30 分钟的场次不再列为直播。点击条目进入详情，更新时机取决于系统刷新。锁屏支持行内、圆形和矩形三种布局。
+
+使用 Scripting 原生组件实现，分尺寸排版与条目跳转参考 [Apple Widgets](https://developer.apple.com/design/human-interface-guidelines/widgets)、[Claude for iOS](https://support.claude.com/en/articles/18999074-make-your-own-home-screen-widgets-with-claude-for-ios)、[claude-widget-ios](https://github.com/stanleyswiss/claude-widget-ios)、[WidgetExamples](https://github.com/pawello2222/WidgetExamples/tree/main/Widgets/DeepLinkWidget)。
 
 ## 播放
 
@@ -50,6 +55,8 @@ VTuber Now 汇集直播、预告、回放、投稿视频与多语切片，支持
 [Spool](https://github.com/emoonadev/Spool) · [YoutubeVideoPlayer](https://github.com/SwiftLogic/YoutubeVideoPlayer) · [youtube-clone-swiftui](https://github.com/agisrh/youtube-clone-swiftui)
 
 [组件用途和数据来源](../../README.md#credits) · [许可与署名](../../THIRD_PARTY_NOTICES.md)
+
+[查看字体对比和应用内预览](../../README.md#字体与应援色)
 
 <a id="gallery"></a>
 ## 截图

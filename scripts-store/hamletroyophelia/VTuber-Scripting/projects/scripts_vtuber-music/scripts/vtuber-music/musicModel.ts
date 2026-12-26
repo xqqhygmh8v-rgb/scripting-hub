@@ -158,3 +158,24 @@ function distinct<T extends {id:string}>(items:T[]){
     return true
   })
 }
+
+// Same title is a discovery hint, not proof of a cover. Preserve punctuation
+// (e.g. "A+" vs "A") and keep separate cuts from a single concert.
+export function relatedPerformances(song:SongCut,results:SongCut[]){
+  const key=(s:string)=>s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ")
+  const title=key(song.title),original=key(song.original||"")
+  if(!title)return []
+  return unique(results.filter(t=>
+    (song.video!==t.video||song.start!==t.start)&&key(t.title)===title&&
+    (!original||!t.original||original===key(t.original))
+  )).map(performanceCut)
+}
+
+export function homeSongs(tracks:SongCut[]){
+  const groups:Record<ArtistKind,SongCut[]>={"全部":unique(tracks),"原创曲":[],"翻唱":[],"歌回":[]}
+  for(const t of groups.全部){
+    const kind=artistKind(t,{id:t.channel,name:t.artist,alias:t.performer||"",photo:""})
+    if(kind)groups[kind].push(t)
+  }
+  return groups
+}
