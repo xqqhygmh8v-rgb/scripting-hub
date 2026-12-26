@@ -14,21 +14,27 @@ type Tool = 'loon_request_top' | 'loon_request_list' | 'loon_request_status' | '
 let id = 0
 // Serialize Loon rule simulations across both diagnostics and trend sampling.
 let matchTail480:Promise<void>=Promise.resolve()
-export function read(tool: Tool, args: object = {}, token?: string,end?:number):Promise<any>{
-  if(tool!=='loon_rule_match_batch')return read480(tool,args,token,end)
+export function read(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-split'|'widget-split'):Promise<any>{
+  if(tool!=='loon_rule_match_batch')return read480(tool,args,token,end,mode)
   const result=matchTail480.then(()=>read480(tool,args,token,end))
   matchTail480=result.then(()=>{},()=>{})
   return result
 }
-async function read480(tool: Tool, args: object = {}, token?: string,end?:number) {
+async function read480(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-split'|'widget-split') {
   const key = token ?? vault?.get(slot)
   if (!key) throw Error('先运行设置')
   if(end&&Date.now()>=end)throw Error()
+  // Loon can finish one partition while the other is still queued. Give
+  // only split reads a little more of the existing widget budget. Keep
+  // 150 ms for merging/commit when available, with the same hard deadline.
+  const split=tool==='loon_request_stats'
+  const cap=split&&mode==='maintenance-split'?2800:split&&mode==='widget-split'&&end?
+    Math.max(2000,Math.min(2300,end-Date.now()-150)):2000
   const requestId = ++id
   const request = (S as any).fetch ?? globalThis.fetch
   const res = await request(endpoint, {
     method: 'POST', allowInsecureRequest: true, redirect: 'error',
-    signal: (globalThis as any).AbortSignal?.timeout?.(end?Math.min(2000,Math.max(1,end-Date.now())):tool === 'loon_script_run' ? ((args as any).timeout===17?22000:13500) : tool === 'loon_benchmark_node' ? 12000 : 4500),
+    signal: (globalThis as any).AbortSignal?.timeout?.(end?Math.min(cap,Math.max(1,end-Date.now())):tool === 'loon_script_run' ? ((args as any).timeout===17?22000:13500) : tool === 'loon_benchmark_node' ? 12000 : 4500),
     headers: {Authorization: 'Bearer ' + key, 'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream'},
     body: JSON.stringify({jsonrpc:'2.0', id:requestId, method:'tools/call',
@@ -167,6 +173,9 @@ function finish(ok){
 function next(){
   if(done)return
   const left=(deep?10000:4000)-(Date.now()-start)
+  // Don't start a second slow block near the 7 s Loon limit.
+  // Accept a completed first MiB only, never partial bytes or an aborted block.
+  if(!deep&&ends.length===1&&ends[0]>=3250){finish(true);return}
   if(attempts>=limit||left<(deep?100:400)){finish(ends.length>0);return}
   const url='https://speed.cloudflare.com/__down?bytes='+chunk+'&r='+start+'-'+attempts
   const seq=++attempts
@@ -186,7 +195,8 @@ export function summarize(v:any,limit:number){
   const ends:number[]=v?.ends,elapsed=v?.elapsed,deep=limit!==4
   if(![4,...caps].includes(limit)||!Array.isArray(ends)||!v?.ok||v.ok!==true||
     !ends.length||ends.length>limit||v.attempts!==ends.length||!Number.isInteger(elapsed)||
-    elapsed<10||elapsed>(deep?15000:7000)||ends.length<limit&&elapsed<(deep?9900:3600))return null
+    elapsed<10||elapsed>(deep?15000:7000)||ends.length<limit&&elapsed<(deep?9900:3600)&&
+    !(!deep&&ends.length===1&&ends[0]>=3250))return null
   const bins=Array(10).fill(0) as number[]
   let prev=0
   for(const end of ends){
@@ -264,10 +274,12 @@ export function speedReading(rows:any[]|null){
     if(age>=0&&age<24){
       const date=new Date(v.when)
       const fields=[date.getHours(),date.getMinutes()]
-      if(age<1/6&&!v.deep)fields.push(date.getSeconds())
+      const recentLight=age<1/6&&!v.deep
+      if(recentLight)fields.push(date.getSeconds())
       const time=fields.map(x=>String(x).padStart(2,'0')).join(':')
       const ok=Number.isFinite(v.mbps)&&v.mbps>0
-      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time:age<1/6&&!v.deep||date.toDateString()===new Date().toDateString()?time:'昨天 '+time,age,old:!!v.failedAt||age>=6||date.toDateString()!==new Date().toDateString(),ok,deep:!!v.deep,failed:!!v.failedAt,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
+      const priorDay=!recentLight&&date.toDateString()!==new Date().toDateString()
+      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time:priorDay?'昨天 '+time:time,age,old:!!v.failedAt||age>=6||priorDay,ok,deep:!!v.deep,failed:!!v.failedAt,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
     }
   }catch{}
   return empty

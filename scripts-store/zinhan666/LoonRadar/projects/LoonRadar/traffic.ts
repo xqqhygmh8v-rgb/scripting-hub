@@ -1,0 +1,364 @@
+// 节点排行、直连过滤及两种图表布局
+import { read } from './client'
+import { filter525 } from './statistics'
+import { beforeReset, claim526, epoch525, fault520, full525, get, hidden521, hiddenByGate562, hour, memo, recent, release526, scopeKey, within } from './storage'
+
+export function changedStatus535(b:any){
+  const current=get('part520.st')
+  return !!(current?.at>b?.started&&current.tunnel&&b?.st?.startedAt&&(current.tunnel!==b.st.startedAt||current.scope!==scopeKey(b.st)))
+}
+
+export function previousBase(){
+  const b=get('basic451')
+  if(!b||hidden521(b.started??b.when??0))return null
+  if(changedStatus535(b))return null
+  if(!recent(b?.when,2*hour)||beforeReset(b.started??b.when)||!Array.isArray(b.rows)||
+     b.started>b.when||b.stats?.epoch525&&b.stats.epoch525!==epoch525()||
+     b.stats?.epoch525&&b.stats.at510&&b.started&&b.stats.at510!==b.started)return null
+  // A board can amend bytes only at the exact same, already authorized cutoff.
+  const t=b.stats?.at510===b.started&&b.stats?.neId!=null?(get('nodeBoard510v5.0')||rawBoardV53(0,true)):null
+  const verified=t&&t.scope===0&&Array.isArray(t.rows)&&t.at===b.started&&t.kind525===b.stats?.kind525&&
+    !t.partial&&!t.drift&&t.id===b.stats.neId&&Number.isSafeInteger(t.down)&&Number.isSafeInteger(t.up)&&t.down>=0&&t.up>=0
+  if(verified)return {...b,stats:{...b.stats,downloadBytes:t.down,uploadBytes:t.up}}
+  return b
+}
+
+export async function widgetBoard526(base:any,end:number,scope:number,size:string){
+ const lock='boardLease526.'+scope,tag=claim526(lock,end)
+ const started=Date.now()
+ const profile={mode:'缓存',ms:0,groups:0}
+ const record=(note:string)=>memo('flow526.'+size,{at:Date.now(),note:ranges[scope]+' · '+note+' · '+profile.mode+(profile.groups?' '+profile.groups+' 项':'')+(profile.ms?' · 分组查询 '+profile.ms+' ms':'')+' · 总耗时 '+(Date.now()-started)+' ms'})
+ if(!tag){record('已有任务或时间不足');return savedBoard(scope)}
+ try{
+   const board=await nodeBoard(base,end,scope,profile)
+   if(!board||board.at!==base.at510)record('待复核')
+   else record(board.partial||board.retryMissing?'待复核':board.miss?'部分匹配':'已核对')
+   return board
+ }catch{record('读取失败');return}
+ finally{release526(lock,tag)}
+}
+type FlowRow={kind?:"residual"|"review"|"group",name:string,down:number,up:number}
+type Board={directCount?:number,unverifiedDirect?:boolean,rawDown?:number,rawUp?:number,kind525?:string,epoch525?:string,drift:boolean,reasons:string[],partial:boolean,at:number,id:number,rows:FlowRow[],retryMissing?:number,miss:number,total:number,down:number,up:number,scope:number,from:number}
+export const ranges=['当前隧道','今日','近24h']
+export function flowScope(){const n=get('nodeBoard510Range');return n===1||n===2?n:0}
+export function chooseScope(n:number){return Number.isInteger(n)&&n>=0&&n<3&&memo('nodeBoard510Range',n)}
+
+export function rangeFrom(n:number,at:number){
+ if(n===2)return at-86400000
+ if(n===1){const d=new Date(at);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()}
+ return 0
+}
+
+// Keep MCP totals intact for tunnel counters and consistency checks.
+// Compose both layouts and the details page from the same local view.
+export function includeDirectV53(){return get('manual451.includeDirect530')===true}
+
+export function setDirectV53(on:boolean){
+ return memo('manual451.includeDirect530',on)&&includeDirectV53()===on
+}
+const isDirectV53=(s:string)=>/^DIRECT$/i.test(typeof s==='string'?s.trim():'')
+
+function visibleBoardV53(b:Board|undefined):Board|undefined{
+ if(!b||includeDirectV53())return b
+ const direct=b.rows.filter(r=>!r.kind&&isDirectV53(r.name))
+ if(!direct.length&&(b.directCount===0||b.directCount==null&&!b.rows.some(x=>x.kind)))return b
+ const keep=b.rows.filter(r=>r.kind||!isDirectV53(r.name))
+ const sum=(a:FlowRow[],k:'up'|'down')=>a.reduce((n,r)=>n+r[k],0)
+ const down=b.down-sum(direct,'down'),up=b.up-sum(direct,'up')
+ const exact=direct.length===(b.directCount??direct.length)&&direct.length>0&&!b.drift&&!b.partial&&
+   down===sum(keep,'down')&&up===sum(keep,'up')&&down>=0&&up>=0
+ const rows=exact?keep:keep.filter(r=>!r.kind)
+ const d=sum(rows,'down'),u=sum(rows,'up')
+ const reasons=[...(b.reasons||[]),exact?'已扣除直连':'直连差额待核，仅列已核对节点']
+ return {...b,rows,down:d,up:u,total:d+u,reasons,partial:!exact||b.partial,
+   unverifiedDirect:!exact,rawDown:b.down,rawUp:b.up}
+}
+export function savedBoard(scope=flowScope()){return visibleBoardV53(rawBoardV53(scope))}
+
+function rawBoardV53(scope=flowScope(),legacyOnly=false){
+ const current=legacyOnly?null:get('nodeBoard510v5.'+scope)
+ const old=current?null:get('nodeBoard510v4.'+scope)
+ // Only recover old rows whose identity cannot be confused with legacy summary labels.
+ const b=(current||(Array.isArray(old?.rows)&&old.rows.every((r:FlowRow)=>r.name!=='待复核'&&r.name!=='其他 / 未归属')?old:undefined)) as Board|undefined
+ if(!b)return
+ const part=get('part520.stats'),latest=part?.value
+ if(latest?.kind525&&b.kind525!==latest.kind525)return
+ return !hiddenByGate562(b.at,part)&&!beforeReset(b.at)&&b.scope===scope&&recent(b.at,7200000)&&Array.isArray(b.rows)&&(scope!==1||b.from===rangeFrom(1,Date.now()))?b:undefined
+}
+
+export function flowBytes(n:number){
+ if(!Number.isFinite(n)||n<0)return '—'
+ const i=Math.min(4,Math.floor(Math.log2(Math.max(n,1))/10)),v=n/1024**i
+ return v.toFixed(i===0||v>=100?0:v>=10?1:2)+' '+['B','KB','MB','GB','TB'][i]
+}
+
+export async function nodeBoard(base:any,end:number,scope=flowScope(),profile={mode:'缓存',ms:0,groups:0}):Promise<Board|undefined>{
+ return visibleBoardV53(await collectBoardV53(base,end,scope,profile))
+}
+
+async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:string,ms:number,groups:number}):Promise<Board|undefined>{
+ if(!Number.isFinite(base?.neId)||!Number.isFinite(base?.at510))return
+ const epoch=epoch525(),kind=base.kind525||(full525()?'all':'regular')
+ if(base.epoch525&&base.epoch525!==epoch||base.undated525)return
+ const at=base.at510,id=base.neId,from=rangeFrom(scope,at)
+ if(hidden521(at)||beforeReset(at)||scope===1&&from!==rangeFrom(1,Date.now()))return
+ const args={...filter525(kind),until:new Date(at).toISOString(),...(from?{since:new Date(from).toISOString()}:{})}
+ const prev=rawBoardV53(scope)
+ const fallback=prev&&(!prev.kind525||prev.kind525===kind)&&prev.id===id&&(scope!==0||prev.at>=at||prev.down<=base.downloadBytes&&prev.up<=base.uploadBytes)?prev:undefined
+ if(fallback&&(fallback.at>at||fallback.at===at&&!fallback.partial&&!(fallback.retryMissing??fallback.miss)))return fallback
+ const ok=(n:any)=>Number.isSafeInteger(n)&&n>=0
+ const valid=(x:any)=>x?.neId===id&&x.nodes&&ok(x.downloadBytes)&&ok(x.uploadBytes)&&ok(x.count)
+ let groupDenied=false
+ const denied=(e:any)=>{
+   if(!['检查授权','检查权限','请求留存关闭','先运行设置'].includes(fault520(e)))return false
+   groupDenied=true
+   const gate=get('access521')
+   if(epoch===epoch525()&&!beforeReset(at)&&!(gate?.at>at)&&!(gate?.cutoff>at)&&!(get('part520.stats')?.at>at)){
+     memo('access521',{at,disabled:true,cutoff:at})
+     memo('part520.stats',{at,disabled:true})
+   }
+   return true
+ }
+ const invalid=()=>groupDenied||epoch!==epoch525()||hidden521(at)||beforeReset(at)
+ const fetchTotal=(until=end)=>until<=Date.now()||invalid()?undefined:
+   within(read('loon_request_stats',args,undefined,until).catch(e=>{denied(e);return undefined}),until)
+ const s=scope?await fetchTotal():base
+ if(invalid())return
+  if(!valid(s)||Date.now()>=end)return fallback
+ const reject533=/^REJECT(?:-DROP)?$/i
+ const names=Object.keys(s.nodes).filter(n=>n&&s.nodes[n]>0&&!reject533.test(n)).sort((a,b)=>s.nodes[b]-s.nodes[a])
+ // Only force DIRECT into the capped verification set if it would otherwise be lost.
+ const directIndex=names.findIndex(isDirectV53)
+ if(directIndex>=12)names.unshift(...names.splice(directIndex,1))
+ const reasons=new Set<string>()
+ if(names.length>12)reasons.add('超出12节点上限')
+ if(Object.keys(s.nodes).some(n=>reject533.test(n)&&s.nodes[n]>0))reasons.add('排除拒绝请求')
+ const rows:FlowRow[]=[]
+ let i=0,ambiguous=0
+ async function worker(){
+  while(i<Math.min(12,names.length)&&Date.now()<end-120&&!invalid()){
+   const name=names[i++]
+   try{
+    const r=await read('loon_request_stats',{...args,policy:name},undefined,end-100)
+    if(Date.now()>=end-100)return
+    if(!valid(r)||Object.keys(r.nodes).length!==1||r.nodes[name]!==s.nodes[name]||r.count!==s.nodes[name]){if(valid(r)&&Object.keys(r.nodes).length>1)ambiguous++;reasons.add('筛选结果不唯一或计数变化');continue}
+    rows.push({name,down:r.downloadBytes,up:r.uploadBytes})
+   }catch(e){if(denied(e))return;reasons.add('分项超时或读取失败')}
+  }
+ }
+ // A single node grouping avoids up to twelve policy lookups. Never mix different cutoffs.
+ const limit=Math.min(12,names.length)
+ let groupTimeout=false
+ async function grouped(snapshot:any,deadline:number){
+   const start=Date.now()
+   const t=await within(read('loon_request_top',{...args,groupBy:'node',limit:14},undefined,deadline).catch(e=>{
+     const fault=fault520(e)
+     groupTimeout=fault==='读取超时'
+     denied(e)
+     return null
+   }),deadline)
+   if(t?.error==='request_query_timeout')groupTimeout=true
+   profile.ms+=Date.now()-start
+   if(t?.neId!==id||t.count!==s.count||t.groupBy!=='node'||!Array.isArray(t.items)||t.items.length!==t.returnedCount)return
+   const batch:FlowRow[]=[]
+   for(const name of names.slice(0,limit)){
+     const matches=t.items.filter((x:any)=>x?.key===name)
+     const x=matches[0]
+     if(matches.length!==1||x.count!==s.nodes[name]||!ok(x.downloadBytes)||!ok(x.uploadBytes))return
+     batch.push({name,down:x.downloadBytes,up:x.uploadBytes})
+   }
+   if(batch.reduce((a,r)=>a+r.down,0)<=snapshot.downloadBytes&&batch.reduce((a,r)=>a+r.up,0)<=snapshot.uploadBytes)return batch
+ }
+ // A short platform-reservation pass used to abort even a 640 ms grouping.
+ // Bound every branch by the caller's existing deadline. After a hard timeout
+ // don't queue twelve policy queries against the same busy request database.
+ const left561=end-Date.now()
+ const groupEnd561=Math.min(end-(left561<=1150?110:230),Date.now()+(left561>=1800?1350:850))
+ const attempt561=limit>=2&&left561>420
+ const batch=attempt561?await within(grouped(s,groupEnd561),groupEnd561):undefined
+ // A server-side timeout may arrive long before our local alarm. Do not
+ // turn it into twelve policy reads. A denied query cannot reuse old rows.
+ if(invalid()){profile.mode='批量不可用';return}
+ if(attempt561&&!batch&&(groupTimeout||Date.now()>=groupEnd561-20)){
+   profile.mode='批量超时'
+   if(!profile.ms)profile.ms=Math.max(0,Date.now()-(end-left561))
+   if(epoch!==epoch525()||hidden521(at)||beforeReset(at))return
+   const newest=rawBoardV53(scope)
+   return newest&&newest.id===id&&newest.at>=at&&newest.kind525===kind?newest:fallback
+ }
+ if(batch){rows.push(...batch);profile.mode='批量';profile.groups=batch.length}
+ else if(limit){profile.mode='逐项';await within(Promise.all([worker(),worker(),worker()]),end-100);profile.groups=rows.length}
+ if(invalid())return
+  const list=rows.slice().sort((a,b)=>b.down+b.up-a.down-a.up)
+ 
+ if(list.length<Math.min(names.length,12))reasons.add('分项未齐')
+ const spare=end-Date.now()
+ // Save the validated rows as provisional when the remaining slice is
+ // shorter than a verification request. Keep the actual time on old data.
+ const short561=!!batch&&spare<=300
+ let final=!names.length?s:short561?undefined:await fetchTotal(spare>1250?end-240:end-35)
+ const drifted=(v:any)=>v.downloadBytes!==s.downloadBytes||v.uploadBytes!==s.uploadBytes
+ const same=(v:any)=>valid(v)&&v.count===s.count&&Object.keys(v.nodes).length===Object.keys(s.nodes).length&&Object.keys(s.nodes).every(k=>s.nodes[k]===v.nodes[k])
+ if(invalid()||final&&!same(final))return
+ const drift=!!final&&drifted(final)
+ // A fixed request start cutoff does not freeze the counters of live connections.
+ let settled=false
+ if(batch&&drift&&end-Date.now()>=650&&scope===flowScope()){
+   const check=await grouped(final,Math.min(end-260,Date.now()+650))
+   if(invalid()){profile.mode='批量不可用';return}
+   if(check){
+     const confirm=await fetchTotal()
+     if(invalid()||confirm&&!same(confirm))return
+     if(confirm&&confirm.downloadBytes===final.downloadBytes&&confirm.uploadBytes===final.uploadBytes){
+       list.splice(0,list.length,...check.sort((a,b)=>b.down+b.up-a.down-a.up))
+       settled=true
+       profile.mode='批量复核'
+     }
+     final=confirm||final
+   }
+ }
+ else if(!short561&&(!final||drift)&&end-Date.now()>=(final?150:450)&&scope===flowScope())final=(await fetchTotal(end-35))||final
+ if(invalid()||final&&!same(final))return
+ if(Date.now()>end)return
+ const totals=final||s
+ const down=totals.downloadBytes-list.reduce((v,x)=>v+x.down,0),up=totals.uploadBytes-list.reduce((v,x)=>v+x.up,0)
+ const moving=!settled&&(drift||!!final&&drifted(final))||down<0||up<0
+ if(!final)reasons.add('总量待复核')
+ if(moving)reasons.add('统计期间字节变化')
+ if(down<0||up<0){list.length=0;reasons.add('分项超过总量，暂不分配')}
+ if((down||up)&&!reasons.size)reasons.add('未匹配到节点')
+ if(kind==='all'&&s.count>Object.values(s.nodes).reduce<number>((a,n)=>a+Number(n),0)&&(down||up))reasons.add('部分请求无节点信息，可能包含 DoH')
+ const result:Board={directCount:names.filter(isDirectV53).length,kind525:kind,epoch525:epoch,drift:moving,reasons:Array.from(reasons),partial:!final||moving,at,id,scope,from,rows:list,retryMissing:Math.max(0,Math.min(12,names.length)-list.length-ambiguous),miss:names.length-list.length,total:totals.downloadBytes+totals.uploadBytes,down:totals.downloadBytes,up:totals.uploadBytes}
+ if(down<0||up<0)list.push({kind:'review',name:'待复核',down:totals.downloadBytes,up:totals.uploadBytes})
+ else if(down+up)list.push({kind:'residual',name:'未归属',down,up})
+ if(epoch!==epoch525())return
+ const statsKind=get('part520.stats')?.value?.kind525
+ if(statsKind&&statsKind!==kind)return
+ const last=rawBoardV53(scope)
+ if(last&&last.at>at)return last.id===id?last:undefined
+ if(last&&last.id===id&&last.at===at){
+  if(!last.partial&&result.partial||last.partial===result.partial&&last.miss<=result.miss&&(!last.drift||result.drift))return last
+ }
+ const latest=previousBase()
+ if(latest?.stats?.neId!==undefined&&latest.stats.neId!==id&&latest.stats.at510>=at)return
+ if(hidden521(at)||beforeReset(at)||scope===1&&from!==rangeFrom(1,Date.now()))return
+ memo('nodeBoard510v5.'+scope,result)
+ return result
+}
+
+// Keep the legacy optional strip preference independent of the layout selection.
+export function classic561(){return get('manual451.flowClassic561')===true}
+
+export function setClassic561(on:boolean){
+ return memo('manual451.flowClassic561',on)&&classic561()===on
+}
+export function distribution529(){return get('manual451.showDistribution')===true}
+
+export function setDistribution529(on:boolean){
+ return memo('manual451.showDistribution',on)&&distribution529()===on
+}
+
+export function trafficPercent(v:number,total:number){
+ if(!Number.isFinite(total)||total<=0||!Number.isFinite(v)||v<0||v>total)return '—'
+ if(!v)return '0%'
+ if(v===total)return '100%'
+ const pct=100*v/total
+ return pct<0.1?'<0.1%':pct>=99.95?'>99.9%':pct.toFixed(1)+'%'
+}
+
+export function boardStamp(b:Board,stamp:number,subtotal=false){
+ const age=Date.now()-b.at
+ const state=!Number.isFinite(age)||age<0||!b.at?'时间待核':age>=3600000?'历史':age>=1200000?'待刷新':age>=600000?Math.floor(age/60000)+' 分钟前':!stamp||Math.abs(b.at-stamp)>60000?'独立采样':''
+ const diff=b.unverifiedDirect?(subtotal?'小计·总量待核':'仅已核对'):b.rows.some(r=>r.kind==='review')?'变化中·待复核':b.drift?'变化中':b.partial?'待复核':b.miss?'部分':residualLabel(b)
+ return [state,diff==='微量未归属'?'':diff].filter(Boolean).join('·')
+}
+
+// Never use display strings as identities. Synthetic rows carry an explicit kind.
+export function flowLayout(board:Board|undefined,width:number,room:number,allowBar=false,single=false){
+ const valid=(n:number)=>Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER?n:0
+ width=Math.min(1600,Math.max(100,valid(width)||300))
+ room=Math.min(1800,Math.max(0,valid(room)))
+ const rows:FlowRow[]=(Array.isArray(board?.rows)?board.rows:[]).filter(r=>r&&typeof r.name==='string').map(r=>({...r,down:valid(r.down),up:valid(r.up)})),total=valid(board?.total??0)
+ const sum=(r:FlowRow)=>r.down+r.up
+ const nodes=rows.filter(r=>!r.kind).sort((a,b)=>sum(b)-sum(a))
+ const other=rows.filter(r=>r.kind)
+ const compact=width<274||room<211
+ // Compact legend and its header share the same numeric column widths.
+ const amount=Math.min(compact?44:52,Math.floor(width*.195))
+ const share=Math.min(compact?32:37,Math.floor(width*.135))
+ const gutter=compact?3:4,dot=compact?5:6
+ const leading=compact?14:room>=257?17:16,space=compact?3:room>=257?6:5
+ const barHeight=compact?7:10
+ const columns={amount,share,gutter,dot,leading,space,barHeight}
+ const budget=Math.max(24,room-(single?(compact?56:63)+space*3:compact?44:52))
+ const size=compact?9:single?9.5:10,unit=single?leading+space:compact?23:26
+ const nameWidth=Math.max(32,single?width-amount*2-share-4*gutter-dot-3:width-5)
+ function fit(r:FlowRow,rank=99){
+   const widthOf=(text:string)=>Array.from(text).reduce((a,c)=>a+(/[il1.,: |]/.test(c)?.42:/[a-z0-9-]/.test(c)?.68:/[A-Z]/.test(c)?.87:1.12),0)
+   const widths=r.name.split(/\r\n|[\n\r]/).map(widthOf)
+   const linesAt=(font:number)=>widths.reduce((n,w)=>n+Math.max(1,Math.ceil(w*font/nameWidth)),0)
+   // Reserve a second line before reducing type for an exceptionally long name.
+   let font=size
+   while(font>8&&linesAt(font)>(rank<2?3:2))font--
+   // Never trade a node identifier for the optional row total.
+   const showTotal=!single&&width>=230&&widths.length===1&&widths[0]*font<=nameWidth-67
+   return {...r,font,lines:linesAt(font),rank,showTotal}
+ }
+ const candidates=nodes.map(fit).filter(x=>x.lines<=(x.rank<2?3:2))
+ let shown:ReturnType<typeof fit>[]=[],used=0
+ // Keep the highest ranked rows first. Never shorten an identifier to make it fit.
+ const cost=(xs:typeof shown)=>(xs.some(x=>x.kind)&&xs.some(x=>!x.kind)?(single?space+1:3):0)+xs.reduce((a,x)=>a+unit+(x.lines-1)*12,0)
+ function assemble(chosen:typeof shown){
+   const slice=chosen.slice(),kept=new Set(slice.map(x=>x.rank))
+   const rest=nodes.filter((_,i)=>!kept.has(i))
+   if(rest.length)slice.push(fit({kind:'group',name:'其余 '+rest.length+' 个节点',down:rest.reduce((a,x)=>a+x.down,0),up:rest.reduce((a,x)=>a+x.up,0)}))
+   for(const x of other)if(single||!nodes.length||!total||sum(x)/total>=.001||x.kind==='review')slice.push(fit(x))
+   return slice
+ }
+ const selected:typeof shown=[]
+ for(const x of candidates){
+   const rows=assemble([...selected,x])
+   const maxRows=room>=238?7:6
+   if(rows.length<=maxRows&&cost(rows)<=budget-(!single&&allowBar&&width>=240&&selected.length>=2?10:0))selected.push(x)
+ }
+ shown=assemble(selected)
+ used=cost(shown)
+ const scale=Math.max(1,...shown.map(sum))
+ const amounts=shown.map(sum)
+ const pct=amounts.map(x=>trafficPercent(x,total))
+ // A capped list still accounts for the full byte total via its residual.
+ // Require all twelve verified nodes, including a separately deducted DIRECT.
+ const whole=amounts.reduce((a,b)=>a+b,0)===total
+ const covered=!!board&&!board.partial&&!board.drift&&!board.retryMissing&&!board.unverifiedDirect&&
+   (!board.miss||board.retryMissing===0&&board.reasons?.includes('超出12节点上限')&&
+    nodes.length+(board.rawDown!=null?board.directCount||0:0)===12)
+ // A filtered subtotal can balance even when the tunnel total is provisional.
+ // Its bar uses only verified, non-DIRECT rows. Do not promote the raw board.
+ const subtotal=single&&board?.unverifiedDirect&&board.partial&&Number.isSafeInteger(total)&&
+   Number.isSafeInteger(board.rawDown)&&(board.rawDown??-1)>=board.down&&Number.isSafeInteger(board.rawUp)&&(board.rawUp??-1)>=board.up&&
+   !other.length&&nodes.every(r=>r.name.trim()&&!isDirectV53(r.name))&&new Set(nodes.map(r=>r.name)).size===nodes.length
+ const balanced=whole&&(covered||subtotal)
+ if(total>0&&balanced&&amounts.every(x=>x/total>=.001&&x/total<.9995)){
+   const raw=amounts.map(x=>1000*x/total),parts=raw.map(Math.floor)
+   const order=raw.map((x,i)=>({i,frac:x-parts[i]})).sort((a,b)=>b.frac-a.frac||a.i-b.i)
+   for(let i=0,left=1000-parts.reduce((a,b)=>a+b,0);i<left;i++)parts[order[i].i]++
+   parts.forEach((x,i)=>pct[i]=(x/10).toFixed(1)+'%')
+ }
+ // Only the classic row meters use the largest row as their denominator.
+ const matched=!!board&&Array.isArray(board.rows)&&board.rows.length===rows.length&&
+   board.rows.every(x=>Number.isSafeInteger(x.down)&&x.down>=0&&Number.isSafeInteger(x.up)&&x.up>=0)&&
+   (!single&&board.down==null&&board.up==null||
+     shown.reduce((a,x)=>a+x.down,0)===board.down&&shown.reduce((a,x)=>a+x.up,0)===board.up)
+ const pendingResidual=rows.reduce((n,x)=>n+(x.kind==='residual'?sum(x):0),0)>=total*.05
+ const distribution=allowBar&&total>0&&balanced&&matched&&!pendingResidual&&amounts.filter(x=>x>0).length>=(single?1:2)&&
+   !shown.some(x=>x.kind==='review')&&
+   (single||budget-used>=10&&width>=240)?amounts.map(x=>x/total):[]
+ return {shown,scale,pct,compact,distribution,single,columns,spacious:budget-used>=(distribution.length?10:0)+shown.length*2}
+}
+
+export function residualLabel(b:Board){
+ if(b.rows.some(x=>x.kind==='review'))return '待复核'
+ const bytes=b.rows.reduce((n,x)=>n+(x.kind==='residual'?x.down+x.up:0),0)
+ const ratio=b.total>0?bytes/b.total:0
+ return ratio>=.05?'待复核':ratio>=.01?'部分':ratio>=.001?'微量未归属':''
+}

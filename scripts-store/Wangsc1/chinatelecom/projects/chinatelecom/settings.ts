@@ -13,7 +13,7 @@ import {
   safeSetObject,
 } from "./storage"
 
-export const APP_VERSION = "1.11.4"
+export const APP_VERSION = "1.11.5"
 
 const SETTINGS_KEY = "china_telecom"
 const ACCOUNTS_KEY = `${SETTINGS_KEY}:accounts`

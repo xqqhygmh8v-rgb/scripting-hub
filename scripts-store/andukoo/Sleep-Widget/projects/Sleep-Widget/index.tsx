@@ -1,11 +1,12 @@
 import {Navigation,NavigationStack,ScrollView,VStack,HStack,Spacer,Button,Text,Image,Picker,useState,Widget,Script} from "scripting"
 import {panel,choice,appearance} from "./panel"
-import {readWeek,summarize} from "./sleep"
+import {loadSleep} from "./sleep"
 
-function Settings({initial}:{initial:ReturnType<typeof summarize>}){
+function Settings({initial}:{initial:Awaited<ReturnType<typeof loadSleep>>}){
  const [size,setSize]=useState(1)
  const [modes,setModes]=useState([choice(0,Widget.parameter||""),choice(1,Widget.parameter||""),false])
- const [data,setData]=useState(initial)
+ const [result,setResult]=useState(initial)
+ const data=result.days
  const [theme,setTheme]=useState(String(Storage.get("sleep.theme")||"auto"))
  const normal=appearance(theme)
  const [tone,setTone]=useState(0)
@@ -24,7 +25,7 @@ function Settings({initial}:{initial:ReturnType<typeof summarize>}){
  }
  async function refresh(){
    setStatus("正在读取睡眠记录…")
-   try{setData(await readWeek());await Widget.reloadAll();setStatus("已请求刷新桌面组件")}
+   try{setResult(await loadSleep(true));await Widget.reloadAll();setStatus("已请求刷新桌面组件")}
    catch{setStatus("刷新失败，请检查健康读取权限")}
  }
  return <NavigationStack>
@@ -35,7 +36,7 @@ function Settings({initial}:{initial:ReturnType<typeof summarize>}){
      </Picker>
      <VStack spacing={10}>
       <VStack spacing={0} background={tone?(ink===1?"#17365E":"#DAE7F5"):normal.background} clipShape={{type:"rect",cornerRadius:24}}>
-       {panel(data,size,month,width,height,false,24,tone?ink:normal.tone)}
+       {panel(data,size,month,width,height,result.failed,24,tone?ink:normal.tone)}
       </VStack>
       <Text font={14} foregroundStyle="secondary">{names[size][month?1:0]+" · "+["小号","中号","大号"][size]}</Text>
      </VStack>
@@ -71,14 +72,18 @@ function Settings({initial}:{initial:ReturnType<typeof summarize>}){
       </Picker>
       <Text font={12} foregroundStyle="secondary">预览使用示意底色。请在桌面选择透明或模糊组件。</Text>
      </VStack>
+     <Text font={12} foregroundStyle="secondary">{result.time?(result.failed?"暂用缓存 · ":"上次读取 · ")+new Date(result.time).toLocaleString():"暂无可用记录"}</Text>
+     <Text font={12} foregroundStyle="secondary">{result.stored===false?"本次缓存写入失败":result.failed||!result.time?"约 15 分钟后重试":"每 12 小时请求更新"}</Text>
      <Button title="刷新桌面小组件" action={refresh}/>
-     <Text font={12} foregroundStyle="secondary">{status}</Text>
+     {status?<Text font={12} foregroundStyle="secondary">{status}</Text>:null}
+     <Text font={12} foregroundStyle="secondary">{"睡眠统计 · v"+(Script.metadata?.version || "1.1.0")}</Text>
     </VStack>
    </ScrollView>
  </NavigationStack>
 }
 async function main(){
- const initial=await readWeek().catch(()=>summarize([]))
+ const initial=await loadSleep(true)
+ if(initial.time&&!initial.failed){try{await Widget.reloadAll()}catch{}}
  await Navigation.present({element:<Settings initial={initial}/>})
  Script.exit()
 }

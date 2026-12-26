@@ -20,12 +20,11 @@
 
 </details>
 
-## v5.2.53 更新
+## v5.4.1 R2 更新
 
-- **定时维护遇到统计超时**　全量查询超时且时间充足时，按同一截止时刻分别读取常规和 DoH 请求，核对隧道和数据后合并。统计仍超时时，已核实的隧道状态、策略和内存可先更新，旧流量保留原采样时间。
-- **四尺寸同步**　小号、中号、大号和竖屏超大号共享快照，错峰请求刷新。保持当前尺寸，在「诊断 → 维护后各尺寸提交」查看各自的启动与提交。桌面重绘时间由 iOS 决定。
-- **测速与标题**　调整大号窄屏标题和隧道计时显示。大号、竖屏近 10 分钟的延迟重测和下载轻测结果显示到秒。轻测完成后可立即重测延迟，重复下载仍有冷却。
-- **平台补测**　小号和中号在协同开启时也能接续处理待补测的 AI 平台。竖屏保留原生刷新和双行节点流量。定时维护默认关闭，下载测速只在手动操作时运行。
+- **竖屏流量条**　默认排除 DIRECT 时，如果节点下载和上传分别与已核对小计一致，即使总量还在复核，也会按小计显示分色条，并标注「小计·总量待核」。上下行对不上时只保留数字。
+- **后台刷新**　减少大号和竖屏重复读取快照、写入日志及时间不足时的重试。提交前再次核对权限、统计范围和直连开关，避免继续提交已失效的数据。
+- **实例诊断**　增加组装完成到提交前的耗时记录。若点击来自同一实例的较早画面，诊断会提示核对画面码。提交返回后仍需核对桌面是否换图。
 
 [只有内存有值时如何排查](USAGE.md#只有内存有值)
 
@@ -40,14 +39,14 @@
 
 | 诊断 | 设置 |
 | :---: | :---: |
-| <img src="./ui-5218-diagnosis.png" alt="诊断页，平台自动补测、各尺寸刷新记录和版本对比" width="318"> | <img src="./ui-5218-settings.png" alt="设置页，更换 Key、切换快照格式和允许后台维护" width="318"> |
+| <img src="./ui-5218-diagnosis.png" alt="诊断页，平台自动补测、刷新记录和版本对比" width="318"> | <img src="./ui-5218-settings.png" alt="设置页，更换 Key、切换快照格式和允许后台维护" width="318"> |
 | 展开 **平台自动补测** 查看本地记录。要立即检测，请回到概览。 | 点 **本机 MCP Key** 更换授权，点 **切换快照格式** 选择时刻或已过去时长。 |
 
 **桌面仍显示旧版？** 在「概览 → 桌面绑定与刷新」核对脚本名称，点 **请求刷新所有尺寸**，稍后点 **重读提交记录**。绿色时钟显示隧道运行时长，判断数据是否更新请看快照时间。[查看刷新排查步骤](USAGE.md#更新后检查桌面)
 
 ## 桌面实拍
 
-以下为早期测试版的四尺寸实拍，标题和测速时间以当前版本为准。公开下载版本以 [Releases](https://github.com/zinhan666/LoonRadar/releases/latest) 为准。截图中的时间、节点、测速结果和待补测数量来自各自采样时刻。
+以下为早期测试版的四尺寸实拍，标题、测速时间及节点流量布局以当前版本为准。公开下载版本以 [Releases](https://github.com/zinhan666/LoonRadar/releases/latest) 为准。截图中的时间、节点、测速结果和待补测数量来自各自采样时刻。
 
 | 小号 | 中号 |
 | :---: | :---: |
@@ -79,7 +78,7 @@
 
 | 作者与作品 | Loon Radar 参考的内容 | 对应文件 |
 | --- | --- | --- |
-| lylywayr、ErrBin · Egern 网络诊断雷达 | 平台公开检测页面、IP 风险评分权重 | [检测](checks.ts) · [评分](exit.ts) |
+| lylywayr、ErrBin · Egern 网络诊断雷达 | 平台公开检测页面、IP 风险评分权重 | [检测](platforms.ts) · [评分](exit.ts) |
 | BiaoerD · NetSpeed 10s | 10 秒手动下载测速、分秒统计与结果展示思路 | [设置](index.tsx) · [测速](client.ts) |
 | MaYIHEI · Paperclip | 按需追加诊断样本和多源核对思路 | [样本](probes.ts) · [设置](index.tsx) |
 | number5meme · [Loon Probe](https://github.com/number5meme/Loon/tree/main/Plugin/LoonProbe) | 早期多线路监控、图例及对比布局的设计参考，当前桌面以节点流量展示为主 | [组件](widget.tsx) |
@@ -90,7 +89,7 @@
 
 - 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v5.2.53 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.2.53) · [导入指定版 v5.2.53](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.2.53%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.2.53](https://github.com/zinhan666/LoonRadar/releases/download/v5.2.53/LoonRadar-Share.scripting)
+- [v5.4.1 R2 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.4.1) · [导入指定版 v5.4.1](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.4.1%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.4.1](https://github.com/zinhan666/LoonRadar/releases/download/v5.4.1/LoonRadar-Share.scripting)
 - 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。图标已打包在安装包内。
 
 <details>
@@ -110,7 +109,12 @@
 | 文件 | 重点 |
 | --- | --- |
 | widget.tsx | 各尺寸入口、共享快照读取、提交与重载 |
-| checks.ts | 调度、过期恢复、分区补测、流量归属及分版本统计 |
+| checks.ts、snapshots.ts | 共享快照、组件取数和提交前复核 |
+| lifecycle.ts、schedule.ts、journal.ts | 启动、调度和按实例记录提交与返回 |
+| maintenance.ts、delivery.ts | 维护和快照交接 |
+| statistics.ts、traffic.ts | 请求统计、直连过滤、节点排行及布局 |
+| platforms.ts、inspection.ts | 分区补测和手动深度检测 |
+| storage.ts、diagnostics.ts | 存储、诊断和版本对比 |
 | radar.tsx | 大号和竖屏超大号布局、平台状态显示 |
 | client.ts | 本机 Loon MCP 调用、策略选择与手动测速 |
 | probes.ts、exit.ts | 平台检测证据、出口及 IP 数据来源 |

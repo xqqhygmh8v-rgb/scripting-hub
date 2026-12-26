@@ -106,6 +106,60 @@
       "style": "relieved, composed, dignified classical scholar catching his breath"
     },
     {
+      "key": "vo_jiansheng_skill",
+      "character": "scholar",
+      "text": "<breath> 剑出如风，<short pause> 妖影岂能近身！",
+      "style": "sharp, agile, confident young Chinese swordsman-scholar unleashing a swift blade technique, brisk heroic cadence"
+    },
+    {
+      "key": "vo_jiansheng_low_hp",
+      "character": "scholar",
+      "text": "哼，<short pause> 区区皮外伤，<short pause> 还挡不住我手中青锋！",
+      "style": "wounded yet defiant and cool-headed young swordsman, gritty determination with a slight proud scoff"
+    },
+    {
+      "key": "vo_jiansheng_victory",
+      "character": "scholar",
+      "text": "<sigh> 剑归鞘，雨渐歇，<short pause> 前路尚远。",
+      "style": "calm, cool, composed young wandering swordsman sheathing his sword in the rain, measured poetic relief"
+    },
+    {
+      "key": "vo_fusheng_skill",
+      "character": "scholar",
+      "text": "<breath> 敕令既下，<short pause> 天雷离火听吾号令！",
+      "style": "commanding, serene, mystical young Taoist talisman scholar chanting an authoritative incantation, crisp resonant diction"
+    },
+    {
+      "key": "vo_fusheng_low_hp",
+      "character": "scholar",
+      "text": "<breath> 灵气将竭…… <short pause> 且以心血续此残符！",
+      "style": "strained, breathless yet fiercely resolute Taoist scholar pushing past exhaustion to sustain a talisman"
+    },
+    {
+      "key": "vo_fusheng_victory",
+      "character": "scholar",
+      "text": "<sigh> 符焚煞散，<short pause> 道心清明。",
+      "style": "tranquil, lucid, ethereal classical Taoist scholar exhaling calmly after dispelling evil"
+    },
+    {
+      "key": "vo_dansheng_skill",
+      "character": "scholar",
+      "text": "<breath> 丹炉火起，<short pause> 毒煞皆化掌中药引！",
+      "style": "steady, composed, slightly enigmatic young Chinese apothecary-scholar igniting an alchemy furnace, controlled intensity"
+    },
+    {
+      "key": "vo_dansheng_low_hp",
+      "character": "scholar",
+      "text": "<cough> 以身试毒，<short pause> 方知生门所在！",
+      "style": "coughing, wounded yet calm and darkly analytical apothecary-scholar, raspy quiet resolve"
+    },
+    {
+      "key": "vo_dansheng_victory",
+      "character": "scholar",
+      "text": "<sigh> 药香散尽，<short pause> 邪祟伏诛。",
+      "style": "calm, understated, mildly weary classical apothecary-scholar closing a battle with quiet composure"
+    },
+    {
       "key": "vo_weasel_intro",
       "character": "weasel",
       "text": "<chuckle> 书生，<short pause> 你看我这身旧袍，像人，<short pause> 还是像仙？",

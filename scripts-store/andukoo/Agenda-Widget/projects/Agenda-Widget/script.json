@@ -1,0 +1,4 @@
+{
+ "name":"日程与待办","version":"1.0.0","icon":"calendar.badge.checkmark","color":"rgba(234,78,52,1)",
+ "description":"八天日历与提醒事项。打开脚本预览尺寸、切换小号样式并设置外观与刷新间隔。","entry":"index.tsx","runInApp":true,"contributors":[],"localizedNames":{},"localizedDescriptions":{}
+}

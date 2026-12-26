@@ -1,0 +1,728 @@
+// 线路匹配、平台缓存与按预算补测
+import { policies, read, resolve } from './client'
+import { estimate, ipSample, networkType, simulated, sources } from './exit'
+import { extended, extraIndices, indices, probe, redirect, success, targets } from './probes'
+import { radarVersion, beforeReset, claim526, get, hour, maintenanceOn, memo, priority527, put, recent, release526, scopeKey, selection, within } from './storage'
+
+// Public landing pages from the Egern radar by lylywayr / ErrBin.
+export const sites = [
+  ['Netflix','www.netflix.com','363590051'],['Disney+','www.disneyplus.com','1446075923'],
+  ['Spotify','open.spotify.com','324684580'],['TikTok','www.tiktok.com','835599320'],
+  ['YouTube','www.youtube.com','544007664'],['Prime','www.primevideo.com','545519333'],
+  ['ChatGPT','chatgpt.com','6448311069'],['Claude','claude.ai','6473753684'],
+  ['Gemini','gemini.google.com','6477489729'],['DeepSeek','chat.deepseek.com','6737597349'],
+  ['Grok','grok.com','6670324846'],['Perplexity','www.perplexity.ai','1668000334']
+]
+
+async function dns(type:string,end?:number) {
+  try {
+    const d = await read('loon_dns_query',{host:'example.net',type},undefined,end)
+    return {ok:!!d.answers?.length, empty:Array.isArray(d.answers)&&!d.answers.length, kind:d.fromCache ? '缓存' :
+      /^https:\/\//i.test(d.server) ? 'DoH' : /^quic:/i.test(d.server) ? 'DoQ' : /^h3:/i.test(d.server) ? 'DoH3' : 'DNS'}
+  } catch(e:any) {
+    const timeout=/timeout|timed out|超时/i.test(String(e?.name)+' '+String(e?.message||e))||!!end&&Date.now()>=end
+    return {ok:false,kind:'未知',timeout}
+  }
+}
+
+// Bump only the changed platform when its evidence rules change.
+const ruleVersions=[2,2,2,2,3,2,1,1,1,1,1,1]
+const providers=sources.map(s=>'https://'+s[1]+s[2])
+const urls=[...targets,...providers]
+export const ipIndex=(host:string)=>urls.indexOf(providers.find(u=>u.split('/')[2]===host)||'')
+
+const ttl=(id:string,state='')=>id==='dns'?hour/2:id==='ip'?hour:
+  ['可达','受限','不可用','拒绝','部分','跳转','未知'].includes(state)?3*hour:6*hour
+
+// Local comparison only. Never send or display this value.
+function marker(address:string){
+  if(!address)return ''
+  let seed=get('seed455')
+  if(typeof seed!=='string'){
+    seed=String(Math.random())+String(Date.now())
+    if(!memo('seed455',seed))return ''
+  }
+  let a=2166136261,b=5381
+  for(const ch of seed+'|'+address){
+    a=Math.imul(a^ch.charCodeAt(0),16777619)
+    b=Math.imul(b,33)^ch.charCodeAt(0)
+  }
+  return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)
+}
+export type Context={frameSites548?:any[],tunnel?:number,roots?:Record<string,string>,selection?:string,saveRoutes?:()=>void,scope:string,paths:string[],extra:Record<string,string>,match:(u:string[])=>Promise<string[]>}
+export type Hop={k:number,url:string}
+export const hops=(v:any):Hop[]=>Array.isArray(v?.hops)?v.hops.filter((x:Hop)=>Number.isInteger(x.k)&&x.k>=0&&x.k<targets.length&&typeof x.url==='string'&&x.url&&redirect(x.k,x.url)===x.url):[]
+
+export async function context(st:any,rows:any[],ipOnly=false):Promise<Context>{
+  const scope=JSON.stringify([st.activeProfile,st.flowMode])
+  const global=st.globalPolicy?.name??st.globalPolicy??st.policy
+  const target=typeof global==='string'?resolve(rows,global):null
+  const globalNode=target?.node||(target?.label==='直连'?'DIRECT':target?.label==='拒绝'?'REJECT':
+    typeof global==='string'?global:'')
+  const roots:Record<string,string>={}
+  const match=async (list:string[])=>st.flowMode==='rule'?simulated(list,rows,st.flowMode,roots):
+    list.map(()=>st.flowMode==='direct'?'DIRECT':(st.flowMode==='global'||st.flowMode==='proxy')?globalNode:'')
+  const extras=ipOnly?[]:sites.flatMap((_,i)=>{
+    const saved=get('detail'+i)
+    const valid=saved?.when>Date.now()-6*hour&&saved.when<=Date.now()
+    return [...hops(get('site'+i)).map(h=>h.url),...(valid?extraURLs(i,saved):[])]
+  })
+  const [primary,other]=await Promise.all([match(ipOnly?providers:urls),match(extras)])
+  const paths=urls.map((_,i)=>primary[ipOnly?i-targets.length:i]||'')
+  const extra:Record<string,string>={}
+  extras.forEach((u,i)=>extra[u]=other[i]||'')
+  const c:Context={tunnel:st.startedAt,scope,paths,extra,match,roots,selection:selection(rows)}
+  if(!ipOnly)c.saveRoutes=()=>remember(c,rows,st)
+  else c.saveRoutes=()=>memo('manual451.ipRoutes558',{tunnel:st.startedAt,key:scopeKey(st),selection:c.selection,
+    paths:c.paths,scope:c.scope,when:Date.now()})
+  return c
+}
+
+export async function live(ipOnly=false,end=Infinity){
+  const [st,rows]=await Promise.all([read('loon_status'),policies()])
+  const c=await context(st,rows,ipOnly)
+  if(!ipOnly&&Date.now()<end)c.saveRoutes?.()
+  return c
+}
+
+export function route(c:Context,id:string,data:any={}){
+  if(id==='dns')return c.scope
+  if(id==='ip')return JSON.stringify(['430',c.scope,data.host?[data.host,...(data.used||[]),...(data.compared||[])].map(h=>[h,c.paths[ipIndex(h)]]):c.paths.slice(targets.length)])
+  const i=Number(id.slice(4))
+  return JSON.stringify([c.scope,ruleVersions[i],...indices(i).map(k=>[targets[k],c.paths[k]]),...hops(data).map(h=>[h.url,c.extra[h.url]])])
+}
+export function primaryReady(c:Context,i:number){return indices(i).every(k=>!!c.paths[k])}
+
+// One synchronous view of the sites per render pass. Never save it with routes.
+export function readSites548(c:Context):Context{
+  return {...c,frameSites548:sites.map((_,i)=>get('site'+i))}
+}
+
+export function ready(c:Context,i:number,sample:any=get('site'+i)){
+  return primaryReady(c,i)&&hops(sample).every(h=>!!c.extra[h.url])
+}
+
+function tunnelChanged(c:Context,st:any){
+  return Number.isFinite(c.tunnel)&&Number.isFinite(st?.startedAt)&&c.tunnel!==st.startedAt
+}
+
+function noteReconnect(c:Context,at:number){
+  if(Number.isFinite(at)&&at>Number(c.tunnel)&&at<=Date.now()&&at>Number(get('reset523')||0))memo('reset523',at)
+}
+
+function priorTunnel(c:{tunnel?:number},at:number){
+  return Number.isFinite(c.tunnel)&&Number(c.tunnel)<=Date.now()?at<Number(c.tunnel):beforeReset(at)
+}
+
+export function item(c:Context,id:string){
+  const i=id.startsWith('site')?Number(id.slice(4)):-1
+  const v=i>=0&&c.frameSites548?c.frameSites548[i]:get(id)
+  if(i>=0&&!ready(c,i,v))return null
+  if(id==='ip'&&v?.host&&!c.paths[ipIndex(v.host)])return null
+  if(!v||!Number.isFinite(v.when)||!Number.isFinite(v.next)||v.next<=v.when||v.path!==route(c,id,v)||v.when>Date.now())return null
+  if(priorTunnel(c,v.when)&&!(v.state==='限流'&&v.next>Date.now()))return null
+  if(v.ok&&!v.stale&&v.next>v.when+ttl(id,v.state))return {...v,next:v.when+ttl(id,v.state)}
+  return v
+}
+
+export function due(c:Context,id:string){
+  const v=item(c,id)
+  return !v||Date.now()>=v.next
+}
+
+export function commit(c:Context,id:string,data:any,failed:boolean){
+  const now=Date.now(),old=item(c,id)
+  const attempts=failed?(old?.attempts||0)+1:0
+  const cap=id==='ip'||id==='dns'||['超时','连接失败'].includes(data.state)?hour/2:data.state==='异常'?hour:data.state==='验证'?2*hour:6*hour
+  const transient=id.startsWith('site')&&['超时','连接失败'].includes(data.state)
+  const retry=now+Math.max(Math.min((transient?300000:data.retry||hour/4)*2**Math.min(attempts-1,4),cap),data.wait||0)
+  if(failed&&!data.changed&&old?.ok&&now-old.when<ttl(id)*2&&!['验证','限流'].includes(data.state)&&!id.startsWith('site')){
+    put(id,{...old,attempts,stale:true,next:retry})
+    return
+  }
+  put(id,{...data,...(id.startsWith('site')?{lastOK:failed?(old?.lastOK||(old?.ok?old.when:0)):now}:{}),path:route(c,id,data),when:now,next:failed?retry:now+ttl(id,data.state),ok:!failed,attempts})
+}
+
+function location(c:Context,e:any,i:number,ip:any){
+  const node=c.paths[i]
+  if(node.startsWith('REJECT'))return {area:'—',via:'拒绝策略'}
+  if(e.origin==='地区冲突'||indices(i).some(k=>c.paths[k]!==node)||hops(e).some(h=>c.extra[h.url]!==node))
+    return {area:'—',via:'地区或线路不一致'}
+  const measured=get('egress'+i)
+  const recentSample=measured&&!priorTunnel(c,measured.when)&&recent(measured.when,hour)&&measured.path===route(c,'site'+i,e)
+  if(recentSample&&measured.conflict&&!e.old)return {area:'—',via:'双源线路地区冲突'}
+  if(recentSample&&measured.cc&&e.cc&&!market(e.origin)&&e.cc!==measured.cc&&!e.old)
+    return {area:e.cc,via:e.origin+' · 双源线路样本 '+measured.cc+' 与平台不同'}
+  if(!e.old&&recentSample&&measured?.cc&&measured.when<=Date.now()&&Date.now()-measured.when<hour&&measured.path===route(c,'site'+i,e))
+    return {area:'≈'+measured.cc,via:'双源线路样本 '+measured.cc+' · '+new Date(measured.when).toLocaleTimeString('zh-CN')+(e.cc?' · '+e.origin+' '+e.cc:'')}
+  if(e.cc&&!market(e.origin))return {area:e.cc,via:e.origin}
+  const note=e.cc?' · '+e.origin+' '+e.cc:''
+  const same=ip?.ip&&!ip.old&&node===c.paths[ipIndex(ip.host)]
+  if(same)return {area:'≈'+ip.ip.code,via:'同一最终节点的 IP 样本'+note}
+  const area=estimate(node,'')
+  return {area,via:(area==='直连'?'直连线路':area==='—'?'无出口证据':'节点名称推断')+note}
+}
+
+export function report(c:Context){
+  if(!c.frameSites548)c=readSites548(c)
+  const visible=(id:string)=>{
+    const v=item(c,id)
+    if(!v||Date.now()-v.when>=ttl(id)*2)return null
+    return {...v,old:v.stale||Date.now()-v.when>=ttl(id,v.state)||Date.now()>=v.next}
+  }
+  const ip=visible('ip'),d=visible('dns')
+  const entries=sites.map((_,i)=>{
+    const e=visible('site'+i)
+    if(!e)return null
+    const v={...e,...location(c,e,i,ip)}
+    const detail=get('detail'+i)
+    if(detail&&detail.base===e.when&&detail.when<=Date.now()&&detail.when>Date.now()-6*hour){
+      const links=extraURLs(i,detail)
+      if(links.length&&links.every(u=>!!c.extra[u]&&c.extra[u]===c.paths[i])){
+        v.reason+=' · '+detail.reason
+        if(detail.origin==='地区冲突'){v.area='—';v.via='地区或线路不一致'}
+        if(!e.old&&v.via!=='地区或线路不一致'&&v.via!=='双源线路地区冲突'&&detail.cc){
+          if(e.cc&&!market(e.origin)&&!market(detail.origin)&&detail.cc!==e.cc){v.area='—';v.via='地区或线路不一致'}
+          else if(!e.cc&&detail.state==='可达'&&!market(detail.origin)&&!v.via.startsWith('双源')){v.cc=detail.cc;v.area=detail.cc;v.via=detail.origin}
+        }
+      }
+    }
+    return v
+  })
+  const skips=get('skip518.batch')||{}
+  // Reuse the same site record for readiness and the empty-state label.
+  // latest502 takes a separate, fresh pass immediately before presentation.
+  const why=entries.map((e,i)=>{
+    if(e)return ''
+    if(!primaryReady(c,i))return '待核对'
+    const v=c.frameSites548?c.frameSites548[i]:get('site'+i)
+    if(!ready(c,i,v))return '待复核'
+    const x=skips[i]
+    if(x&&recent(x.at,1200000)&&!priorTunnel(c,x.at)&&x.at>(v?.when||0))
+      return /预算|窗口/.test(x.note)?'限时延后':/未获得/.test(x.note)?'待重试':/批次/.test(x.note)?'排队中':'待复核'
+    return v?'待补测':'待测'
+  })
+  return {entries,why,routeUnverified:false,ipRechecked:ip?.checked>ip?.when?ip.checked:undefined,ipChecked:ip?.checked||ip?.when,dnsWhen:d?.when,ip:ip?.ip,verification:ip?.verification,source:ip?.source,ipWhen:ip?.when,cached:ip?.old,ipError:ip?.ipError,
+    a:d?.a,aaaa:d?.aaaa,dnsOld:d?.old,results:entries.map(e=>e?.state),regions:entries.map(e=>e?.area),old:entries.map(e=>e?.old)}
+}
+
+export async function enrich(result:Awaited<ReturnType<typeof ipSample>>,widget:boolean){
+  const ip=result.ip
+  if(!ip||ip.kind!=='未知')return
+  const why='地址属性未分类 · 数据源未给出明确用途，低风险不能证明住宅属性。'
+  result.audit.push(why)
+  if(!ip.asn||result.originConflict){
+    result.audit.push(result.originConflict?'起源 ASN 与主来源冲突，未采用网络类型。':'缺少 ASN，无法核对网络类型。')
+    return
+  }
+  const now=Date.now(),cache=get('network')
+  const fresh=cache?.asn===ip.asn&&cache.when<=now&&now-cache.when<(cache.label?7*24*hour:hour)
+  const label=fresh?cache.label:await networkType(ip.asn,widget?1900:5000)
+  if(!fresh)try{put('network',{asn:ip.asn,when:now,label})}catch{}
+  if(label){
+    Object.assign(ip,{networkKind:label})
+    const line='PeeringDB · '+ip.asn+' · '+label+'（ASN 级）'
+    result.supplement.push(line)
+    result.audit.push(line)
+  }else result.audit.push('PeeringDB 未返回单一可确认的网络类型。')
+}
+
+async function runSites(jobs:number[],cutoff:number,auto:boolean,processSite:(i:number)=>Promise<void>){
+  let next=0
+  const worker=async()=>{
+    while(next<jobs.length&&Date.now()<cutoff){
+      const task=processSite(jobs[next++])
+      if(auto)await task.catch(()=>undefined)
+      else await task
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(4,jobs.length)},worker))
+}
+
+function priorityAI524(i:number,skip:any,written:number,tunnel?:number,attempt=get('try451.'+i)){
+  return i>=6&&recent(skip?.at,hour)&&skip.at>Math.max(written||0,tunnel||0)&&
+    /预算|较长窗口/.test(skip.note||'')&&!recent(attempt,240000)
+}
+
+function balancedJobs(queue:number[],cap:number,preferAI=false){
+  const out:number[]=[],a=queue.filter(i=>i<6),b=queue.filter(i=>i>=6)
+  let media=!preferAI&&get('turn520')!=='ai'
+  while((a.length||b.length)&&out.length<cap){
+    const q=media&&a.length||!b.length?a:b
+    out.push(q.shift()!)
+    media=q===b
+  }
+  return out
+}
+
+export function lightCheckAt(ip:any){
+ return ip?.ok&&!ip.stale&&ip.ip&&ip.host&&!ip.host.includes('ipbgp')?ip.checkAfter||ip.when+hour/2:0
+}
+
+export function retryTarget(c?:Context|null){
+ let next=Infinity
+ const ip=c?item(c,'ip'):null
+ if(ip){
+   const target=Math.min(lightCheckAt(ip)||Infinity,ip.next||Infinity)
+   next=target>Date.now()?target:Date.now()+300000
+ }
+ if(c&&!ip&&c.paths.slice(targets.length,-1).some(x=>x&&!x.startsWith('REJECT')))next=Date.now()+300000
+ if(c)for(let i=0;i<12;i++){
+   const e=item(c,'site'+i)
+   if(e&&!e.ok&&['超时','连接失败'].includes(e.state)&&e.next>Date.now())next=Math.min(next,e.next)
+ }
+ return Number.isFinite(next)?next:0
+}
+
+export function backlog(c?:Context|null){
+  let pending=0,missing=0
+  for(let i=0;i<12;i++){
+    if(!c||!primaryReady(c,i))missing++
+    else if(due(c,'site'+i))pending++
+  }
+  return {pending,missing}
+}
+
+export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widget:boolean,progress:(s:string)=>void,end=Infinity,onBatch?:(indices:number[])=>void,minimal=false,origin='组件',onIdle?:(reason:string)=>void){
+  const zone=widget&&(mode==='media'||mode==='ai')
+  const auto=mode==='auto'||zone,only=mode==='ip'
+  const reasons:Record<number,{at:number,note:string}>={}
+  const writtenSites=new Map<number,number>()
+  const skipReason=(i:number,note:string)=>{
+    if(!only&&(mode!=='ai'||i>=6)&&(mode!=='media'||i<6))reasons[i]={at:Date.now(),note}
+  }
+  try{
+  // Queue selection is synchronous. Cache only this pass, never use these
+  // samples for route verification, commits, or the post-probe report.
+  const queue=mode==='auto'?readSites548(c):c
+  if(mode==='auto')workState(queue,'已核对队列')
+  const batch527=mode==='auto'?get('batch526'):null
+  const ipOnly527=batch527&&c.tunnel&&batch527.tunnel===c.tunnel&&recent(batch527.at,60000)&&lightCheckAt(item(c,'ip'))>0&&lightCheckAt(item(c,'ip'))<=Date.now()
+  const jobs=sites.map((_,i)=>i).filter(i=>{
+    if(ipOnly527)return false
+    if(!primaryReady(c,i)){skipReason(i,'等待策略核对');return false}
+    if((mode==='media'&&i>=6)||(mode==='ai'&&i<6)||only)return false
+    const v=item(queue,'site'+i)
+    if(v?.state==='限流'&&v.next>Date.now())return false
+    return zone||!auto||!v||Date.now()>=v.next
+  })
+  // Only the maintenance fallback shares its remaining window across the two sections.
+  // Retain one second for route verification and keep the original outer deadline.
+  const partialMaintenance=mode==='auto'&&minimal&&origin==='维护'
+  const cutoff=end-(zone?1800:partialMaintenance?1000:1350)
+  if(auto){
+    const cursor=Number(get('cursor451'))||0
+    const order=(i:number)=>(i+12-cursor)%12
+    const tries:number[]=[],ages:number[]=[],deferred:number[]=[]
+    for(const i of jobs){
+      const n=tries[i]=get('try451.'+i)||0
+      ages[i]=item(queue,'site'+i)?.when||0
+      deferred[i]=n&&recent(n,1200000)&&n>((queue.frameSites548?queue.frameSites548[i]:get('site'+i))?.when??0)?1:0
+    }
+    jobs.sort((a,b)=>deferred[a]-deferred[b]||ages[a]-ages[b]||tries[a]-tries[b]||order(a)-order(b))
+    if(!zone){
+      // Avoid starting a slow AI page when the remaining window cannot cover a useful attempt.
+      if(cutoff-Date.now()<1620){
+        for(let j=jobs.length-1;j>=0;j--){
+          const i=jobs[j]
+          if(i===6||i===7){skipReason(i,'组件预算不足，等待较长窗口');jobs.splice(j,1)}
+        }
+      }
+      const priorSkips=get('skip518.batch')||{}
+      const delayed=(i:number)=>priorityAI524(i,priorSkips[i],ages[i],c.tunnel,tries[i])
+      // Prefer the oldest deferred AI entry. Keep the existing media turn and server cooldown.
+      const waitingAI=(i:number)=>i>=6&&priorSkips[i]?.at>Math.max(ages[i],c.tunnel||0)&&
+        recent(priorSkips[i].at,hour)&&/等待后续批次|未获得完整响应/.test(priorSkips[i].note||'')&&
+        !recent(tries[i],300000)
+      const rank527=(i:number)=>delayed(i)||waitingAI(i)?Number(priorSkips[i].at):Infinity
+      const rescueAI=!(minimal&&get('turn520')==='media'&&recent(get('forcedAI526'),hour)&&jobs.some(i=>i<6))&&jobs.some(i=>delayed(i)||waitingAI(i))&&!recent(get('rescue527'),300000)
+      // A skipped slow page needs the next sufficiently long maintenance window.
+      // For equal skip times, put budget deferrals ahead of ordinary queue rotation.
+      if(rescueAI)jobs.sort((a,b)=>rank527(a)-rank527(b)||(origin==='维护'?Number(delayed(b))-Number(delayed(a)):0))
+      const pair=partialMaintenance&&jobs.some(i=>i<6)&&jobs.some(i=>i>=6)
+      const cap=minimal?(pair?2:1):(origin==='维护'||backlog(queue).pending>8?4:3)
+      const chosen=balancedJobs(jobs,cap,rescueAI)
+      if(rescueAI&&chosen.some(i=>delayed(i)||waitingAI(i))&&Date.now()<cutoff-620)memo('rescue527',Date.now())
+      for(const i of jobs)if(!chosen.includes(i)&&!delayed(i)&&!waitingAI(i))skipReason(i,'等待后续批次')
+      jobs.splice(0,jobs.length,...chosen)
+    }
+    if(onIdle&&!jobs.length){
+      const notes=Object.values(reasons)
+      onIdle(ipOnly527?'本轮仅复查 IP':notes.some(x=>/预算/.test(x.note))?'剩余时间不足':
+        notes.some(x=>x.note==='等待策略核对')?'等待线路核对':'没有到期平台或仍在冷却')
+    }
+    if(Date.now()>=cutoff-620){
+      if(jobs.length)onIdle?.('剩余时间不足')
+      for(const i of jobs)skipReason(i,'预算不足')
+      jobs.length=0
+      if(cutoff-Date.now()<400||!lightCheckAt(item(c,'ip'))||lightCheckAt(item(c,'ip'))>Date.now())return {c,message:'本轮预算不足'}
+    }
+    if(jobs.length){
+      if(!zone){if(c.tunnel)memo('batch526',{at:Date.now(),tunnel:c.tunnel});if(minimal)memo('forcedAI526',jobs[0]>=6?Date.now():0);onBatch?.(jobs);memo('turn520',jobs[0]<6?'ai':'media')}
+      for(const i of jobs){memo('try451.'+i,Date.now());skipReason(i,'已尝试，尚未写入')}
+      if(!zone)memo('cursor451',(jobs[jobs.length-1]+1)%12)
+    }
+  }
+  // A missing match is not evidence that the previous provider changed route.
+  const previous=get('ip')
+  const uncertain=previous?.host&&!priorTunnel(c,previous.when)&&!c.paths[ipIndex(previous.host)]&&
+    previous.when<=Date.now()&&previous.next>Date.now()
+  const check=lightCheckAt(item(c,'ip'))
+  const lightDue=check>0&&Date.now()>=check
+  const platformOnly=mode==='media'||mode==='ai'||minimal&&jobs.length>0&&!lightDue&&!due(c,'ip')&&!due(c,'dns')
+  const wantIP=!platformOnly&&(!auto||(!uncertain&&c.paths.slice(targets.length,-1).some(x=>!!x&&!x.startsWith('REJECT'))&&due(c,'ip')))
+  const cachedIP=item(c,'ip')
+  const light=auto&&!platformOnly&&!wantIP&&lightDue
+  const wantDNS=!platformOnly&&!only&&(!auto||due(c,'dns'))
+  const deferredAI=()=>Object.entries(reasons).some(([i,r])=>Number(i)>=6&&/预算|较长窗口/.test(r.note))
+  if(!light&&!wantIP&&!wantDNS&&!jobs.length)return {c,message:deferredAI()?'预算不足，延后 AI':''}
+  const start=Date.now()
+  if(mode==='auto')memo('manual451.jobs538',{at:start,origin,jobs:jobs.slice(),light,wantIP})
+  const pending:{id:string,data:any,failed:boolean}[]=[]
+  let summary=''
+  const ipTask=async()=>{
+    if(!wantIP&&!light)return
+    memo('manual451.ip538',{at:Date.now(),origin,light})
+    let changed=false
+    if(light&&cachedIP.tag){
+      const single=await ipSample(Math.max(1,Math.min(1000,cutoff-Date.now())),h=>h===cachedIP.host,false,undefined,
+        {...prefs(c),only:cachedIP.host,marker}).catch(()=>({tag:''}))
+      if(Date.now()>=cutoff)return
+      if(!single.tag||single.tag===cachedIP.tag){
+        pending.push({id:'ip',data:{...cachedIP,checkOnly:true,verified:!!single.tag},failed:!single.tag})
+        return
+      }
+      changed=true
+      pending.push({id:'ip',data:{host:cachedIP.host,used:cachedIP.used,ipError:'出口变化',changed:true},failed:true})
+      if(Date.now()+500>=cutoff)return
+    }
+    const sample=await ipSample(auto?Math.max(1,Math.min(1900,cutoff-Date.now())):widget?1800:5000,host=>Date.now()<cutoff&&!!c.paths[ipIndex(host)]&&!c.paths[ipIndex(host)].startsWith('REJECT'),false,undefined,{...prefs(c),marker,save:v=>{if(Date.now()<cutoff)prefs(c).save(v)}})
+    if(Date.now()>=cutoff)return
+    if(!auto||Date.now()+1950<cutoff)await enrich(sample,widget).catch(()=>undefined)
+    const {ip,verification,compared,source,host,tag,ipError,used,supplement,summary:notes}=sample
+    summary=(ip?'采用 '+source:'IP 查询失败')+' · '+notes
+    if(changed){
+      if(!ip||host!==cachedIP.host&&c.paths[ipIndex(host)]!==c.paths[ipIndex(cachedIP.host)])return
+      const i=pending.findIndex(x=>x.id==='ip')
+      if(i>=0)pending.splice(i,1)
+    }
+    pending.push({id:'ip',data:{ip,verification,compared,source,host,tag,ipError,used,supplement},failed:!ip})
+  }
+  const dnsTask=async()=>{
+    if(!wantDNS)return
+    const [a,aaaa]=await Promise.all([dns('A',auto?cutoff:undefined),dns('AAAA',auto?cutoff:undefined)])
+    pending.push({id:'dns',data:{a,aaaa},failed:(!a.ok&&!a.empty)||(!aaaa.ok&&!aaaa.empty)})
+  }
+
+  const serviceTask=async()=>{
+    if(zone&&mode==='ai')jobs.sort((a,b)=>Number(a>7)-Number(b>7))
+    let count=0
+    await runSites(jobs,cutoff,auto,async i=>{
+        progress('正在检测服务 '+(++count)+' / '+jobs.length)
+        const links:Hop[]=[]
+        let unsafe=false
+        const nodes=indices(i).map(k=>c.paths[k])
+        if(nodes.some(n=>n.startsWith('REJECT'))||nodes.some(n=>n!==nodes[0])){
+          const blocked=nodes.some(n=>n.startsWith('REJECT'))
+          pending.push({id:'site'+i,data:{state:blocked?'拒绝':'分流差异',reason:blocked?'Loon 拒绝策略，未发请求':'同平台样本分流不同，未合并检测',i,hops:[],cc:'',origin:''},failed:false})
+          return
+        }
+        const result=await probe(i,auto,async(k,url)=>{
+          if(Date.now()>=cutoff){unsafe=true;return false}
+          const n=c.extra[url]||(await c.match([url]))[0]
+          if(!n){unsafe=true;return false}
+          if(n!==c.paths[k]||n.startsWith('REJECT')){links.push({k,url});c.extra[url]=n;return false}
+          links.push({k,url})
+          c.extra[url]=n
+          return Date.now()<cutoff
+        },false,auto?cutoff-120:cutoff,zone&&mode==='ai').catch(e=>{
+          if(auto&&e?.message==='budget'){skipReason(i,'组件预算不足，保留上次结果');return null}
+          throw e
+        })
+        if(!result||Date.now()>=cutoff)return
+        if(links.some(h=>c.extra[h.url]!==c.paths[h.k])){
+          result.state='分流差异';result.reason='跳转线路不同，已停止跟随';result.cc='';result.origin='地区冲突'
+        }
+        if(!unsafe)pending.push({id:'site'+i,data:{...result,i,hops:links},failed:!!result.retry})
+    })
+  }
+  let count=0,done=0,ipSaved=false,lastContext=c
+  const source=mode==='auto'?origin:zone?'分区手动':'设置'
+  const flush=async(finished:typeof pending,end:number)=>{
+    const dnsOnly=auto&&finished.every(t=>t.id==='dns')
+    const status=dnsOnly?await within(read('loon_status'),end):null
+    const after=dnsOnly?(status&&JSON.stringify([status.activeProfile,status.flowMode])===c.scope?c:null)
+      :auto?await within(verifyBatch480(c,finished,end),end):await live(only)
+    const checkedStart=status?.startedAt??after?.tunnel
+    if(tunnelChanged(c,{startedAt:checkedStart})){
+      noteReconnect(c,checkedStart)
+      return {c,message:'隧道切换，检测延后'}
+    }
+    if(!after||Date.now()>=end)return {c,message:'复核超时，保留缓存'}
+    const extra=finished.flatMap(t=>hops(t.data).map(h=>h.url)).filter(url=>!after.extra[url])
+    if(extra.length){
+      const more=auto?(await within(after.match(extra),end)||[]):await after.match(extra)
+      extra.forEach((url,i)=>after.extra[url]=more[i]||'')
+    }
+    if(!dnsOnly&&Date.now()<end&&!beforeReset(start))after.saveRoutes?.()
+    if(!dnsOnly)lastContext=after
+    for(const {id,data,failed} of finished){
+      if(mode==='auto'&&priority527()||Date.now()>=end||beforeReset(start)||origin==='维护'&&!maintenanceOn())break
+      if(id==='ip'&&data.host&&!c.paths[ipIndex(data.host)])continue
+      if(id.startsWith('site')&&(!primaryReady(after,Number(id.slice(4)))||hops(data).some(h=>!after.extra[h.url])))continue
+      if(route(c,id,data)!==route(after,id,data))continue
+      if(get(id)?.when>start||id==='ip'&&Math.max(get(id)?.checked||0,get(id)?.checkAttempt||0)>start)continue
+
+      if(id==='ip'&&data.checkOnly){
+        const cur=item(after,id)
+        if(cur?.when===data.when&&cur?.tag===data.tag){
+          const at=Date.now()
+          if(memo(id,{...cur,checkAttempt:at,checked:data.verified?at:cur.checked,checkAfter:at+(data.verified?hour/2:600000)}))memo('write5300.ip',{name:'IP 轻查',at,origin:source,state:data.verified?'一致':'未确认，保留样本'})
+        }
+        continue
+      }
+      if(id.startsWith('site')){
+        data.collector=mode==='auto'?(origin==='维护'?'维护':'组件自动 · '+origin):zone?'手动分区':'设置检测'
+        data.collectedVersion=radarVersion
+      }
+      try{commit(after,id,data,failed)}catch{continue}
+      const key=id.startsWith('site')?(data.i<6?'media':'ai'):id
+      memo('write5300.'+key,{name:id.startsWith('site')?sites[data.i][0]:id.toUpperCase(),at:Date.now(),origin:source,state:data.state||(failed?'失败':'完成')})
+      if(id.startsWith('site')){done++;if(success(data.state))count++;delete reasons[data.i]}
+      if(id.startsWith('site')){
+        const bucket=mode!=='auto'?'manualSites527.':origin==='维护'?'maintSites527.':'autoSites5300.'
+        const written=get(id)
+        if(written?.when>=start&&written.collector===data.collector&&written.collectedVersion===data.collectedVersion){
+          writtenSites.set(data.i,written.when)
+          memo(bucket+data.i,{at:written.when,size:origin,state:data.state,valid:written.ok&&!['拒绝','分流差异','未知'].includes(data.state),version:data.collectedVersion})
+        }
+      }
+      if(id==='ip')ipSaved=true
+    }
+    return null
+  }
+  const tasks=Promise.all([ipTask(),dnsTask(),serviceTask()].map(task=>auto?task.catch(()=>undefined):task))
+  const early=new Set<string>()
+  if(auto){
+    // One bounded checkpoint while slow peers are still loading.
+    if(cutoff-Date.now()>1150){
+      const ready=await within(tasks,Date.now()+650)
+      const chunk=pending.filter(x=>!x.data.changed)
+      if(!ready&&chunk.length&&!beforeReset(start)){
+        await flush(chunk,Math.min(cutoff,Date.now()+850)).catch(()=>null)
+        for(const x of chunk)if((get(x.id)?.when||0)>=start||x.data.checkOnly&&get(x.id)?.checkAfter>Date.now())early.add(x.id)
+      }
+    }
+    await within(tasks,cutoff)
+  }else await tasks
+  const finished=pending.slice()
+  const remaining=finished.filter(x=>!early.has(x.id))
+  if(auto)for(const i of jobs)if(!early.has('site'+i)&&!reasons[i]?.note.includes('组件预算'))skipReason(i,finished.some(t=>t.id==='site'+i)?'等待线路复核':'未获得完整响应')
+  if(!finished.length||Date.now()>=end)return {c:lastContext,message:'检测超时，保留缓存'}
+  if(beforeReset(start))return {c,message:'隧道切换，检测延后'}
+  // DNS only needs tunnel/profile confirmation. A slow rule check must not discard it.
+  const independent=auto&&remaining.length>1?remaining.filter(t=>t.id==='dns'):[]
+  const rest=independent.length?remaining.filter(t=>t.id!=='dns'):remaining
+  const [issue]=await Promise.all([rest.length?flush(rest,end):Promise.resolve(null),
+    independent.length?flush(independent,end).catch(()=>null):Promise.resolve(null)])
+  if(issue)return {...issue,c:lastContext}
+  const after=lastContext
+  if(wantIP&&!ipSaved)summary='IP 线路变化或有更新结果，本次未写入。'
+  if(auto)return {c:after,message:(deferredAI()?'预算不足，延后 AI · ':'')+(wantIP&&!ipSaved?'IP 延后 · ':'')+'平台更新 '+done+' / '+jobs.length+(finished.some(t=>t.failed)?' · 部分失败':'')+(finished.length<jobs.length+Number(wantIP||light)+Number(wantDNS)?' · 部分延后':'')}
+  return {c:after,message:(only?'':'已更新 '+done+'/'+(platformOnly?6:12)+'，确认解锁或可用 '+count+' 项。')+summary}
+  }finally{
+    if(writtenSites.size||Object.keys(reasons).length){
+      const notes=get('skip518.batch')||{}
+      for(const [i,at] of writtenSites)if(notes[i]?.at<=at)delete notes[i]
+      for(const [key,r] of Object.entries(reasons)){
+        const i=Number(key)
+        if(!(notes[i]?.at>r.at)&&(writtenSites.get(i)??0)<r.at&&!(get('site'+i)?.when>=r.at))notes[i]=r
+      }
+      memo('skip518.batch',notes)
+    }
+  }
+}
+
+async function verifyBatch480(c:Context,batch:{id:string,data:any}[],end:number){
+  const [st,rows]=await Promise.all([read('loon_status',{},undefined,end),policies(end)])
+  if(tunnelChanged(c,st)){
+    noteReconnect(c,st.startedAt)
+    return null
+  }
+  if(st.flowMode!=='rule'||JSON.stringify([st.activeProfile,st.flowMode])!==c.scope||selection(rows)!==c.selection)return context(st,rows)
+  const keys=new Set<number>(),extra=new Set<string>()
+  for(const {id,data} of batch){
+    if(id==='ip'){
+      if(!data.host)return context(st,rows)
+      for(const h of [data.host,...(data.used||[]),...(data.compared||[])]){const k=ipIndex(h);if(k>=0)keys.add(k)}
+    }else if(id.startsWith('site')){
+      indices(Number(id.slice(4))).forEach(k=>keys.add(k))
+      hops(data).forEach(h=>extra.add(h.url))
+    }
+  }
+  const list=[...keys],links=[...extra]
+  const match=await c.match([...list.map(k=>urls[k]),...links])
+  const after:Context={...c,paths:c.paths.slice(),extra:{...c.extra}}
+  list.forEach((k,j)=>after.paths[k]=match[j]||'')
+  links.forEach((url,j)=>after.extra[url]=match[list.length+j]||'')
+  after.saveRoutes=()=>remember(after,rows,st)
+  return after
+}
+
+export async function refreshZone(mode:'media'|'ai'){
+  const start=Date.now(),end=start+7800,key='lock',tag='zone'+start+Math.random()
+  const lock=get(key)
+  if(!lock?.background&&lock?.until>start&&lock.until-start<=30000){return workState480('已有检测，请稍后重试')}
+  put(key,{tag,until:end+500})
+  try{
+    const c=await within(live(false,end),end-2500)
+    if(!c||get(key)?.tag!==tag){return workState480('分区线路未核对')}
+    const res=await within(update(c,mode,true,()=>{},end),end)
+    const note=res?.message||'分区超时或没有可检测项'
+    workState(res?.c||c,note)
+    return workState480((mode==='ai'?'AI':'流媒体')+' · '+note)
+  }catch{return workState480('分区检测失败，保留已核对的缓存')}
+  finally{if(get(key)?.tag===tag)put(key,null)}
+}
+function workState480(note:string){memo('zone480',{when:Date.now(),note});return note}
+
+export function workState(c:Context,note:string){
+  const {pending,missing}=backlog(c)
+  memo('work451',{pending,missing,note,when:Date.now()})
+}
+
+function cachedReport(c:Context|null,note:string){
+  if(!c)return null
+  const samples=readSites548(c)
+  if(note)workState(samples,note)
+  return report(samples)
+}
+
+export async function autoRefresh(st:any,rows:any[],end=Date.now()+5350,onBatch?:(indices:number[])=>void,minimal=false,origin='组件',onIdle?:(reason:string)=>void){
+  if(priority527()){onIdle?.('用户操作优先');return null}
+  const tag526=claim526('autoLease526',end)
+  if(!tag526){
+    onIdle?.('其他尺寸正在检测')
+    return cachedReport(cachedRoutes({st,rows}),'其他尺寸正在检测，复用缓存')
+  }
+  try{
+  const existing=get('lock')
+  if(existing?.until>Date.now()&&existing.until-Date.now()<=30000){
+    onIdle?.('已有检测进行中')
+    return cachedReport(cachedRoutes({st,rows}),'已有检测，延后')
+  }
+  const c=await within(context(st,rows),end)
+  if(priority527()){onIdle?.('用户操作优先');return null}
+  if(!c||Date.now()>=end){onIdle?.('线路核对未及时完成');return null}
+  if(get('autoLease526')?.tag!==tag526||tunnelChanged(c,get('part520.st')?.value)){onIdle?.('执行权或隧道变化');return null}
+  const outage=!c.paths.slice(0,targets.length).some(Boolean)
+  const saved=cachedRoutes({st,rows})
+  if(!outage)remember(c,rows,st)
+  const now=Date.now(),lock=get('lock')
+  if(lock?.until>now&&lock.until-now<=30000){onIdle?.('已有检测进行中');return cachedReport(c,'已有检测，延后')}
+  const tag=String(now)+Math.random()
+  put('lock',{tag,background:true,until:now+10000})
+  try{
+    if(get('lock')?.tag!==tag)return report(c)
+    const result=await update(c,'auto',true,()=>{},end,onBatch,minimal,origin,onIdle)
+    const samples=readSites548(result.c)
+    if(Date.now()<end){
+      workState(samples,!samples.paths.slice(0,targets.length).some(Boolean)?'平台线路核对失败，等待复核':result.message||'缓存有效')
+    }
+    const current=report(samples)
+      if(saved&&samples.scope===saved.scope){
+        let stale:ReturnType<typeof report>|undefined
+        for(let i=0;i<sites.length;i++){
+          if(current.entries[i]||ready(samples,i,samples.frameSites548![i]))continue
+          if(!indices(i).every(k=>!samples.paths[k]||samples.paths[k]===saved.paths[k]))continue
+          if(!stale)stale=report({...saved,frameSites548:samples.frameSites548})
+          if(stale.entries[i]){
+            current.entries[i]={...stale.entries[i],old:true,area:'—'}
+            current.results[i]=stale.results[i];current.regions[i]='—';current.old[i]=true
+          }
+        }
+        if(outage)return {...current,routeUnverified:true,regions:sites.map(()=>'—'),old:sites.map(()=>true)}
+      }
+      return current
+  }catch{return cachedReport(c,Date.now()<end?'检测中断':'')}
+  finally{if(get('lock')?.tag===tag)put('lock',null)}
+  }finally{release526('autoLease526',tag526)}
+}
+
+export async function refreshIP(progress:(s:string)=>void,widget=false){
+  progress('正在查询 IP…')
+  return (await update(await live(true),'ip',widget,progress)).message
+}
+
+export function extraURLs(i:number,data:any){
+  const extra=extraIndices(i)
+  const base=extra.map(k=>extended[k-targets.length])
+  const links:Hop[]=Array.isArray(data?.links)?data.links:[]
+  return [...base,...links.filter(h=>extra.includes(h.k)&&typeof h.url==='string'&&h.url&&redirect(h.k,h.url)===h.url).map(h=>h.url)]
+}
+
+export function prefs(c:Context){
+  const path=(h:string)=>JSON.stringify([c.scope,c.paths[ipIndex(h)]])
+  const previous=()=>{const a=get('health43');return Array.isArray(a)?a:[]}
+  const health:Record<string,any>={}
+  for(const h of previous())if(h?.path===path(h.domain)&&h.when<=Date.now()&&Date.now()-h.when<86400000)health[h.domain]=h
+  return {path,health,save:(v:any)=>{
+    const entries=[...Object.keys(v).map(domain=>({...v[domain],domain})),...previous()].sort((a,b)=>b.when-a.when)
+    put('health43',entries.filter((x,i)=>entries.findIndex(y=>y.domain===x.domain&&y.path===x.path)===i).slice(0,48))
+  }}
+}
+export const youtube=['https://www.youtube.com/']
+export const proxy=(node:string)=>!!node&&!/^(DIRECT|REJECT|DEFAULT|FINAL|PROXY)/i.test(node)
+export const market=(s:string)=>/市场|片库|页面地区/.test(s)
+
+function remember(c:Context,rows:any[],st:any){
+  if(!c.paths.slice(0,targets.length).some(Boolean))return
+  memo('routes451',{tunnel:st.startedAt,key:scopeKey(st),selection:selection(rows),roots:c.roots,paths:c.paths,extra:c.extra,scope:c.scope,when:Date.now()})
+}
+
+export function cachedRoutes(b:any,v=get('routes451')){
+  if(!b.rows||tunnelChanged(v||{},b.st)||!recent(v?.when,12*hour)||priorTunnel({tunnel:b.st?.startedAt},v.when)||v.key!==scopeKey(b.st))return null
+  if(v.selection!==selection(b.rows)){
+    if(b.st?.flowMode!=='rule'||!v.roots)return null
+    const same=(url:string,prior:string)=>{
+      const root=v.roots[url]
+      if(!root||!prior)return ''
+      if(root==='DIRECT'||root.startsWith('REJECT'))return root===prior?prior:''
+      const r=resolve(b.rows,root)
+      const current=r.node||(r.label==='直连'?'DIRECT':r.label==='拒绝'?'REJECT':'')
+      return current===prior?prior:''
+    }
+    const paths=urls.map((url,k)=>same(url,v.paths[k])),extra:Record<string,string>={}
+    for(const url of Object.keys(v.extra||{}))extra[url]=same(url,v.extra[url])
+    return {...v,paths,extra} as Context
+  }
+  return v as Context
+}
+
+// Read only the IP entry. A medium render must not create platform work or
+// use a stale route after a network change. IP-only paths require an exact selection.
+export function mediumIP558(b:any){
+ if(!b?.st?.startedAt||!Array.isArray(b.rows)||b.report?.routeUnverified||beforeReset(b.started||b.when))return null
+ const full=get('routes451'),solo=get('manual451.ipRoutes558')
+ const ref=solo?.when>(full?.when||0)&&recent(solo.when,2*hour)?solo:full
+ if(!ref||!Array.isArray(ref.paths))return null
+ const routes=cachedRoutes(b,ref)
+ if(!routes)return null
+ const ip=item(routes,'ip')
+ if(!ip||!recent(ip.when,2*hour)||beforeReset(ip.when))return null
+ return {ip:ip.ip,ipWhen:ip.when,ipChecked:ip.checked||ip.when,verification:ip.verification,
+   cached:!!ip.stale||!ip.ok||!recent(ip.when,hour)||Date.now()>=ip.next||(!b.complete&&!b.fresh)}
+}
+
+// One timestamp per service plus IP and DNS. A later DNS result must not mask a missing site.
+export function resultTimes(data:any){
+  const stamp=(at:any)=>Number.isFinite(at)&&at>0&&at<=Date.now()?at:0
+  if(data?.routeUnverified)return []
+  return [...sites.map((_,i)=>stamp(data?.entries?.[i]?.when)),stamp(data?.ipChecked),stamp(data?.dnsWhen)]
+}
+
+export function newerResult(p:any,a:any){
+  if(Array.isArray(p.coverage)&&Array.isArray(a?.coverage))
+    return p.coverage.some((at:number,i:number)=>at>0&&recent(at,300000)&&at>Number(a.coverage[i]||0))
+  return recent(p.coverageAt,300000)&&p.coverageAt>Math.max(a?.coverageAt||0,a?.at||0)
+}

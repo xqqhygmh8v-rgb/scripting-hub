@@ -1,4 +1,4 @@
-// Complete vertical-portrait WebView HTML/CSS/JS builder for 《青灯考途》 v0.6.2
+// Complete vertical-portrait WebView HTML/CSS/JS builder for 《青灯考途》 v0.7.1
 
 export function buildGameHtml(params: {
   assets: Record<string, string>
@@ -209,9 +209,38 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   width: 110px; height: 12px; border-radius: 999px; background: rgba(255,255,255,0.12);
   overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,0.14);
 }
+.hp-bar-ghost {
+  position: absolute; top: 0; left: 0; bottom: 0;
+  background: rgba(255, 236, 198, 0.85);
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+  z-index: 1;
+}
 .hp-bar-fill {
+  position: relative; z-index: 2;
   height: 100%; background: linear-gradient(90deg, #b83b2e, #df6452);
-  transition: width 0.25s ease;
+  transition: width 0.22s ease;
+}
+.hp-bar-text { z-index: 3; }
+.hud-avatar.hurt {
+  animation: avatarHurtShake 0.28s ease;
+  border-color: #ff5b47 !important;
+  box-shadow: 0 0 12px rgba(255, 76, 56, 0.85);
+  filter: brightness(1.35) saturate(1.4);
+}
+.hud-avatar.low-hp {
+  border-color: rgba(232, 74, 58, 0.92);
+  box-shadow: 0 0 10px rgba(214, 58, 44, 0.65);
+  animation: lowHpPulse 1.8s ease-in-out infinite;
+}
+@keyframes avatarHurtShake {
+  0%,100% { transform: translateX(0); }
+  22% { transform: translateX(-5px) rotate(-4deg); }
+  55% { transform: translateX(5px) rotate(4deg); }
+  80% { transform: translateX(-2px); }
+}
+@keyframes lowHpPulse {
+  0%,100% { box-shadow: 0 0 6px rgba(214, 58, 44, 0.45); }
+  50% { box-shadow: 0 0 14px rgba(255, 86, 66, 0.9); }
 }
 .hp-bar-text {
   position: absolute; inset: 0; font-size: 10px; line-height: 11px;
@@ -403,8 +432,12 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 .enemy-flash {
   position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4;
 }
-.enemy-flash.on { animation: hitFlash 0.2s ease; }
-@keyframes hitFlash { 0% { opacity: 0.72; } 100% { opacity: 0; } }
+.enemy-flash.on { animation: hitFlash 0.28s ease; }
+@keyframes hitFlash {
+  0% { opacity: 0.78; background: #ffffff; }
+  35% { opacity: 0.48; background: #ff4e3b; }
+  100% { opacity: 0; background: #ff4e3b; }
+}
 @keyframes shakeHit {
   0%,100% { transform: translateX(0); }
   22% { transform: translateX(-8px) rotate(-2deg); }
@@ -429,11 +462,18 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   flex: 1; height: 14px; border-radius: 999px; background: rgba(255,255,255,0.12);
   overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,0.18);
 }
+.enemy-hp-ghost {
+  position: absolute; top: 0; left: 0; bottom: 0;
+  background: rgba(255, 236, 198, 0.88);
+  transition: width 0.44s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+  z-index: 1;
+}
 .enemy-hp-fill {
-  height: 100%; background: linear-gradient(90deg, #9d2f24, #d95a49); transition: width 0.25s ease;
+  position: relative; z-index: 2;
+  height: 100%; background: linear-gradient(90deg, #9d2f24, #d95a49); transition: width 0.22s ease;
 }
 .enemy-hp-txt {
-  position: absolute; inset: 0; text-align: center; font-size: 10.5px; line-height: 13px;
+  position: absolute; inset: 0; z-index: 3; text-align: center; font-size: 10.5px; line-height: 13px;
   font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000;
 }
 .enemy-status-row {
@@ -631,6 +671,34 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 .card-item.type-counter { border-color: #5ab693; }
 .card-item.type-special { border-color: #ee8c45; }
 .card-item.type-curse { border-color: #9b6bc9; background: #1e1627; }
+.card-item.type-mana { border-color: #4db8ff; }
+.card-item.type-spell { border-color: #b47cff; }
+.card-cost.mana-cost { border-color: #5ac8ff; color: #b8ecff; background: rgba(12,32,52,0.92); }
+.mana-badge {
+  padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: rgba(60,155,230,0.22); border: 1px solid rgba(90,200,255,0.65); color: #9de4ff;
+  white-space: nowrap;
+}
+.dodge-badge {
+  padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: rgba(90,210,165,0.22); border: 1px solid rgba(110,235,185,0.65); color: #96ffd8;
+  white-space: nowrap;
+}
+.status-chip.bleed { color: #ff8c9e; border-color: rgba(255,110,130,0.65); background: rgba(65,16,24,0.88); }
+.status-chip.burn { color: #ffad66; border-color: rgba(255,140,60,0.7); background: rgba(70,26,12,0.88); }
+.status-chip.chill { color: #9de8ff; border-color: rgba(115,215,255,0.7); background: rgba(14,42,58,0.88); }
+.class-strip {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; max-width: 390px;
+}
+.class-pill {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px;
+  border-radius: 10px; background: rgba(12,20,25,0.78); border: 1.5px solid rgba(255,255,255,0.14);
+  cursor: pointer; transition: all 0.18s ease;
+}
+.class-pill img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255,255,255,0.25); }
+.class-pill span { font-size: 11px; font-weight: 700; color: #cfd8db; }
+.class-pill.active { border-color: var(--gold); background: rgba(34,46,42,0.92); box-shadow: 0 0 12px rgba(224,190,124,0.32); }
+.class-pill.active span { color: #ffe7b3; }
 
 .card-art-box { position: relative; width: 100%; height: 72px; overflow: hidden; }
 .card-art-box img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -714,14 +782,21 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 .float-pop {
   position: fixed; transform: translate(-50%, 0);
   font-size: 20px; font-weight: 800; pointer-events: none; z-index: 52;
-  white-space: nowrap;
-  text-shadow: 0 2px 8px rgba(0,0,0,0.95), 0 0 12px rgba(0,0,0,0.65);
-  animation: floatUp 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  white-space: nowrap; letter-spacing: 0.5px;
+  text-shadow: -1.5px -1.5px 0 rgba(0,0,0,0.92), 1.5px -1.5px 0 rgba(0,0,0,0.92),
+               -1.5px 1.5px 0 rgba(0,0,0,0.92), 1.5px 1.5px 0 rgba(0,0,0,0.92),
+               0 3px 10px rgba(0,0,0,0.95);
+  animation: floatUp 1.45s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+.float-pop.big {
+  font-size: 26px; font-weight: 900; z-index: 54;
 }
 @keyframes floatUp {
-  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
-  18% { opacity: 1; transform: translate(-50%, -4px) scale(1.12); }
-  100% { opacity: 0; transform: translate(-50%, -48px) scale(0.95); }
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.72); }
+  13% { opacity: 1; transform: translate(-50%, -6px) scale(1.18); }
+  25% { opacity: 1; transform: translate(-50%, -10px) scale(1.0); }
+  66% { opacity: 1; transform: translate(-50%, -18px) scale(1.0); }
+  100% { opacity: 0; transform: translate(-50%, -56px) scale(0.92); }
 }
 #toast {
   position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 230px); transform: translateX(-50%);
@@ -1031,28 +1106,29 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   <section id="screen-title" class="screen active">
     <button id="btn-sound-t" class="icon-btn title-sound-btn" aria-label="声音开关">🔊</button>
     <div class="title-header">
-      <div class="title-badge">聊斋志异 · 竖屏构筑 v0.6.2</div>
+      <div class="title-badge">聊斋志异 · 青灯夜行</div>
       <h1 class="title-main">青灯考途</h1>
-      <div class="title-sub">第一章 · 暮雨兰若（三幕 24 遭遇 · 含隐藏地宫）</div>
+      <div class="title-sub">第一章 · 暮雨兰若</div>
     </div>
 
+    <div id="class-strip" class="class-strip"></div>
     <div class="hero-card">
       <img id="title-hero-img" class="hero-portrait" alt="沈青崖" />
       <div class="hero-info">
-        <h3>沈青崖</h3>
-        <span class="hero-tag">儒生 · 器物 / 破招 / 符囊</span>
-        <p>赴京赶考误入兰若古刹。以文房四宝铺场、青灯破招打断蓄力、随身符囊化险为夷，揭开地宫真结局。</p>
+        <h3 id="title-hero-name">儒生 · 沈青崖</h3>
+        <span id="title-hero-tag" class="hero-tag">文房器物 / 浩然叠甲 / 狂笔破绽</span>
+        <p id="title-hero-desc">赴京赶考误入兰若古刹。凭文房器物、青灯破招与随身符囊步步前行，勘破荒寺秘辛。</p>
       </div>
     </div>
 
     <div class="tier-strip">
       <div id="tier-pills" class="tier-pills"></div>
-      <div id="tier-desc" class="tier-desc">标准难度，完整体验第一章兰若古刹。</div>
+      <div id="tier-desc" class="tier-desc">常世难度，完整体验兰若古刹一程。</div>
     </div>
 
     <div class="title-actions">
       <button id="btn-continue" class="btn btn-primary" style="display:none;">继续上次考途</button>
-      <button id="btn-new-run" class="btn btn-primary">执灯启程（新局）</button>
+      <button id="btn-new-run" class="btn btn-primary">执灯启程</button>
       <div class="title-sub-actions">
         <button id="btn-talents" class="btn btn-ghost">✦ 青灯天赋</button>
         <button id="btn-codex" class="btn btn-ghost">📖 兰若志异录</button>
@@ -1072,6 +1148,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
               <span id="hud-lv-e" class="lv-pill">Lv.1</span>
             </div>
             <div class="hp-bar-wrap">
+              <div id="hud-hp-ghost-e" class="hp-bar-ghost" style="width:100%"></div>
               <div id="hud-hp-fill-e" class="hp-bar-fill" style="width:100%"></div>
               <div id="hud-hp-txt-e" class="hp-bar-text">38/38</div>
             </div>
@@ -1141,6 +1218,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
               <span id="hud-lv-c" class="lv-pill">Lv.1</span>
             </div>
             <div class="hp-bar-wrap">
+              <div id="hud-hp-ghost-c" class="hp-bar-ghost" style="width:100%"></div>
               <div id="hud-hp-fill-c" class="hp-bar-fill" style="width:100%"></div>
               <div id="hud-hp-txt-c" class="hp-bar-text">38/38</div>
             </div>
@@ -1171,6 +1249,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         </div>
         <div class="enemy-bars">
           <div class="enemy-hp-track">
+            <div id="enemy-hp-ghost" class="enemy-hp-ghost" style="width:100%"></div>
             <div id="enemy-hp-fill" class="enemy-hp-fill" style="width:100%"></div>
             <div id="enemy-hp-txt" class="enemy-hp-txt">26 / 26</div>
           </div>
@@ -1196,7 +1275,9 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         <div id="player-bar" class="player-bar">
           <div class="player-metrics">
             <span id="combat-ap" class="ap-badge">🏮 1/1</span>
+            <span id="combat-mana" class="mana-badge" style="display:none;">✨ 0/0</span>
             <span id="combat-armor" class="armor-badge">🛡️ 0</span>
+            <span id="combat-dodge" class="dodge-badge" style="display:none;">💨 0</span>
             <button id="btn-draw-pile" class="pile-pill" type="button">抽 0</button>
             <button id="btn-discard-pile" class="pile-pill" type="button">弃 0</button>
           </div>
@@ -1261,8 +1342,33 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
   const TYPE_LABELS = {
     attack: "攻击", action: "行动", equip: "装备",
-    counter: "反制", special: "符箓", curse: "诅咒"
+    counter: "反制", special: "符箓", curse: "诅咒",
+    mana: "聚灵", spell: "符咒"
   };
+
+  function getSelectedClassId() {
+    const cid = (store && store.meta && store.meta.selectedClassId) || "rusheng";
+    return (DATA.classes && DATA.classes[cid]) ? cid : "rusheng";
+  }
+  function getRunClassId() {
+    const cid = (store && store.run && store.run.classId) || getSelectedClassId();
+    return (DATA.classes && DATA.classes[cid]) ? cid : "rusheng";
+  }
+  function getRunClass() {
+    return DATA.classes[getRunClassId()] || DATA.classes.rusheng;
+  }
+  function cardMatchesClass(c, cid) {
+    if (!c) return false;
+    if (c.classId) return c.classId === cid;
+    return cid === "rusheng";
+  }
+  function blessingMatchesClass(b, cid) {
+    if (!b) return false;
+    return !b.classId || b.classId === cid;
+  }
+  function isPotionCard(def) {
+    return !!(def && def.tags && def.tags.indexOf("potion") >= 0);
+  }
 
   let uidCounter = 1;
   let combatSeq = 1;
@@ -1348,7 +1454,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     if (store.meta.rememberedChoices && (store.meta.rememberedChoices.fox_mercy_direct || store.meta.rememberedChoices.fox_tempt_trade)) {
       if (ASSETS.char_fox) unlocked.add("char_fox");
     }
-    const totalArt = Object.keys(ASSETS).filter(k => !k.startsWith("vo_") && !k.startsWith("bgm_") && !k.startsWith("sfx_")).length;
+    const totalArt = Object.keys(ASSETS).filter(k => !k.startsWith("vo_") && !k.startsWith("bgm_") && !k.startsWith("sfx_") && !k.endsWith("_hurt")).length;
     return { count: unlocked.size, total: totalArt };
   }
 
@@ -1637,7 +1743,18 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     gong: "sfx_gong",
     boss_transform: "sfx_boss_transform",
     levelup: "sfx_levelup",
-    ui_click: "sfx_ui_click"
+    ui_click: "sfx_ui_click",
+    mana: "sfx_mana",
+    dodge: "sfx_dodge",
+    bleed: "sfx_bleed",
+    fire: "sfx_fire",
+    ice: "sfx_ice",
+    thunder: "sfx_thunder",
+    potion: "sfx_potion",
+    brew: "sfx_brew",
+    poison: "sfx_poison",
+    heal: "sfx_heal",
+    coin: "sfx_coin"
   };
   const sfxBufferCache = {};
   const sfxDecoding = {};
@@ -1839,6 +1956,9 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   // --- Combat Voice Bubble & AI Voice-Over Hook ---
   let voiceTimer = null;
   let activeVoiceAudio = null;
+  function getVoiceSpeakerId(cid) {
+    return (!cid || cid === "rusheng") ? "scholar" : cid;
+  }
   function buildVoiceLinesManifest() {
     const lines = [];
     const pro = DATA.meta.protagonist;
@@ -1846,6 +1966,15 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     if (pv.skillLine) lines.push({ key: "vo_scholar_skill", speakerId: "scholar", speakerName: pro.name, cue: "skill", text: pv.skillLine });
     if (pv.lowHpLine) lines.push({ key: "vo_scholar_low_hp", speakerId: "scholar", speakerName: pro.name, cue: "low_hp", text: pv.lowHpLine });
     if (pv.victoryLine) lines.push({ key: "vo_scholar_victory", speakerId: "scholar", speakerName: pro.name, cue: "victory", text: pv.victoryLine });
+    Object.values(DATA.classes || {}).forEach(cls => {
+      const spk = getVoiceSpeakerId(cls.id);
+      if (spk === "scholar") return;
+      const cv = cls.voiceLines || {};
+      const label = cls.name + " · " + pro.name;
+      if (cv.skillLine) lines.push({ key: "vo_" + spk + "_skill", speakerId: spk, speakerName: label, cue: "skill", text: cv.skillLine });
+      if (cv.lowHpLine) lines.push({ key: "vo_" + spk + "_low_hp", speakerId: spk, speakerName: label, cue: "low_hp", text: cv.lowHpLine });
+      if (cv.victoryLine) lines.push({ key: "vo_" + spk + "_victory", speakerId: spk, speakerName: label, cue: "victory", text: cv.victoryLine });
+    });
     Object.values(DATA.enemies || {}).forEach(en => {
       if (en.introLine) lines.push({ key: "vo_" + en.id + "_intro", speakerId: en.id, speakerName: en.name, cue: "intro", text: en.introLine });
       if (en.chargeLine) lines.push({ key: "vo_" + en.id + "_charge", speakerId: en.id, speakerName: en.name, cue: "charge", text: en.chargeLine });
@@ -1857,33 +1986,39 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   }
   window.__VOICE_LINES__ = buildVoiceLinesManifest();
 
-  function playVoice(speakerId, cue, text) {
-    if (!store.soundOn || !speakerId || !cue) return;
+  function playVoice(speakerId, cue, text, onEnded) {
+    if (!store.soundOn || !speakerId || !cue) return null;
     const voiceKey = "vo_" + speakerId + "_" + cue;
     if (typeof window.__VOICE_HOOK__ === "function") {
       try { window.__VOICE_HOOK__({ key: voiceKey, speakerId, cue, text: text || "" }); } catch {}
-      return;
+      return null;
     }
     if (ASSETS && ASSETS[voiceKey]) {
       try {
         if (activeVoiceAudio) { activeVoiceAudio.pause(); activeVoiceAudio = null; }
         const audio = new Audio(ASSETS[voiceKey]);
         activeVoiceAudio = audio;
-        const restoreBgm = () => {
+        let settled = false;
+        const finish = (endedNormally) => {
+          if (settled) return;
+          settled = true;
           if (activeVoiceAudio === audio) {
             activeVoiceAudio = null;
             setBgmDuck(false);
           }
+          if (endedNormally && typeof onEnded === "function") onEnded();
         };
-        audio.addEventListener("ended", restoreBgm, { once: true });
-        audio.addEventListener("pause", restoreBgm, { once: true });
-        audio.addEventListener("error", restoreBgm, { once: true });
+        audio.addEventListener("ended", () => finish(true), { once: true });
+        audio.addEventListener("pause", () => finish(false), { once: true });
+        audio.addEventListener("error", () => finish(true), { once: true });
         setBgmDuck(true);
-        audio.play().catch(restoreBgm);
+        audio.play().catch(() => finish(true));
+        return audio;
       } catch {
         setBgmDuck(false);
       }
     }
+    return null;
   }
 
   function hideVoiceLine() {
@@ -1906,8 +2041,11 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     el.classList.add("show");
     el.onclick = hideVoiceLine;
     clearTimeout(voiceTimer);
-    voiceTimer = setTimeout(() => el.classList.remove("show"), durationMs || 3000);
-    playVoice(speakerId, cue, text);
+    const audio = playVoice(speakerId, cue, text, () => {
+      clearTimeout(voiceTimer);
+      voiceTimer = setTimeout(() => el.classList.remove("show"), 450);
+    });
+    voiceTimer = setTimeout(() => el.classList.remove("show"), audio ? Math.max(durationMs || 3000, 12000) : (durationMs || 3000));
   }
 
   let popStagger = { enemy: 0, player: 0, equip: 0, center: 0 };
@@ -1937,24 +2075,25 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     }
     const key = target || "center";
     const idx = popStagger[key] || 0;
-    popStagger[key] = (idx + 1) % 4;
+    popStagger[key] = (idx + 1) % 5;
     clearTimeout(popResetTimers[key]);
-    popResetTimers[key] = setTimeout(() => { popStagger[key] = 0; }, 320);
-    const offsetX = idx === 0 ? 0 : (idx % 2 === 1 ? -24 : 24);
-    const offsetY = -idx * 22;
-    return { x: x + offsetX, y: y + offsetY };
+    popResetTimers[key] = setTimeout(() => { popStagger[key] = 0; }, 1250);
+    const offsetX = [0, -30, 30, -16, 16][idx] || 0;
+    const offsetY = -idx * 30;
+    return { x: Math.max(44, Math.min(w - 44, x + offsetX)), y: Math.max(44, y + offsetY) };
   }
 
-  function floatPop(text, color, target) {
+  function floatPop(text, color, target, big) {
     const pos = getAnchorPos(target || "center");
     const el = document.createElement("div");
-    el.className = "float-pop";
+    const isBig = big || /^(⚔️|🔥|☠️|💥|受到)\s*-?\d*/.test(String(text || ""));
+    el.className = "float-pop" + (isBig ? " big" : "");
     el.textContent = text;
     el.style.color = color || "#f6ebd5";
     el.style.left = pos.x + "px";
     el.style.top = pos.y + "px";
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 920);
+    setTimeout(() => el.remove(), 1480);
   }
 
   function spawnCardFly(fromRect, toEl, cardType) {
@@ -2059,14 +2198,82 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     setTimeout(() => beam.remove(), 390);
   }
 
+  let playerHurtUntil = 0;
+  let playerHurtTimer = null;
+  let enemyHurtUntil = 0;
+  let enemyHurtTimer = null;
+
+  function isPlayerLowHp() {
+    const r = store.run;
+    return !!(r && r.maxHp > 0 && (r.hp / r.maxHp) < 0.30);
+  }
+
+  function getPlayerPortraitSrc() {
+    const cls = getRunClass();
+    const wantHurt = (Date.now() < playerHurtUntil) || isPlayerLowHp();
+    if (wantHurt && ASSETS[cls.hurtArt]) return ASSETS[cls.hurtArt];
+    return ASSETS[cls.art] || ASSETS.char_scholar;
+  }
+
+  function getEnemyPortraitSrc() {
+    if (!combat) return "";
+    const e = combat.enemy;
+    const isP2 = combat.enemyPhase === 2;
+    const baseKey = (isP2 && e.artPhase2) ? e.artPhase2 : e.art;
+    if (Date.now() < enemyHurtUntil && ASSETS[baseKey + "_hurt"]) {
+      return ASSETS[baseKey + "_hurt"];
+    }
+    return ASSETS[baseKey];
+  }
+
+  function triggerEnemyHurtFx() {
+    enemyHurtUntil = Date.now() + 480;
+    const img = document.getElementById("enemy-img");
+    if (img && combat) img.src = getEnemyPortraitSrc();
+    triggerEnemyHurtFx();
+    clearTimeout(enemyHurtTimer);
+    enemyHurtTimer = setTimeout(() => {
+      if (wrap) wrap.classList.remove("hit");
+      const curImg = document.getElementById("enemy-img");
+      if (curImg && combat) curImg.src = getEnemyPortraitSrc();
+    }, 500);
+  }
+
   function triggerPlayerHitVfx() {
+    playerHurtUntil = Date.now() + 520;
     const vig = document.getElementById("damage-vignette");
     const app = document.getElementById("app");
     vig.classList.add("flash");
     app.classList.remove("screen-shake");
     void app.offsetWidth;
     app.classList.add("screen-shake");
-    setTimeout(() => vig.classList.remove("flash"), 190);
+    setTimeout(() => vig.classList.remove("flash"), 300);
+
+    if (combat && !combat.lowHpVoiced && store.run && store.run.hp > 0 && isPlayerLowHp()) {
+      combat.lowHpVoiced = true;
+      const cls = getRunClass();
+      const cid = getRunClassId();
+      const lowLine = cls.voiceLines && cls.voiceLines.lowHpLine;
+      if (lowLine) {
+        showVoiceLine(cls.name + " · 沈青崖", getVoiceSpeakerId(cid), "low_hp", lowLine, "player", 2400);
+      }
+    }
+
+    const av = document.getElementById("hud-avatar-c");
+    if (av) {
+      av.src = getPlayerPortraitSrc();
+      av.classList.remove("hurt");
+      void av.offsetWidth;
+      av.classList.add("hurt");
+    }
+    clearTimeout(playerHurtTimer);
+    playerHurtTimer = setTimeout(() => {
+      const av2 = document.getElementById("hud-avatar-c");
+      if (av2) {
+        av2.classList.remove("hurt");
+        av2.src = getPlayerPortraitSrc();
+      }
+    }, 540);
   }
 
   function showBossPhase2Cutscene(enemy) {
@@ -2171,8 +2378,14 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     "招魂纸钱": "诅咒牌：留在手牌期间，每张令我方攻击伤害 -2；耗 1 行动力打出可焚毁。",
     "行动力": "本回合出牌消耗的资源，每回合开始自动回复至上限。",
     "挑灯": "儒生战斗主动技（冷却 3 回合），立即施加 2 层破绽（受伤 +50%）。",
-    "仁心": "善念与克制的积累。仁心 ≥ 5 自动觉醒机缘「残破莲灯」；击败无相老僧时仁心 ≥ 5 且不低于执念，将开启隐藏地宫「墨骨文魁」与仁心真结局。",
-    "执念": "果决与禁忌交易的积累。击败无相老僧时执念 ≥ 4 且高于仁心，将开启隐藏地宫「九尾赤魅」与执念真结局。"
+    "仁心": "善念与克制的积累。仁心 ≥ 5 自动觉醒机缘「残破莲灯」；击败无相老僧时仁心 ≥ 5 且不低于执念，将叩开兰若地宫秘门，窥见仁心真结局。",
+    "执念": "果决与禁忌交易的积累。击败无相老僧时执念 ≥ 4 且高于仁心，将叩开红烛地宫秘门，窥见执念真结局。",
+    "灵气": "符生与丹生施放符咒、药剂所消耗的灵力。每回合开始自动恢复至灵气上限（溢出部分保留）。",
+    "闪避": "抵挡敌方下一次非蓄力攻击最多 8 点伤害（消耗 1 层，溢出部分由护甲或生命承受），并触发相关闪避器物与机缘；无法躲避敌方「蓄力」重击。回合开始最多留存 2 层。",
+    "流血": "敌方每次受到攻击伤害时，额外受到等同当前流血层数的穿刺伤害；敌方回合结束时层数减半。",
+    "灼烧": "敌方回合结束时受到等同当前灼烧层数（受赤焰铜灯加成）的穿刺伤害，随后层数 -1。",
+    "寒冷": "使敌方本回合每次攻击伤害降低等同寒冷层数（最低 1 点），敌方回合结束时清空。",
+    "药剂": "丹生专属丹药牌，受药剂增幅、调合与相关机缘/器物联动加成。"
   };
   const GLOSSARY_KEYS = Object.keys(GLOSSARY);
 
@@ -2531,7 +2744,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
           cleansed++;
         }
       }
-      playSfx("shield");
+      playSfx("heal");
       spawnRingVfx(document.getElementById("player-bar"), "#8ef0c9");
       floatPop("💊 +10血" + (cleansed > 0 ? " 净" + cleansed + "咒" : ""), "#8ef0c9", "player");
       if (cleansed > 0 && combat.enemy.passiveId === "jiuwei_flame" && combat.enemyHp > 0) {
@@ -2570,6 +2783,10 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     if (!store.run || hasBlessing(id)) return;
     store.run.blessings.push(id);
     const b = BLESSING_MAP[id];
+    if (id === "bl_fs_mana_crystal") store.run.maxMana = (store.run.maxMana || 0) + 4;
+    else if (id === "bl_ds_mana_gourd") store.run.maxMana = (store.run.maxMana || 0) + 3;
+    else if (id === "bl_ds_shadow_heart") { store.run.maxHp += 8; store.run.hp = Math.min(store.run.maxHp, store.run.hp + 8); }
+    else if (id === "bl_fs_demon_codex") addCardToDeck("wangnian", 1);
     if (b) showToast("获得机缘「" + b.name + "」");
   }
 
@@ -2613,16 +2830,71 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     return cap;
   }
 
+  function getEffectiveCardCost(inst) {
+    const def = CARD_MAP[inst.id];
+    const idx = Math.max(0, Math.min(2, (inst.star || 1) - 1));
+    let cost = def.cost[idx];
+    if (inst.tempCostZero) return 0;
+    if (combat && combat.turn === 1 && !combat.firstSpellFreeUsed && def.type === "spell" && hasBlessing("bl_fs_deer_light")) return 0;
+    if (inst.tempDiscount) cost = Math.max(0, cost - inst.tempDiscount);
+    return cost;
+  }
+
+  function canAffordCard(inst) {
+    if (!combat || !inst) return false;
+    const def = CARD_MAP[inst.id];
+    if (!def) return false;
+    if (def.tags && def.tags.includes("exhaust_mana")) return combat.mana > 0;
+    const ct = def.costType || "ap";
+    if (ct === "free") return true;
+    const cost = getEffectiveCardCost(inst);
+    if (ct === "mana") return combat.mana >= cost;
+    return combat.ap >= cost;
+  }
+
+  function getEquipFireBonus() {
+    let b = 0;
+    if (combat && combat.equips) {
+      combat.equips.forEach(eq => {
+        const d = CARD_MAP[eq.id];
+        if (d && d.effectKey === "equip_spell_fire_buff") {
+          b += d.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+        }
+      });
+    }
+    return b;
+  }
+
+  function calcSpellDmg(base) {
+    let d = base + getEquipFireBonus() + (hasBlessing("bl_fs_demon_codex") ? 2 : 0);
+    if (combat && combat.enemyChill > 0 && hasBlessing("bl_fs_frost_crown")) {
+      d = Math.ceil(d * 1.25);
+    }
+    return Math.max(0, d);
+  }
+
+  function getPotionBonus(inst) {
+    return (inst && inst.potionBonus ? inst.potionBonus : 0) + (hasBlessing("bl_ds_blood_sacrifice") ? 1 : 0);
+  }
+
+  function randomTempPotionCard() {
+    const pool = DATA.cards.filter(c => isPotionCard(c));
+    if (pool.length === 0) return null;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    return { uid: nextUid(), id: pick.id, star: 1, temp: true, tempCostZero: true };
+  }
+
   function formatCardDesc(cardDef, star, liveCombat) {
     const idx = Math.max(0, Math.min(2, (star || 1) - 1));
     let v = cardDef.values[idx];
     const s = cardDef.secondary ? cardDef.secondary[idx] : 0;
     let desc = cardDef.descTemplate;
-    if (liveCombat && cardDef.type === "attack") {
+    const liveMult = (liveCombat && combat && cardDef.type === "attack" && combat.nextAtkDouble) ? 2 : 1;
+    if (liveCombat && combat && cardDef.type === "attack") {
       const inkBonus = getEquipAtkBonus();
       const cursePenalty = countPaperCurseInHand() * 2;
-      if (cardDef.effectKey !== "atk_armor_slam" && cardDef.effectKey !== "atk_per_equip" && cardDef.effectKey !== "atk_scale_turn") {
-        v = Math.max(0, v + inkBonus - cursePenalty);
+      if (cardDef.effectKey !== "atk_armor_slam" && cardDef.effectKey !== "atk_per_equip" && cardDef.effectKey !== "atk_scale_turn" && cardDef.effectKey !== "atk_equip_pierce_armor") {
+        v = Math.max(0, v + inkBonus - cursePenalty) * liveMult;
       }
     }
     desc = desc.replace(/\{v\}/g, String(v));
@@ -2631,17 +2903,46 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     desc = desc.replace("{s_draw}", s > 0 ? "，并抽 " + s + " 张牌" : "");
     desc = desc.replace("{s_armor}", s > 0 ? "先获得 " + s + " 点浩然气，再" : "");
     desc = desc.replace("{s_arm_end}", s > 0 ? "，并获得 " + s + " 点浩然气" : "");
-    if (liveCombat) {
+    desc = desc.replace("{s_eq_bonus}", s > 0 ? "（每有 1 件其他器物额外 +" + s + "）" : "");
+    desc = desc.replace("{s_bolan}", s > 0 ? "（2★且本回合 0 费）" : "");
+    desc = desc.replace("{s_turn_arm}", s > 0 ? "；每回合开始额外 +" + s + " 浩然气" : "");
+    desc = desc.replace("{s_keep3}", (cardDef.keepAtStar3 && (star || 1) >= 3) ? "（3★不再移除）" : "（移除）");
+    desc = desc.replace("{s_pierce3}", (star || 1) >= 3 ? "穿透" : "");
+    if (liveCombat && combat) {
       const inkBonus = getEquipAtkBonus();
       const cursePenalty = countPaperCurseInHand() * 2;
       if (cardDef.effectKey === "atk_per_equip") {
-        const tot = Math.max(0, combat.equips.length * v + inkBonus - cursePenalty);
+        const tot = Math.max(0, combat.equips.length * v + inkBonus - cursePenalty) * liveMult;
         desc += "（当前 " + tot + "）";
+      } else if (cardDef.effectKey === "atk_equip_pierce_armor") {
+        const eqN = combat.equips.length;
+        const totDmg = eqN > 0 ? Math.max(0, eqN * v + inkBonus - cursePenalty) * liveMult : 0;
+        const totArm = eqN * s;
+        desc += "（当前 " + totDmg + "伤/" + totArm + "气）";
       } else if (cardDef.effectKey === "atk_armor_slam") {
-        const tot = Math.max(0, combat.armor * v + inkBonus - cursePenalty);
+        const tot = Math.max(0, Math.round((combat.armor + s) * v) + inkBonus - cursePenalty) * liveMult;
         desc += "（当前 " + tot + "）";
       } else if (cardDef.effectKey === "atk_scale_turn") {
-        const tot = Math.max(0, (combat.attacksPlayedThisTurn + 1) * v + inkBonus - cursePenalty);
+        const tot = Math.max(0, (combat.attacksPlayedThisTurn + 1) * v + inkBonus - cursePenalty) * liveMult;
+        desc += "（当前 " + tot + "）";
+      } else if (cardDef.effectKey === "armor_scale_turn") {
+        const tot = v + (combat.armorGainsThisTurn || 0) * s;
+        desc += "（当前 +" + tot + "）";
+      } else if (cardDef.effectKey === "atk_per_action_played") {
+        const hits = 1 + (combat.actionsPlayedThisTurn || 0);
+        desc += "（当前 ×" + hits + "）";
+      } else if (cardDef.effectKey === "atk_scale_coins") {
+        const bonus = Math.floor((combat.coinsGainedInBattle || 0) / 10) * s;
+        desc += "（当前 +" + bonus + "）";
+      } else if (cardDef.effectKey === "spell_exhaust_mana_dmg") {
+        const tot = calcSpellDmg(Math.ceil((combat.mana || 0) * v));
+        desc += "（当前 " + tot + "）";
+      } else if (cardDef.effectKey === "spell_maxhp_gain_pierce") {
+        const stacks = Math.max(3, Math.floor((combat.battleMaxHpGained || 0) / 2));
+        desc += "（当前 " + (stacks * v) + "）";
+      } else if (cardDef.effectKey === "spell_missing_hp_pierce") {
+        const miss = Math.max(0, store.run.maxHp - store.run.hp);
+        const tot = Math.max(s, Math.ceil(miss * v));
         desc += "（当前 " + tot + "）";
       }
     }
@@ -2651,8 +2952,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function renderCardHtml(inst, opts) {
     const def = CARD_MAP[inst.id];
     const star = inst.star || 1;
-    const idx = Math.max(0, Math.min(2, star - 1));
-    const cost = def.cost[idx];
+    const cost = getEffectiveCardCost(inst);
     const starsStr = def.maxStar > 1 ? "★".repeat(star) : (def.type === "curse" ? "厄" : "符");
     const desc = formatCardDesc(def, star, opts && opts.liveCombat);
     const unplayable = opts && opts.unplayable ? " unplayable" : "";
@@ -2667,7 +2967,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       '<div class="card-item type-' + def.type + unplayable + preEq + extraCls + '" ' + dataAttr + styleAttr + '>' +
         '<div class="card-art-box">' +
           '<img src="' + (ASSETS[def.art] || "") + '" alt="' + def.name + '" draggable="false" />' +
-          '<div class="card-cost">' + cost + '</div>' +
+          '<div class="card-cost' + (def.costType === "mana" ? ' mana-cost' : '') + '">' + (def.tags && def.tags.indexOf("exhaust_mana") >= 0 ? 'X' : cost) + '</div>' +
           '<div class="card-stars">' + starsStr + '</div>' +
           eqRibbon +
           '<div class="card-type-ribbon">' + (TYPE_LABELS[def.type] || "") + '</div>' +
@@ -2716,18 +3016,19 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   }
 
   function startNewRun() {
-    const p = DATA.meta.protagonist;
+    const cid = getSelectedClassId();
+    const cls = DATA.classes[cid] || DATA.classes.rusheng;
     const tier = store.meta.selectedTier || 0;
-    const deck = DATA.starterDeck.map(id => {
+    const deck = cls.starterDeck.map(id => {
       store.meta.unlockedCards[id] = true;
       return { uid: nextUid(), id: id, star: 1 };
     });
     if (tier >= 2) {
       deck.push({ uid: nextUid(), id: "wangnian", star: 1 });
     }
-    const initHp = p.initHp + (hasTalent("t_hp") ? 6 : 0);
-    const initCoins = p.initCoins + (hasTalent("t_coin") ? 18 : 0);
-    const initSlots = Math.min(4, p.initEquipSlots + (hasTalent("t_slot") ? 1 : 0));
+    const initHp = cls.initHp + (hasTalent("t_hp") ? 6 : 0);
+    const initCoins = cls.initCoins + (hasTalent("t_coin") ? 12 : 0);
+    const initSlots = Math.min(4, cls.initEquipSlots + (hasTalent("t_slot") ? 1 : 0));
     const starterEq = deck.find(c => CARD_MAP[c.id].type === "equip");
     const preEquipped = starterEq ? [starterEq.uid] : [];
 
@@ -2736,14 +3037,17 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     const table = [queue.shift(), queue.shift(), queue.shift()];
     store.run = {
       active: true,
+      classId: cid,
       tier: tier,
       level: 1,
       xp: 0,
       hp: initHp,
       maxHp: initHp,
-      maxAp: p.initAp,
-      drawCount: p.initDraw,
-      maxHand: p.initMaxHand,
+      maxAp: cls.initAp,
+      maxMana: cls.initMana || 0,
+      usesMana: (cls.initMana || 0) > 0,
+      drawCount: cls.initDraw,
+      maxHand: cls.initMaxHand,
       equipSlots: initSlots,
       coins: initCoins,
       renxin: 0,
@@ -2753,7 +3057,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       pouch: ["cinnabar_pill"],
       blessings: [],
       flags: {},
-      skillCd: p.skillCooldown,
+      skillCd: cls.skillCooldown,
       pageQueue: queue,
       table: table,
       pagesCleared: 0,
@@ -2771,10 +3075,25 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function updateHud(suffix) {
     const r = store.run;
     if (!r) return;
-    document.getElementById("hud-avatar-" + suffix).src = ASSETS.char_scholar;
+    const avEl = document.getElementById("hud-avatar-" + suffix);
+    avEl.src = getPlayerPortraitSrc();
+    avEl.classList.toggle("low-hp", isPlayerLowHp());
     document.getElementById("hud-lv-" + suffix).textContent = "Lv." + r.level;
     const pct = Math.max(0, Math.min(100, Math.round((r.hp / r.maxHp) * 100)));
-    document.getElementById("hud-hp-fill-" + suffix).style.width = pct + "%";
+    const hpFill = document.getElementById("hud-hp-fill-" + suffix);
+    const hpGhost = document.getElementById("hud-hp-ghost-" + suffix);
+    if (hpGhost) {
+      const prevGhost = parseFloat(hpGhost.style.width) || 100;
+      if (pct > prevGhost) {
+        hpGhost.style.transition = "none";
+        hpGhost.style.width = pct + "%";
+        void hpGhost.offsetWidth;
+        hpGhost.style.transition = "";
+      } else {
+        hpGhost.style.width = pct + "%";
+      }
+    }
+    hpFill.style.width = pct + "%";
     document.getElementById("hud-hp-txt-" + suffix).textContent = r.hp + "/" + r.maxHp;
     document.getElementById("hud-coin-" + suffix).textContent = "💰 " + r.coins;
     document.getElementById("hud-ren-" + suffix).textContent = "仁 " + r.renxin;
@@ -2816,7 +3135,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     });
     if (zhiEl) zhiEl.onclick = () => openInfoInspect({
       icon: "🔥", title: "执念（当前 " + r.zhinian + "）",
-      badges: [r.zhinian >= 4 ? "已达隐藏地宫线（≥4）" : "执念 ≥ 4 开红烛地宫"],
+      badges: [r.zhinian >= 4 ? "红烛将燃（≥4）" : "执念 ≥ 4 触动地宫秘门"],
       body: GLOSSARY["执念"]
     });
   }
@@ -2858,7 +3177,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     cleanPreEquipped();
     refillTable();
     setBg(getExploreBg(r));
-    playBgm(r.bossSpawned || r.pagesCleared >= 16 ? "bgm_explore_late" : "bgm_explore_early");
+    playBgm(r.bossSpawned || r.pagesCleared >= 16 ? "bgm_explore_early" : "bgm_explore_late");
     switchScreen("screen-explore");
     renderExplore();
   }
@@ -2947,13 +3266,16 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       });
     }
 
+    const cls = getRunClass();
     const skillBtn = document.getElementById("btn-skill");
     const skillSub = document.getElementById("skill-sub");
     const skillBadge = document.getElementById("skill-badge");
+    const skillNameEl = skillBtn ? skillBtn.querySelector(".skill-name") : null;
+    if (skillNameEl) skillNameEl.textContent = cls.skillName;
     if (r.skillCd <= 0) {
       skillBtn.disabled = false;
       skillBtn.classList.add("ready");
-      skillSub.textContent = "已就绪：3 张儒生牌择一";
+      skillSub.textContent = "已就绪：" + cls.skillDesc;
       skillBadge.textContent = "施展";
     } else {
       skillBtn.disabled = true;
@@ -3008,8 +3330,28 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   }
 
   // --- Functional Nodes ---
-  function randomUnlockableCards(count) {
-    const pool = DATA.cards.filter(c => c.unlockable || c.starter);
+  function randomUnlockableCards(count, useAffinity) {
+    const cid = getRunClassId();
+    const pool = DATA.cards.filter(c => (c.unlockable || c.starter) && cardMatchesClass(c, cid));
+    if (useAffinity && store.run && (store.run.act || 1) >= 2 && count >= 2) {
+      const counts = {};
+      (store.run.deck || []).forEach(inst => {
+        const d = CARD_MAP[inst.id];
+        if (d && d.archetype) counts[d.archetype] = (counts[d.archetype] || 0) + 1;
+      });
+      let topArch = null, topN = 0;
+      Object.keys(counts).forEach(a => {
+        if (counts[a] > topN) { topN = counts[a]; topArch = a; }
+      });
+      if (topArch && topN >= 2) {
+        const archPool = shuffle(pool.filter(c => c.archetype === topArch));
+        if (archPool.length > 0) {
+          const picked = [archPool[0]];
+          const rest = shuffle(pool.filter(c => c.id !== picked[0].id)).slice(0, count - 1);
+          return shuffle(picked.concat(rest));
+        }
+      }
+    }
     return shuffle(pool).slice(0, count);
   }
 
@@ -3073,35 +3415,114 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function openUpgradeNode() {
     unlockCodexNode("node_incense");
     const r = store.run;
-    const upgradable = r.deck.filter(c => (c.star || 1) < CARD_MAP[c.id].maxStar);
-    if (upgradable.length === 0) {
-      showToast("牌库中暂无可升级的卡牌。");
-      enterExplore();
-      return;
+    let upgradeCount = 0;
+    let tab = "upgrade"; // "upgrade" | "burn"
+    const tierMult = (r.tier || 0) >= 3 ? 1.15 : ((r.tier || 0) === 2 ? 1.10 : 1);
+
+    function getUpgradeCost(nextStar) {
+      const starBase = nextStar >= 3 ? 30 : 15;
+      const voucher = upgradeCount === 0 ? 15 : 0;
+      const extraTax = upgradeCount >= 2 ? (upgradeCount - 1) * 5 : 0;
+      return Math.max(0, Math.round((starBase - voucher + extraTax) * tierMult));
     }
+
+    function getBurnCost() {
+      const n = r.burnCount || 0;
+      const bagMult = hasBlessing("bl_js_treasure_bag") ? 0.7 : 1;
+      return Math.round((12 + n * 8) * tierMult * bagMult);
+    }
+
     const renderList = () => {
-      openModal(
-        '<h3 class="modal-title">破庙香案 · 温书精进</h3>' +
-        '<p class="modal-sub">点击卡牌可预览升星前后变化（1★→2★→3★）</p>' +
-        '<div class="deck-grid">' +
-          upgradable.map(inst => {
-            const cur = inst.star || 1;
-            return renderCardHtml(inst, {
-              upgradeRibbon: cur + "★→" + (cur + 1) + "★",
-              dataAttr: 'data-up-uid="' + inst.uid + '"'
-            });
-          }).join("") +
-        '</div>' +
-        '<button class="btn btn-ghost" id="btn-cancel-node">暂不升级</button>'
-      );
-      document.querySelectorAll("[data-up-uid]").forEach(el => {
-        el.onclick = () => {
-          const uid = el.getAttribute("data-up-uid");
-          const target = r.deck.find(c => c.uid === uid);
-          if (target) renderConfirm(target);
-        };
-      });
-      document.getElementById("btn-cancel-node").onclick = () => { closeModal(); enterExplore(); };
+      const upgradable = r.deck.filter(c => (c.star || 1) < CARD_MAP[c.id].maxStar);
+      const burnCost = getBurnCost();
+      const canBurnMore = r.deck.length > 5;
+      const tabBar =
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">' +
+          '<button class="btn ' + (tab === "upgrade" ? "btn-primary" : "btn-ghost") + '" id="btn-tab-up">📜 温书升星</button>' +
+          '<button class="btn ' + (tab === "burn" ? "btn-primary" : "btn-ghost") + '" id="btn-tab-burn">🔥 焚稿删牌（💰' + burnCost + '）</button>' +
+        '</div>';
+
+      if (tab === "upgrade") {
+        const next12 = getUpgradeCost(2);
+        const next23 = getUpgradeCost(3);
+        const feeHint = upgradeCount === 0
+          ? "本次香案赠 <strong>15 铜钱抵扣</strong>：首升 2★ 免费，首升 3★ 补差 💰" + next23 + " · 盘缠 💰 " + r.coins
+          : "本次已精进 " + upgradeCount + " 次 · 盘缠 💰 " + r.coins + " · 下次升 2★ 💰" + next12 + " / 升 3★ 💰" + next23;
+
+        openModal(
+          '<h3 class="modal-title">破庙香案 · 温书精进</h3>' +
+          tabBar +
+          '<p class="modal-sub">' + feeHint + '</p>' +
+          (upgradable.length > 0
+            ? '<div class="deck-grid">' +
+                upgradable.map(inst => {
+                  const cur = inst.star || 1;
+                  const cost = getUpgradeCost(cur + 1);
+                  const tag = cur + "★→" + (cur + 1) + "★" + (cost === 0 ? " 免费" : " 💰" + cost);
+                  return renderCardHtml(inst, {
+                    upgradeRibbon: tag,
+                    dataAttr: 'data-up-uid="' + inst.uid + '"'
+                  });
+                }).join("") +
+              '</div>'
+            : '<div class="dialogue-text" style="text-align:center;color:#9bb0b6;">所有卡牌均已臻至圆满，可切换「焚稿删牌」精简牌库。</div>') +
+          '<button class="btn btn-ghost" id="btn-cancel-node">' + (upgradeCount > 0 ? "收卷离去（继续赶路）" : "暂不操作") + '</button>'
+        );
+        document.querySelectorAll("[data-up-uid]").forEach(el => {
+          el.onclick = () => {
+            const uid = el.getAttribute("data-up-uid");
+            const target = r.deck.find(c => c.uid === uid);
+            if (target) {
+              playSfx("ui_click");
+              renderConfirm(target);
+            }
+          };
+        });
+      } else {
+        const burnHint = !canBurnMore
+          ? "当前牌库仅剩 " + r.deck.length + " 张，至少需保留 5 张牌，无法继续焚稿。"
+          : "盘缠 💰 " + r.coins + " · 本次焚稿永久移除 1 张牌需 💰" + burnCost + "（当前共 " + r.deck.length + " 张）";
+        openModal(
+          '<h3 class="modal-title">破庙香案 · 焚稿删牌</h3>' +
+          tabBar +
+          '<p class="modal-sub">' + burnHint + '</p>' +
+          '<div class="deck-grid">' +
+            r.deck.map(inst => renderCardHtml(inst, {
+              upgradeRibbon: canBurnMore ? ("🔥 焚稿 💰" + burnCost) : "至少留5张",
+              unplayable: !canBurnMore || r.coins < burnCost,
+              dataAttr: 'data-burn-uid="' + inst.uid + '"'
+            })).join("") +
+          '</div>' +
+          '<button class="btn btn-ghost" id="btn-cancel-node">收卷离去（继续赶路）</button>'
+        );
+        document.querySelectorAll("[data-burn-uid]").forEach(el => {
+          el.onclick = () => {
+            if (!canBurnMore) { showToast("牌库至少保留 5 张牌"); return; }
+            if (r.coins < burnCost) { showToast("盘缠不足（需 💰" + burnCost + "）"); return; }
+            const uid = el.getAttribute("data-burn-uid");
+            const idx = r.deck.findIndex(c => c.uid === uid);
+            if (idx < 0) return;
+            const target = r.deck[idx];
+            const def = CARD_MAP[target.id];
+            r.coins -= burnCost;
+            r.burnCount = (r.burnCount || 0) + 1;
+            r.deck.splice(idx, 1);
+            r.preEquipped = (r.preEquipped || []).filter(id => id !== uid);
+            playSfx("curse");
+            showToast("已焚毁移除「" + def.name + "」（消耗 💰" + burnCost + "）");
+            persistState();
+            renderList();
+          };
+        });
+      }
+
+      document.getElementById("btn-tab-up").onclick = () => { if (tab !== "upgrade") { tab = "upgrade"; playSfx("ui_click"); renderList(); } };
+      document.getElementById("btn-tab-burn").onclick = () => { if (tab !== "burn") { tab = "burn"; playSfx("ui_click"); renderList(); } };
+      document.getElementById("btn-cancel-node").onclick = () => {
+        playSfx("ui_click");
+        closeModal();
+        enterExplore();
+      };
     };
 
     const renderConfirm = (target) => {
@@ -3112,9 +3533,12 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       const nextCost = def.cost[nextStar - 1];
       const nextDesc = formatCardDesc(def, nextStar, false);
       const kws = extractKeywords(nextDesc + " " + def.descTemplate, def.type === "equip" ? ["器物"] : (def.type === "counter" ? ["反制"] : []));
+      const coinCost = getUpgradeCost(nextStar);
+      const canAfford = r.coins >= coinCost;
 
       openModal(
         '<h3 class="modal-title">升星预览 · ' + def.name + '</h3>' +
+        '<p class="modal-sub">当前盘缠 💰 ' + r.coins + (coinCost === 0 ? ' · 本次免费' : ' · 本次消耗 💰 ' + coinCost) + '</p>' +
         '<div class="upgrade-compare">' +
           '<div class="upgrade-col">' +
             '<div class="upgrade-label">当前 ' + "★".repeat(curStar) + '</div>' +
@@ -3133,17 +3557,23 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         renderKwHtml(kws) +
         '<div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;">' +
           '<button class="btn btn-ghost" id="btn-up-back">返回重选</button>' +
-          '<button class="btn btn-primary" id="btn-up-confirm">确认升至 ' + nextStar + '★</button>' +
+          '<button class="btn btn-primary" id="btn-up-confirm"' + (canAfford ? '' : ' disabled') + '>' +
+            (canAfford
+              ? ('确认升至 ' + nextStar + '★' + (coinCost === 0 ? '（免费）' : '（💰' + coinCost + '）'))
+              : ('盘缠不足（需 💰' + coinCost + '）')) +
+          '</button>' +
         '</div>'
       );
-      document.getElementById("btn-up-back").onclick = () => { playSfx("card"); renderList(); };
+      document.getElementById("btn-up-back").onclick = () => { playSfx("ui_click"); renderList(); };
       document.getElementById("btn-up-confirm").onclick = () => {
+        if (r.coins < coinCost) return;
+        r.coins -= coinCost;
         target.star = nextStar;
+        upgradeCount++;
         playSfx("levelup");
-        showToast("「" + def.name + "」升至 " + target.star + "★");
+        showToast("「" + def.name + "」升至 " + target.star + "★" + (coinCost > 0 ? "（消耗 💰" + coinCost + "）" : ""));
         persistState();
-        closeModal();
-        enterExplore();
+        renderList();
       };
     };
 
@@ -3153,7 +3583,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function openCopyDeskNode() {
     unlockCodexNode("node_copy_desk");
     const r = store.run;
-    const copyable = r.deck.filter(c => CARD_MAP[c.id].type !== "curse");
+    const copyable = r.deck.filter(c => CARD_MAP[c.id] && CARD_MAP[c.id].type !== "curse");
     if (copyable.length === 0) {
       showToast("暂无可拓印的卡牌");
       enterExplore();
@@ -3180,6 +3610,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         addCardToDeck(target.id, star);
         playSfx("levelup");
         showToast("已拓印「" + CARD_MAP[target.id].name + "」" + (star > 1 ? "★".repeat(star) : "") + "！");
+        persistState();
         closeModal();
         enterExplore();
       };
@@ -3192,25 +3623,39 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     const r = store.run;
     if (!Array.isArray(r.pouch)) r.pouch = [];
     let freeRefreshUsed = false;
+    let refreshCount = 0;
+    let slotBoughtHere = false;
     let shopCards = [];
     let shopBlessings = [];
     let shopConsumables = [];
 
-    const tierSurcharge = (r.tier || 0) >= 3 ? 1.15 : 1;
-    const discount = (hasBlessing("shang_dan_ling") ? 0.75 : 1) * (hasTalent("t_shop") ? 0.8 : 1) * tierSurcharge;
+    const tierSurcharge = (r.tier || 0) >= 3 ? 1.15 : ((r.tier || 0) === 2 ? 1.10 : 1);
+    const discount = (hasBlessing("shang_dan_ling") ? 0.75 : 1) * (hasTalent("t_shop") ? 0.85 : 1) * tierSurcharge;
     const calcPrice = p => Math.max(6, Math.round(p * discount));
 
+    function getRefreshCost() {
+      if (!freeRefreshUsed && hasBlessing("shang_dan_ling")) return 0;
+      const base = 5 * (refreshCount + 1);
+      const mult = (hasTalent("t_shop") ? 0.7 : 1) * tierSurcharge;
+      return Math.max(3, Math.ceil(base * mult));
+    }
+
     function rollStock() {
-      shopCards = randomUnlockableCards(4).map(c => ({ card: c, bought: false, price: calcPrice(c.price) }));
-      shopBlessings = shuffle(DATA.blessings.filter(b => (b.source === "shop" || b.source === "mercy") && !hasBlessing(b.id)))
-        .slice(0, 2)
+      shopBlessings = shuffle(DATA.blessings.filter(b => (b.source === "shop" || b.source === "mercy") && !hasBlessing(b.id) && blessingMatchesClass(b, getRunClassId())))
+        .slice(0, 1)
         .map(b => ({ blessing: b, bought: false, price: calcPrice(b.price || 32) }));
       shopConsumables = shuffle(DATA.consumables || [])
-        .slice(0, 2)
+        .slice(0, 1)
         .map(it => {
           unlockCodexItem(it.id);
           return { item: it, bought: false, price: calcPrice(it.price || 18) };
         });
+      const cardSlots = 4 - shopBlessings.length - shopConsumables.length;
+      shopCards = randomUnlockableCards(Math.max(2, cardSlots)).map(c => {
+        const isStar2 = (r.act || 1) >= 3 && (c.maxStar || 1) >= 2 && Math.random() < 0.35;
+        const baseP = isStar2 ? (c.price + 12) : c.price;
+        return { card: c, star: isStar2 ? 2 : 1, bought: false, price: calcPrice(baseP) };
+      });
     }
     rollStock();
 
@@ -3234,8 +3679,8 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         rows +=
           '<div class="shop-row">' +
             '<img src="' + ASSETS[c.art] + '" alt="' + c.name + '" />' +
-            '<div class="shop-info"><div class="n">' + c.name + '（' + TYPE_LABELS[c.type] + '）</div>' +
-            '<div class="d">' + formatCardDesc(c, 1, false) + '</div></div>' +
+            '<div class="shop-info"><div class="n">' + c.name + (item.star >= 2 ? ' ★★' : '') + '（' + TYPE_LABELS[c.type] + '）</div>' +
+            '<div class="d">' + formatCardDesc(c, item.star || 1, false) + '</div></div>' +
             '<button class="btn btn-sm ' + (item.bought ? "btn-ghost" : "btn-primary") + '" data-buy-card="' + i + '"' + (item.bought || r.coins < item.price ? " disabled" : "") + '>' +
               (item.bought ? "已购" : "💰 " + item.price) +
             '</button>' +
@@ -3253,8 +3698,9 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
             '</button>' +
           '</div>';
       });
-      if (!r.slotBought && r.equipSlots < 4) {
-        const slotPrice = calcPrice(38);
+      const slotBase = r.equipSlots <= 1 ? 28 : (r.equipSlots === 2 ? 38 : 48);
+      if (!slotBoughtHere && r.equipSlots < 4) {
+        const slotPrice = calcPrice(slotBase);
         rows +=
           '<div class="shop-row" style="border-color:rgba(90,182,147,0.5);">' +
             '<img src="' + ASSETS.card_paperweight + '" alt="扩容" />' +
@@ -3264,7 +3710,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
           '</div>';
       }
 
-      const refCost = (!freeRefreshUsed && hasBlessing("shang_dan_ling")) ? 0 : (hasTalent("t_shop") ? 4 : 8);
+      const refCost = getRefreshCost();
       openModal(
         '<h3 class="modal-title">雨夜货郎</h3>' +
         '<p class="modal-sub">「书生赶路辛苦，挑些符物与文房防身罢？」 · 盘缠 💰 ' + r.coins + ' · 符囊 ' + r.pouch.length + '/' + POUCH_MAX + '</p>' +
@@ -3279,7 +3725,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         btn.onclick = () => {
           const entry = shopConsumables[Number(btn.getAttribute("data-buy-item"))];
           if (!entry.bought && r.coins >= entry.price && r.pouch.length < POUCH_MAX) {
-            r.coins -= entry.price;
+            r.coins -= entry.price; playSfx("coin");
             entry.bought = true;
             addConsumableToPouch(entry.item.id);
             playSfx("equip");
@@ -3293,7 +3739,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
           if (!item.bought && r.coins >= item.price) {
             r.coins -= item.price;
             item.bought = true;
-            addCardToDeck(item.card.id, 1);
+            addCardToDeck(item.card.id, item.star || 1);
             playSfx("equip");
             showToast("购得「" + item.card.name + "」");
             renderShop();
@@ -3316,11 +3762,11 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       const buySlotBtn = document.getElementById("btn-buy-slot");
       if (buySlotBtn) {
         buySlotBtn.onclick = () => {
-          const slotPrice = calcPrice(38);
+          const slotPrice = calcPrice(slotBase);
           if (r.coins >= slotPrice && r.equipSlots < 4) {
-            r.coins -= slotPrice;
+            r.coins -= slotPrice; playSfx("coin");
             r.equipSlots++;
-            r.slotBought = true;
+            slotBoughtHere = true;
             persistState();
             playSfx("levelup");
             showToast("器物槽扩容至 " + r.equipSlots + " 格！");
@@ -3330,10 +3776,14 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       }
       document.getElementById("btn-refresh-shop").onclick = () => {
         if (r.coins < refCost) return;
-        r.coins -= refCost;
-        if (refCost === 0) freeRefreshUsed = true;
+        r.coins -= refCost; playSfx("coin");
+        if (refCost === 0) {
+          freeRefreshUsed = true;
+        } else {
+          refreshCount++;
+        }
         rollStock();
-        playSfx("card");
+        playSfx("card_action");
         persistState();
         renderShop();
       };
@@ -3346,7 +3796,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     unlockCodexNode("node_spring");
     const r = store.run;
     const isFull = r.hp >= r.maxHp;
-    const healMult = (r.tier || 0) >= 1 ? 0.85 : 1;
+    const healMult = (r.tier || 0) >= 3 ? 0.75 : ((r.tier || 0) === 2 ? 0.80 : ((r.tier || 0) === 1 ? 0.85 : 1));
     const healAmt = Math.ceil(r.maxHp * 0.45 * healMult);
     openModal(
       '<h3 class="modal-title">寒潭甘泉</h3>' +
@@ -3366,7 +3816,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         showToast("满血饮泉：最大生命 +6！");
       } else {
         r.hp = Math.min(r.maxHp, r.hp + healAmt);
-        playSfx("shield");
+        playSfx("heal");
         showToast("甘泉润心：回复 " + healAmt + " 点生命");
       }
       persistState(); closeModal(); enterExplore();
@@ -3377,7 +3827,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function openMercyAltarNode() {
     unlockCodexNode("node_altar_mercy");
     const r = store.run;
-    const pool = shuffle(DATA.blessings.filter(b => (b.source === "mercy" || b.source === "shop") && !hasBlessing(b.id))).slice(0, 3);
+    const pool = shuffle(DATA.blessings.filter(b => (b.source === "mercy" || b.source === "shop") && !hasBlessing(b.id) && blessingMatchesClass(b, getRunClassId()))).slice(0, 3);
     if (pool.length === 0) {
       r.coins += 24;
       showToast("金灯庇佑：所有机缘已得，获 💰 24 盘缠");
@@ -3409,7 +3859,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function openDemonAltarNode() {
     unlockCodexNode("node_altar_demon");
     const r = store.run;
-    const demonPool = DATA.blessings.filter(b => b.source === "demon" && !hasBlessing(b.id));
+    const demonPool = DATA.blessings.filter(b => b.source === "demon" && !hasBlessing(b.id) && blessingMatchesClass(b, getRunClassId()));
     const demonOffer = demonPool.length > 0 ? demonPool[Math.floor(Math.random() * demonPool.length)] : null;
     openModal(
       '<h3 class="modal-title">邪神血龛 · 禁忌交易</h3>' +
@@ -3480,7 +3930,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         if (idx < 0) return;
         const old = r.deck[idx];
         const keepStar = old.star || 1;
-        const picks = shuffle(DATA.cards.filter(c => c.unlockable && c.id !== old.id)).slice(0, 3);
+        const picks = shuffle(DATA.cards.filter(c => c.unlockable && c.id !== old.id && cardMatchesClass(c, getRunClassId()))).slice(0, 3);
         openModal(
           '<h3 class="modal-title">择一秘卷置换（继承 ' + keepStar + '★）</h3>' +
           '<p class="modal-sub">将「' + CARD_MAP[old.id].name + '」置换为以下任意一张：</p>' +
@@ -3509,7 +3959,9 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function openWellNode() {
     unlockCodexNode("node_well");
     const r = store.run;
-    const fee = r.wellFreeUsed ? 10 : 0;
+    const tierMult = (r.tier || 0) >= 3 ? 1.15 : ((r.tier || 0) >= 2 ? 1.10 : 1);
+    const bagMult = hasBlessing("bl_js_treasure_bag") ? 0.7 : 1;
+    const fee = r.wellFreeUsed ? Math.round((12 + (r.burnCount || 0) * 8) * tierMult * bagMult) : 0;
     openModal(
       '<h3 class="modal-title">荒井照影 · 涤荡牌库</h3>' +
       '<p class="modal-sub">投入一张多余旧牌，令牌库运转更纯熟（' + (fee === 0 ? "首次免费" : "消耗 💰 " + fee) + '）</p>' +
@@ -3529,6 +3981,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         if (idx >= 0) {
           const removed = r.deck.splice(idx, 1)[0];
           r.coins -= fee;
+          if (fee > 0) r.burnCount = (r.burnCount || 0) + 1;
           r.wellFreeUsed = true;
           cleanPreEquipped();
           persistState();
@@ -3544,7 +3997,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
   function openRestNode() {
     const r = store.run;
-    const healMult = (r.tier || 0) >= 1 ? 0.85 : 1;
+    const healMult = (r.tier || 0) >= 3 ? 0.75 : ((r.tier || 0) === 2 ? 0.80 : ((r.tier || 0) === 1 ? 0.85 : 1));
     const healAmt = Math.ceil(r.maxHp * 0.35 * healMult);
     openModal(
       '<h3 class="modal-title">檐下休整</h3>' +
@@ -3557,13 +4010,13 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     );
     document.getElementById("rest-heal").onclick = () => {
       r.hp = Math.min(r.maxHp, r.hp + healAmt);
-      playSfx("shield");
+      playSfx("heal");
       showToast("回复 " + healAmt + " 点生命");
       persistState(); closeModal(); enterExplore();
     };
     document.getElementById("rest-maxhp").onclick = () => {
       r.maxHp += 4; r.hp = Math.min(r.maxHp, r.hp + 4);
-      playSfx("shield");
+      playSfx("heal");
       showToast("生命上限 +4");
       persistState(); closeModal(); enterExplore();
     };
@@ -3581,7 +4034,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   }
 
   function openCardPickModal(title, subtitle, allowCoinsFallback, onDone, bonusConsumable) {
-    const picks = randomUnlockableCards(3);
+    const picks = randomUnlockableCards(3, true);
     openModal(
       '<h3 class="modal-title">' + title + '</h3>' +
       '<p class="modal-sub">' + subtitle + '</p>' +
@@ -3631,7 +4084,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     if (!ev) { if (onAfterEvent) onAfterEvent(); else enterExplore(); return; }
     if (ev.bg) setBg(ev.bg);
     if (eventId === "evt_secret_gate_mercy" || eventId === "evt_secret_gate_demon") {
-      playBgm("bgm_explore_late");
+      playBgm("bgm_explore_early");
     }
     openModal(
       '<h3 class="modal-title">' + ev.title + '</h3>' +
@@ -3738,7 +4191,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       '<div class="dialogue-text">' +
         '沈青崖安然走出兰若古刹（' + DATA.nightmares[r.tier || 0].name + '）。<br>' +
         '最终等级 <strong>Lv.' + r.level + '</strong>，仁心 <strong>' + r.renxin + '</strong>，执念 <strong>' + r.zhinian + '</strong>，牌库 <strong>' + r.deck.length + '</strong> 张，机缘 <strong>' + r.blessings.length + '</strong> 件。<br><br>' +
-        '获得 <strong>✦ ' + gainedSparks + ' 点青灯星火</strong>' + (bonusSparks > 0 ? '（含隐藏首领奖励 +' + bonusSparks + '）' : '') + '，结局绘卷已收入《兰若志异录》！' +
+        '获得 <strong>✦ ' + gainedSparks + ' 点青灯星火</strong>' + (bonusSparks > 0 ? '（含地宫秘首奖励 +' + bonusSparks + '）' : '') + '，结局绘卷已收入《兰若志异录》！' +
       '</div>' +
       '<button class="btn btn-primary" id="btn-back-title">返回主界面</button>'
     );
@@ -3754,11 +4207,22 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     unlockCodexEnemy(enemyId);
 
     const tier = r.tier || 0;
-    const hpMult = tier === 1 ? 1.15 : (tier === 2 ? 1.25 : (tier >= 3 ? 1.35 : 1));
-    const atkBonus = tier === 1 ? 1 : (tier === 2 ? 2 : (tier >= 3 ? 3 : 0));
-    const chargeBonus = tier === 1 ? 1 : (tier === 2 ? 2 : (tier >= 3 ? 4 : 0));
+    const actIdx = Math.max(0, Math.min(2, (r.act || 1) - 1));
+    const hpTable = [
+      [1.00, 1.00, 1.00],
+      [1.18, 1.26, 1.34],
+      [1.28, 1.38, 1.48],
+      [1.38, 1.50, 1.62]
+    ];
+    const hpMult = hpTable[Math.min(3, tier)][actIdx];
+    const isHard = !!(baseEnemy.isBoss || baseEnemy.isElite);
+    const atkBonus = tier === 1 ? (isHard ? 2 : 1) : (tier === 2 ? (isHard ? 3 : 2) : (tier >= 3 ? (isHard ? 4 : 3) : 0));
+    const chargeBonus = tier === 1 ? 2 : (tier === 2 ? 3 : (tier >= 3 ? 4 : 0));
+    const tierArmor = baseEnemy.isBoss
+      ? (tier === 1 ? 8 : (tier === 2 ? 12 : (tier >= 3 ? 16 : 0)))
+      : (baseEnemy.isElite ? (tier === 1 ? 4 : (tier === 2 ? 6 : (tier >= 3 ? 8 : 0))) : 0);
     const scaledHp = Math.round(baseEnemy.hp * hpMult);
-    const initArmor = (baseEnemy.initArmor || 0) + (tier >= 3 && baseEnemy.isBoss ? 10 : 0);
+    const initArmor = (baseEnemy.initArmor || 0) + tierArmor;
 
     const preSet = new Set(r.preEquipped || []);
     const equips = [];
@@ -3784,6 +4248,9 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       enemyArmor: initArmor,
       enemyVuln: 0,
       enemyPoison: 0,
+      enemyBleed: 0,
+      enemyBurn: 0,
+      enemyChill: 0,
       enemyPhase: 1,
       pendingBossTransform: false,
       intentIndex: 0,
@@ -3800,9 +4267,33 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       activeCounter: null,
       armor: 0,
       ap: r.maxAp,
+      mana: r.usesMana ? (r.maxMana || 0) : 0,
+      playerDodge: 0,
       turn: 0,
       battleSkillCd: 0,
       attacksPlayedThisTurn: 0,
+      actionsPlayedThisTurn: 0,
+      spellsPlayedThisTurn: 0,
+      potionsPlayedThisTurn: 0,
+      armorGainsThisTurn: 0,
+      nextAtkDouble: false,
+      doubleNextCards: 0,
+      doubleNextSpells: 0,
+      doubleNextPotions: 0,
+      nextTurnBonusAp: 0,
+      nextTurnBonusDraw: 0,
+      permManaRegen: 0,
+      permSpellBurnBonus: 0,
+      permSpellArmorBonus: 0,
+      coinsGainedInBattle: 0,
+      battleMaxHpGained: 0,
+      battleMaxHpDelta: 0,
+      lastPotionCardId: null,
+      brewTriggeredThisTurn: false,
+      dodgeArmorDrawCount: 0,
+      vampireHealThisTurn: 0,
+      firstSpellFreeUsed: false,
+      cheeseTrapUsed: {},
       cardsPlayedThisTurn: 0,
       comboDrawUsedThisTurn: false,
       firstArmorUsedThisTurn: false,
@@ -3829,6 +4320,22 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     }
     if (hasBlessing("gudeng_zhaoying")) {
       dealDamageToEnemy(6, true, "孤灯照影");
+    }
+    if (hasBlessing("bl_js_eagle_eye")) {
+      gainPlayerDodge(2);
+    }
+    if (hasBlessing("bl_js_blood_oath")) {
+      r.hp = Math.max(1, r.hp - 4);
+      floatPop("🩸 侠客血盟 -4", "#ff7a8a", "player");
+    }
+    if (hasBlessing("bl_ds_blood_sacrifice")) {
+      r.hp = Math.max(1, r.hp - 5);
+      floatPop("🩸 放血炼丹 -5", "#ff7a8a", "player");
+    }
+    if (hasBlessing("bl_ds_toxic_amp")) {
+      applyEnemyPoison(4);
+      r.hp = Math.min(r.maxHp, r.hp + 3);
+      floatPop("💚 百毒不侵 +3", "#8ef0c9", "player");
     }
     if (baseEnemy.introLine) {
       showVoiceLine(baseEnemy.name, baseEnemy.id, "intro", baseEnemy.introLine, "enemy", 3200);
@@ -3925,6 +4432,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       combat.firstArmorUsedThisTurn = true;
     }
     combat.armor += val;
+    combat.armorGainsThisTurn = (combat.armorGainsThisTurn || 0) + 1;
     playSfx("shield");
     const badge = document.getElementById("combat-armor");
     if (badge) {
@@ -3935,6 +4443,16 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       spawnRingVfx(badge, "#8cd8ff");
     }
     floatPop("🛡️ +" + val, "#9be1ff", "player");
+    if (combat.equips && combat.equips.length > 0 && combat.enemyHp > 0) {
+      combat.equips.forEach(eq => {
+        if (combat.enemyHp <= 0) return;
+        const ed = CARD_MAP[eq.id];
+        if (ed && ed.effectKey === "equip_armor_dmg") {
+          const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+          dealDamageToEnemy(sv, false, ed.name);
+        }
+      });
+    }
   }
 
   function applyEnemyVuln(n) {
@@ -3946,27 +4464,180 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
   function applyEnemyPoison(n) {
     if (!combat || n <= 0) return;
-    combat.enemyPoison += n;
+    let bonus = 0;
+    if (combat.equips) {
+      combat.equips.forEach(eq => {
+        const ed = CARD_MAP[eq.id];
+        if (ed && ed.effectKey === "equip_bonus_poison") {
+          bonus += ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+        }
+      });
+    }
+    const tot = n + bonus;
+    combat.enemyPoison += tot;
+    playSfx("poison");
     spawnRingVfx(document.getElementById("enemy-card-wrap"), "#73e69d");
-    floatPop("☠️ 墨毒 +" + n, "#8ff2b2", "enemy");
+    floatPop("☠️ 墨毒 +" + tot, "#8ff2b2", "enemy");
+  }
+
+  function applyEnemyBleed(n) {
+    if (!combat || n <= 0) return;
+    combat.enemyBleed += n;
+    playSfx("bleed");
+    spawnRingVfx(document.getElementById("enemy-card-wrap"), "#ff6b81");
+    floatPop("🩸 流血 +" + n, "#ff8da0", "enemy");
+  }
+
+  function applyEnemyBurn(n) {
+    if (!combat || n <= 0) return;
+    const tot = n + (hasBlessing("bl_fs_fire_spirit") ? 2 : 0);
+    combat.enemyBurn += tot;
+    playSfx("fire");
+    spawnRingVfx(document.getElementById("enemy-card-wrap"), "#ff9f43");
+    floatPop("🔥 灼烧 +" + tot, "#ffb973", "enemy");
+  }
+
+  function applyEnemyChill(n) {
+    if (!combat || n <= 0) return;
+    combat.enemyChill += n;
+    playSfx("ice");
+    spawnRingVfx(document.getElementById("enemy-card-wrap"), "#74d8ff");
+    floatPop("❄️ 寒冷 +" + n, "#a6ecff", "enemy");
+  }
+
+  function gainPlayerDodge(n) {
+    if (!combat || n <= 0) return;
+    combat.playerDodge += n;
+    playSfx("dodge");
+    spawnRingVfx(document.getElementById("player-bar"), "#a8ecff");
+    floatPop("💨 闪避 +" + n, "#c8f5ff", "player");
+  }
+
+  function gainPlayerMana(n) {
+    if (!combat || n <= 0) return;
+    combat.mana += n;
+    playSfx("mana");
+    spawnRingVfx(document.getElementById("combat-mana") || document.getElementById("player-bar"), "#6cc9ff");
+    floatPop("💧 灵气 +" + n, "#8cd8ff", "player");
+    if (combat.equips && combat.equips.length > 0 && combat.enemyHp > 0) {
+      combat.equips.forEach(eq => {
+        if (combat.enemyHp <= 0) return;
+        const ed = CARD_MAP[eq.id];
+        if (ed && ed.effectKey === "equip_mana_gain_dmg") {
+          const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+          let reps = 1;
+          if (hasBlessing("bl_fs_cheese_trap") && !combat.cheeseTrapUsed[eq.uid]) {
+            combat.cheeseTrapUsed[eq.uid] = true;
+            reps = 2;
+          }
+          for (let r = 0; r < reps && combat.enemyHp > 0; r++) {
+            dealDamageToEnemy(sv, true, ed.name);
+          }
+        }
+      });
+    }
+  }
+
+  function triggerHealEquipProc() {
+    if (!combat || !combat.equips || combat.enemyHp <= 0) return;
+    combat.equips.forEach(eq => {
+      if (combat.enemyHp <= 0) return;
+      const ed = CARD_MAP[eq.id];
+      if (ed && ed.effectKey === "equip_heal_pierce_dmg") {
+        const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+        dealDamageToEnemy(sv, true, ed.name);
+      }
+    });
+  }
+
+  function healPlayerInCombat(n) {
+    if (!combat || n <= 0) return;
+    const r = store.run;
+    const before = r.hp;
+    r.hp = Math.min(r.maxHp, r.hp + n);
+    const healed = r.hp - before;
+    playSfx("heal");
+    floatPop("💚 +" + (healed > 0 ? healed : n), "#93f0ca", "player");
+    triggerHealEquipProc();
+  }
+
+  function gainBattleMaxHp(n, alsoHeal) {
+    if (!combat || n <= 0) return;
+    const r = store.run;
+    r.maxHp += n;
+    combat.battleMaxHpGained += n;
+    combat.battleMaxHpDelta += n;
+    if (alsoHeal) r.hp = Math.min(r.maxHp, r.hp + n);
+    floatPop("❤️ 上限 +" + n, "#93f0ca", "player");
+    triggerHealEquipProc();
+  }
+
+  function onPlayerHpLostInCombat() {
+    if (!combat || !combat.equips) return;
+    combat.equips.forEach(eq => {
+      const ed = CARD_MAP[eq.id];
+      if (ed && ed.effectKey === "equip_potion_maxhp") {
+        const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+        gainBattleMaxHp(sv, false);
+      }
+    });
   }
 
   function triggerEquipTurnStart() {
     if (!combat || combat.equips.length === 0) return;
     combat.equips.forEach(eq => {
+      if (!combat || combat.enemyHp <= 0) return;
       const def = CARD_MAP[eq.id];
       const sIdx = Math.max(0, Math.min(2, (eq.star || 1) - 1));
       const v = def.values[sIdx];
       const s = def.secondary ? def.secondary[sIdx] : 0;
-      if (def.effectKey === "equip_turn_dmg") {
-        dealDamageToEnemy(v, false, def.name);
-      } else if (def.effectKey === "equip_turn_armor") {
-        gainPlayerArmor(v);
-      } else if (def.effectKey === "equip_turn_per_equip") {
-        dealDamageToEnemy(v * combat.equips.length, false, def.name);
-      } else if (def.effectKey === "equip_turn_vuln") {
-        applyEnemyVuln(v);
-        if (s > 0) gainPlayerArmor(s);
+      let reps = 1;
+      if (hasBlessing("bl_fs_cheese_trap") && !combat.cheeseTrapUsed[eq.uid]) {
+        combat.cheeseTrapUsed[eq.uid] = true;
+        reps = 2;
+      }
+      for (let rep = 0; rep < reps; rep++) {
+        if (!combat || combat.enemyHp <= 0) break;
+        if (def.effectKey === "equip_turn_dmg") {
+          const extra = s > 0 ? Math.max(0, combat.equips.length - 1) * s : 0;
+          dealDamageToEnemy(v + extra, false, def.name);
+        } else if (def.effectKey === "equip_turn_armor") {
+          gainPlayerArmor(v);
+        } else if (def.effectKey === "equip_turn_per_equip") {
+          dealDamageToEnemy(v * combat.equips.length, false, def.name);
+        } else if (def.effectKey === "equip_turn_vuln") {
+          applyEnemyVuln(v);
+          if (s > 0) gainPlayerArmor(s);
+        } else if (def.effectKey === "equip_retain_armor" && s > 0) {
+          gainPlayerArmor(s);
+        } else if (def.effectKey === "equip_turn_draw_ap") {
+          drawCards(v);
+          if (s > 0) combat.ap += s;
+        } else if (def.effectKey === "equip_gen_dart") {
+          for (let i = 0; i < v; i++) {
+            const dart = { uid: nextUid(), id: "js_temp_dart", star: 1, temp: true, tempCostZero: true };
+            combat.hand.push(dart);
+            combat.freshDrawUids[dart.uid] = true;
+          }
+          floatPop("🎯 暗镖 +" + v, "#ffd480", "player");
+        } else if (def.effectKey === "equip_turn_dodge") {
+          gainPlayerDodge(v);
+          if (s > 0) gainPlayerArmor(s);
+        } else if (def.effectKey === "equip_turn_chill") {
+          applyEnemyChill(v);
+        } else if (def.effectKey === "equip_turn_draw_mana") {
+          drawCards(v);
+          if (s > 0) gainPlayerMana(s);
+        } else if (def.effectKey === "equip_turn_gen_potion") {
+          for (let i = 0; i < v; i++) {
+            const pot = randomTempPotionCard();
+            if (pot) {
+              combat.hand.push(pot);
+              combat.freshDrawUids[pot.uid] = true;
+            }
+          }
+          floatPop("⚗️ 临时药剂 +" + v, "#8ef0c9", "player");
+        }
       }
     });
   }
@@ -4000,19 +4671,48 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       const cap = getArmorRetentionCap();
       combat.armor = Math.min(combat.armor, cap);
       if (combat.armor > 0) floatPop("🛡️ 留存 " + combat.armor, "#9be1ff", "player");
+      if (combat.playerDodge > 2) combat.playerDodge = 2;
     }
 
     let baseAp = r.maxAp
+      + (combat.turn === 1 && (getRunClassId() === "rusheng" || getRunClassId() === "jiansheng") ? 1 : 0)
       + (hasBlessing("canpo_liandeng") ? 1 : 0)
-      + (hasBlessing("xie_shen_qi") ? 1 : 0);
+      + (hasBlessing("xie_shen_qi") ? 1 : 0)
+      + (hasBlessing("bl_js_blood_oath") ? 1 : 0)
+      + (combat.turn === 1 && hasBlessing("bl_js_cat_grace") ? 2 : 0)
+      + (combat.nextTurnBonusAp || 0);
+    combat.nextTurnBonusAp = 0;
     if (combat.enemy.passiveId === "bell_drain" && combat.equips.length === 0) {
       baseAp = Math.max(1, baseAp - 1);
       showToast("赶尸铃客「摄魂铃音」：未装备器物，本回合行动力 -1！");
     }
     combat.ap = baseAp;
+
+    if (r.usesMana) {
+      combat.mana = Math.max(combat.mana || 0, r.maxMana || 0);
+      if (combat.turn === 1 && hasBlessing("bl_fs_mana_cross")) {
+        combat.mana += Math.ceil((r.maxMana || 0) * 0.5);
+      }
+      if (hasBlessing("bl_fs_mana_crystal")) combat.mana += 2;
+      if (hasBlessing("bl_ds_blood_sacrifice")) combat.mana += 2;
+      if (combat.permManaRegen > 0) combat.mana += combat.permManaRegen;
+    }
+
     if (combat.battleSkillCd > 0) combat.battleSkillCd--;
 
     combat.attacksPlayedThisTurn = 0;
+    combat.actionsPlayedThisTurn = 0;
+    combat.spellsPlayedThisTurn = 0;
+    combat.potionsPlayedThisTurn = 0;
+    combat.armorGainsThisTurn = 0;
+    combat.nextAtkDouble = false;
+    combat.doubleNextCards = 0;
+    combat.doubleNextSpells = 0;
+    combat.doubleNextPotions = 0;
+    combat.brewTriggeredThisTurn = false;
+    combat.dodgeArmorDrawCount = 0;
+    combat.vampireHealThisTurn = 0;
+    combat.cheeseTrapUsed = {};
     combat.cardsPlayedThisTurn = 0;
     combat.comboDrawUsedThisTurn = false;
     combat.firstArmorUsedThisTurn = false;
@@ -4032,12 +4732,22 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       }
     }
 
-    let drawN = r.drawCount;
+    let drawN = r.drawCount + (hasBlessing("bl_js_blood_oath") ? 1 : 0) + (combat.nextTurnBonusDraw || 0);
+    combat.nextTurnBonusDraw = 0;
     if (combat.turn === 1) {
       if (hasTalent("t_draw")) drawN += 1;
       if (hasBlessing("shuji_zhuiyi")) drawN += 2;
+      if (hasBlessing("bl_fs_deer_light")) drawN += 2;
     }
     drawCards(drawN);
+    if (combat.turn === 1 && hasBlessing("bl_ds_mana_gourd")) {
+      const pot = randomTempPotionCard();
+      if (pot) {
+        combat.hand.push(pot);
+        combat.freshDrawUids[pot.uid] = true;
+        floatPop("⚗️ 聚气药葫芦 +1药剂", "#8ef0c9", "player");
+      }
+    }
 
     // Hidden Boss 九尾赤魅 passive: turn start adds 1 temp 妄念 to hand
     if (combat.enemy.passiveId === "jiuwei_flame") {
@@ -4054,8 +4764,11 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function dealDamageToEnemy(amount, pierce, label, opts) {
     if (!combat || amount <= 0) return;
     let dmg = amount;
+    if (opts && opts.isAttack && hasBlessing("bl_js_sword_train")) {
+      dmg += 1;
+    }
 
-    if (combat.enemyVuln > 0 && !(opts && opts.isPoison)) {
+    if (combat.enemyVuln > 0 && !(opts && (opts.isPoison || opts.isBurn || opts.isBleed))) {
       dmg = Math.ceil(dmg * 1.5);
     }
 
@@ -4099,16 +4812,25 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       combat.enemyPoison += 1;
     }
 
-    playSfx(pierce ? "pierce" : "hit");
+    playSfx((opts && opts.isPoison) ? "poison" : (opts && opts.isBleed) ? "bleed" : (opts && opts.isBurn) ? "fire" : (pierce ? "pierce" : "hit"));
     spawnSlashVfx(pierce || (opts && opts.isPoison));
 
     const wrap = document.getElementById("enemy-card-wrap");
     const flash = document.getElementById("enemy-flash");
     if (wrap) { wrap.classList.remove("hit"); void wrap.offsetWidth; wrap.classList.add("hit"); }
     if (flash) { flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on"); }
-    const icon = (opts && opts.isPoison) ? "☠️ " : (pierce ? "🔥 " : "⚔️ ");
-    const col = (opts && opts.isPoison) ? "#8ff2b2" : (pierce ? "#ffad66" : "#ff8573");
+    const icon = (opts && opts.isPoison) ? "☠️ " : ((opts && opts.isBleed) ? "🩸 " : (pierce ? "🔥 " : "⚔️ "));
+    const col = (opts && opts.isPoison) ? "#8ff2b2" : ((opts && opts.isBleed) ? "#ff8da0" : (pierce ? "#ffad66" : "#ff8573"));
     floatPop(icon + "-" + dmg, col, "enemy");
+
+    if (opts && (opts.isPoison || opts.isBurn) && rem > 0 && hasBlessing("bl_ds_vampire_tome") && combat.vampireHealThisTurn < 3) {
+      combat.vampireHealThisTurn++;
+      store.run.hp = Math.min(store.run.maxHp, store.run.hp + 1);
+      floatPop("🩸 噬魂 +1血", "#93f0ca", "player");
+    }
+    if (opts && opts.isAttack && !opts.fromBleed && combat.enemyBleed > 0 && combat.enemyHp > 0) {
+      dealDamageToEnemy(combat.enemyBleed, true, "流血", { isBleed: true, fromBleed: true });
+    }
 
     // Charge / Break damage tick
     if (combat.chargeRemain > 0 && !combat.chargeStunned && dmg > 0 && combat.enemyHp > 0) {
@@ -4127,6 +4849,10 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     if (!combat || combat.enemyHp > 0) return false;
     combat.busy = true;
     const finished = combat;
+    if (finished.battleMaxHpDelta > 0 && store.run) {
+      store.run.maxHp = Math.max(10, store.run.maxHp - finished.battleMaxHpDelta);
+      store.run.hp = Math.min(store.run.maxHp, store.run.hp);
+    }
     combat = null;
     if (finished.sourceSlot >= 0) consumeSlot(finished.sourceSlot);
     if (finished.enemy.defeatLine) {
@@ -4139,14 +4865,85 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
   function useBattleSkill() {
     if (!combat || combat.busy || combat.battleSkillCd > 0) return;
-    combat.battleSkillCd = DATA.meta.protagonist.battleSkillCd;
+    const cls = getRunClass();
+    const cid = getRunClassId();
+    let cd = cls.battleSkillCd || 3;
+    if (cid === "jiansheng" && hasBlessing("bl_js_clock_barrel")) cd = Math.max(2, cd - 1);
+    combat.battleSkillCd = cd;
     combat.freshDrawUids = {};
     playSfx("counter");
-    applyEnemyVuln(2);
-    floatPop("🏮 挑灯识破！", "#a6fff0", "player");
-    const skillLine = (DATA.meta.protagonist.voiceLines && DATA.meta.protagonist.voiceLines.skillLine) || "「青灯照幽，妖祟破绽尽显！」";
-    showVoiceLine(DATA.meta.protagonist.name, "scholar", "skill", skillLine, "player", 2200);
+    if (cid === "jiansheng") {
+      drawCards(2);
+      combat.ap += 1;
+      floatPop("⚡ 迅捷身法！抽2 +1行", "#ffe7b3", "player");
+    } else if (cid === "fusheng") {
+      gainPlayerMana(4);
+      combat.doubleNextSpells += 1;
+      floatPop("✨ 借法重施！下张符咒×2", "#a6ecff", "player");
+    } else if (cid === "dansheng") {
+      let triggered = false;
+      if (combat.enemyPoison > 0 && combat.enemyHp > 0) {
+        dealDamageToEnemy(combat.enemyPoison, true, "药性催化·墨毒", { isPoison: true });
+        triggered = true;
+      }
+      if (combat.enemyBurn > 0 && combat.enemyHp > 0) {
+        dealDamageToEnemy(combat.enemyBurn + getEquipFireBonus(), true, "药性催化·灼烧", { isBurn: true });
+        triggered = true;
+      }
+      if (!triggered) {
+        healPlayerInCombat(4);
+        floatPop("⚗️ 药性催化！+4血", "#93f0ca", "player");
+      } else {
+        floatPop("⚗️ 药性催化！", "#93f0ca", "player");
+      }
+    } else {
+      applyEnemyVuln(2);
+      floatPop("🏮 挑灯识破！", "#a6fff0", "player");
+    }
+    const skillLine = (cls.voiceLines && cls.voiceLines.skillLine) || "「青灯照幽，妖祟破绽尽显！」";
+    showVoiceLine(cls.name + " · 沈青崖", getVoiceSpeakerId(cid), "skill", skillLine, "player", 2200);
+    if (checkEnemyDefeated()) return;
     renderCombat();
+  }
+
+  function executePotionEffect(pDef, pStarIdx, pBonus) {
+    if (!combat || combat.enemyHp <= 0) return;
+    const pv = pDef.values[pStarIdx] + pBonus;
+    const psRaw = pDef.secondary ? pDef.secondary[pStarIdx] : 0;
+    const ps = psRaw > 0 ? psRaw + pBonus : 0;
+    const ek = pDef.effectKey;
+    if (ek === "potion_dmg_poison") {
+      dealDamageToEnemy(calcSpellDmg(pv), false, pDef.name);
+      if (combat.enemyHp > 0) applyEnemyPoison(ps);
+    } else if (ek === "potion_dmg_burn") {
+      dealDamageToEnemy(calcSpellDmg(pv), false, pDef.name);
+      if (combat.enemyHp > 0) applyEnemyBurn(ps);
+    } else if (ek === "potion_heal_armor") {
+      healPlayerInCombat(pv);
+      gainPlayerArmor(ps);
+    } else if (ek === "potion_poison_chill") {
+      applyEnemyPoison(pv);
+      applyEnemyChill(ps);
+    } else if (ek === "potion_vuln_poison") {
+      applyEnemyVuln(pv);
+      applyEnemyPoison(ps);
+    } else if (ek === "potion_ap_draw") {
+      combat.ap += pDef.values[pStarIdx];
+      drawCards(psRaw);
+      floatPop("⚗️ +" + pDef.values[pStarIdx] + "行 抽" + psRaw, "#ffe7b3", "player");
+    } else if (ek === "potion_maxhp_heal") {
+      gainBattleMaxHp(pv, false);
+      healPlayerInCombat(ps);
+    } else if (ek === "potion_shadow_maxhp") {
+      dealDamageToEnemy(calcSpellDmg(pv), true, pDef.name);
+      gainBattleMaxHp(ps, true);
+    } else if (ek === "potion_poison_proc") {
+      applyEnemyPoison(pv);
+      const procs = pDef.secondary ? pDef.secondary[pStarIdx] : 1;
+      for (let t = 0; t < procs && combat.enemyHp > 0; t++) {
+        if (combat.enemyPoison > 0) dealDamageToEnemy(combat.enemyPoison, true, "墨毒", { isPoison: true });
+      }
+    }
   }
 
   async function playHandCard(handIdx, fromRect) {
@@ -4156,26 +4953,50 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     if (!inst) return;
     const def = CARD_MAP[inst.id];
     const starIdx = Math.max(0, Math.min(2, (inst.star || 1) - 1));
-    const cost = def.cost[starIdx];
-    if (combat.ap < cost) {
-      showToast("行动力不足");
+    const ct = def.costType || "ap";
+    const isExhaustMana = !!(def.tags && def.tags.includes("exhaust_mana"));
+    const cost = getEffectiveCardCost(inst);
+    if (!canAffordCard(inst)) {
+      showToast((ct === "mana" || isExhaustMana) ? "灵气不足" : "行动力不足");
       return;
     }
 
     combat.busy = true;
     const apBefore = combat.ap;
-    combat.ap -= cost;
+    let spentMana = 0;
+    if (isExhaustMana) {
+      spentMana = combat.mana;
+      combat.mana = 0;
+    } else if (ct === "mana") {
+      if (combat.turn === 1 && !combat.firstSpellFreeUsed && def.type === "spell" && hasBlessing("bl_fs_deer_light")) {
+        combat.firstSpellFreeUsed = true;
+        spentMana = 0;
+      } else {
+        combat.mana -= cost;
+        spentMana = cost;
+      }
+    } else if (ct !== "free") {
+      combat.ap -= cost;
+    }
+
     combat.hand.splice(handIdx, 1);
     combat.cardsPlayedThisTurn++;
+    if (def.type === "action") combat.actionsPlayedThisTurn++;
+    if (def.type === "spell") combat.spellsPlayedThisTurn++;
+    const isPot = isPotionCard(def);
+    if (isPot) combat.potionsPlayedThisTurn++;
     combat.freshDrawUids = {};
     if (def.type === "attack") playSfx("card_attack");
-    else if (def.type === "special") playSfx("card_spell");
+    else if (def.type === "mana") playSfx("mana");
+    else if (isPot) playSfx("potion");
+    else if (def.id === "fs_hufeng_huanlei" || def.id === "fs_leiyun_fu") playSfx("thunder");
+    else if (def.type === "special" || def.type === "spell") playSfx("card_spell");
     else if (def.type === "curse") playSfx("curse");
     else if (def.type !== "equip") playSfx("card_action");
 
     const targetEl = def.type === "equip"
       ? document.getElementById("mid-strip")
-      : (def.type === "attack" || def.type === "special")
+      : (def.type === "attack" || def.type === "special" || def.type === "spell")
         ? document.getElementById("enemy-card-wrap")
         : document.getElementById("player-bar");
     if (fromRect && targetEl) spawnCardFly(fromRect, targetEl, def.type);
@@ -4199,7 +5020,20 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     const s = def.secondary ? def.secondary[starIdx] : 0;
     const inkBonus = getEquipAtkBonus();
     const cursePenalty = countPaperCurseInHand() * 2;
-    const atkMult = (def.type === "attack" && combat.attacksPlayedThisTurn === 2 && hasBlessing("zhusha_fengbi")) ? 2 : 1;
+    let atkMult = (def.type === "attack" && combat.attacksPlayedThisTurn === 2 && hasBlessing("zhusha_fengbi")) ? 2 : 1;
+    if (def.type === "attack" && combat.nextAtkDouble) {
+      atkMult *= 2;
+      combat.nextAtkDouble = false;
+    }
+    if (def.type === "attack" && combat.equips) {
+      combat.equips.forEach(eq => {
+        const ed = CARD_MAP[eq.id];
+        if (ed && ed.effectKey === "equip_double_first_atk") {
+          const lim = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+          if (combat.attacksPlayedThisTurn < lim) atkMult *= 2;
+        }
+      });
+    }
     const calcAtk = base => Math.max(0, (base + inkBonus - cursePenalty)) * atkMult;
 
     if (def.type === "equip") {
@@ -4208,6 +5042,8 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         combat.discardPile.push(replaced);
         showToast("装备槽已满，替换了「" + CARD_MAP[replaced.id].name + "」");
       }
+      inst.tempCostZero = false;
+      inst.tempDiscount = 0;
       combat.equips.push(inst);
       playSfx("equip");
       spawnRingVfx(document.getElementById("mid-strip"), "#e0be7c");
@@ -4217,9 +5053,37 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       return;
     }
 
+    let execTimes = 1;
+    if ((def.type === "attack" || def.type === "action") && combat.doubleNextCards > 0) {
+      combat.doubleNextCards--;
+      execTimes++;
+    }
+    if (def.type === "spell" && combat.doubleNextSpells > 0) {
+      combat.doubleNextSpells--;
+      execTimes++;
+    }
+    if (def.type === "spell" && combat.spellsPlayedThisTurn === 3 && hasBlessing("bl_fs_twin_cast")) {
+      execTimes++;
+    }
+    if (isPot && combat.doubleNextPotions > 0) {
+      combat.doubleNextPotions--;
+      execTimes++;
+    }
+    if (isPot && combat.turn <= 2 && combat.potionsPlayedThisTurn === 1 && hasBlessing("bl_ds_strong_brew")) {
+      execTimes++;
+    }
+
+    for (let rep = 0; rep < execTimes; rep++) {
+      if (!combat || combat.enemyHp <= 0) break;
+      if (rep > 0) {
+        floatPop("✨ 双重触发！", "#ffe28a", "player");
+        await wait(160);
+        if (!combat || combat.id !== cid) return;
+      }
+
     if (def.effectKey === "dmg") {
       combat.attacksPlayedThisTurn++;
-      dealDamageToEnemy(calcAtk(v), false);
+      dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
     } else if (def.effectKey === "armor") {
       gainPlayerArmor(v);
     } else if (def.effectKey === "draw_ap") {
@@ -4266,13 +5130,14 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     } else if (def.effectKey === "atk_armor_slam") {
       combat.attacksPlayedThisTurn++;
       if (s > 0) gainPlayerArmor(s);
-      dealDamageToEnemy(calcAtk(combat.armor * v), false);
+      dealDamageToEnemy(calcAtk(Math.round(combat.armor * v)), false);
     } else if (def.effectKey === "atk_vuln_ap") {
       combat.attacksPlayedThisTurn++;
       dealDamageToEnemy(calcAtk(v), false);
       if (combat.enemyVuln > 0) {
         combat.ap += 1;
-        floatPop("🏮 破绽返1行", "#ffe7b3", "player");
+        if (s > 0) drawCards(s);
+        floatPop(s > 0 ? "🏮 破绽返1行抽" + s : "🏮 破绽返1行", "#ffe7b3", "player");
       }
     } else if (def.effectKey === "atk_poison") {
       combat.attacksPlayedThisTurn++;
@@ -4311,14 +5176,56 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       if (s > 0) drawCards(s);
     } else if (def.effectKey === "armor_temp_equip") {
       gainPlayerArmor(v);
-      const equipPool = DATA.cards.filter(c => c.type === "equip");
+      const equipPool = DATA.cards.filter(c => c.type === "equip" && (c.unlockable || c.starter));
       const pick = equipPool[Math.floor(Math.random() * equipPool.length)];
       if (pick) {
-        const tc = { uid: nextUid(), id: pick.id, star: 1, temp: true };
+        const tc = { uid: nextUid(), id: pick.id, star: s > 0 ? 2 : 1, temp: true, tempCostZero: s > 0 };
         combat.hand.push(tc);
         combat.freshDrawUids[tc.uid] = true;
-        showToast("临时生成「" + pick.name + "」");
+        showToast("临时生成「" + pick.name + "」" + (s > 0 ? "（2★ 0费）" : ""));
       }
+    } else if (def.effectKey === "fetch_equip_trigger") {
+      let fetched = null;
+      let fIdx = combat.drawPile.findIndex(c => CARD_MAP[c.id].type === "equip");
+      if (fIdx >= 0) fetched = combat.drawPile.splice(fIdx, 1)[0];
+      else {
+        fIdx = combat.discardPile.findIndex(c => CARD_MAP[c.id].type === "equip");
+        if (fIdx >= 0) fetched = combat.discardPile.splice(fIdx, 1)[0];
+      }
+      if (fetched) {
+        fetched.tempDiscount = (fetched.tempDiscount || 0) + 1;
+        combat.hand.push(fetched);
+        combat.freshDrawUids[fetched.uid] = true;
+        floatPop("📜 检索「" + CARD_MAP[fetched.id].name + "」-1费", "#f3d598", "player");
+      } else {
+        showToast("牌堆与弃牌堆中暂无可检索的器物牌");
+      }
+      if (combat.equips.length >= 3 && combat.enemyHp > 0) {
+        spawnRingVfx(document.getElementById("mid-strip"), "#e0be7c");
+        triggerEquipTurnStart();
+        floatPop("🪶 器物齐鸣！", "#ffe28a", "equip");
+      }
+    } else if (def.effectKey === "atk_equip_pierce_armor") {
+      combat.attacksPlayedThisTurn++;
+      const eqCnt = combat.equips.length;
+      if (eqCnt > 0) {
+        dealDamageToEnemy(calcAtk(eqCnt * v), true);
+        gainPlayerArmor(eqCnt * s);
+      } else {
+        showToast("当前未装备器物");
+      }
+    } else if (def.effectKey === "armor_scale_turn") {
+      const bonus = (combat.armorGainsThisTurn || 0) * s;
+      gainPlayerArmor(v + bonus);
+    } else if (def.effectKey === "ap_double_next_atk") {
+      combat.ap += v;
+      combat.nextAtkDouble = true;
+      spawnRingVfx(document.getElementById("player-bar"), "#ffe28a");
+      floatPop("⚡ +" + v + "行 下击×2", "#ffe28a", "player");
+    } else if (def.effectKey === "atk_apply_vuln") {
+      combat.attacksPlayedThisTurn++;
+      dealDamageToEnemy(calcAtk(v), (inst.star || 1) >= 3);
+      applyEnemyVuln(s || 2);
     } else if (def.effectKey === "double_armor") {
       if (s > 0) gainPlayerArmor(s);
       if (combat.armor > 0) gainPlayerArmor(combat.armor);
@@ -4381,9 +5288,390 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       if (combat.enemy.passiveId === "jiuwei_flame" && combat.enemyHp > 0) {
         dealDamageToEnemy(5, true, "焚咒反噬");
       }
+    // --- Jiansheng (剑生) effectKeys ---
+    } else if (def.effectKey === "atk_bleed") {
+      combat.attacksPlayedThisTurn++;
+      dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+      if (combat.enemyHp > 0) applyEnemyBleed(s);
+    } else if (def.effectKey === "atk_bleed_draw") {
+      combat.attacksPlayedThisTurn++;
+      dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+      if (combat.enemyHp > 0) applyEnemyBleed(s);
+      drawCards(1);
+    } else if (def.effectKey === "atk_bonus_if_dodge") {
+      combat.attacksPlayedThisTurn++;
+      dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+      if (combat.playerDodge > 0 && combat.enemyHp > 0) {
+        dealDamageToEnemy(s, true, "借势穿刺", { isAttack: true });
+      }
+    } else if (def.effectKey === "atk_gain_dodge") {
+      combat.attacksPlayedThisTurn++;
+      dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+      gainPlayerDodge(s);
+    } else if (def.effectKey === "atk_multi") {
+      combat.attacksPlayedThisTurn++;
+      for (let h = 0; h < (s || 2) && combat.enemyHp > 0; h++) {
+        dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+        if (h < (s || 2) - 1 && combat.enemyHp > 0) { await wait(120); if (!combat || combat.id !== cid) return; }
+      }
+    } else if (def.effectKey === "atk_multi_bleed") {
+      combat.attacksPlayedThisTurn++;
+      for (let h = 0; h < (s || 2) && combat.enemyHp > 0; h++) {
+        dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+        if (combat.enemyHp > 0) applyEnemyBleed(1);
+        if (h < (s || 2) - 1 && combat.enemyHp > 0) { await wait(120); if (!combat || combat.id !== cid) return; }
+      }
+    } else if (def.effectKey === "atk_multi_trigger_bleed") {
+      combat.attacksPlayedThisTurn++;
+      for (let h = 0; h < (s || 3) && combat.enemyHp > 0; h++) {
+        dealDamageToEnemy(calcAtk(v), true, def.name, { isAttack: true });
+        if (h < (s || 3) - 1 && combat.enemyHp > 0) { await wait(120); if (!combat || combat.id !== cid) return; }
+      }
+    } else if (def.effectKey === "atk_per_action_played") {
+      combat.attacksPlayedThisTurn++;
+      const hits = 1 + (combat.actionsPlayedThisTurn || 0);
+      for (let h = 0; h < hits && combat.enemyHp > 0; h++) {
+        dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+        if (h < hits - 1 && combat.enemyHp > 0) { await wait(100); if (!combat || combat.id !== cid) return; }
+      }
+    } else if (def.effectKey === "atk_poison") {
+      combat.attacksPlayedThisTurn++;
+      dealDamageToEnemy(calcAtk(v), false, def.name, { isAttack: true });
+      if (combat.enemyHp > 0) applyEnemyPoison(s);
+    } else if (def.effectKey === "atk_scale_coins") {
+      combat.attacksPlayedThisTurn++;
+      const bonus = Math.floor((combat.coinsGainedInBattle || 0) / 10) * s;
+      dealDamageToEnemy(calcAtk(v + bonus), false, def.name, { isAttack: true });
+    } else if (def.effectKey === "atk_pierce_lifesteal") {
+      combat.attacksPlayedThisTurn++;
+      dealDamageToEnemy(calcAtk(v), true, def.name, { isAttack: true });
+      healPlayerInCombat(s);
+    } else if (def.effectKey === "apply_vuln_draw") {
+      applyEnemyVuln(v);
+      drawCards(s || 1);
+    } else if (def.effectKey === "gain_dodge_armor") {
+      gainPlayerDodge(v);
+      gainPlayerArmor(s);
+    } else if (def.effectKey === "gain_dodge_draw") {
+      gainPlayerDodge(v);
+      drawCards(s || 1);
+    } else if (def.effectKey === "dodge_armor_next_ap") {
+      gainPlayerDodge(v);
+      gainPlayerArmor(s);
+      combat.nextTurnBonusAp = (combat.nextTurnBonusAp || 0) + 1;
+      floatPop("⏳ 下回 +1行", "#ffe7b3", "player");
+    } else if (def.effectKey === "draw_gain_ap") {
+      drawCards(v);
+      combat.ap += s;
+      floatPop("⚡ 抽" + v + " +" + s + "行", "#ffe7b3", "player");
+    } else if (def.effectKey === "gain_ap_draw") {
+      combat.ap += v;
+      drawCards(s || 1);
+      floatPop("⚡ +" + v + "行 抽" + (s || 1), "#ffe7b3", "player");
+    } else if (def.effectKey === "gain_coins_draw") {
+      store.run.coins += v;
+      combat.coinsGainedInBattle = (combat.coinsGainedInBattle || 0) + v;
+      playSfx("coin");
+      drawCards(s || 1);
+      floatPop("💰 +" + v + " 抽" + (s || 1), "#ffe28a", "player");
+    } else if (def.effectKey === "double_next_n_cards") {
+      combat.doubleNextCards += v;
+      floatPop("✨ 下" + v + "张×2", "#ffe28a", "player");
+    } else if (def.effectKey === "double_bleed_proc") {
+      if (combat.enemyBleed > 0) {
+        combat.enemyBleed = combat.enemyBleed * (v || 2);
+        floatPop("🩸 流血×" + (v || 2), "#ff8da0", "enemy");
+        for (let t = 0; t < (s || 2) && combat.enemyHp > 0; t++) {
+          dealDamageToEnemy(combat.enemyBleed, true, "流血爆发", { isBleed: true, fromBleed: true });
+          if (t < (s || 2) - 1 && combat.enemyHp > 0) { await wait(130); if (!combat || combat.id !== cid) return; }
+        }
+      }
+    } else if (def.effectKey === "proc_bleed_heal") {
+      let totalHeal = 0;
+      for (let t = 0; t < v && combat.enemyHp > 0 && combat.enemyBleed > 0; t++) {
+        totalHeal += combat.enemyBleed;
+        dealDamageToEnemy(combat.enemyBleed, true, "饮血剑气", { isBleed: true, fromBleed: true });
+        if (t < v - 1 && combat.enemyHp > 0) { await wait(130); if (!combat || combat.id !== cid) return; }
+      }
+      const capped = Math.min(s || 5, totalHeal);
+      if (capped > 0) healPlayerInCombat(capped);
+    } else if (def.effectKey === "counter_dodge_draw") {
+      combat.activeCounter = { kind: "dodge_draw", val: v, draw: s || 1 };
+      playSfx("counter");
+      spawnRingVfx(document.getElementById("player-bar"), "#6ee0b2");
+      floatPop("🗡️ 埋伏以巧破力", "#8ef0c9", "player");
+    } else if (def.effectKey === "counter_dodge_strike") {
+      combat.activeCounter = { kind: "dodge_strike", val: v };
+      playSfx("counter");
+      spawnRingVfx(document.getElementById("player-bar"), "#6ee0b2");
+      floatPop("🗡️ 埋伏回风拂柳", "#8ef0c9", "player");
+    // --- Fusheng (符生) effectKeys ---
+    } else if (def.effectKey === "gain_mana_draw") {
+      gainPlayerMana(v);
+      if (s > 0) drawCards(s);
+    } else if (def.effectKey === "gain_mana_armor") {
+      gainPlayerMana(v);
+      gainPlayerArmor(s);
+    } else if (def.effectKey === "gain_mana_burst") {
+      gainPlayerMana(v);
+    } else if (def.effectKey === "double_mana") {
+      const add = combat.mana + (s || 0);
+      if (add > 0) gainPlayerMana(add);
+    } else if (def.effectKey === "gain_mana_perm_regen") {
+      gainPlayerMana(v);
+      combat.permManaRegen = (combat.permManaRegen || 0) + s;
+      drawCards(1);
+      floatPop("💧 每回+" + s + "灵气", "#8cd8ff", "player");
+    } else if (def.effectKey === "draw_gain_mana") {
+      drawCards(v);
+      gainPlayerMana(s);
+    } else if (def.effectKey === "double_next_spell_mana") {
+      combat.doubleNextSpells += v;
+      if (s > 0) gainPlayerMana(s);
+      floatPop("✨ 下" + v + "符咒×2", "#a6ecff", "player");
+    } else if (def.effectKey === "buff_spell_add_burn") {
+      combat.permSpellBurnBonus = (combat.permSpellBurnBonus || 0) + v;
+      floatPop("🔥 符咒附灼+" + v, "#ffb973", "player");
+    } else if (def.effectKey === "buff_spell_gain_armor") {
+      combat.permSpellArmorBonus = (combat.permSpellArmorBonus || 0) + v;
+      floatPop("🛡️ 符咒塑甲+" + v, "#9be1ff", "player");
+    } else if (def.effectKey === "spell_dmg_burn") {
+      dealDamageToEnemy(calcSpellDmg(v), false, def.name);
+      if (combat.enemyHp > 0) applyEnemyBurn(s);
+    } else if (def.effectKey === "spell_dmg_burn_draw") {
+      dealDamageToEnemy(calcSpellDmg(v), false, def.name);
+      if (combat.enemyHp > 0) applyEnemyBurn(s);
+      drawCards(1);
+    } else if (def.effectKey === "spell_dmg_chill") {
+      dealDamageToEnemy(calcSpellDmg(v), false, def.name);
+      if (combat.enemyHp > 0) applyEnemyChill(s);
+    } else if (def.effectKey === "spell_armor_burn") {
+      gainPlayerArmor(v);
+      applyEnemyBurn(s);
+    } else if (def.effectKey === "spell_armor_chill") {
+      gainPlayerArmor(v);
+      applyEnemyChill(s);
+    } else if (def.effectKey === "spell_multi_dmg") {
+      for (let h = 0; h < (s || 3) && combat.enemyHp > 0; h++) {
+        dealDamageToEnemy(calcSpellDmg(v), false, def.name);
+        if (h < (s || 3) - 1 && combat.enemyHp > 0) { await wait(130); if (!combat || combat.id !== cid) return; }
+      }
+    } else if (def.effectKey === "spell_exhaust_mana_dmg") {
+      const dmg = calcSpellDmg(Math.ceil(spentMana * v));
+      if (dmg > 0) dealDamageToEnemy(dmg, false, def.name);
+    } else if (def.effectKey === "double_burn_proc") {
+      if (combat.enemyBurn > 0) {
+        combat.enemyBurn = combat.enemyBurn * 2;
+        floatPop("🔥 灼烧翻倍！", "#ffb973", "enemy");
+        for (let t = 0; t < v && combat.enemyHp > 0; t++) {
+          dealDamageToEnemy(combat.enemyBurn + getEquipFireBonus(), true, "引火催焚", { isBurn: true });
+          if (t < v - 1 && combat.enemyHp > 0) { await wait(140); if (!combat || combat.id !== cid) return; }
+        }
+      }
+    } else if (def.effectKey === "spell_burn_detonate") {
+      applyEnemyBurn(s);
+      if (combat.enemyBurn > 0 && combat.enemyHp > 0) {
+        dealDamageToEnemy(calcSpellDmg(combat.enemyBurn * v), true, def.name);
+      }
+    } else if (def.effectKey === "spell_double_chill_dmg") {
+      combat.enemyChill = combat.enemyChill * 2;
+      if (combat.enemyChill > 0) floatPop("❄️ 寒冷翻倍(" + combat.enemyChill + ")", "#a6ecff", "enemy");
+      const dmg = calcSpellDmg(Math.max(s || 0, combat.enemyChill * v));
+      dealDamageToEnemy(dmg, true, def.name);
+    } else if (def.effectKey === "spell_draw_copy_spell") {
+      drawCards(v);
+      const spellsInHand = combat.hand.filter(c => CARD_MAP[c.id] && CARD_MAP[c.id].type === "spell");
+      if (spellsInHand.length > 0) {
+        const picked = spellsInHand[Math.floor(Math.random() * spellsInHand.length)];
+        const copy = { uid: nextUid(), id: picked.id, star: picked.star || 1, temp: true, tempCostZero: true };
+        combat.hand.push(copy);
+        combat.freshDrawUids[copy.uid] = true;
+        floatPop("🔮 复制「" + CARD_MAP[picked.id].name + "」", "#a6ecff", "player");
+      }
+    } else if (def.effectKey === "spell_cleanse_burn") {
+      dealDamageToEnemy(calcSpellDmg(v), true, def.name);
+      const cIdx = combat.hand.findIndex(c => CARD_MAP[c.id] && CARD_MAP[c.id].type === "curse");
+      if (cIdx >= 0) {
+        const remC = combat.hand.splice(cIdx, 1)[0];
+        combat.removedPile.push(remC);
+        applyEnemyBurn(s);
+        floatPop("🔥 净化诅咒 +" + s + "灼烧", "#ffb973", "enemy");
+      }
+    } else if (def.effectKey === "counter_spell_chill") {
+      combat.activeCounter = { kind: "spell_chill", val: v, chill: s || 2 };
+      playSfx("counter");
+      spawnRingVfx(document.getElementById("player-bar"), "#74d8ff");
+      floatPop("❄️ 埋伏奇门移咒", "#a6ecff", "player");
+    // --- Dansheng (丹生) effectKeys ---
+    } else if (def.effectKey.startsWith("potion_")) {
+      executePotionEffect(def, starIdx, getPotionBonus(inst));
+    } else if (def.effectKey === "draw_discount_potion") {
+      const beforeLen = combat.hand.length;
+      drawCards(v);
+      for (let i = beforeLen; i < combat.hand.length; i++) {
+        const c = combat.hand[i];
+        if (isPotionCard(CARD_MAP[c.id])) {
+          c.tempDiscount = (c.tempDiscount || 0) + 1;
+        }
+      }
+      floatPop("⚗️ 抽" + v + "（药剂-1灵）", "#8ef0c9", "player");
+    } else if (def.effectKey === "fetch_potions") {
+      let fetched = 0;
+      for (let k = 0; k < v; k++) {
+        let idx = combat.drawPile.findIndex(c => isPotionCard(CARD_MAP[c.id]));
+        if (idx >= 0) {
+          const card = combat.drawPile.splice(idx, 1)[0];
+          combat.hand.push(card);
+          combat.freshDrawUids[card.uid] = true;
+          fetched++;
+        } else {
+          idx = combat.discardPile.findIndex(c => isPotionCard(CARD_MAP[c.id]));
+          if (idx >= 0) {
+            const card = combat.discardPile.splice(idx, 1)[0];
+            combat.hand.push(card);
+            combat.freshDrawUids[card.uid] = true;
+            fetched++;
+          }
+        }
+      }
+      floatPop("⚗️ 检索药剂 +" + fetched, "#8ef0c9", "player");
+    } else if (def.effectKey === "buff_hand_potions") {
+      let cnt = 0;
+      combat.hand.forEach(c => {
+        if (isPotionCard(CARD_MAP[c.id])) {
+          c.potionBonus = (c.potionBonus || 0) + v;
+          cnt++;
+        }
+      });
+      playSfx("brew");
+      floatPop("🔥 文火增幅 " + cnt + " 张药剂 +" + v, "#ffb973", "player");
+    } else if (def.effectKey === "double_next_potions") {
+      combat.doubleNextPotions += v;
+      floatPop("⚗️ 下" + v + "张药剂×2", "#8ef0c9", "player");
+    } else if (def.effectKey === "trigger_hand_potions") {
+      playSfx("brew");
+      const pots = combat.hand.filter(c => isPotionCard(CARD_MAP[c.id]));
+      for (let r = 0; r < v && combat.enemyHp > 0; r++) {
+        for (let i = 0; i < pots.length && combat.enemyHp > 0; i++) {
+          const pc = pots[i];
+          const pDef = CARD_MAP[pc.id];
+          const pStar = Math.max(0, Math.min(2, (pc.star || 1) - 1));
+          executePotionEffect(pDef, pStar, getPotionBonus(pc));
+          renderCombat();
+          await wait(120);
+          if (!combat || combat.id !== cid) return;
+        }
+      }
+      drawCards(s || 1);
+    } else if (def.effectKey === "proc_poison_no_decay") {
+      for (let t = 0; t < v && combat.enemyHp > 0 && combat.enemyPoison > 0; t++) {
+        dealDamageToEnemy(combat.enemyPoison, true, "毒发攻心", { isPoison: true });
+        if (t < v - 1 && combat.enemyHp > 0) { await wait(140); if (!combat || combat.id !== cid) return; }
+      }
+    } else if (def.effectKey === "multiply_all_debuffs") {
+      if (combat.enemyPoison > 0) combat.enemyPoison *= v;
+      if (combat.enemyBurn > 0) combat.enemyBurn *= v;
+      if (combat.enemyVuln > 0) combat.enemyVuln *= v;
+      floatPop("☠️ 负面状态 ×" + v, "#8ff2b2", "enemy");
+      drawCards(s || 1);
+    } else if (def.effectKey === "cleanse_poison_draw") {
+      let cleaned = 0;
+      for (let k = 0; k < 2; k++) {
+        const idx = combat.hand.findIndex(c => CARD_MAP[c.id] && CARD_MAP[c.id].type === "curse");
+        if (idx >= 0) {
+          combat.removedPile.push(combat.hand.splice(idx, 1)[0]);
+          cleaned++;
+        }
+      }
+      applyEnemyPoison(v);
+      drawCards(s || 1);
+      if (cleaned > 0) floatPop("✨ 净化 " + cleaned + " 张诅咒", "#93f0ca", "player");
+    } else if (def.effectKey === "blood_to_mana_draw") {
+      store.run.hp = Math.max(1, store.run.hp - v);
+      triggerPlayerHitVfx();
+      floatPop("🩸 自损 -" + v, "#ff7a8a", "player");
+      onPlayerHpLostInCombat();
+      gainPlayerMana(s);
+      drawCards(2);
+    } else if (def.effectKey === "spell_missing_hp_pierce") {
+      const miss = Math.max(0, store.run.maxHp - store.run.hp);
+      const dmg = Math.max(s || 6, Math.ceil(miss * v));
+      dealDamageToEnemy(dmg, true, def.name);
+    } else if (def.effectKey === "spell_maxhp_gain_pierce") {
+      const stacks = Math.max(3, Math.floor((combat.battleMaxHpGained || 0) / 2));
+      dealDamageToEnemy(stacks * v, true, def.name);
+    } else if (def.effectKey === "counter_armor_poison") {
+      combat.activeCounter = { kind: "armor_poison", val: v, armor: s || 6 };
+      playSfx("counter");
+      spawnRingVfx(document.getElementById("player-bar"), "#73e69d");
+      floatPop("☠️ 埋伏毒雾护身", "#8ff2b2", "player");
     }
 
-    if (def.removeOnPlay || inst.temp) combat.removedPile.push(inst);
+    } // end execTimes loop
+
+    // --- Post-play class & equip synergies ---
+    if (combat && combat.enemyHp > 0) {
+      if (def.type === "attack" && combat.equips) {
+        combat.equips.forEach(eq => {
+          if (combat.enemyHp <= 0) return;
+          const ed = CARD_MAP[eq.id];
+          if (ed && ed.effectKey === "equip_atk_bleed_proc") {
+            const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+            applyEnemyBleed(sv);
+            if (combat.enemyBleed > 0 && combat.enemyHp > 0) {
+              dealDamageToEnemy(combat.enemyBleed, true, ed.name, { isBleed: true, fromBleed: true });
+            }
+          }
+        });
+      }
+      if (def.type === "spell") {
+        if (combat.permSpellBurnBonus > 0) applyEnemyBurn(combat.permSpellBurnBonus);
+        if (combat.permSpellArmorBonus > 0) gainPlayerArmor(combat.permSpellArmorBonus);
+        if (combat.equips) {
+          combat.equips.forEach(eq => {
+            const ed = CARD_MAP[eq.id];
+            if (ed && ed.effectKey === "equip_spell_refund_mana") {
+              const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+              gainPlayerMana(sv);
+            }
+          });
+        }
+      }
+      if (isPot) {
+        combat.lastPotionCardId = def.id;
+        if (hasBlessing("bl_ds_strong_throw") && combat.enemyHp > 0) {
+          dealDamageToEnemy(3, true, "飞丹破煞");
+        }
+        if (combat.potionsPlayedThisTurn === 1 && hasBlessing("bl_ds_butterfly")) {
+          gainPlayerMana(2);
+          drawCards(1);
+        }
+        if (combat.equips) {
+          combat.equips.forEach(eq => {
+            const ed = CARD_MAP[eq.id];
+            if (!ed) return;
+            const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+            if (ed.effectKey === "equip_potion_maxhp") {
+              gainBattleMaxHp(sv, false);
+            } else if (ed.effectKey === "equip_brew_beaker" && combat.potionsPlayedThisTurn >= 2 && !combat.brewTriggeredThisTurn) {
+              combat.brewTriggeredThisTurn = true;
+              for (let k = 0; k < sv; k++) {
+                const brewed = { uid: nextUid(), id: def.id, star: inst.star || 1, temp: true, tempCostZero: true };
+                combat.hand.push(brewed);
+                combat.freshDrawUids[brewed.uid] = true;
+              }
+              playSfx("brew");
+              floatPop("⚗️ 调合奇丹 +" + sv, "#8ef0c9", "player");
+            }
+          });
+        }
+      }
+    }
+
+    inst.tempCostZero = false;
+    inst.tempDiscount = 0;
+    const shouldRemove = (def.removeOnPlay && !(def.keepAtStar3 && (inst.star || 1) >= 3)) || inst.temp;
+    if (shouldRemove) combat.removedPile.push(inst);
     else combat.discardPile.push(inst);
 
     if (combat && combat.enemyHp > 0) {
@@ -4438,6 +5726,8 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
     while (combat.hand.length > 0) {
       const c = combat.hand.pop();
+      c.tempCostZero = false;
+      c.tempDiscount = 0;
       if (c.temp) combat.removedPile.push(c);
       else combat.discardPile.push(c);
     }
@@ -4502,18 +5792,31 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         applyEnemyVuln(vulnAmt);
         drawCards(1);
         renderCombat();
+      } else if ((intent.type === "curse" || intent.type === "curse_paper") && combat.activeCounter && combat.activeCounter.kind === "spell_chill") {
+        const refVal = combat.activeCounter.val;
+        const chVal = combat.activeCounter.chill || 2;
+        combat.activeCounter = null;
+        playSfx("counter");
+        spawnCounterBeam();
+        floatPop("❄️ 奇门移咒破厄！", "#a6ecff", "player");
+        dealDamageToEnemy(calcSpellDmg(refVal), false, "奇门移咒");
+        if (combat.enemyHp > 0) applyEnemyChill(chVal);
+        renderCombat();
       } else {
         const triggerEnemyLunge = () => {
           const wrap = document.getElementById("enemy-card-wrap");
           if (wrap) { wrap.classList.remove("lunge"); void wrap.offsetWidth; wrap.classList.add("lunge"); }
         };
 
-        const applyHit = async (rawDmg) => {
+        const applyHit = async (rawDmg, isCharge) => {
           triggerEnemyLunge();
           await wait(140);
           if (!combat || combat.id !== cid) return;
 
           let dmg = rawDmg;
+          if (combat.enemyChill > 0 && dmg > 0) {
+            dmg = Math.max(1, dmg - combat.enemyChill);
+          }
           if (combat.activeCounter && combat.activeCounter.kind === "attack") {
             const refVal = combat.activeCounter.val;
             const cap = combat.activeCounter.cap || 8;
@@ -4530,6 +5833,68 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
             dealDamageToEnemy(refVal, false);
             renderCombat();
             if (dmg === 0 || combat.enemyHp <= 0) return;
+          } else if (combat.activeCounter && (combat.activeCounter.kind === "dodge_draw" || combat.activeCounter.kind === "dodge_strike" || combat.activeCounter.kind === "spell_chill")) {
+            const ac = combat.activeCounter;
+            combat.activeCounter = null;
+            const mitigated = ac.kind === "spell_chill" ? dmg : Math.min(dmg, 10);
+            dmg = Math.max(0, dmg - mitigated);
+            playSfx("counter");
+            spawnRingVfx(document.getElementById("player-bar"), "#6ee0b2");
+            spawnCounterBeam();
+            floatPop(ac.kind === "spell_chill" ? "❄️ 奇门移咒！" : (dmg === 0 ? "🗡️ 巧劲反制！" : "🗡️ 巧劲抵挡 " + mitigated), "#a6ecff", "player");
+            renderCombat();
+            await wait(150);
+            if (!combat || combat.id !== cid) return;
+            if (ac.kind === "dodge_draw") {
+              dealDamageToEnemy(ac.val, false, "以巧破力");
+              drawCards(ac.draw || 1);
+            } else if (ac.kind === "dodge_strike") {
+              gainPlayerDodge(1);
+              dealDamageToEnemy(ac.val, false, "回风拂柳");
+            } else if (ac.kind === "spell_chill") {
+              dealDamageToEnemy(calcSpellDmg(ac.val), false, "奇门移咒");
+              if (combat.enemyHp > 0) applyEnemyChill(ac.chill || 2);
+            }
+            renderCombat();
+            if (dmg === 0 || combat.enemyHp <= 0) return;
+          } else if (combat.activeCounter && combat.activeCounter.kind === "armor_poison") {
+            const ac = combat.activeCounter;
+            combat.activeCounter = null;
+            dmg = Math.floor(dmg / 2);
+            playSfx("counter");
+            gainPlayerArmor(ac.armor || 6);
+            applyEnemyPoison(ac.val);
+            floatPop("☠️ 毒雾减半！", "#8ff2b2", "player");
+            renderCombat();
+          }
+
+          if (!isCharge && combat.playerDodge > 0 && dmg > 0) {
+            combat.playerDodge--;
+            const dodged = Math.min(8, dmg);
+            dmg -= dodged;
+            playSfx("dodge");
+            spawnRingVfx(document.getElementById("player-bar"), "#a8ecff");
+            floatPop(dmg === 0 ? "💨 闪避成功！" : ("💨 闪避抵挡 " + dodged), "#c8f5ff", "player");
+            if (hasBlessing("bl_js_phantom_step")) {
+              combat.nextTurnBonusDraw = (combat.nextTurnBonusDraw || 0) + 1;
+            }
+            if (combat.equips) {
+              combat.equips.forEach(eq => {
+                if (combat.enemyHp <= 0) return;
+                const ed = CARD_MAP[eq.id];
+                if (!ed) return;
+                const sv = ed.values[Math.max(0, Math.min(2, (eq.star || 1) - 1))];
+                if (ed.effectKey === "equip_dodge_counter") {
+                  dealDamageToEnemy(sv, true, ed.name);
+                } else if (ed.effectKey === "equip_dodge_armor_draw" && (combat.dodgeArmorDrawCount || 0) < 2) {
+                  combat.dodgeArmorDrawCount = (combat.dodgeArmorDrawCount || 0) + 1;
+                  gainPlayerArmor(sv);
+                  drawCards(1);
+                }
+              });
+            }
+            renderCombat();
+            if (dmg <= 0) return;
           }
 
           if (!firstHitUsed && hasBlessing("qingtong_ling")) {
@@ -4547,6 +5912,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
             playSfx("player_hit");
             triggerPlayerHitVfx();
             floatPop("受到 -" + rem, "#ff6b57", "player");
+            if (r.hp > 0) onPlayerHpLostInCombat();
           } else {
             playSfx("shield");
             spawnRingVfx(document.getElementById("combat-armor"), "#9ce0ff");
@@ -4570,11 +5936,11 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         };
 
         if (intent.type === "attack" || intent.type === "charge") {
-          await applyHit(intent.value);
+          await applyHit(intent.value, intent.type === "charge");
         } else if (intent.type === "multi_attack") {
           const hits = intent.hits || 2;
           for (let i = 0; i < hits; i++) {
-            await applyHit(intent.value);
+            await applyHit(intent.value, false);
             if (!combat || combat.id !== cid) return;
             if (r.hp <= 0 || combat.enemyHp <= 0) break;
             if (i < hits - 1) { await wait(280); if (!combat || combat.id !== cid) return; }
@@ -4596,7 +5962,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
           renderCombat();
         } else if (intent.type === "heal") {
           combat.enemyHp = Math.min(combat.enemyMaxHp, combat.enemyHp + intent.value);
-          playSfx("shield");
+          playSfx("heal");
           spawnRingVfx(document.getElementById("enemy-card-wrap"), "#8ef0c9");
           floatPop("敌方回血 +" + intent.value, "#8ef0c9", "enemy");
           renderCombat();
@@ -4612,6 +5978,24 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       dealDamageToEnemy(combat.enemyPoison, true, "墨毒", { isPoison: true });
       combat.enemyPoison = Math.max(0, combat.enemyPoison - 1);
       renderCombat();
+    }
+
+    if (combat.enemyBurn > 0 && combat.enemyHp > 0) {
+      await wait(180);
+      if (!combat || combat.id !== cid) return;
+      dealDamageToEnemy(combat.enemyBurn + getEquipFireBonus(), true, "灼烧", { isBurn: true });
+      combat.enemyBurn = Math.max(0, combat.enemyBurn - 1);
+      renderCombat();
+    }
+
+    if (combat.enemyBleed > 0) {
+      combat.enemyBleed = hasBlessing("bl_js_keen_edge")
+        ? Math.max(0, combat.enemyBleed - 1)
+        : Math.floor(combat.enemyBleed / 2);
+    }
+
+    if (combat.enemyChill > 0) {
+      combat.enemyChill = 0;
     }
 
     if (combat.enemyVuln > 0 && !hasBlessing("pozhan_dongcha")) {
@@ -4687,18 +6071,17 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
         const inst = combat.hand[idx];
         const def = inst ? CARD_MAP[inst.id] : null;
-        const starIdx = inst ? Math.max(0, Math.min(2, (inst.star || 1) - 1)) : 0;
-        const canPlay = def && combat.ap >= def.cost[starIdx];
+        const canPlay = def && canAffordCard(inst);
 
         const rot = Math.max(-12, Math.min(12, dx * 0.05));
         cardEl.style.transform = "translate(" + dx + "px, " + (dy - 24) + "px) scale(1.1) rotate(" + rot + "deg)";
 
         if (dy < -60 && canPlay) {
           cardEl.classList.add("drag-ready");
-          hintPill.textContent = def.type === "equip" ? "↑ 松手装备器物" : (def.type === "attack" || def.type === "special" ? "↑ 松手攻击妖邪" : "↑ 松手施展");
+          hintPill.textContent = def.type === "equip" ? "↑ 松手装备器物" : (def.type === "attack" || def.type === "special" || def.type === "spell" ? "↑ 松手施法攻击" : "↑ 松手施展");
           hintPill.style.top = Math.max(88, cy - 135) + "px";
           hintPill.classList.add("show");
-          if (def.type === "attack" || def.type === "special") {
+          if (def.type === "attack" || def.type === "special" || def.type === "spell") {
             if (enemyWrap) enemyWrap.classList.add("target-glow");
           } else if (def.type === "equip") {
             if (midStrip) midStrip.classList.add("target-glow-equip");
@@ -4726,15 +6109,15 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         const inst = combat.hand[idx];
         if (!inst) return;
         const def = CARD_MAP[inst.id];
-        const starIdx = Math.max(0, Math.min(2, (inst.star || 1) - 1));
-        const canPlay = combat.ap >= def.cost[starIdx];
+        const canPlay = canAffordCard(inst);
 
         if ((dragging && lastDy < -60) || (!dragging && moved < 14 && elapsed < 340)) {
           if (!canPlay) {
             cardEl.classList.remove("shake-no");
             void cardEl.offsetWidth;
             cardEl.classList.add("shake-no");
-            showToast("行动力不足");
+            const ct = def.costType || "ap";
+            showToast((ct === "mana" || (def.tags && def.tags.includes("exhaust_mana"))) ? "灵气不足" : "行动力不足");
             return;
           }
           playHandCard(idx, rect);
@@ -4776,11 +6159,25 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     updateHud("c");
     const e = combat.enemy;
     const isP2 = combat.enemyPhase === 2;
-    document.getElementById("enemy-img").src = ASSETS[isP2 && e.artPhase2 ? e.artPhase2 : e.art];
+    document.getElementById("enemy-img").src = getEnemyPortraitSrc();
     document.getElementById("enemy-name").textContent = isP2 && e.namePhase2 ? e.namePhase2 : e.name;
-    document.getElementById("enemy-card-wrap").className = "enemy-card-wrap" + (e.isHiddenBoss ? " hidden-boss" : (e.isBoss ? " boss" : ""));
+    const enemyWrapEl = document.getElementById("enemy-card-wrap");
+    enemyWrapEl.classList.toggle("hidden-boss", !!e.isHiddenBoss);
+    enemyWrapEl.classList.toggle("boss", !e.isHiddenBoss && !!e.isBoss);
 
     const hpPct = Math.max(0, Math.min(100, Math.round((combat.enemyHp / combat.enemyMaxHp) * 100)));
+    const eGhost = document.getElementById("enemy-hp-ghost");
+    if (eGhost) {
+      const prevEGhost = parseFloat(eGhost.style.width) || 100;
+      if (hpPct > prevEGhost) {
+        eGhost.style.transition = "none";
+        eGhost.style.width = hpPct + "%";
+        void eGhost.offsetWidth;
+        eGhost.style.transition = "";
+      } else {
+        eGhost.style.width = hpPct + "%";
+      }
+    }
     document.getElementById("enemy-hp-fill").style.width = hpPct + "%";
     document.getElementById("enemy-hp-txt").textContent = combat.enemyHp + " / " + combat.enemyMaxHp;
 
@@ -4802,6 +6199,9 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     }
     if (combat.enemyVuln > 0) stHtml += '<span class="status-chip vuln" id="btn-enemy-vuln">🎯 破绽 ' + combat.enemyVuln + '</span>';
     if (combat.enemyPoison > 0) stHtml += '<span class="status-chip poison" id="btn-enemy-poison">☠️ 墨毒 ' + combat.enemyPoison + '</span>';
+    if (combat.enemyBleed > 0) stHtml += '<span class="status-chip bleed" id="btn-enemy-bleed">🩸 流血 ' + combat.enemyBleed + '</span>';
+    if (combat.enemyBurn > 0) stHtml += '<span class="status-chip burn" id="btn-enemy-burn">🔥 灼烧 ' + combat.enemyBurn + '</span>';
+    if (combat.enemyChill > 0) stHtml += '<span class="status-chip chill" id="btn-enemy-chill">❄️ 寒冷 ' + combat.enemyChill + '</span>';
     statusRow.innerHTML = stHtml;
 
     const pChip = document.getElementById("btn-enemy-passive");
@@ -4836,6 +6236,30 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         icon: "☠️", title: "墨毒（当前 " + combat.enemyPoison + " 层）",
         badges: ["敌回合末 -" + combat.enemyPoison + " 穿刺", "结算后 -1 层"],
         body: GLOSSARY["墨毒"], keywords: ["穿刺"]
+      });
+    }
+    const blChip = document.getElementById("btn-enemy-bleed");
+    if (blChip) {
+      blChip.onclick = () => openInfoInspect({
+        icon: "🩸", title: "流血（当前 " + combat.enemyBleed + " 层）",
+        badges: ["受攻击额外 -" + combat.enemyBleed + " 穿刺", hasBlessing("bl_js_keen_edge") ? "见血封喉：每回合仅 -1" : "敌回合末减半"],
+        body: GLOSSARY["流血"], keywords: ["穿刺"]
+      });
+    }
+    const buChip = document.getElementById("btn-enemy-burn");
+    if (buChip) {
+      buChip.onclick = () => openInfoInspect({
+        icon: "🔥", title: "灼烧（当前 " + combat.enemyBurn + " 层）",
+        badges: ["敌回合末 -" + (combat.enemyBurn + getEquipFireBonus()) + " 穿刺", "结算后 -1 层"],
+        body: GLOSSARY["灼烧"], keywords: ["穿刺"]
+      });
+    }
+    const chStatusChip = document.getElementById("btn-enemy-chill");
+    if (chStatusChip) {
+      chStatusChip.onclick = () => openInfoInspect({
+        icon: "❄️", title: "寒冷（当前 " + combat.enemyChill + " 层）",
+        badges: ["敌方每次攻击 -" + combat.enemyChill + " 伤", "敌回合末清空"],
+        body: GLOSSARY["寒冷"]
       });
     }
     document.getElementById("enemy-passive-line").textContent = pDesc || "";
@@ -4906,7 +6330,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         badges: [
           "生命 " + combat.enemyHp + "/" + combat.enemyMaxHp,
           combat.enemyArmor > 0 ? "护甲 " + combat.enemyArmor : "无护甲",
-          e.isHiddenBoss ? "隐藏首领" : (e.isBoss ? (isP2 ? "二阶段" : "一阶段") : (e.isElite ? "精英妖邪" : "妖邪"))
+          e.isHiddenBoss ? "地宫秘首" : (e.isBoss ? (isP2 ? "二阶段" : "一阶段") : (e.isElite ? "精英妖邪" : "妖邪"))
         ],
         body: (pName ? ("<strong>【" + pName + "】</strong>" + pDesc) : "无特殊被动特性。") + (e.lore ? "<br><br><span style='color:#9fb0b6;font-size:11.5px;'>" + e.lore + "</span>" : ""),
         rowsTitle: "意图循环预告",
@@ -4956,9 +6380,14 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     const cPill = document.getElementById("counter-pill");
     if (combat.activeCounter) {
       cPill.style.display = "inline-block";
-      cPill.textContent = combat.activeCounter.kind === "non_attack"
+      const ck = combat.activeCounter.kind;
+      cPill.textContent = ck === "non_attack"
         ? "🪞 照妖 " + combat.activeCounter.val
-        : "🛡️ 反制 免" + (combat.activeCounter.cap || 8) + "/反" + combat.activeCounter.val;
+        : (ck === "dodge_draw" ? "🗡️ 破力 反" + combat.activeCounter.val
+          : (ck === "dodge_strike" ? "🗡️ 拂柳 反" + combat.activeCounter.val
+            : (ck === "spell_chill" ? "❄️ 移咒 反" + combat.activeCounter.val
+              : (ck === "armor_poison" ? "☠️ 毒雾 +" + combat.activeCounter.val
+                : "🛡️ 反制 免" + (combat.activeCounter.cap || 8) + "/反" + combat.activeCounter.val))));
       cPill.onclick = () => {
         const isMirror = combat.activeCounter.kind === "non_attack";
         openInfoInspect({
@@ -5003,9 +6432,39 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       });
     });
 
-    const maxAp = store.run.maxAp + (hasBlessing("canpo_liandeng") ? 1 : 0) + (hasBlessing("xie_shen_qi") ? 1 : 0);
+    const maxAp = store.run.maxAp + (hasBlessing("canpo_liandeng") ? 1 : 0) + (hasBlessing("xie_shen_qi") ? 1 : 0) + (hasBlessing("bl_js_blood_oath") ? 1 : 0);
     const apEl = document.getElementById("combat-ap");
     apEl.textContent = "🏮 " + combat.ap + "/" + maxAp;
+
+    const manaEl = document.getElementById("combat-mana");
+    if (manaEl) {
+      if (store.run.usesMana) {
+        manaEl.style.display = "inline-block";
+        manaEl.textContent = "💧 " + combat.mana + "/" + (store.run.maxMana || 0);
+        manaEl.onclick = () => openInfoInspect({
+          icon: "💧", title: "灵气（" + combat.mana + " / " + (store.run.maxMana || 0) + "）",
+          badges: ["回合开始自动回满"],
+          body: GLOSSARY["灵气"]
+        });
+      } else {
+        manaEl.style.display = "none";
+      }
+    }
+
+    const dodgeEl = document.getElementById("combat-dodge");
+    if (dodgeEl) {
+      if (combat.playerDodge > 0) {
+        dodgeEl.style.display = "inline-block";
+        dodgeEl.textContent = "💨 " + combat.playerDodge;
+        dodgeEl.onclick = () => openInfoInspect({
+          icon: "💨", title: "闪避（当前 " + combat.playerDodge + " 层）",
+          badges: ["非蓄力单次最多抵挡 8 伤", "不可躲避蓄力重击", "回合初最多留存 2 层"],
+          body: GLOSSARY["闪避"]
+        });
+      } else {
+        dodgeEl.style.display = "none";
+      }
+    }
     apEl.onclick = () => openInfoInspect({
       icon: "🏮", title: "行动力（" + combat.ap + " / " + maxAp + "）",
       badges: ["基础上限 " + store.run.maxAp],
@@ -5027,14 +6486,17 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     document.getElementById("btn-discard-pile").textContent = "弃 " + combat.discardPile.length;
 
     const bsBtn = document.getElementById("btn-battle-skill");
+    const runCid = getRunClassId();
+    const bsIcon = runCid === "jiansheng" ? "⚡" : (runCid === "fusheng" ? "✨" : (runCid === "dansheng" ? "⚗️" : "🏮"));
+    const bsShort = runCid === "jiansheng" ? "身法" : (runCid === "fusheng" ? "重施" : (runCid === "dansheng" ? "催化" : "挑灯"));
     if (combat.battleSkillCd <= 0) {
       bsBtn.disabled = combat.busy;
       bsBtn.classList.add("ready");
-      bsBtn.textContent = "🏮 挑灯";
+      bsBtn.textContent = bsIcon + " " + bsShort;
     } else {
       bsBtn.disabled = true;
       bsBtn.classList.remove("ready");
-      bsBtn.textContent = "🏮 " + combat.battleSkillCd + "回";
+      bsBtn.textContent = bsIcon + " " + combat.battleSkillCd + "回";
     }
     document.getElementById("btn-end-turn").disabled = combat.busy;
 
@@ -5065,15 +6527,13 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
     const mid = (count - 1) / 2;
     handEl.innerHTML = combat.hand.map((inst, idx) => {
-      const def = CARD_MAP[inst.id];
-      const cost = def.cost[Math.max(0, Math.min(2, (inst.star || 1) - 1))];
       const offset = idx - mid;
       const rot = count <= 1 ? 0 : (offset * (count >= 5 ? 2.1 : 1.6)).toFixed(1);
       const liftY = count <= 2 ? 0 : Math.round(Math.abs(offset) * (count >= 5 ? 3.2 : 2.2));
       const isFresh = !!combat.freshDrawUids[inst.uid];
       return renderCardHtml(inst, {
         liveCombat: true,
-        unplayable: combat.ap < cost || combat.busy,
+        unplayable: !canAffordCard(inst) || combat.busy,
         extraCls: isFresh ? "draw-in" : "",
         styleAttr: "--fan-rot:" + rot + "deg;--fan-y:" + liftY + "px;z-index:" + (idx + 2) + (isFresh ? ";animation-delay:" + (idx * 0.04) + "s" : ""),
         dataAttr: 'data-hand-idx="' + idx + '"'
@@ -5091,12 +6551,41 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
     if (hasBlessing("gu_shu_hui_chun")) {
       r.hp = Math.min(r.maxHp, r.hp + 6);
     }
+    if (hasBlessing("bl_js_treasure_bag")) {
+      r.coins += 10;
+    }
+    if (hasBlessing("bl_ds_shadow_heart")) {
+      r.hp = Math.min(r.maxHp, r.hp + 6);
+    }
     // Elites drop a random consumable into the pouch
     if (enemy.isElite) {
       const drop = randomConsumableDef();
       if (drop) addConsumableToPouch(drop.id);
     }
     playSfx("gong");
+    const vCls = getRunClass();
+    const vCid = getRunClassId();
+    const vLine = vCls.voiceLines && vCls.voiceLines.victoryLine;
+    if (vLine) {
+      const playVictoryVoice = () => {
+        if (!combat && store.run && store.run.active) {
+          showVoiceLine(vCls.name + " · 沈青崖", getVoiceSpeakerId(vCid), "victory", vLine, "player", 2600);
+        }
+      };
+      const prevAudio = activeVoiceAudio;
+      if (prevAudio && !prevAudio.paused && !prevAudio.ended) {
+        let fired = false;
+        const nextLine = () => {
+          if (fired) return;
+          fired = true;
+          setTimeout(playVictoryVoice, 350);
+        };
+        prevAudio.addEventListener("ended", nextLine, { once: true });
+        prevAudio.addEventListener("error", nextLine, { once: true });
+      } else {
+        setTimeout(playVictoryVoice, enemy.defeatLine ? 1650 : 320);
+      }
+    }
 
     const xpTable = DATA.meta.protagonist.xpTable;
     const nextNeed = xpTable[r.level] || 999;
@@ -5114,7 +6603,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       } else {
         openCardPickModal(
           "战斗胜利 · 获 💰" + enemy.coins + " 经验+" + enemy.xp,
-          enemy.defeatLine + " 从下列儒生牌中择一收入牌库：",
+          enemy.defeatLine + " 从下列" + getRunClass().name + "牌中择一收入牌库：",
           false,
           () => enterExplore()
         );
@@ -5148,7 +6637,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function openLevelUpModal(onDone) {
     const r = store.run;
     playSfx("levelup");
-    const pool = DATA.levelUpChoices.filter(c => !(c.id === "equip_slot" && r.equipSlots >= 4));
+    const pool = DATA.levelUpChoices.filter(c => !(c.id === "equip_slot" && r.equipSlots >= 4) && !(c.id === "max_mana" && !r.usesMana));
     const picks = shuffle(pool).slice(0, 3);
     openModal(
       '<h3 class="modal-title">✨ 境界提升 · Lv.' + r.level + '</h3>' +
@@ -5169,6 +6658,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         else if (ch.id === "max_ap") r.maxAp += 1;
         else if (ch.id === "draw_plus") r.drawCount += 1;
         else if (ch.id === "max_hp") { r.maxHp += 6; r.hp = Math.min(r.maxHp, r.hp + 6); }
+        else if (ch.id === "max_mana") { r.maxMana = (r.maxMana || 0) + 3; }
         persistState();
         playSfx("shield");
         showToast("已习得「" + ch.title + "」");
@@ -5296,7 +6786,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
                   '<img src="' + (ASSETS[e.art] || "") + '" alt="' + (ok ? e.name : "未知妖邪") + '" />' +
                   (ok ? '' : '<div class="codex-lock-mark">🔒</div>') +
                   '<div class="codex-tile-cap">' +
-                    '<div class="codex-tile-name">' + (ok ? e.name : (e.isHiddenBoss ? "隐藏首领" : "？？？")) + '</div>' +
+                    '<div class="codex-tile-name">' + (ok ? e.name : "？？？") + '</div>' +
                     '<div class="codex-tile-sub">' + (ok ? e.title : "尚未遭遇") + '</div>' +
                   '</div>' +
                 '</div>'
@@ -5419,7 +6909,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         el.onclick = () => {
           const e = enemyList[Number(el.getAttribute("data-cx-enemy"))];
           if (!e || !(store.meta.unlockedEnemies && store.meta.unlockedEnemies[e.id])) {
-            showToast(e && e.isHiddenBoss ? "需在击败无相老僧后达成仁心/执念条件解锁地宫" : "尚未遭遇该妖邪");
+            showToast(e && e.isHiddenBoss ? "击败无相老僧后，仁心或执念深重者方能叩开地宫" : "尚未遭遇该妖邪");
             return;
           }
           openLightbox({
@@ -5489,8 +6979,32 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   function renderTitle() {
     setBg("bg_01_temple_gate");
     syncSoundButtons();
-    playBgm("bgm_explore_early");
-    document.getElementById("title-hero-img").src = ASSETS.char_scholar;
+    playBgm("bgm_explore_late");
+    const selCid = getSelectedClassId();
+    const selCls = DATA.classes[selCid] || DATA.classes.rusheng;
+    document.getElementById("title-hero-img").src = ASSETS[selCls.art] || ASSETS.char_scholar;
+    document.getElementById("title-hero-name").textContent = selCls.title;
+    document.getElementById("title-hero-tag").textContent = selCls.archetypeLine;
+    document.getElementById("title-hero-desc").textContent = selCls.desc + "（血" + selCls.initHp + " · 行" + selCls.initAp + (selCls.initMana > 0 ? " · 灵" + selCls.initMana : "") + "）";
+    const classStrip = document.getElementById("class-strip");
+    if (classStrip) {
+      const order = ["rusheng", "jiansheng", "fusheng", "dansheng"];
+      classStrip.innerHTML = order.map(k => {
+        const c = DATA.classes[k];
+        return '<div class="class-pill' + (k === selCid ? ' active' : '') + '" data-class-id="' + k + '">' +
+          '<img src="' + (ASSETS[c.badgeArt] || ASSETS.card_brush) + '" alt="' + c.name + '" />' +
+          '<span>' + c.name + '</span>' +
+        '</div>';
+      }).join("");
+      classStrip.querySelectorAll("[data-class-id]").forEach(el => {
+        el.onclick = () => {
+          store.meta.selectedClassId = el.getAttribute("data-class-id");
+          persistState();
+          playSfx("ui_click");
+          renderTitle();
+        };
+      });
+    }
     const contBtn = document.getElementById("btn-continue");
     contBtn.style.display = (store.run && store.run.active) ? "block" : "none";
     document.getElementById("btn-talents").textContent = "✦ 天赋 (" + availSparks() + "星火)";
@@ -5567,17 +7081,22 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   document.getElementById("btn-draw-pile").onclick = () => { playSfx("ui_click"); openPileModal("draw"); };
   document.getElementById("btn-discard-pile").onclick = () => { playSfx("ui_click"); openPileModal("discard"); };
   document.getElementById("btn-battle-skill").onclick = () => useBattleSkill();
-  bindLongPress(document.getElementById("btn-battle-skill"), () => openInfoInspect({
-    icon: "🏮", title: "战斗主动技 · 挑灯",
-    badges: [combat && combat.battleSkillCd > 0 ? "冷却剩余 " + combat.battleSkillCd + " 回合" : "已就绪", "冷却 3 回合"],
-    body: GLOSSARY["挑灯"],
-    keywords: ["破绽"]
-  }));
-  bindLongPress(document.getElementById("btn-skill"), () => openInfoInspect({
-    icon: "📖", title: "探索技能 · 温故知新",
-    badges: [store.run && store.run.skillCd > 0 ? "还需 " + store.run.skillCd + " 场战斗" : "已就绪", "每 3 战充能"],
-    body: "充能完成后可从 3 张随机儒生卡牌中择一加入牌库，助你更快凑齐流派核心。"
-  }));
+  bindLongPress(document.getElementById("btn-battle-skill"), () => {
+    const cls = getRunClass();
+    openInfoInspect({
+      icon: "🏮", title: "战斗主动技 · " + cls.battleSkillName,
+      badges: [combat && combat.battleSkillCd > 0 ? "冷却剩余 " + combat.battleSkillCd + " 回合" : "已就绪", "冷却 " + (cls.battleSkillCd || 3) + " 回合"],
+      body: cls.battleSkillDesc
+    });
+  });
+  bindLongPress(document.getElementById("btn-skill"), () => {
+    const cls = getRunClass();
+    openInfoInspect({
+      icon: "📖", title: "探索技能 · " + cls.skillName,
+      badges: [store.run && store.run.skillCd > 0 ? "还需 " + store.run.skillCd + " 场战斗" : "已就绪", "每 " + (cls.skillCooldown || 3) + " 战充能"],
+      body: cls.skillDesc
+    });
+  });
   bindLongPress(document.getElementById("btn-pre-equip"), () => openInfoInspect({
     icon: "🪶", title: "书箧预装器物",
     badges: ["当前上限 " + (store.run ? store.run.equipSlots : 2) + " 格"],
@@ -5593,9 +7112,34 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
   document.getElementById("btn-skill").onclick = () => {
     const r = store.run;
     if (!r || r.skillCd > 0) return;
-    r.skillCd = DATA.meta.protagonist.skillCooldown;
-    persistState();
-    openCardPickModal("温故知新", "你翻阅随身书卷，顿悟新法，择一加入牌库：", false, () => enterExplore());
+    const cls = getRunClass();
+    const cid = getRunClassId();
+    r.skillCd = cls.skillCooldown || 3;
+    if (cid === "jiansheng") {
+      r.coins += 10;
+      playSfx("coin");
+      persistState();
+      showToast("江湖觅宝：获得 10 盘缠！");
+      openCardPickModal(cls.skillName, "你于江湖暗巷觅得 10 盘缠与奇招，择一加入牌库：", false, () => enterExplore());
+    } else if (cid === "fusheng") {
+      r.maxMana = (r.maxMana || 10) + 3;
+      r.hp = Math.min(r.maxHp, r.hp + 6);
+      persistState();
+      playSfx("mana");
+      showToast("灵泉聚气：灵气上限 +3，回复 6 点生命！");
+      renderExplore();
+    } else if (cid === "dansheng") {
+      playSfx("brew");
+      if ((r.pouch || []).length < POUCH_MAX) {
+        addConsumableToPouch("cinnabar_pill");
+        showToast("采药炼丹：顺手炼成 1 枚朱砂丹放入符囊！");
+      }
+      persistState();
+      openCardPickModal(cls.skillName, "你采摘灵草炼制丹方，从下列丹生牌中择一收入牌库：", false, () => enterExplore());
+    } else {
+      persistState();
+      openCardPickModal(cls.skillName, "你翻阅随身书卷，顿悟新法，择一加入牌库：", false, () => enterExplore());
+    }
   };
   ["t", "e", "c"].forEach(s => {
     const btn = document.getElementById("btn-sound-" + s);

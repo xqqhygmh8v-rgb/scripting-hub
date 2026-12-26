@@ -17,7 +17,7 @@ export function panel(all:ReturnType<typeof summarize>,size:number,calendar:bool
   const recorded=days.filter(d=>d.total>0)
   const shown=recorded[recorded.length-1] || days[6]
   const {total:n,sum,parts}=shown
-  const title=days[6].total?"昨晚":n?"最近 · "+shown.label:"近 7 天"
+  const title=failed&&n?"缓存 · "+shown.label:days[6].total?"昨晚":n?"最近 · "+shown.label:"近 7 天"
   const avg=Math.round(recorded.reduce((a,d)=>a+d.total,0)/recorded.length)
   const small=size===0,large=size===2
   const pad=small?13:16, gap=large?28:0
@@ -63,7 +63,7 @@ export function panel(all:ReturnType<typeof summarize>,size:number,calendar:bool
             </HStack>
             <Text font={10*u} fontWeight="bold">{sum[v]?fmt(sum[v]):"–"}</Text>
           </VStack>)}
-      </HStack>:<Text font={9*u} foregroundStyle={muted} frame={{height:(small?28:36)*u}}>{failed?"解锁后运行脚本检查权限":n?"未记录睡眠分期":"近 7 天未读到睡眠"}</Text>}
+      </HStack>:<Text font={9*u} foregroundStyle={muted} frame={{height:(small?28:36)*u}}>{failed?"暂时无法读取 · 稍后重试":n?"未记录睡眠分期":"近 7 天未读到睡眠"}</Text>}
     </VStack>
   const trend=<VStack spacing={small?3*u:0} frame={small?{width:col}:box}>
       <HStack>

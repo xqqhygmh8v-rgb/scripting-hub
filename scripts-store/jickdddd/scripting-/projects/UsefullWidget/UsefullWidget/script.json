@@ -1,0 +1,20 @@
+{
+  "author": {
+    "name": "@bayy27 (Widgy original)"
+  },
+  "color": "#7B2FF7",
+  "description": "Weather and calendar widget converted from the Widgy widget 'Usefull Widget' by @bayy27: 6-day forecast, month calendar and agenda, tap-to-switch tabs, transparent background.",
+  "icon": "rectangle.3.group.fill",
+  "localizedDescriptions": {
+    "zh-Hans": "由 Widgy 小组件 Usefull Widget（@bayy27）转换：天气六日预报、月历与日程，点按切换页签，透明背景，运行脚本可改设置。"
+  },
+  "localizedNames": {
+    "zh-Hans": "Usefull 小组件"
+  },
+  "name": "UsefullWidget",
+  "version": "1.4.0",
+  "permissions": [
+    "location",
+    "calendar"
+  ]
+}

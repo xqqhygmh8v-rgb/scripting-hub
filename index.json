@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T05:33:48+00:00",
+  "updated_at": "2026-12-26T12:48:22+00:00",
   "count": 35,
   "project_count": 126,
   "repos": [
@@ -406,18 +406,18 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 43,
+      "stars": 45,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "5.2.53",
-          "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，超大号节点流量可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏…",
+          "version": "5.4.1",
+          "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
-          "files": 25,
+          "files": 37,
           "icon": "waveform.path.ecg",
           "source": "tree"
         }
@@ -783,11 +783,11 @@
       "projects": [
         {
           "name": "Pix-Scripting",
-          "version": "1.9.2",
+          "version": "1.9.3",
           "description": "液态玻璃风格 Pixiv 客户端",
           "dir": "scripts-store/chaoscard/Scripting/projects/Pix-Scripting",
           "entry": "index.tsx",
-          "files": 173,
+          "files": 174,
           "icon": "paintpalette",
           "source": "tree"
         }
@@ -803,7 +803,7 @@
       "projects": [
         {
           "name": "睡眠统计",
-          "version": "1.0.0",
+          "version": "1.1.0",
           "description": "打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。",
           "dir": "scripts-store/andukoo/Sleep-Widget/projects/Sleep-Widget",
           "entry": "index.tsx",
@@ -1113,7 +1113,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.9.13",
+          "version": "1.9.14",
           "description": "纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
@@ -1139,6 +1139,26 @@
           "entry": "index.tsx",
           "files": 4,
           "icon": "photo.artframe",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "andukoo/Agenda-Widget",
+      "url": "https://github.com/andukoo/Agenda-Widget",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "日程与待办",
+          "version": "1.0.0",
+          "description": "八天日历与提醒事项。打开脚本预览尺寸、切换小号样式并设置外观与刷新间隔。",
+          "dir": "scripts-store/andukoo/Agenda-Widget/projects/Agenda-Widget",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "calendar.badge.checkmark",
           "source": "tree"
         }
       ]
@@ -1204,51 +1224,31 @@
       ]
     },
     {
-      "repo": "Guanqi-Li/scripting-rou-video",
-      "url": "https://github.com/Guanqi-Li/scripting-rou-video",
+      "repo": "jickdddd/scripting-",
+      "url": "https://github.com/jickdddd/scripting-",
       "stars": 0,
       "language": "TypeScript",
       "branch": "main",
-      "category": "媒体与下载",
+      "category": "小组件",
       "projects": [
         {
-          "name": "肉视频",
-          "version": "2.5.0",
-          "description": "底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。",
-          "dir": "scripts-store/Guanqi-Li/scripting-rou-video/projects/scripting-rou-video",
+          "name": "AgendaWidget",
+          "version": "1.1.0",
+          "description": "Agenda widget converted from the Widgy widget 'Agenda': date, mini month calendar, upcoming events and reminders with tap-to-switch tabs, transparent background.",
+          "dir": "scripts-store/jickdddd/scripting-/projects/AgendaWidget",
           "entry": "index.tsx",
-          "files": 5,
-          "icon": "play.rectangle.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "hamletroyophelia/VTuber-Scripting",
-      "url": "https://github.com/hamletroyophelia/VTuber-Scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "媒体与下载",
-      "projects": [
-        {
-          "name": "VTuber Music",
-          "version": "3.0.0",
-          "description": "中：浏览 VTuber 音乐动态，播放歌回、MV、歌单与电台；查看艺人发行、资料库、音乐排行和趋势。 EN: Explore VTuber music, karaoke streams, MVs, playlists and radio; browse artists, releases, library, rankings and trends.",
-          "dir": "scripts-store/hamletroyophelia/VTuber-Scripting/projects/scripts_vtuber-music",
-          "entry": "index.tsx",
-          "files": 58,
-          "icon": "music.note",
+          "files": 4,
+          "icon": "calendar",
           "source": "tree"
         },
         {
-          "name": "VTuber Now",
-          "version": "2.0.0",
-          "description": "查看 VTuber 直播、预告、回放、视频与多语切片，支持内嵌 YouTube 和系统播放器直链播放。",
-          "dir": "scripts-store/hamletroyophelia/VTuber-Scripting/projects/scripts_vtuber-now",
+          "name": "UsefullWidget",
+          "version": "1.4.0",
+          "description": "Weather and calendar widget converted from the Widgy widget 'Usefull Widget' by @bayy27: 6-day forecast, month calendar and agenda, tap-to-switch tabs, transparent background.",
+          "dir": "scripts-store/jickdddd/scripting-/projects/UsefullWidget",
           "entry": "index.tsx",
-          "files": 64,
-          "icon": "play.tv.fill",
+          "files": 4,
+          "icon": "rectangle.3.group.fill",
           "source": "tree"
         }
       ]
@@ -1313,32 +1313,12 @@
         },
         {
           "name": "青灯考途",
-          "version": "0.6.2",
-          "description": "聊斋志异题材竖屏肉鸽卡牌构筑游戏（v0.6.1 视听优化版：进入即播循环配乐、首页音量开关、全角色普通话配音与路线A数值）",
+          "version": "0.7.4",
+          "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹，斩妖除魔。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu",
           "entry": "index.tsx",
-          "files": 10,
+          "files": 16,
           "icon": "flame.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "morgan91204/scriptable-movie-schedule",
-      "url": "https://github.com/morgan91204/scriptable-movie-schedule",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "其他",
-      "projects": [
-        {
-          "name": "片刻",
-          "version": "2026.12.26.1330",
-          "description": "選影城或電影、挑場次，一鍵加入 iOS 行事曆並設定提醒。",
-          "dir": "scripts-store/morgan91204/scriptable-movie-schedule/projects/scripting",
-          "entry": "index.tsx",
-          "files": 11,
-          "icon": "film.stack",
           "source": "tree"
         }
       ]
@@ -1424,6 +1404,26 @@
       ]
     },
     {
+      "repo": "spikeZzzzzz/personal-use",
+      "url": "https://github.com/spikeZzzzzz/personal-use",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "个人使用",
+          "version": "2.3.7",
+          "description": "个人使用版（基于 Suairk 原作修改）。Cookie 本机钥匙串自动保存，支持专属私有仓库加密同步。",
+          "dir": "scripts-store/spikeZzzzzz/personal-use/projects/personal-use",
+          "entry": "index.tsx",
+          "files": 13,
+          "icon": "book.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "unmime/scripting-ip-status",
       "url": "https://github.com/unmime/scripting-ip-status",
       "stars": 0,
@@ -1473,7 +1473,7 @@
       "projects": [
         {
           "name": "中国电信",
-          "version": "1.11.4",
+          "version": "1.11.5",
           "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",

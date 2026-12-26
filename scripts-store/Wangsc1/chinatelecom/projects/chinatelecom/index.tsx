@@ -8,6 +8,7 @@ import {
   Group,
   HStack,
   Image,
+  Menu,
   Navigation,
   NavigationDestination,
   NavigationLink,
@@ -722,18 +723,26 @@ const widgetRows = {
   refresh: { icon: "arrow.clockwise", fg: { light: "#079988", dark: "#4DDAC0" }, bg: { light: "#E1F6F1", dark: "#153E3D" } },
 } as const
 
-function WidgetSettingLabel(props: { kind: keyof typeof widgetRows; title: string; disabled?: boolean }) {
+function WidgetSettingLabel(props: { kind: keyof typeof widgetRows; title: string; interval?: number; disabled?: boolean }) {
   const row = widgetRows[props.kind]
   const picker = props.kind === "interval"
   const size = picker ? 28 : 32
   return (
-    <HStack alignment="center" spacing={picker ? 11 : 12} padding={{ vertical: picker ? 2 : 3 }} opacity={props.disabled ? 0.45 : 1}>
+    <HStack alignment="center" spacing={picker ? 11 : 12} padding={{ horizontal: 16 }}
+      frame={{ maxWidth: "infinity", minHeight: 50, alignment: "leading" }}
+      contentShape={{ kind: "interaction", shape: "rect" }} opacity={props.disabled ? 0.45 : 1}>
       <ZStack alignment="center" frame={{ width: size, height: size }} fixedSize
         background={<RoundedRectangle cornerRadius={picker ? 7.5 : 8.5} fill={row.bg} />}>
         <Image systemName={row.icon} font={picker ? 12.5 : 14} fontWeight="semibold" foregroundStyle={row.fg} />
       </ZStack>
       <Text font={15} fontWeight="medium" foregroundStyle={{ light: "#15272D", dark: "#EDF5F5" }} lineLimit={1}>{props.title}</Text>
-      {!picker ? <Spacer minLength={6} /> : null}
+      <Spacer minLength={6} />
+      {props.interval != null ? (
+        <HStack spacing={5} foregroundStyle="secondary">
+          <Text lineLimit={1}>{`${props.interval / 60}小时`}</Text>
+          <Image systemName="chevron.up.chevron.down" font={12} fontWeight="medium" />
+        </HStack>
+      ) : null}
       {props.kind === "preview" ? <Image systemName="chevron.right" font={11} fontWeight="semibold"
         foregroundStyle={{ light: "#60737D", dark: "#A7BAC3" }} /> : null}
     </HStack>
@@ -988,7 +997,7 @@ function SettingsView() {
           </Section>
         )}
         <Section header={<Text>桌面小组件</Text>}>
-          <Button buttonStyle="plain" contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy}
+          <Button buttonStyle="plain" listRowInsets={0} contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy}
             action={() => void handlePreviewWidget()}
             contextMenu={busy ? undefined : {
               menuItems: (
@@ -1001,17 +1010,17 @@ function SettingsView() {
             }}>
             <WidgetSettingLabel kind="preview" title="预览桌面小组件" disabled={busy} />
           </Button>
-          <Picker label={<WidgetSettingLabel kind="interval" title="刷新间隔" />} pickerStyle="menu"
-            value={String(settings.refreshInterval)} disabled={busy}
-            onChanged={(value: string) => {
-              const refreshInterval = Number(value)
-              if (!busy && REFRESH_OPTIONS.some((opt) => opt.value === refreshInterval)) patchUi({ refreshInterval })
-            }}>
+          <Menu listRowInsets={0} contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy}
+            label={<WidgetSettingLabel kind="interval" title="刷新间隔" interval={settings.refreshInterval} disabled={busy} />}>
             {REFRESH_OPTIONS.map((opt) => (
-              <Text key={String(opt.value)} tag={String(opt.value)}>{`${opt.value / 60}小时`}</Text>
+              <Button key={String(opt.value)} title={`${opt.value / 60}小时`}
+                systemImage={settings.refreshInterval === opt.value ? "checkmark" : undefined}
+                action={() => {
+                  if (!busy && settings.refreshInterval !== opt.value) patchUi({ refreshInterval: opt.value })
+                }} />
             ))}
-          </Picker>
-          <Button buttonStyle="plain" contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy} action={() => void refreshNow(true)}>
+          </Menu>
+          <Button buttonStyle="plain" listRowInsets={0} contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy} action={() => void refreshNow(true)}>
             <WidgetSettingLabel kind="refresh" title={busy ? "正在刷新桌面小组件…" : "立即刷新桌面小组件"} disabled={busy} />
           </Button>
         </Section>

@@ -1,0 +1,30 @@
+{
+  "name": "SEhViewer Shelf 200",
+  "version": "2.3.7",
+  "size": 1515898,
+  "blob": "a133dce5c73926b1898cfa462eb4318003430c52",
+  "lengths": {
+    "api.ts": 56486,
+    "browser.tsx": 13571,
+    "filters.ts": 3643,
+    "github-sync.ts": 19561,
+    "index.tsx": 294415,
+    "local-library.ts": 12773,
+    "script.json": 850,
+    "shelf.ts": 1711422,
+    "tag-names.ts": 1211139,
+    "types.ts": 6485
+  },
+  "files": {
+    "api.ts": "349e45a774b6669e394975b55592d1fb8f86c033",
+    "browser.tsx": "39fe6ebac01123f44e59741bba6a23a6760d1c74",
+    "filters.ts": "fff4c168cfde3f066ee010e4e258e2efa485e43a",
+    "github-sync.ts": "469ee5ec254a57aa680768a8e9c9664b8ba95d31",
+    "index.tsx": "18c0cc5d4ef67edd02c6990a6d8a0ecff715f07b",
+    "local-library.ts": "82e8a574b11032a6fa4a9fe563ef8c9426b9b154",
+    "script.json": "ab780d723548bc268709c8eaa94e65bb64f987d7",
+    "shelf.ts": "2e4fa0aff37a39515c8c4c2737c60cea16290e0e",
+    "tag-names.ts": "9d2877fcb055c9ef1f0b3655f32f0a419164ab6b",
+    "types.ts": "d0225c854b54b17c5780c5583dc0120338b53457"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "color": "#FF3B30",
+  "description": "Agenda widget converted from the Widgy widget 'Agenda': date, mini month calendar, upcoming events and reminders with tap-to-switch tabs, transparent background.",
+  "icon": "calendar",
+  "localizedDescriptions": {
+    "zh-Hans": "由 Widgy 小组件 Agenda 转换：日期、迷你月历、接下来日程与提醒事项，点按切换，透明背景，运行脚本可改设置。"
+  },
+  "localizedNames": {
+    "zh-Hans": "Agenda 日程"
+  },
+  "name": "AgendaWidget",
+  "version": "1.1.0",
+  "permissions": [
+    "calendar",
+    "reminders"
+  ]
+}
