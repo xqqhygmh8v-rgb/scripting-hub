@@ -1,4 +1,5 @@
 import { Button, HStack, Image, ScrollView, Spacer, Text, VStack, useState } from "scripting"
+import { useLook, Glyph } from "./lab-visual"
 import { AuthorPanel, loadCoffeeImage } from "./coffee-image"
 
 const WECHAT = "PikachuYuu"
@@ -33,47 +34,56 @@ function CoffeeSheet({ close }: { close: () => void }) {
     try { await Pasteboard.setString(WECHAT); setCopied("done") }
     catch { setCopied("failed") }
   }
+  const ui=useLook()
   return (
-    <VStack spacing={12} padding={{ top: 22, horizontal: 20 }}
+    <VStack spacing={8} presentationBackground={ui.background} tint={ui.accent}
       frame={{ maxWidth: Infinity, maxHeight: Infinity, alignment: "top" }}
-      presentationDetents={[566, "large"]} presentationDragIndicator="visible">
-      <HStack>
-        <Text font="title3" fontWeight="semibold">谢谢你的支持</Text>
+      presentationDetents={["large"]} presentationDragIndicator="visible">
+      <HStack spacing={6} padding={{top:14,horizontal:16}} frame={{maxWidth:452,minHeight:52}}>
+        <Glyph name="cup.and.saucer.fill"/>
+        <Text font="title3" fontWeight="semibold" foregroundStyle={ui.ink}>请作者喝杯咖啡</Text>
         <Spacer />
-        <Button title="完成" action={close} />
+        <Button title="完成" action={close} frame={{minWidth:44,minHeight:44}} />
       </HStack>
-      <ScrollView>
-        <VStack spacing={12} padding={{ bottom: 20 }} frame={{ maxWidth: Infinity }}>
-          {card ? (
-            <>
-              <Image image={card.image} renderingMode="original" resizable scaleToFit
-                frame={{ width: 244, height: 244 }} background="#FFFFFF"
-                clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }}
-                accessibilityLabel="作者的微信赞赏码" />
-              <Button
-                title={state === "saved" ? "已保存到相册" : state === "saving" ? "正在保存…" : "保存到相册"}
-                systemImage={state === "saved" ? "checkmark" : "square.and.arrow.down"}
-                buttonStyle="bordered" disabled={state === "saving" || state === "saved"}
-                action={() => void save()} />
-              <Text font="footnote" foregroundStyle="secondaryLabel" multilineTextAlignment="center">
-                {state === "failed" ? "未能保存，可截图后在微信「扫一扫」里选择图片。" : "保存后，打开微信「扫一扫」，从相册选取。"}
-              </Text>
-            </>
-          ) : null}
+      <ScrollView frame={{maxWidth:Infinity,maxHeight:Infinity}}>
+        <VStack spacing={0} frame={{maxWidth:Infinity}}>
+        <VStack spacing={14} padding={{ horizontal:16, bottom:24 }} frame={{ maxWidth: 452 }}>
+          <VStack spacing={12} frame={{maxWidth:Infinity}} padding={14} background={ui.hero} clipShape={ui.shape}>
+            <Text font="subheadline" foregroundStyle={ui.muted} multilineTextAlignment="center">
+              脚本与主题均免费，赞赏完全自愿。
+            </Text>
+            {card ? (
+              <>
+                <Image image={card.image} renderingMode="original" resizable scaleToFit
+                  frame={{ maxWidth: 228, maxHeight: 228 }} background="#FFFFFF"
+                  clipShape={ui.insetShape}
+                  accessibilityLabel="作者的微信赞赏码" />
+                <Button
+                  title={state === "saved" ? "已保存到相册" : state === "saving" ? "正在保存…" : "保存到相册"}
+                  systemImage={state === "saved" ? "checkmark" : "square.and.arrow.down"}
+                  buttonStyle="bordered" disabled={state === "saving" || state === "saved"}
+                  action={() => void save()} />
+                <Text font="footnote" foregroundStyle={state==="failed"?ui.warning:ui.muted} multilineTextAlignment="center">
+                  {state === "failed" ? "未能保存，可截图后在微信「扫一扫」里选择图片。" : "保存后，打开微信「扫一扫」，从相册选取。"}
+                </Text>
+              </>
+            ) : <Text font="footnote" foregroundStyle={ui.muted}>暂时无法读取赞赏码。</Text>}
+          </VStack>
           <VStack spacing={6} alignment="leading" padding={14} frame={{maxWidth: Infinity, alignment:"leading"}}
-            background="secondarySystemBackground" clipShape={{type:"rect",cornerRadius:16}}>
-            <Text font="subheadline">生活中遇到纠纷，需要付费法律咨询的话，可以加我微信聊聊。</Text>
-            <HStack spacing={6} frame={{ minHeight: 40 }}>
-              <Text font="subheadline" foregroundStyle="secondaryLabel">微信</Text>
+            background={ui.panel} clipShape={ui.shape}>
+            <Text font="subheadline">如需付费法律咨询，可通过微信联系作者。</Text>
+            <HStack spacing={6} frame={{ minHeight: 44 }}>
+              <Text font="subheadline" foregroundStyle={ui.muted}>微信</Text>
               <Text font="subheadline" fontWeight="medium">{WECHAT}</Text>
               <Spacer minLength={4} />
               <Button title={copied === "done" ? "已复制" : "复制"} font="subheadline"
                 systemImage={copied === "done" ? "checkmark" : "doc.on.doc"}
                 accessibilityLabel="复制微信号" action={() => void copy()} />
             </HStack>
-            {copied === "failed" ? <Text font="caption" foregroundStyle="secondaryLabel">复制失败，可直接在微信里搜索上面的微信号。</Text> : null}
+            {copied === "failed" ? <Text font="footnote" foregroundStyle={ui.warning}>复制失败，可直接在微信里搜索上面的微信号。</Text> : null}
           </VStack>
           <AuthorPanel preview={(png: string) => { setCard(readCard(png)); setState("ready") }} />
+        </VStack>
         </VStack>
       </ScrollView>
     </VStack>
@@ -82,6 +92,7 @@ function CoffeeSheet({ close }: { close: () => void }) {
 
 export function CoffeeFooter() {
   const [open, setOpen] = useState(false)
+  const ui=useLook()
   return (
     <HStack frame={{ maxWidth: Infinity, alignment: "center" }}
       sheet={open ? {
@@ -90,8 +101,8 @@ export function CoffeeFooter() {
         content: <CoffeeSheet close={() => setOpen(false)} />,
       } : undefined}>
       <Button buttonStyle="plain" action={() => setOpen(true)} accessibilityLabel="请作者喝杯咖啡">
-        <HStack spacing={6} frame={{ minHeight: 44 }} contentShape="rect" foregroundStyle="secondaryLabel">
-          <Image systemName="cup.and.saucer" font={15} />
+        <HStack spacing={6} frame={{ minHeight: 44 }} contentShape="rect" foregroundStyle={ui.muted}>
+          <Image systemName="cup.and.saucer" font={15} foregroundStyle={ui.accent}/>
           <Text font="subheadline">请作者喝杯咖啡</Text>
           <Image systemName="chevron.right" font={10} foregroundStyle="tertiaryLabel" />
         </HStack>

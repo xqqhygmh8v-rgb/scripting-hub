@@ -17,17 +17,13 @@
 // - iplocate.io/api/lookup/<ip>：无 key 1000 次/天，privacy.is_vpn/
 //   is_proxy/is_tor/is_hosting/is_abuser/is_bogon 标记 + asn.name/type、
 //   company.name/type、位置（2026-12-23 实测 220.246.89.72 返回正常）。
-// - ip-api.com/json/<ip>：无 key 45 次/分，mobile/proxy/hosting 标记 +
-//   中文位置（lang=zh-CN）；免费只有 HTTP，iOS ATS 可能拦截，
-//   失败自动降级不拖垮整体。
-//
 // 省额度策略：每次刷新先用 ipify/trace 查出口 IP（不限量），IP 没变且
 // 判定缓存未过期（6 小时）时复用判定、只更新时间；手动点刷新强制全源重查。
 
-export const SCRIPT_VERSION = "v.1.1.0"
+export const SCRIPT_VERSION = "v.1.1.1"
 // 每次改检测逻辑必须升缓存版本：打开详情是非强制刷新，IP 没变会复用
 // 旧判定（含失败源），不升版本用户导入新版仍看到旧结果（1.3.3 实锤）。
-const CACHE_KEY = "ip-status-cache-v64"
+const CACHE_KEY = "ip-status-cache-v65"
 const REFRESH_STATE_KEY = "ip-status-refresh-state-v1"
 const LAST_REFRESH_KEY = "ip-status-last-refresh-v1"
 const KEYS_KEY = "ip-status-api-keys-v1"
@@ -151,7 +147,7 @@ export function formatTime(ts: number): string {
 export function refreshStatusText(state: RefreshState): string {
   if (state.phase === "refreshing") return "检测中…"
   if (state.phase === "failed") return state.message || "检测失败"
-  if (state.phase === "success") return state.ipChanged ? "IP 已变化" : "已更新"
+  if (state.phase === "success") return state.message || (state.ipChanged ? "IP 已变化" : "已更新")
   return ""
 }
 
@@ -299,6 +295,7 @@ export interface IpStatus {
   fetchedAt: number
   /** 最近一次确认出口 IP 的时间（复用缓存时只更新这个） */
   checkedAt: number
+  retryVerdict?: boolean
   source: "network" | "cache"
 }
 
@@ -380,7 +377,7 @@ export function parseProxycheck(json: any, ip: string): ProxycheckParsed {
     const msg = String(json.message || "")
     return { ...empty, error: /exhausted|limit/i.test(msg) ? "免费额度已用完（填 key 可提升）" : msg || "查询被拒" }
   }
-  const entry = json[ip]
+  const entry = json[ip] ?? (isIpv6(ip) ? json[Object.keys(json).find(k => sameIp(ip,k)) || ""] : undefined)
   if (!entry || typeof entry !== "object") return { ...empty, error: "无此 IP 数据" }
   return {
     ok: true,
@@ -517,7 +514,7 @@ export function parseIppure(json: any): IppureParsed {
     info: {
       ip: json.ip,
       fraudScore:
-        typeof json.fraudScore === "number" && isFinite(json.fraudScore)
+        typeof json.fraudScore === "number" && json.fraudScore >= 0 && json.fraudScore <= 100
           ? Math.min(100, Math.max(0, Math.round(json.fraudScore)))
           : null,
       isResidential: flag(json.isResidential),
@@ -546,11 +543,36 @@ export function parseTrace(text: string): { ip: string; colo: string; loc: strin
 }
 
 export function isIpv4(s: string): boolean {
-  return /^\d{1,3}(\.\d{1,3}){3}$/.test(s || "")
+  return typeof s === "string" && s.split(".").length === 4 &&
+    s.split(".").every(n => /^(0|[1-9][0-9]{0,2})$/.test(n) && Number(n) <= 255)
+}
+
+function v6Key(s: string): string {
+  if (typeof s !== "string" || !s.includes(":")) return ""
+  if (s.includes(".")) {
+    const i = s.lastIndexOf(":") + 1
+    const tail = s.slice(i)
+    if (!isIpv4(tail)) return ""
+    const [a,b,c,d] = tail.split(".").map(Number)
+    s = s.slice(0,i) + (256*a+b).toString(16) + ":" + (256*c+d).toString(16)
+  }
+  const halves = s.split("::")
+  if (halves.length > 2) return ""
+  const left = halves[0] ? halves[0].split(":") : []
+  const right = halves[1] ? halves[1].split(":") : []
+  const gap = 8 - left.length - right.length
+  if (halves.length === 2 ? gap < 1 : gap !== 0) return ""
+  const words = [...left, ...Array(gap).fill("0"), ...right]
+  return words.every(w => /^[a-f0-9]{1,4}$/i.test(w))
+    ? words.map(w => parseInt(w,16).toString(16)).join(":") : ""
 }
 
 export function isIpv6(s: string): boolean {
-  return !!s && s.includes(":") && /^[0-9a-fA-F:]+$/.test(s)
+  return !!v6Key(s)
+}
+
+function sameIp(a: string, b: string): boolean {
+  return a === b || (isIpv6(a) && v6Key(a) === v6Key(b))
 }
 
 /** 坐标字段统一解析：源可能给数字或数字字符串；越界/0,0 视为无数据。 */
@@ -1199,29 +1221,40 @@ export async function fetchEgress(timeoutSeconds: number = 8): Promise<Egress> {
         return isIpv4(ip) ? ip : ""
       })
       .catch(() => "")
-  const [v4a, v4b, v4c, v4d, v4e, v6, trace] = await Promise.all([
-    v4Json("https://api4.ipify.org?format=json"),
-    v4Json("https://api.ipify.org?format=json"),
-    v4Text("https://ipv4.icanhazip.com"),
-    v4Text("https://api-ipv4.ip.sb/ip"),
-    v4Text("https://v4.ident.me"),
+  // 主站失败或响应慢才启动备用站，首个有效响应结束等待。
+  const primary = v4Json("https://api4.ipify.org?format=json")
+  const probe4 = async (): Promise<[string, string]> => {
+    const delay = Math.min(1200, timeoutSeconds * 250)
+    const first = await Promise.race([primary, sleep(delay).then(() => "")])
+    if (first) return [first, "api4.ipify.org"]
+    return new Promise(resolve => {
+      let pending = 5
+      const accept = (request: Promise<string>, host: string) => {
+        request.then(ip => {
+          if (ip) resolve([ip, host])
+          else if (--pending === 0) resolve(["", ""])
+        })
+      }
+      accept(primary, "api4.ipify.org")
+      accept(v4Json("https://api.ipify.org?format=json"), "api.ipify.org")
+      accept(v4Text("https://ipv4.icanhazip.com"), "ipv4.icanhazip.com")
+      accept(v4Text("https://api-ipv4.ip.sb/ip"), "api-ipv4.ip.sb")
+      accept(v4Text("https://v4.ident.me"), "v4.ident.me")
+    })
+  }
+  const [pair, v6, trace] = await Promise.all([
+    probe4(),
     fetchJson("https://api6.ipify.org?format=json", timeoutSeconds).catch(() => null),
     fetchText("https://www.cloudflare.com/cdn-cgi/trace", timeoutSeconds)
       .then(parseTrace)
       .catch(() => ({ ip: "", colo: "", loc: "" })),
   ])
-  const v4Candidates: Array<[string, string]> = [
-    [v4a, "api4.ipify.org"], [v4b, "api.ipify.org"], [v4c, "ipv4.icanhazip.com"],
-    [v4d, "api-ipv4.ip.sb"], [v4e, "v4.ident.me"],
-  ]
-  let ipv4 = ""
-  let ipv4Source = ""
-  for (const [ip, src] of v4Candidates) if (ip) { ipv4 = ip; ipv4Source = src; break }
+  let [ipv4, ipv4Source] = pair
   let ipv6 = typeof v6?.ip === "string" && isIpv6(v6.ip) ? v6.ip : ""
   let ipv6Source = ipv6 ? "api6.ipify.org" : ""
   if (!ipv4 && isIpv4(trace.ip)) { ipv4 = trace.ip; ipv4Source = "Cloudflare trace" }
   if (!ipv6 && isIpv6(trace.ip)) { ipv6 = trace.ip; ipv6Source = "Cloudflare trace" }
-  return { ipv4, ipv6, colo: trace.colo, loc: trace.loc, ipv4Source, ipv6Source }
+  return { ipv4, ipv6, colo: trace.colo, loc: sameIp(ipv4 || ipv6, trace.ip) ? trace.loc : "", ipv4Source, ipv6Source }
 }
 
 /** 全源检测一个 IP（并发，任一失败不拖垮）。 */
@@ -1241,20 +1274,17 @@ export async function detectIp(
   // IPLocate 无 key、单次请求；错误按真实原因分类显示（超时/HTTP/网络），
   // 与其余源并发，失败只丢这一源。
   const ilStarted = Date.now()
-  const ilFetch = fetchJson(ilUrl, 9).catch((e: any) => ({
+  const ilFetch = fetchJson(ilUrl, timeoutSeconds).catch((e: any) => ({
     __error: classifyFetchError(e, Date.now() - ilStarted),
   }))
   const [pcJson, ilJson, ippureJson] = await Promise.all([
     fetchJson(pcUrl, timeoutSeconds).catch((e: any) => ({ __error: String(e?.message || e) })),
     ilFetch,
-    // IPPure 识别请求出口 IP（无 key，不接受传 IP 参数，2026-12-23 实测）。
-    // 设备 IPv6 优先时 my.ippure.com（双栈）请求走 IPv6，IPPure 对 IPv6
-    // 不评分 -> 拿不到 fraudScore（用户真机 28 vs 组件降级分 32 的根因）。
-    // my.123169.xyz 是 IPPure 同一接口的 IPv4-only 域名（DNS 只有 A 记录、
-    // 无 AAAA，实测返回 IPv4 出口 + fraudScore），请求被强制走 IPv4；
-    // 失败再回退 my.ippure.com。出口与主 IPv4 不一致时不采用判定。
-    fetchJson("https://my.123169.xyz/v1/info", timeoutSeconds)
-      .catch(() => fetchJson("https://my.ippure.com/v1/info", timeoutSeconds))
+    // IPv6 主地址直接走双栈接口。
+    (egress.ipv4
+      ? fetchJson("https://my.123169.xyz/v1/info", timeoutSeconds)
+          .catch(() => fetchJson("https://my.ippure.com/v1/info", timeoutSeconds))
+      : fetchJson("https://my.ippure.com/v1/info", timeoutSeconds))
       .catch((e: any) => ({ __error: String(e?.message || e) })),
   ])
 
@@ -1263,7 +1293,9 @@ export async function detectIp(
     : parseProxycheck(pcJson, ip)
   const il: IplocateParsed = ilJson?.__error
     ? { ...parseIplocate(null), error: ilJson.__error }
-    : parseIplocate(ilJson)
+    : ilJson?.ip && !sameIp(ip, ilJson.ip)
+      ? { ...parseIplocate(null), error: "IPLocate 返回地址不一致" }
+      : parseIplocate(ilJson)
   // ip-api 已移除（2026-12-25 用户决定，经常超时）：不再请求，
   // 判定签名保留空结果，中文位置靠本地词典翻译。
   const ipapi: IpApiParsed = parseIpApi(null)
@@ -1271,19 +1303,8 @@ export async function detectIp(
   let ippure: IppureParsed = ippureJson?.__error
     ? { ok: false, error: ippureJson.__error, info: null }
     : parseIppure(ippureJson)
-  // 仅 IPv6 出口时 IPPure 经 IPv4-only 域名拿到的是 NAT64 的 IPv4 出口，
-  // 采用它作 IPv4 出口（主 IP 仍为检测用的 IPv6，分数对应 v4 出口）。
-  let adoptedIpv4 = ""
-  if (ippure.ok && ippure.info && ippure.info.ip !== ip) {
-    if (!egress.ipv4 && isIpv4(ippure.info.ip)) {
-      adoptedIpv4 = ippure.info.ip
-    } else {
-      ippure = {
-        ok: false,
-        error: isIpv6(ippure.info.ip) ? "出口走 IPv6，IPPure 不评分" : "IPPure 出口与主 IP 不一致",
-        info: null,
-      }
-    }
+  if (ippure.info && !sameIp(ip, ippure.info.ip)) {
+    ippure = { ok: false, error: "IPPure 出口与主 IP 不一致", info: null }
   }
   const verdict = judge(pc, il, ipapi, ippure.info)
   const now = Date.now()
@@ -1326,9 +1347,9 @@ export async function detectIp(
   const ownerPick = verdict.category === "unknown" ? { owner: "", ownerRaw: "", ownerSource: "" } : pickOwner(ownerCandidates)
   return {
     ip,
-    ipv4: egress.ipv4 || adoptedIpv4,
+    ipv4: egress.ipv4,
     ipv6: egress.ipv6,
-    ipv4Source: egress.ipv4 ? egress.ipv4Source : adoptedIpv4 ? "IPPure 接口看到的 IPv4 出口" : undefined,
+    ipv4Source: egress.ipv4Source,
     ipv6Source: egress.ipv6 ? egress.ipv6Source : undefined,
     category: verdict.category,
     tags: verdict.tags,
@@ -1393,7 +1414,7 @@ export function loadCachedStatus(): IpStatus | null {
 /** 底部状态文案：正常显示检测时间；本轮联网失败才标离线缓存（带上次时间）。 */
 export function statusTimeText(data: IpStatus): string {
   return data.source === "cache"
-    ? `离线缓存 · ${formatTime(data.checkedAt)}`
+    ? `缓存 · ${formatTime(data.checkedAt)}`
     : `${formatTime(data.checkedAt)} 检测`
 }
 
@@ -1407,53 +1428,43 @@ function saveCache(status: IpStatus): void {
  * 加载 IP 状态：先查出口 IP，IP 没变且判定未过期（且非强制）时复用缓存判定。
  * 全失败时回退缓存（source=cache），无缓存返回 null。
  */
-export async function loadStatus(force: boolean = false, timeoutSeconds: number = 8): Promise<IpStatus | null> {
+function currentNetwork(data: IpStatus, e: Egress): IpStatus {
+  return {
+    ...data, ipv4: e.ipv4, ipv6: e.ipv6,
+    ipv4Source: e.ipv4Source || "", ipv6Source: e.ipv6Source || "",
+    colo: e.colo, coloNote: coloNoteFor(e.colo, e.loc, data.country) || undefined,
+    checkedAt: Date.now(), source: "network",
+  }
+}
+
+export async function loadStatus(force = false, timeoutSeconds = 8, owner?: number): Promise<IpStatus | null> {
   const cached = loadCachedStatus()
   const offline = cached ? { ...cached, source: "cache" as const } : null
-  let egress: Egress
-  try {
-    egress = await fetchEgress(timeoutSeconds)
-  } catch (_) {
-    return offline
+  const initial = getRawRefreshState()?.at
+  const commit = (value: IpStatus | null) => {
+    const state = getRawRefreshState()
+    if (state && (owner !== undefined
+      ? state.at !== owner || state.phase !== "refreshing"
+      : state.at !== initial || getRefreshState().phase === "refreshing")) return loadCachedStatus()
+    if (value) saveCache(value)
+    return value
   }
-  const ip = egress.ipv4 || egress.ipv6
-  if (!ip) return offline
-
-  const cachedAge = cached ? Date.now() - cached.fetchedAt : Infinity
-  const cachedAllOk = !!cached && Array.isArray(cached.sources) && cached.sources.every((s) => s.ok)
-  if (
-    !force &&
-    cached &&
-    cached.ip === ip &&
-    cachedAge < VERDICT_CACHE_MS &&
-    // 有源失败的判定只复用 15 分钟，之后自动重查，不挂 6 小时。
-    (cachedAllOk || cachedAge < FAILED_SOURCE_RETRY_MS)
-  ) {
-    const reused: IpStatus = {
-      ...cached,
-      ipv4: egress.ipv4 || cached.ipv4,
-      ipv6: egress.ipv6 || cached.ipv6,
-      ipv4Source: egress.ipv4 ? egress.ipv4Source : cached.ipv4Source,
-      ipv6Source: egress.ipv6 ? egress.ipv6Source : cached.ipv6Source,
-      colo: egress.colo || cached.colo,
-      coloNote: coloNoteFor(egress.colo || cached.colo, egress.loc, cached.country) || undefined,
-      checkedAt: Date.now(),
-      source: "network",
-    }
-    saveCache(reused)
-    return reused
+  const e = await fetchEgress(timeoutSeconds).catch(() => null)
+  if (!e) return commit(offline)
+  const ip = e.ipv4 || e.ipv6
+  if (!ip) return commit(offline)
+  const prior = cached && sameIp(ip, cached.ip) && cached.sources.some(s => s.ok) ? cached : null
+  if (!force && prior && !prior.retryVerdict) {
+    const age = Date.now() - prior.fetchedAt
+    const ttl = prior.sources.every(s => s.ok) ? VERDICT_CACHE_MS : FAILED_SOURCE_RETRY_MS
+    if (age >= 0 && age < ttl) return commit(currentNetwork(prior, e))
   }
-
-  const fresh = await detectIp(egress, getApiKeys(), timeoutSeconds)
-  if (!fresh) return offline
-  // 检测源全挂但 IP 还在：保留新 IP + 旧判定（同 IP 时），不假装检测成功
-  const anySourceOk = fresh.sources.some((s) => s.ok)
-  if (!anySourceOk && cached && cached.ip === ip) {
-    const merged: IpStatus = { ...cached, checkedAt: Date.now(), source: "cache" }
-    return merged
+  const fresh = await detectIp(e, getApiKeys(), timeoutSeconds)
+  if (!fresh) return commit(offline)
+  if (!fresh.sources.some(s => s.ok) && prior) {
+    return commit({ ...currentNetwork(prior, e), source: "cache", retryVerdict: true })
   }
-  saveCache(fresh)
-  return fresh
+  return commit(fresh)
 }
 
 /**
@@ -1468,7 +1479,7 @@ export async function refreshStatus(
 ): Promise<IpStatus | null> {
   const minSpinMs = opts?.minSpinMs ?? REFRESH_MIN_SPIN_MS
   const flushMs = opts?.flushMs ?? STORAGE_FLUSH_MS
-  const prevAt = getRawRefreshState()?.at ?? 0
+  const prevAt = getRefreshState().at
   const startedAt = Math.max(Date.now(), prevAt + 1)
   let notified = false
   const notifyOnce = () => {
@@ -1482,23 +1493,28 @@ export async function refreshStatus(
     const prevIp = loadCachedStatus()?.ip ?? ""
     setRefreshState("refreshing", startedAt)
     await sleep(flushMs)
+    const active = getRawRefreshState()
+    if (active && active.at !== startedAt) return loadCachedStatus()
     notifyOnce()
-    const data = await loadStatus(opts?.force ?? false)
+    const data = await loadStatus(opts?.force ?? false, 8, startedAt)
     const elapsed = Date.now() - startedAt
     if (elapsed < minSpinMs) await sleep(minSpinMs - elapsed)
     const current = getRawRefreshState()
-    if (current && current.phase === "refreshing" && current.at !== startedAt) return data
-    const ok = !!data && data.source !== "cache"
+    if (current && (current.phase !== "refreshing" || current.at !== startedAt)) return loadCachedStatus()
+    const ok = !!data && data.source !== "cache" && data.sources.some(s => s.ok)
     const feedbackAt = Math.max(Date.now(), startedAt + 1)
     setLastRefresh({ at: feedbackAt, ok })
     setRefreshState(ok ? "success" : "failed", feedbackAt, {
-      ipChanged: ok && !!prevIp && data!.ip !== prevIp,
-      message: ok ? undefined : data ? "联网失败，显示缓存" : "检测失败",
+      ipChanged: ok && !!prevIp && !sameIp(data!.ip, prevIp),
+      message: ok ? (data?.sources.some(s => !s.ok) ? "部分源可用" : undefined)
+        : data?.source === "cache" ? "使用缓存" : data ? "仅获取出口" : "检测失败",
     })
     await sleep(flushMs)
     return data
   } catch (_) {
     try {
+      const state = getRawRefreshState()
+      if (state && state.at !== startedAt) return loadCachedStatus()
       const feedbackAt = Math.max(Date.now(), startedAt + 1)
       setLastRefresh({ at: feedbackAt, ok: false })
       setRefreshState("failed", feedbackAt, { message: "检测失败" })

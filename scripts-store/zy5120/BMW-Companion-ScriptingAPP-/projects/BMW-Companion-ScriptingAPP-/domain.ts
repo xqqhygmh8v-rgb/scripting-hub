@@ -12,6 +12,23 @@ export interface TireState {
   pressureBar?: number
   targetBar?: number
   status: "normal" | "warning" | "unknown"
+  localLow?: boolean
+}
+
+export const DEFAULT_LOW_BAR = 2.0
+export const LOW_BAR_CHOICES = Array.from({ length: 16 }, (_, i) => (15 + i) / 10)
+
+export function lowBarFor(settings: CompanionSettings, key: string): number {
+  const value = settings.tireLowBarByVin?.[key.toUpperCase()]
+  return value != null && LOW_BAR_CHOICES.includes(value) ? value : DEFAULT_LOW_BAR
+}
+
+// 只撤销脚本自己产生的提醒，保留原车告警和来源不明的旧版告警。
+export function withLowPressure(tire: TireState, limit = DEFAULT_LOW_BAR): TireState {
+  if (tire.pressureBar == null || tire.status === "unknown" || (tire.status === "warning" && !tire.localLow)) return tire
+  const low = tire.pressureBar < limit
+  if (low === !!tire.localLow) return tire
+  return { ...tire, status: low ? "warning" : "normal", localLow: low }
 }
 
 export interface VehicleCheck {
@@ -120,6 +137,7 @@ export interface CompanionSettings {
   staleHours: number
   // 组件自动刷新间隔（分钟）：快照超过该时长未更新时，组件渲染时自动拉新
   refreshIntervalMinutes?: number
+  tireLowBarByVin?: Record<string, number>
   defaultVehicleId: string
   selectedVin?: string
   // 无胎压数据时的占位文案（部分车型不返回胎压，组件空出两行时显示）
@@ -165,6 +183,8 @@ export interface CompanionSettings {
   customCarImageEnabledByVin?: Record<string, boolean>
   customCarImageUpdatedAtByVin?: Record<string, string>
   customCarCrops?: Record<string, Crop>
+  // 标志与车图各自保存来源。旧版本的相册标志没有链接。
+  customLogoUrlByVin?: Record<string, string>
   customLogoCrops?: Record<string, Crop>
   wallpaperCrops?: { small: Crop; wide: Crop }
   // 自定义壁纸（从系统相册选择，保存到 App Group；作为组件背景铺满显示）

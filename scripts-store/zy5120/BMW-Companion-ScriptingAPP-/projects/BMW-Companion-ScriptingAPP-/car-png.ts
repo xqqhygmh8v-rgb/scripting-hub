@@ -148,32 +148,66 @@ function crc32(bytes: Uint8Array) {
   return ~crc >>> 0
 }
 
+function decodeCarPNG(input: Data) {
+  if (input.size > 512 * 1024) return null
+  const src = input.toUint8Array()
+  if (!src || src.length < 57) return null
+  const info = view(src)
+  if (info.getUint32(0) !== 0x89504e47 || info.getUint32(4) !== 0x0d0a1a0a ||
+      info.getUint32(8) !== 13 || info.getUint32(12) !== 0x49484452) return null
+  const w = info.getUint32(16), h = info.getUint32(20)
+  if (!w || !h || w > 320 || h > 180 || src[24] !== 8 || (src[25] !== 2 && src[25] !== 6) ||
+      src[26] || src[27] || src[28]) return null
+  const channels = src[25] === 6 ? 4 : 3, stride = w * channels + 1
+  const stream = new Uint8Array(src.length)
+  let used = 0, complete = false
+  for (let i = 8; i + 12 <= src.length;) {
+    const size = info.getUint32(i), end = i + size + 8
+    if (end + 4 > src.length || crc32(src.subarray(i + 4, end)) !== info.getUint32(end)) return null
+    const tag = String.fromCharCode(...src.subarray(i + 4, i + 8))
+    if (tag === "tRNS" || tag === "acTL") return null
+    if (tag === "IEND") { complete = true; break }
+    if (tag === "IDAT") { stream.set(src.subarray(i + 8, end), used); used += size }
+    i = end + 4
+  }
+  if (!complete || used < 6) return null
+  const raw = inflate(stream.slice(0, used), stride * h)
+  if (!raw || !unfilter(raw, stride, channels)) return null
+  return { raw, src, w, h, channels }
+}
+
+export type CarBounds = { x: number; y: number; w: number; h: number }
+
+// 仅测量 App 从官方原图生成的小样。忽略采样在透明边缘留下的极淡像素。
+// null 表示无需调整，undefined 表示未能解析，保留后续补测的机会。
+export function measureCarBounds(input: Data): CarBounds | null | undefined {
+  try {
+    const decoded = decodeCarPNG(input)
+    if (!decoded) return
+    const { raw, w, h, channels } = decoded
+    if (channels !== 4) return null
+    let left = w, top = h, right = 0, bottom = 0
+    for (let y = 0; y < h; y++) {
+      const row = y * (w * 4 + 1)
+      for (let x = 0; x < w; x++) {
+        if (raw[row + 4 + 4 * x] < 48) continue
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+        right = Math.max(right, x + 1)
+        bottom = Math.max(bottom, y + 1)
+      }
+    }
+    const width = right - left, height = bottom - top
+    if (width < w / 4 || height < h / 8 || (width === w && height === h)) return null
+    return { x: left / w, y: top / h, w: width / w, h: height / h }
+  } catch { return }
+}
+
 export function indexedCarPNG(input: Data): Data | null {
   try {
-    if (input.size > 512 * 1024) return null
-    const src = input.toUint8Array()
-    if (!src || src.length < 57) return null
-    const info = view(src)
-    if (info.getUint32(0) !== 0x89504e47 || info.getUint32(4) !== 0x0d0a1a0a ||
-        info.getUint32(8) !== 13 || info.getUint32(12) !== 0x49484452) return null
-    const w = info.getUint32(16), h = info.getUint32(20)
-    if (!w || !h || w > 320 || h > 180 || src[24] !== 8 || (src[25] !== 2 && src[25] !== 6) ||
-        src[26] || src[27] || src[28]) return null
-    const channels = src[25] === 6 ? 4 : 3, stride = w * channels + 1
-    const stream = new Uint8Array(src.length)
-    let used = 0, complete = false
-    for (let i = 8; i + 12 <= src.length;) {
-      const size = info.getUint32(i), end = i + size + 8
-      if (end + 4 > src.length || crc32(src.subarray(i + 4, end)) !== info.getUint32(end)) return null
-      const tag = String.fromCharCode(...src.subarray(i + 4, i + 8))
-      if (tag === "tRNS" || tag === "acTL") return null
-      if (tag === "IEND") { complete = true; break }
-      if (tag === "IDAT") { stream.set(src.subarray(i + 8, end), used); used += size }
-      i = end + 4
-    }
-    if (!complete || used < 6) return null
-    const raw = inflate(stream.slice(0, used), stride * h)
-    if (!raw || !unfilter(raw, stride, channels)) return null
+    const decoded = decodeCarPNG(input)
+    if (!decoded) return null
+    const { raw, src, w, h, channels } = decoded
     const { rgb, alpha, rows } = palette(raw, w, h, channels)
     const body = deflate(rows)
     if (!body) return null

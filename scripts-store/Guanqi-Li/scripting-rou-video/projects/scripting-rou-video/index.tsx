@@ -1254,8 +1254,9 @@ function CenterOverlay({ session, onPlay, fullscreen }: {
 
 /** 全屏选集面板：横屏右侧窄栏，竖屏底部半屏。点集数切集关闭，
  *  当前集高亮；关闭靠点空白处或右上角叉（遮罩在调用处）。 */
-function EpisodePanel({ session, portrait, onClose }: {
-  session: PlayerSession; portrait?: boolean; onClose: () => void
+function EpisodePanel({ session, portrait, bottomInset = 0, onClose }: {
+  session: PlayerSession; portrait?: boolean; bottomInset?: number
+  onClose: () => void
 }) {
   const screen = runtime.Device?.screen
   const longEdge = screen ? Math.max(screen.width, screen.height) : 844
@@ -1266,7 +1267,7 @@ function EpisodePanel({ session, portrait, onClose }: {
       frame={portrait
         ? { maxWidth: "infinity", height: Math.round(longEdge * 0.52) }
         : { width: 330, maxHeight: "infinity" }}
-      padding={{ top: 18, leading: 16, trailing: 16, bottom: portrait ? 30 : 18 }}
+      padding={{ top: 18, leading: 16, trailing: 16, bottom: Math.max(portrait ? 30 : 18, bottomInset + 12) }}
       background="rgba(18,18,20,0.94)">
     <HStack frame={{ maxWidth: "infinity" }}>
       <Text font="headline" foregroundStyle="white">选集</Text>
@@ -1414,7 +1415,7 @@ function FullscreenPlayer({ session }: { session: PlayerSession }) {
     <CenterOverlay session={session} fullscreen onPlay={() => session.refetch()} />
     {session.speed2
       ? <VStack frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "top" }}
-          padding={{ top: 54 }}>
+          padding={{ top: topPadding + 40 }}>
           <Text font="footnote" foregroundStyle="white"
             padding={{ horizontal: 12, vertical: 5 }}
             background="rgba(0,0,0,0.55)" clipShape="capsule">2倍速</Text>
@@ -1422,7 +1423,7 @@ function FullscreenPlayer({ session }: { session: PlayerSession }) {
       : null}
     {session.error
       ? <VStack frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "top" }}
-          padding={{ top: 54 }}>
+          padding={{ top: topPadding + 40 }}>
           <Text font="footnote" foregroundStyle="white"
             padding={{ horizontal: 12, vertical: 5 }}
             background="rgba(0,0,0,0.55)" clipShape="capsule">{session.error}</Text>
@@ -1514,6 +1515,7 @@ function FullscreenPlayer({ session }: { session: PlayerSession }) {
                 frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "bottom" }}>
                 <Spacer />
                 <EpisodePanel session={session} portrait
+                  bottomInset={hasInsets ? insets.bottom : 0}
                   onClose={() => setPanel(false)} />
               </VStack>
             // 横屏：从右侧推出，只占小部分屏幕（li 认可，保持现状）。
@@ -1521,6 +1523,7 @@ function FullscreenPlayer({ session }: { session: PlayerSession }) {
                 frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "trailing" }}>
                 <Spacer />
                 <EpisodePanel session={session}
+                  bottomInset={hasInsets ? insets.bottom : 0}
                   onClose={() => setPanel(false)} />
               </HStack>}
         </ZStack>

@@ -7,7 +7,7 @@ import { Image, Circle, HStack, Rectangle, Text, VStack, ZStack } from "scriptin
 const BMW_BLUE = "#0066B1"
 const BADGE_BG = "#0B0B0B"
 
-// BMW 圆形车标：黑环 + 白色间隔 + 蓝白四象限（上左白/上右蓝/下左蓝/下右白）
+// BMW 圆形车标：黑环 + 白色间隔 + 蓝白四象限（左上、右下为蓝色）
 function BmwRoundel({ size }: { size: number }) {
   const quad = Math.max(8, Math.round(size * 0.76))
   const half = quad / 2
@@ -19,12 +19,12 @@ function BmwRoundel({ size }: { size: number }) {
       <ZStack frame={{ width: quad, height: quad }} clipShape="circle">
         <VStack spacing={0} frame={{ width: quad, height: quad }}>
           <HStack spacing={0} frame={{ width: quad, height: half }}>
-            <Rectangle fill="#FFFFFF" frame={{ width: half, height: half }} />
             <Rectangle fill={BMW_BLUE} frame={{ width: half, height: half }} />
+            <Rectangle fill="#FFFFFF" frame={{ width: half, height: half }} />
           </HStack>
           <HStack spacing={0} frame={{ width: quad, height: half }}>
-            <Rectangle fill={BMW_BLUE} frame={{ width: half, height: half }} />
             <Rectangle fill="#FFFFFF" frame={{ width: half, height: half }} />
+            <Rectangle fill={BMW_BLUE} frame={{ width: half, height: half }} />
           </HStack>
         </VStack>
       </ZStack>

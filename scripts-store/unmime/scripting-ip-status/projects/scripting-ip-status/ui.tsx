@@ -337,7 +337,7 @@ export function Pill(props: { text: string; color: string; size?: number }) {
  *  双栈同类型色（如机房橙）。 */
 export function StatusPills(props: { data: IpStatus; size?: number }) {
   const data = props.data
-  const time = data.source === "cache" ? `离线 ${formatTime(data.checkedAt)}` : formatTime(data.checkedAt)
+  const time = data.source === "cache" ? `缓存 ${formatTime(data.checkedAt)}` : formatTime(data.checkedAt)
   return (
     <HStack spacing={5} alignment="center">
       <Pill text={time} color="#0F172A" size={props.size} />
@@ -527,7 +527,8 @@ function asnNumber(data: IpStatus): string {
  * 与小号同一套比例语言，字号协调放大，不留右侧大片空白。
  */
 export function TagRow(props: { data: IpStatus }) {
-  const tags = props.data.tags || []
+  const cat = CATEGORY_LABEL[props.data.category]
+  const tags = [...(cat && !(props.data.tags || []).includes(cat) ? [cat] : []), ...(props.data.tags || [])]
   if (!tags.length) return null
   return (
     <HStack spacing={6}>
@@ -584,7 +585,7 @@ export function LargeIp(props: { data: IpStatus; width: number; refreshState?: R
     ["节点", data.colo || "—"],
     ["综合分", data.quality === null ? "—" : `${data.quality} / 100`],
     ["ProxyCheck", data.risk === null ? "—" : `risk ${data.risk} / 100`],
-    ["检测时间", `${formatTime(data.checkedAt)}${data.source === "cache" ? " · 离线缓存" : ""}`],
+    ["检测时间", `${formatTime(data.checkedAt)}${data.source === "cache" ? " · 缓存" : ""}`],
   ]
   return (
     <VStack alignment="leading" spacing={5} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>

@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-26T21:38:30+00:00",
-  "count": 35,
-  "project_count": 126,
+  "updated_at": "2026-12-27T05:24:34+00:00",
+  "count": 36,
+  "project_count": 129,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
       "url": "https://github.com/StarYunLee/Scripting",
-      "stars": 95,
+      "stars": 96,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -763,11 +763,11 @@
       "projects": [
         {
           "name": "BMW MINI Linker",
-          "version": "0.6.28",
+          "version": "0.6.40",
           "description": "A BMW-series vehicle widget made by 厦门硬骨头.",
           "dir": "scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-",
           "entry": "index.tsx",
-          "files": 250,
+          "files": 88,
           "icon": "car.side.fill",
           "source": "tree"
         }
@@ -1113,7 +1113,7 @@
       "projects": [
         {
           "name": "IP 状态",
-          "version": "1.1.0",
+          "version": "1.1.1",
           "description": "实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商",
           "dir": "scripts-store/unmime/scripting-ip-status/projects/scripting-ip-status",
           "entry": "index.tsx",
@@ -1239,6 +1239,26 @@
           "entry": "index.tsx",
           "files": 23,
           "icon": "car.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Guanqi-Li/scripting-rou-video",
+      "url": "https://github.com/Guanqi-Li/scripting-rou-video",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "媒体与下载",
+      "projects": [
+        {
+          "name": "肉视频",
+          "version": "2.5.1",
+          "description": "底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。",
+          "dir": "scripts-store/Guanqi-Li/scripting-rou-video/projects/scripting-rou-video",
+          "entry": "index.tsx",
+          "files": 5,
+          "icon": "play.rectangle.fill",
           "source": "tree"
         }
       ]
@@ -1484,6 +1504,56 @@
       ]
     },
     {
+      "repo": "xiaowen13d/scripting",
+      "url": "https://github.com/xiaowen13d/scripting",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Good 小组件",
+          "version": "1.4.7",
+          "description": "Good 问候 + 三根竖条（当前天气、最高/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。",
+          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_good-widget",
+          "entry": "index.tsx",
+          "files": 5,
+          "icon": "cloud.moon.fill",
+          "source": "tree"
+        },
+        {
+          "name": "XuiPulse 面板监控",
+          "version": "2.8.4",
+          "description": "通过 3x-ui 面板内置 MCP 监控服务器 CPU、内存、磁盘、流量与入站状态，带桌面小组件。",
+          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_xuipulse",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "server.rack",
+          "source": "tree"
+        },
+        {
+          "name": "健身小组件",
+          "version": "1.2.0",
+          "description": "读取「健康」数据，展示今日步数、步行距离、已爬楼层与近一周步数趋势折线图；支持小号与中号两种尺寸。",
+          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_fitness-widget",
+          "entry": "index.tsx",
+          "files": 7,
+          "icon": "figure.run",
+          "source": "tree"
+        },
+        {
+          "name": "天气位置小组件",
+          "version": "1.8.0",
+          "description": "上层显示天气与下雨提前提示（天气数据源可切换：彩云 / 中国天气 / Open-Meteo），下层显示以当前定位为中心的矢量地图（彩色 / 浅色可选，基于 OpenStreetMap 数据自绘）；每 5 分钟刷新，跟随深色模式。 支持街道名称开关和 50%–200% 地图缩放。",
+          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_weather-widget",
+          "entry": "index.tsx",
+          "files": 15,
+          "icon": "cloud.sun.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "xiaoxiangzima/deepseek-usage-widget",
       "url": "https://github.com/xiaoxiangzima/deepseek-usage-widget",
       "stars": 0,
@@ -1559,36 +1629,6 @@
           "entry": "index.tsx",
           "files": 9,
           "icon": "chart.bar.xaxis",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "zpiz/scripting",
-      "url": "https://github.com/zpiz/scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "A股指数看板",
-          "version": "2.9.5",
-          "description": "A 股指数看板：六大指数、近 5/10/20/30/60 日走势、涨跌幅、成交额与智能刷新；支持小组件内刷新、切换周期、切换主指数；内置 GitHub 更新检查。",
-          "dir": "scripts-store/zpiz/scripting/projects/scripts_a-share-index-dashboard",
-          "entry": "index.tsx",
-          "files": 6,
-          "icon": "chart.xyaxis.line",
-          "source": "tree"
-        },
-        {
-          "name": "家庭设备看板 2.5",
-          "version": "2.5.2",
-          "description": "纯净渐变 + 液态玻璃风格局域网设备看板，支持常规 NAS 多端口探活、自定义设备管理、渐变主题切换与防遮挡紧凑布局。",
-          "dir": "scripts-store/zpiz/scripting/projects/scripts_family-device-dashboard",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "network",
           "source": "tree"
         }
       ]

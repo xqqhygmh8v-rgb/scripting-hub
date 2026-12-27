@@ -2903,7 +2903,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       const inkBonus = getEquipAtkBonus();
       const cursePenalty = countPaperCurseInHand() * 2;
       if (cardDef.effectKey !== "atk_armor_slam" && cardDef.effectKey !== "atk_per_equip" && cardDef.effectKey !== "atk_scale_turn" && cardDef.effectKey !== "atk_equip_pierce_armor") {
-        v = Math.max(0, v + inkBonus - cursePenalty) * liveMult;
+        v = (v > 0 ? Math.max(1, v + inkBonus - cursePenalty) : 0) * liveMult;
       }
     }
     desc = desc.replace(/\{v\}/g, String(v));
@@ -2921,18 +2921,18 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       const inkBonus = getEquipAtkBonus();
       const cursePenalty = countPaperCurseInHand() * 2;
       if (cardDef.effectKey === "atk_per_equip") {
-        const tot = Math.max(0, combat.equips.length * v + inkBonus - cursePenalty) * liveMult;
+        const tot = (combat.equips.length > 0 ? Math.max(1, combat.equips.length * v + inkBonus - cursePenalty) : 0) * liveMult;
         desc += "（当前 " + tot + "）";
       } else if (cardDef.effectKey === "atk_equip_pierce_armor") {
         const eqN = combat.equips.length;
-        const totDmg = eqN > 0 ? Math.max(0, eqN * v + inkBonus - cursePenalty) * liveMult : 0;
+        const totDmg = eqN > 0 ? Math.max(1, eqN * v + inkBonus - cursePenalty) * liveMult : 0;
         const totArm = eqN * s;
         desc += "（当前 " + totDmg + "伤/" + totArm + "气）";
       } else if (cardDef.effectKey === "atk_armor_slam") {
-        const tot = Math.max(0, Math.round((combat.armor + s) * v) + inkBonus - cursePenalty) * liveMult;
+        const tot = (combat.armor + s > 0 ? Math.max(1, Math.round((combat.armor + s) * v) + inkBonus - cursePenalty) : 0) * liveMult;
         desc += "（当前 " + tot + "）";
       } else if (cardDef.effectKey === "atk_scale_turn") {
-        const tot = Math.max(0, (combat.attacksPlayedThisTurn + 1) * v + inkBonus - cursePenalty) * liveMult;
+        const tot = Math.max(1, (combat.attacksPlayedThisTurn + 1) * v + inkBonus - cursePenalty) * liveMult;
         desc += "（当前 " + tot + "）";
       } else if (cardDef.effectKey === "armor_scale_turn") {
         const tot = v + (combat.armorGainsThisTurn || 0) * s;
@@ -4811,8 +4811,9 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
 
     const hadArmor = combat.enemyArmor > 0;
     let rem = dmg;
+    let blocked = 0;
     if (!pierce && combat.enemyArmor > 0) {
-      const blocked = Math.min(combat.enemyArmor, rem);
+      blocked = Math.min(combat.enemyArmor, rem);
       combat.enemyArmor -= blocked;
       rem -= blocked;
     }
@@ -4831,16 +4832,22 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
       combat.enemyPoison += 1;
     }
 
-    playSfx((opts && opts.isPoison) ? "poison" : (opts && opts.isBleed) ? "bleed" : (opts && opts.isBurn) ? "fire" : (pierce ? "pierce" : "hit"));
+    const fullBlocked = (blocked > 0 && rem === 0);
+    playSfx(fullBlocked ? "shield" : ((opts && opts.isPoison) ? "poison" : (opts && opts.isBleed) ? "bleed" : (opts && opts.isBurn) ? "fire" : (pierce ? "pierce" : "hit")));
     spawnSlashVfx(pierce || (opts && opts.isPoison));
 
     const wrap = document.getElementById("enemy-card-wrap");
     const flash = document.getElementById("enemy-flash");
     if (wrap) { wrap.classList.remove("hit"); void wrap.offsetWidth; wrap.classList.add("hit"); }
     if (flash) { flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on"); }
-    const icon = (opts && opts.isPoison) ? "☠️ " : ((opts && opts.isBleed) ? "🩸 " : (pierce ? "🔥 " : "⚔️ "));
-    const col = (opts && opts.isPoison) ? "#8ff2b2" : ((opts && opts.isBleed) ? "#ff8da0" : (pierce ? "#ffad66" : "#ff8573"));
-    floatPop(icon + "-" + dmg, col, "enemy");
+    if (fullBlocked) {
+      floatPop("🛡️ 护甲抵挡 " + blocked, "#9ce0ff", "enemy");
+    } else {
+      const icon = (opts && opts.isPoison) ? "☠️ " : ((opts && opts.isBleed) ? "🩸 " : (pierce ? "🔥 " : "⚔️ "));
+      const col = (opts && opts.isPoison) ? "#8ff2b2" : ((opts && opts.isBleed) ? "#ff8da0" : (pierce ? "#ffad66" : "#ff8573"));
+      const popTxt = blocked > 0 ? (icon + "-" + rem + "（挡" + blocked + "）") : (icon + "-" + rem);
+      floatPop(popTxt, col, "enemy");
+    }
 
     if (opts && (opts.isPoison || opts.isBurn) && rem > 0 && hasBlessing("bl_ds_vampire_tome") && combat.vampireHealThisTurn < 3) {
       combat.vampireHealThisTurn++;
@@ -5062,7 +5069,7 @@ button, .btn, .icon-btn, .skill-btn, .pre-equip-btn, .pouch-btn, .battle-skill-b
         }
       });
     }
-    const calcAtk = base => Math.max(0, (base + inkBonus - cursePenalty)) * atkMult;
+    const calcAtk = base => (base > 0 ? Math.max(1, base + inkBonus - cursePenalty) : 0) * atkMult;
 
     if (def.type === "equip") {
       if (combat.equips.length >= store.run.equipSlots) {

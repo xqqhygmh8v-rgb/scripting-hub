@@ -3,7 +3,6 @@ import {
   Button,
   HStack,
   Image,
-  List,
   Navigation,
   Picker,
   ProgressView,
@@ -42,15 +41,11 @@ import { isLoginRequired, withConnectedSession } from "./refresh"
 import { refreshMapSnapshot } from "./map-snapshot"
 import { loadSettings, loadSnapshot, saveConnectedSnapshot, saveSettings, setRuntimeMode } from "./storage"
 
-const ACCENT = "#166DFF"
+import { FormList, useLook, GroupTitle, Glyph, SectionSurface } from "./lab-visual"
 
 // 运行时只提供全局 Dialog 对象（prototype 上有 alert/confirm/prompt/actionSheet），
 // 并不存在全局 confirm 函数（类型声明有但运行时为 undefined）。
 declare const Dialog: {
-  alert(options: {
-    title?: string
-    message: string
-  }): Promise<void>
   confirm(options: {
     title?: string
     message: string
@@ -194,15 +189,7 @@ export function ConnectionPage() {
       showLogin(true)
       return
     }
-    // 未开通互联驾驶的车辆无法获取车况，弹出提示
-    const target = vehicles.find(item => item.vin.toUpperCase() === vin.toUpperCase())
-    if (target && !target.connected) {
-      await Dialog.alert({
-        title: "无法连接该车辆",
-        message: `${target.brand} ${target.model}${target.licensePlate ? `（${target.licensePlate}）` : ""}未开通宝马互联驾驶服务，无法获取车况数据。\n\n请先在 My BMW 官方应用中绑定该车辆后重试。`,
-      })
-      return
-    }
+    // 列表中的互联状态可能已过期或缺失，车况能否读取以实际请求结果为准。
     const previous = selectedVin
     setSelectedVin(vin)
     setOperation("switching")
@@ -342,139 +329,79 @@ export function ConnectionPage() {
     }
   }
 
+  const current = vehicles.find(item => item.vin === selectedVin)
+  const identity = current ? [current.brand, current.model].filter(Boolean).join(" ") : ""
+  const showForm = !loggedIn && !checking && !retryable
+  const ui=useLook()
   return (
-    <List
-      navigationTitle="连接 BMW"
-      onAppear={() => { if (!busy && !challenge) void reloadVehicles() }}
-      navigationBarTitleDisplayMode="inline"
-      toolbar={{
-        topBarTrailing: [
-          <Button title="完成" action={dismiss} foregroundStyle={ACCENT} fontWeight="semibold" />,
-        ],
-      }}
-    >
-      {!groupBannerHidden ? (
-        <Section header={<Text font="headline">加群交流</Text>}>
-          <HStack spacing={10}>
-            <Image systemName="person.3.fill" font="title3" foregroundStyle={ACCENT} />
-            <VStack alignment="leading" spacing={2} frame={{ maxWidth: Infinity, alignment: "leading" }}>
-              <Text font="subheadline" fontWeight="semibold">欢迎加入交流群 🎉</Text>
-              <Text font="caption" foregroundStyle="secondaryLabel">
-                群号见「设置 → 关于」底部。群人数达到 500 人及以上，将制作并分享远程控制功能。
-              </Text>
-            </VStack>
-            <Button
-              title=""
-              systemImage="xmark.circle.fill"
-              action={dismissGroupBanner}
-              foregroundStyle="secondaryLabel"
-              accessibilityLabel="关闭加群提示"
-            />
-          </HStack>
-        </Section>
-      ) : null}
-
-      <Section
-        header={<Text font="headline">连接状态</Text>}
-        footer={<Text font="caption">登录凭证仅保存在本机系统 Keychain（不同步 iCloud、不随备份迁移），退出登录会一并清除。</Text>}
-      >
-        <HStack spacing={10}>
-          {busy || checking ? <ProgressView /> : <Image
-            systemName={loggedIn ? "checkmark.shield.fill" : retryable ? "arrow.clockwise.circle" : "car.badge.key.fill"}
-            foregroundStyle={loggedIn ? "#30B560" : ACCENT} />}
-          <Text>{status || stateLabel[connection]}</Text>
+    <FormList pageProps={{...ui.page, navigationTitle:"车辆与账号", navigationBarTitleDisplayMode:"inline",
+      scrollDismissesKeyboard:"interactively",
+      onAppear:() => { if (!busy && !challenge) void reloadVehicles() },
+      toolbar:{topBarTrailing:[<Button title="完成" action={dismiss} foregroundStyle={ui.accent} fontWeight="semibold"/>]}}}>
+      <Section>
+        <HStack spacing={13} padding={{vertical:10}} listRowBackground={<SectionSurface/>}>
+          <VStack frame={{width:48,height:48}} background={ui.panel} clipShape={ui.insetShape}>
+            {busy || checking ? <ProgressView/> :
+              <Image systemName={loggedIn ? "car.fill" : retryable ? "arrow.clockwise.circle" : "person.crop.circle.fill"}
+                font="title2" foregroundStyle={retryable?ui.warning:ui.accent}/>}
+          </VStack>
+          <VStack alignment="leading" spacing={4} frame={{maxWidth:Infinity,alignment:"leading"}}>
+            <Text font="headline" foregroundStyle={ui.ink}>{loggedIn && identity ? identity : "BMW / MINI 账号"}</Text>
+            <Text font="subheadline" foregroundStyle={retryable||connection==="expired"?ui.warning:loggedIn&&!status?ui.good:ui.muted}>{status || stateLabel[connection]}</Text>
+            {retryable ? <Text font="footnote" foregroundStyle={ui.muted}>
+              {connection==="empty" ? "请在官方 App 确认已绑定车辆，或重新登录。" : "账号已保留，请检查网络后重试。"}
+            </Text> : null}
+          </VStack>
         </HStack>
-        {retryable ? (
-          <>
-            <Text font="caption" foregroundStyle="secondaryLabel">
-              {connection === "empty" ? "请确认官方 App 中已绑定车辆，或重新登录。" : "请检查网络后重试，原有账号已保留。"}
-            </Text>
-            <Button title="重新加载车辆" systemImage="arrow.clockwise" action={reloadVehicles} disabled={busy} />
-            <Button title="重新登录" systemImage="person.crop.circle" action={() => showLogin(false)} disabled={busy} />
-          </>
-        ) : null}
-        {loggedIn ? (
-            <Picker
-              value={selectedVin}
-              onChanged={(value: string) => void switchVehicle(value)}
-              pickerStyle="menu"
-              title="切换车辆"
-              systemImage="car.2.fill"
-            >
-              {vehicles.map(item => (
-                <Text key={item.vin} tag={item.vin}>
-                  {item.brand} {item.model}{item.licensePlate ? ` · ${item.licensePlate}` : ""}
-                </Text>
-              ))}
-            </Picker>
-        ) : null}
+        {retryable ? <>
+          <Button title="重新加载车辆" systemImage="arrow.clockwise" action={reloadVehicles} disabled={busy}/>
+          <Button title="重新登录" systemImage="person.crop.circle" action={()=>showLogin(false)} disabled={busy}/>
+        </> : null}
       </Section>
-
-      {loggedIn && vehicles.length > 0 ? (
-        <Section
-          header={<Text font="headline">能源类型</Text>}
-          footer={<Text font="caption">自动识别失败或不准时，可在此手动指定当前车辆的能源类型。</Text>}
-        >
-          <Picker
-            value={energyType}
-            onChanged={persistEnergyType}
-            pickerStyle="menu"
-            title="能源类型"
-            systemImage="bolt.car.fill"
-          >
-            <Text tag="auto">自动识别</Text>
-            <Text tag="fuel">燃油车</Text>
-            <Text tag="hybrid">混动车</Text>
-            <Text tag="electric">纯电车</Text>
-          </Picker>
-        </Section>
-      ) : null}
-
-      <Section
-        header={<Text font="headline">登录验证</Text>}
-        footer={<Text font="caption">登录与刷新令牌需要向第三方服务器请求验证。首次登录前会弹窗征得同意。</Text>}
-      />
-
-      {!loggedIn && !checking && !retryable ? (
-        <>
-          <Section
-            header={<Text font="headline">BMW 账号</Text>}
-            footer={<Text font="caption">手机号需含国家区号：86 + 11 位（如 8613800138000）。手机号会保存在本机避免重复输入，仅在提交登录时使用。</Text>}
-          >
-            <TextField title="手机号" prompt="86 开头，如 8613800138000" value={phone} onChanged={persistPhone} />
-          </Section>
-
-          <Section
-            header={<Text font="headline">短信登录</Text>}
-            footer={<Text font="caption">短信验证码不会保存；页面关闭后需重新发送。密码登录已停用，请使用短信验证码登录。</Text>}
-          >
-            <Button
-              title={operation === "sendingSms" ? "正在发送" : "发送短信验证码"}
-              systemImage="message.fill"
-              disabled={busy || !phone}
-              action={sendSms}
-            />
-            {challenge ? (
-              <>
-                <TextField title="短信验证码" prompt="输入验证码" value={smsCode} onChanged={value => setSmsCode(value.replace(/\D/g, "").slice(0, 8))} />
-                <Button
-                  title={operation === "smsLogin" ? "正在登录" : "使用短信验证码连接"}
-                  systemImage="checkmark.circle.fill"
-                  disabled={busy || !smsCode}
-                  action={smsLogin}
-                />
-              </>
-            ) : null}
-          </Section>
-        </>
-      ) : null}
-
-      {loggedIn || retryable ? (
-        <Section header={<Text font="headline">会话管理</Text>}>
-          <Button title={loggedIn ? "退出 BMW 会话" : "清除本机登录信息"} systemImage="rectangle.portrait.and.arrow.right" role="destructive"
-            disabled={busy} action={signOut} />
-        </Section>
-      ) : null}
-    </List>
+      {loggedIn && vehicles.length ? <Section header={<GroupTitle title="我的车辆"/>}
+        footer={<Text font="footnote">能源类型默认自动识别，手动选择仅影响当前车辆。</Text>}>
+        <Picker title="切换车辆" value={selectedVin} onChanged={(value:string)=>void switchVehicle(value)}
+          pickerStyle="menu" systemImage="car.2.fill" disabled={busy}>
+          {vehicles.map(item=><Text key={item.vin} tag={item.vin}>
+            {item.brand} {item.model}{item.licensePlate ? " · "+item.licensePlate : ""}
+          </Text>)}
+        </Picker>
+        <Picker title="能源类型" value={energyType} onChanged={persistEnergyType}
+          pickerStyle="menu" systemImage="bolt.car.fill" disabled={busy}>
+          <Text tag="auto">自动识别</Text><Text tag="fuel">燃油车</Text>
+          <Text tag="hybrid">混动车</Text><Text tag="electric">纯电车</Text>
+        </Picker>
+      </Section> : null}
+      {showForm ? <Section header={<GroupTitle title="短信登录"/>}
+        footer={<Text font="footnote">手机号码以 86 开头，保存在本机方便下次填写。验证码不保存，关闭页面后需重新发送。</Text>}>
+        <TextField title="手机号" prompt="86 加 11 位手机号" keyboardType="phonePad" value={phone} onChanged={persistPhone} disabled={busy}/>
+        <Button title={operation==="sendingSms" ? "正在发送" : challenge ? "重新发送验证码" : "发送短信验证码"}
+          systemImage="message.fill" disabled={busy || !phone} action={sendSms}/>
+        {challenge ? <>
+          <TextField title="短信验证码" prompt="输入短信验证码" keyboardType="numberPad" textContentType="oneTimeCode" value={smsCode} disabled={busy}
+            onChanged={value=>setSmsCode(value.replace(/\D/g,"").slice(0,8))}/>
+          <Button title={operation==="smsLogin" ? "正在登录" : "使用短信验证码连接"}
+            systemImage="checkmark.circle.fill" disabled={busy || !smsCode} action={smsLogin}/>
+        </> : null}
+      </Section> : null}
+      <Section footer={<Text font="footnote">登录和刷新令牌需向第三方服务器请求验证，首次登录前会征得同意。凭证仅存于本机钥匙串，不同步至 iCloud，不随备份迁移。退出登录后清除。</Text>}>
+        {loggedIn || retryable ?
+          <Button title={loggedIn ? "退出 BMW 会话" : "清除本机登录信息"} systemImage="rectangle.portrait.and.arrow.right"
+            role="destructive" disabled={busy} action={signOut}/> :
+          <HStack spacing={8}><Glyph name="lock.shield"/>
+            <Text font="subheadline">登录验证与隐私</Text></HStack>}
+      </Section>
+      {!groupBannerHidden ? <Section>
+        <HStack spacing={10}>
+          <Glyph name="person.3.fill"/>
+          <VStack alignment="leading" spacing={3} frame={{maxWidth:Infinity,alignment:"leading"}}>
+            <Text font="subheadline" fontWeight="semibold">车友交流群</Text>
+            <Text font="footnote" foregroundStyle={ui.muted}>在「设置 → 关于」加入。满 500 人后将制作并分享远程控制功能。</Text>
+          </VStack>
+          <Button title="" systemImage="xmark.circle.fill" action={dismissGroupBanner}
+            foregroundStyle={ui.muted} accessibilityLabel="关闭加群提示" buttonStyle="plain" frame={{minWidth:44,minHeight:44}}/>
+        </HStack>
+      </Section> : null}
+    </FormList>
   )
 }

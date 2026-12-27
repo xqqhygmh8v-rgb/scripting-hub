@@ -1,5 +1,7 @@
+import { parseName } from "./name-color"
 import { Script } from "scripting"
 import type { ImageQuality, CompanionSettings, Freshness, VehicleSnapshot, WidgetAppearance, WidgetParameter } from "./domain"
+import { lowBarFor, withLowPressure } from "./domain"
 import { makeDemoSnapshot, makeUnavailableSnapshot } from "./fixtures"
 
 // 稳定 8 位哈希：用于中文/非 ASCII 脚本名生成唯一命名空间（旧逻辑会全部折叠成同一个 key）
@@ -79,7 +81,7 @@ export const defaultSettings: CompanionSettings = {
   savedPhone: "",
   lastSeenVersion: "",
   alwaysDarkBackground: false,
-  holidayThemesEnabled: true,
+  holidayThemesEnabled: false,
   holidayThemesAutomatic: true,
   energyTypeOverrides: {},
   fuelConsumptionMode: "lastTrip",
@@ -110,11 +112,10 @@ export function loadSettings(): CompanionSettings {
   return legacy as unknown as CompanionSettings
 }
 
-// 继承用户选择。较早的系统默认维持轻量图片预算，清晰档可手动启用。
+// 所有系统默认使用轻量档，保留用户手动选择的清晰度。
 export function widgetImageQuality(settings: Pick<CompanionSettings, "imageQuality"> = loadSettings()): ImageQuality {
   const choice = settings.imageQuality
-  if (choice === "compact" || choice === "clear" || choice === "original") return choice
-  return typeof Device !== "undefined" && Number.parseInt(Device.systemVersion, 10) >= 18 ? "clear" : "compact"
+  return choice === "clear" || choice === "original" ? choice : "compact"
 }
 
 // 沿用原有开关，预览中的临时配色不会写入共享设置。
@@ -215,8 +216,7 @@ export function applyEnergyOverride(snapshot: VehicleSnapshot): VehicleSnapshot 
 }
 
 // 自定义车辆显示名称（按 VIN 优先，未命中时回退到全局配置）
-export function customDisplayNameFor(vin?: string): string {
-  const settings = loadSettings()
+export function customDisplayNameFor(vin?: string, settings = loadSettings()): string {
   const key = vin?.trim().toUpperCase()
   const perVin = key ? settings.customDisplayNames?.[key] : undefined
   return (perVin ?? settings.customDisplayName ?? "").trim()
@@ -244,9 +244,22 @@ export function isUnavailableSnapshot(snapshot: VehicleSnapshot): boolean {
   return snapshot.source === "unavailable"
 }
 
-// 自定义车辆显示名称：只覆盖展示用的 identity.displayName（不影响存储的原始快照）
+// 展示时按当前车辆重算本地低压提醒和自定义名称，不改动原始快照或同步时间。
 export function applyCustomIdentity(snapshot: VehicleSnapshot): VehicleSnapshot {
-  const name = customDisplayNameFor(snapshot.vin)
+  const settings = loadSettings()
+  const tires = snapshot.tires
+  if (tires) {
+    const limit = lowBarFor(settings, snapshot.vin || snapshot.localVehicleId)
+    for (const key of ["frontLeft", "frontRight", "rearLeft", "rearRight"] as const) {
+      const before = tires[key]
+      if (!before) continue
+      const after = withLowPressure(before, limit)
+      if (after === before) continue
+      if (snapshot.tires === tires) snapshot = { ...snapshot, tires: { ...tires } }
+      snapshot.tires![key] = after
+    }
+  }
+  const name = parseName(customDisplayNameFor(snapshot.vin, settings)).text
   if (!name || name === snapshot.identity.displayName) return snapshot
   return { ...snapshot, identity: { ...snapshot.identity, displayName: name } }
 }

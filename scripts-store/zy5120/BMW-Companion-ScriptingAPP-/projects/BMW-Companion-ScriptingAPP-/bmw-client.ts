@@ -1,9 +1,10 @@
 import { fetch } from "scripting"
 import type { ChargingState, KnownState, LockState, TireState, VehicleCheck, VehicleSnapshot } from "./domain"
+import { lowBarFor, withLowPressure } from "./domain"
 import { BMW_HEADERS, BMW_HOST, brandUserAgent } from "./compat-config"
 import { loginWithSmsCode, refreshAccessToken, sendLoginSmsCode } from "./auth-service"
 import { makeSession, loadSession, saveSession, type BMWSessionSecrets } from "./session-vault"
-import { applyEnergyOverride } from "./storage"
+import { applyEnergyOverride, loadSettings } from "./storage"
 import { loadCustomCarImage } from "./assets"
 import {
   cachedOfficialImage, decodeOfficialImage, imageHTTPFailure, unavailable, type ImageCheck,
@@ -169,14 +170,11 @@ export function finiteNumber(value: unknown): number | undefined {
 }
 
 type WheelKey = "frontLeft" | "frontRight" | "rearLeft" | "rearRight"
-type TireDirection = "low" | "high" | "unknown"
 
-// 比官方更敏感的偏低阈值：胎压低于该值（bar）时，即使 BMW 官方未报警也视为偏低
-const TIRE_LOW_PRESSURE_BAR = 2.2
-
+// 建议值仅供展示，低压提醒采用当前车辆的设置。
 export function tire(
   value: any,
-  options?: { official?: TireDirection },
+  options?: { official?: boolean | "low" | "high" | "unknown"; lowBar?: number },
 ): TireState | undefined {
   const current = finiteNumber(value?.status?.currentPressure)
   const target = finiteNumber(value?.status?.targetPressure)
@@ -186,68 +184,28 @@ export function tire(
   }
   const pressureBar = current == null ? undefined : current / 100
   const targetBar = target == null ? undefined : target / 100
-  let warning = false
-  if (current != null) {
-    if (pressureBar != null && pressureBar < TIRE_LOW_PRESSURE_BAR) {
-      // 官方可能还未报警，但我们认为偏低
-      warning = true
-    } else if (target != null && current < target - 10) {
-      warning = true
-    } else if (options?.official) {
-      // 官方胎压告警：有方向时结合当前值/目标值判断，避免把信号硬套到正常轮胎上
-      if (target == null) warning = true
-      else if (options.official === "low" && current <= target) warning = true
-      else if (options.official === "high" && current >= target) warning = true
-      else if (options.official === "unknown" && current !== target) warning = true
-    }
-  } else if (options?.official) {
-    // 没有具体数值时，只对官方点名/通用告警的轮胎标记异常
-    warning = true
-  }
-  return { pressureBar, targetBar, status: warning ? "warning" : "normal" }
+  const status = options?.official ? "warning" : pressureBar == null ? "unknown" : "normal"
+  return withLowPressure({ pressureBar, targetBar, status }, options?.lowBar)
 }
 
-// 从高级别告警中提取“哪个轮胎 / 低还是高”的信息，逐轮应用，避免一个告警标记四个轮胎
-function tireWarnings(rawChecks: any[]): { named: Map<WheelKey, TireDirection>; generic?: TireDirection } {
-  const named = new Map<WheelKey, TireDirection>()
-  let generic: TireDirection | undefined
-  for (const item of rawChecks) {
-    const severity = String(item?.severity ?? "").trim().toUpperCase()
-    if (!["HIGH", "HIGHEST", "CRITICAL"].includes(severity)) continue
-    const tag = `${String(item?.type ?? "")} ${String(item?.id ?? "")}`.toUpperCase()
-    if (!tag.includes("TIRE")) continue
-    const text = rawText(item).toLowerCase()
-    const direction: TireDirection = /过低|偏低|不足|under|low/.test(text)
-      ? "low"
-      : /过高|偏高|over|high|excess/.test(text)
-        ? "high"
-        : "unknown"
-    const patterns: Array<[WheelKey, RegExp]> = [
-      ["frontLeft", /左前|前左|front[\s_-]*left|\bfl\b/],
-      ["frontRight", /右前|前右|front[\s_-]*right|\bfr\b/],
-      ["rearLeft", /左后|后左|rear[\s_-]*left|\brl\b/],
-      ["rearRight", /右后|后右|rear[\s_-]*right|\brr\b/],
-    ]
-    let matched = false
+// 未指明轮位的告警保留在整车 checks 里，不推断四个轮胎都有问题。
+function tireWarnings(checks: any[]): Set<WheelKey> {
+  const named = new Set<WheelKey>()
+  const patterns: Array<[WheelKey, RegExp]> = [
+    ["frontLeft", /左前|前左|front[\s_-]*left|\bfl\b/],
+    ["frontRight", /右前|前右|front[\s_-]*right|\bfr\b/],
+    ["rearLeft", /左后|后左|rear[\s_-]*left|\brl\b/],
+    ["rearRight", /右后|后右|rear[\s_-]*right|\brr\b/],
+  ]
+  for (const item of checks) {
+    const tag = `${item?.type ?? ""} ${item?.id ?? ""}`
+    if (!/TIRE|TYRE|TPMS/i.test(tag)) continue
+    const text = [tag.replace(/_/g, " "), ...checkTexts(item)].join(" ").toLowerCase()
     for (const [key, pattern] of patterns) {
-      if (pattern.test(text)) {
-        named.set(key, direction)
-        matched = true
-      }
+      if (pattern.test(text)) named.add(key)
     }
-    if (!matched) generic = direction
   }
-  return { named, generic }
-}
-
-function wheelTireOptions(
-  warnings: { named: Map<WheelKey, TireDirection>; generic?: TireDirection },
-  key: WheelKey,
-): { official?: TireDirection } | undefined {
-  const named = warnings.named.get(key)
-  if (named) return { official: named }
-  if (warnings.generic && warnings.named.size === 0) return { official: warnings.generic }
-  return undefined
+  return named
 }
 
 const CHECK_TYPE_LABELS: Record<string, string> = {
@@ -288,19 +246,19 @@ const CHECK_TYPE_LABELS: Record<string, string> = {
   DIESEL_PARTICLE_FILTER: "颗粒捕捉器",
 }
 
-function rawText(item: any): string {
-  const candidates = [
+function checkTexts(item: any): string[] {
+  return [
     item?.name,
     item?.title,
     item?.text,
     item?.localizedText,
     item?.description,
     item?.message,
-  ]
-  for (const candidate of candidates) {
-    if (typeof candidate === "string" && candidate.trim()) return candidate.trim()
-  }
-  return ""
+  ].filter(value => typeof value === "string" && value.trim())
+}
+
+function rawText(item: any): string {
+  return checkTexts(item)[0]?.trim() ?? ""
 }
 
 function checkSeverity(item: any): VehicleCheck["severity"] {
@@ -505,8 +463,8 @@ function normalizeVehicle(
   // 「需要关注」只使用实时、权威的告警：仅保留 HIGH/HIGHEST/CRITICAL 级别的 checkControlMessages。
   // LOW/MEDIUM 多为信息性/历史记录（例如胎压 LOW 但车机未告警），不显示，避免误报。
   const rawChecks = Array.isArray(state.checkControlMessages) ? state.checkControlMessages : []
-  const checks: VehicleCheck[] = rawChecks
-    .filter(item => ["HIGH", "HIGHEST", "CRITICAL"].includes(String(item?.severity ?? "").trim().toUpperCase()))
+  const activeChecks = rawChecks.filter(item => ["HIGH", "HIGHEST", "CRITICAL"].includes(String(item?.severity ?? "").trim().toUpperCase()))
+  const checks: VehicleCheck[] = activeChecks
     .slice(0, 20)
     .map((item: any, index: number) => ({
       id: String(item?.id ?? item?.type ?? `bmw-check-${index}`),
@@ -525,14 +483,15 @@ function normalizeVehicle(
       detail: `当前油量 ${Math.round(fuelPercent)}%，建议尽快加油`,
     })
   }
-  // 胎压：逐轮判断（官方告警也按告警文本中的轮胎位置/方向分别应用）
   const tireRaw = state.tireState as Record<string, any> | undefined
-  const tireWarn = tireWarnings(rawChecks)
-  const tires = tireRaw ? {
-    frontLeft: tire(tireRaw.frontLeft, wheelTireOptions(tireWarn, "frontLeft")),
-    frontRight: tire(tireRaw.frontRight, wheelTireOptions(tireWarn, "frontRight")),
-    rearLeft: tire(tireRaw.rearLeft, wheelTireOptions(tireWarn, "rearLeft")),
-    rearRight: tire(tireRaw.rearRight, wheelTireOptions(tireWarn, "rearRight")),
+  const tireWarn = tireWarnings(activeChecks)
+  const lowBar = lowBarFor(loadSettings(), vin)
+  const wheel = (key: WheelKey) => tire(tireRaw?.[key], { official: tireWarn.has(key), lowBar })
+  const tires = tireRaw || tireWarn.size ? {
+    frontLeft: wheel("frontLeft"),
+    frontRight: wheel("frontRight"),
+    rearLeft: wheel("rearLeft"),
+    rearRight: wheel("rearRight"),
   } : undefined
   const now = new Date().toISOString()
   const coordinates = state.location?.coordinates
@@ -748,7 +707,7 @@ export interface VehicleListItem {
   brand: "BMW" | "MINI"
   model: string
   licensePlate?: string
-  // 是否已开通互联驾驶（未开通的车辆无法获取车况，选择时需提示）
+  // 列表返回的互联标记，仅供展示，不能据此判断能否读取车况。
   connected: boolean
 }
 
@@ -780,8 +739,6 @@ async function fetchVehicleEntries(
     const cn = entry.cnData ?? (entry as RawVehicle | undefined)
     const vin = typeof entry?.vin === "string" ? entry.vin : typeof cn?.vin === "string" ? cn.vin : ""
     if (!vin) continue
-    // 已连接判断：任一正向信号（vehicleMappingType=CONNECTED / isAssociated / cdActiveStatus=ACTIVATED）即视为可用，
-    // 避免部分账号返回字段差异导致已开通互联驾驶的车辆被误判为未连接（仅影响选择时的弹窗提示）
     const connected = entry.vehicleMappingType === "CONNECTED" ||
       entry.isAssociated === true ||
       cn?.cdActiveStatus === "ACTIVATED"

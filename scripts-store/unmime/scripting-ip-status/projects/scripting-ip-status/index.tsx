@@ -164,7 +164,9 @@ function DetailView() {
     setMessage(
       next
         ? next.source === "cache"
-          ? "离线，显示上次结果"
+          ? "检测未完成，使用缓存"
+          : !next.sources.some(s => s.ok) ? "仅获取出口，质量检测失败"
+          : next.sources.some(s => !s.ok) ? "已更新，部分检测源不可用"
           : `已检测 · ${formatTime(next.checkedAt)}`
         : "检测失败，检查网络后重试"
     )

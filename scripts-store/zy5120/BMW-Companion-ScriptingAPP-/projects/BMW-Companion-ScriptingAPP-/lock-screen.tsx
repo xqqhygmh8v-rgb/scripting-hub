@@ -76,7 +76,7 @@ function carNotice(s: VehicleSnapshot): Notice {
   if (s.charging?.state === "charging" && s.energy.type !== "fuel") {
     return { short: "充电中", detail: "已上锁 · 正在充电", symbol: "bolt.fill" }
   }
-  return { short: "已锁", detail: "已上锁 · 门窗已关", symbol: "lock.fill", normal: true }
+  return { short: "已上锁", detail: "已上锁 · 门窗已关", symbol: "lock.fill", normal: true }
 }
 
 interface Props {
@@ -90,36 +90,15 @@ interface Props {
   holiday?: HolidayId | null
 }
 
-function lastReport(current: Notice): Notice {
-  // 历史记录不能延续「正在行驶/充电」，也不能让动态状态盖住具体告警。
-  if (current.normal) return { ...current, short: "上次已锁", detail: "上次已锁 · 门窗已关" }
-  if (current.symbol === "car.fill" || current.symbol === "bolt.fill") {
-    const label = current.symbol === "car.fill" ? "上次在行驶" : "上次在充电"
-    return { short: label, detail: label, symbol: "clock.fill" }
-  }
-  const detail = current.detail.split(" · ").pop() || current.short
-  return { ...current, short: "上次" + current.short, detail: "上次上报 · " + detail }
-}
-
 function projection({ snapshot: s, interval, failed, privacy, holiday, loginRequired }: Props) {
   if (!s || s.source === "unavailable") return null
   const now = Date.now()
   const values = readings(s)
-  const fetched = Date.parse(s.fetchedAt)
-  const cached = Date.parse(s.cachedAt)
-  const observed = s.vehicleObservedAt == null ? fetched : Date.parse(s.vehicleObservedAt)
-  const validTime = (t: number) => Number.isFinite(t) && t <= now
-  const minutes = interval ?? 30
-  const synced = validTime(fetched) && validTime(cached) && now - Math.min(fetched, cached) < minutes * 60_000
-  const freshness = displayFreshness(s, minutes, now)
   const problem = loginRequired ? "请登录" : failed ? "刷新失败"
-    : !synced ? "待更新" : !validTime(observed) ? "上报异常"
-    : s.source !== "network" && freshness !== "fresh" ? "待更新" : null
-  const past = !problem && freshness !== "fresh"
-  const current = carNotice(s)
+    : displayFreshness(s, interval ?? 30, now) === "pending" ? "待更新" : null
   const notice: Notice = problem
     ? { short: problem, detail: problem + " · 上次数据", symbol: loginRequired ? "person.crop.circle.badge.exclamationmark" : "clock.fill" }
-    : past ? lastReport(current) : current
+    : carNotice(s)
   const update = widgetUpdateTime(s, now)
   // 插混缺少电量时不把油量当作充电进度。
   const missingCharge = s.charging?.state === "charging" && s.energy.type !== "fuel" && !values.batteryText

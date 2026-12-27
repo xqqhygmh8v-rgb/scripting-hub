@@ -47,13 +47,15 @@ function normalized(image: UIImage, maxEdge: number): UIImage {
 }
 
 type ImageFile = { image: UIImage; path: string; jpeg?: boolean }
+// 恢复默认时先将文件移到备份，设置保存成功后才真正删除。
+type ImageRemoval = { image: null; path: string; jpeg?: never }
 
 function drop(path: string) {
   try { if (FileManager.existsSync(path)) FileManager.removeSync(path) } catch {}
 }
 
 // 源图、成品和裁切记录一起提交。写入途中出错时回滚，避免已有车图丢失或两种尺寸不同步。
-function commitImages(files: ImageFile[], commitSettings: () => void) {
+function commitImages(files: (ImageFile | ImageRemoval)[], commitSettings: () => void) {
   const stamp = Date.now() + "-" + Math.random().toString(36).slice(2)
   const items = files.map(file => ({
     ...file, temp: file.path + "." + stamp + (file.jpeg ? ".jpg" : ".png"),
@@ -61,6 +63,7 @@ function commitImages(files: ImageFile[], commitSettings: () => void) {
   }))
   try {
     for (const { image, temp, jpeg } of items) {
+      if (image === null) continue
       const data = jpeg ? image.toJPEGData(WALLPAPER_QUALITY) : image.toPNGData()
       if (!data) throw new Error("IMAGE_ENCODE_FAILED")
       FileManager.writeAsDataSync(temp, data)
@@ -71,6 +74,7 @@ function commitImages(files: ImageFile[], commitSettings: () => void) {
         FileManager.renameSync(item.path, item.backup)
         item.backedUp = true
       }
+      if (item.image === null) continue
       FileManager.renameSync(item.temp, item.path)
       item.installed = true
     }
@@ -187,6 +191,19 @@ export function saveCarPreference(vin: string | undefined, url: string, crop?: C
   saveSettings(s, true)
 }
 
+function saveLogoPreference(vin: string | undefined, crop?: Crop, url?: string) {
+  const settings = loadSettings()
+  const key = vin?.trim().toUpperCase() || "demo"
+  const customLogoCrops = { ...settings.customLogoCrops }
+  const customLogoUrlByVin = { ...settings.customLogoUrlByVin }
+  if (crop) customLogoCrops[key] = crop
+  else delete customLogoCrops[key]
+  // 重新裁切沿用来源，选择相册或恢复默认则清空当前车辆的链接。
+  if (!crop || url === "") delete customLogoUrlByVin[key]
+  else if (url !== undefined) customLogoUrlByVin[key] = url
+  saveSettings({ ...settings, customLogoCrops, customLogoUrlByVin }, true)
+}
+
 export function saveVehicleCrop(kind: VehicleAsset, vin: string | undefined, source: UIImage,
   image: UIImage, crop: Crop, url = "", reusingSource = false): UIImage {
   // 保留 App 预览成品和裁切源图，组件另存小图。
@@ -195,9 +212,7 @@ export function saveVehicleCrop(kind: VehicleAsset, vin: string | undefined, sou
   if (!reusingSource) files.push({ path: sourcePath(kind, vin), image: source })
   commitImages(files, () => {
     if (kind === "car") return saveCarPreference(vin, url, crop)
-    const s = loadSettings()
-    const key = vin?.trim().toUpperCase() || "demo"
-    saveSettings({ ...s, customLogoCrops: { ...s.customLogoCrops, [key]: crop } }, true)
+    saveLogoPreference(vin, crop, reusingSource ? undefined : url.trim())
   })
   prepareThumbnail(files[0].path, kind, output)
   return output
@@ -205,9 +220,11 @@ export function saveVehicleCrop(kind: VehicleAsset, vin: string | undefined, sou
 
 export function restoreBrandLogo(vin?: string) {
   const path = assetPath("logo", vin)
-  if (exists(path)) FileManager.removeSync(path)
+  commitImages([
+    { path, image: null },
+    { path: sourcePath("logo", vin), image: null },
+  ], () => saveLogoPreference(vin))
   removeThumbnail(path, "logo")
-  drop(sourcePath("logo", vin))
 }
 
 // ---------- 组件壁纸 ----------

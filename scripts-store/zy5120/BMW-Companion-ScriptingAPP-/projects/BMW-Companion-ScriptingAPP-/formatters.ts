@@ -156,77 +156,72 @@ export function doorWindowDetails(snapshot: VehicleSnapshot) {
   }
 }
 
-export function doorWindowStatus(snapshot: VehicleSnapshot): { safe: boolean; text: string } {
+export function doorWindowStatus(snapshot: VehicleSnapshot): { safe: boolean; text: string; unknown?: boolean } {
   const { doors, windows } = doorWindowDetails(snapshot)
   const messages = [doors.message, windows.message].filter(Boolean)
   if (messages.length) return { safe: false, text: messages.join(" · ") }
   if (doors.state === "unknown" || windows.state === "unknown") {
     const none = !doors.parts && !windows.parts && doors.state === "unknown" && windows.state === "unknown"
-    return { safe: false, text: none ? "门窗状态未知" : "部分门窗状态未知" }
+    return { safe: false, unknown: true, text: none ? "门窗状态未知" : "部分门窗状态未知" }
   }
   return { safe: true, text: "门窗均已关闭" }
 }
 
 // 详情、快捷指令和桌面使用同一套锁车、开闭件与告警检查。
 // 显示时不把缺少胎压读数和纯信息通知当成告警。明确的胎压告警仍优先。
-function vehicleIssue(snapshot: VehicleSnapshot, scope: "safety" | "display"): string | undefined {
+function vehicleIssue(snapshot: VehicleSnapshot, scope: "safety" | "display") {
   const access = snapshot.access
-  if (access.lock === "unknown") return "锁车状态未知"
-  if (access.lock !== "locked") return "车辆未锁"
+  const alert = (text: string) => ({ text, warning: true })
+  const missing = (text: string) => ({ text, warning: false })
+  // 显示时优先列出已确认的异常，缺报项不能遮住其他部位的告警。
+  let incomplete: ReturnType<typeof missing> | undefined
+  if (access.lock === "unknown") {
+    incomplete = missing("锁车状态未知")
+    if (scope === "safety") return incomplete
+  } else if (access.lock !== "locked") return alert("车辆未锁")
   const dw = doorWindowStatus(snapshot)
-  if (!dw.safe) return dw.text
-  if (access.roof === "open") return "天窗未关闭"
-  if (access.hood === "open") return "引擎盖未关闭"
-  if (access.trunk === "open") return "后备箱未关闭"
+  if (!dw.safe) {
+    if (!dw.unknown) return alert(dw.text)
+    if (scope === "safety") return missing(dw.text)
+    incomplete ??= missing(dw.text)
+  }
+  if (access.roof === "open") return alert("天窗未关闭")
+  if (access.hood === "open") return alert("引擎盖未关闭")
+  if (access.trunk === "open") return alert("后备箱未关闭")
   if (snapshot.tires) {
     const list = [snapshot.tires.frontLeft, snapshot.tires.frontRight, snapshot.tires.rearLeft, snapshot.tires.rearRight]
-    if (list.some(t => t?.status === "warning")) return "轮胎气压异常"
-    if (scope === "safety" && list.some(t => t?.status !== "normal")) return "胎压状态未知"
+    if (list.some(t => t?.status === "warning")) return alert("轮胎气压异常")
+    if (scope === "safety" && list.some(t => t?.status !== "normal")) return missing("胎压状态未知")
   }
   const check = snapshot.checks.find(c => scope === "safety" || c.severity !== "info")
-  if (check) return check.title || "车辆有告警"
+  return check ? alert(check.title || "车辆有告警") : incomplete
 }
 
 // 快捷指令的安全结论仍要求最新且完整的数据。
 export function safetySummary(snapshot: VehicleSnapshot, now = Date.now()): { safe: boolean; text: string } {
   if (getFreshness(snapshot, now) !== "fresh") return { safe: false, text: "数据待更新" }
   const issue = vehicleIssue(snapshot, "safety")
-  return issue ? { safe: false, text: issue } : { safe: true, text: "车辆安全" }
+  return issue ? { safe: false, text: issue.text } : { safe: true, text: "车辆安全" }
 }
 
-// 桌面和锁屏使用同一个有效期。车端上报时间、接口返回时间和本地缓存时间都要有效。
+// 手动和后台拉取成功都更新 fetchedAt。停车、读缓存或重绘不改变同步时间。
 export function displayFreshness(
   snapshot: VehicleSnapshot, refreshMinutes: number, now = Date.now(),
-): "fresh" | "stale" | "pending" {
-  const freshness = getFreshness(snapshot, now)
-  if (snapshot.source === "unavailable" || (freshness !== "fresh" && freshness !== "stale")) return "pending"
-  const fetched = Date.parse(snapshot.fetchedAt)
-  const cached = Date.parse(snapshot.cachedAt)
-  const observed = snapshot.vehicleObservedAt == null ? fetched : Date.parse(snapshot.vehicleObservedAt)
-  if (![fetched, cached, observed].every(t => Number.isFinite(t) && t <= now)) return "pending"
-  if (!(now - Math.min(fetched, cached) < refreshMinutes * 60_000)) return "pending"
-  if (freshness === "stale" && snapshot.source !== "network") return "pending"
-  return freshness
+): "fresh" | "pending" {
+  const age = now - Date.parse(snapshot.fetchedAt)
+  return snapshot.source !== "unavailable" && age >= 0 && age < refreshMinutes * 60_000 ? "fresh" : "pending"
 }
 
-// 停车后服务器可以多次返回同一份车辆上报。只在本轮同步有效时沿用未过期的上报，
-// 超出新鲜期的字样需要同时展示车辆上报时间，不能把拉取时间当成上报时间。
 export function displaySafety(
   snapshot: VehicleSnapshot, refreshMinutes: number, refreshFailed: boolean, now = Date.now(),
-): { safe: boolean; text: string; reportTime?: string } {
-  const pending = { safe: false, text: "数据待更新" }
+): { safe: boolean; text: string; warning?: boolean; pending?: boolean } {
   if (refreshFailed) return { safe: false, text: "刷新失败" }
-  if (snapshot.driving) return { safe: false, text: "行驶中" }
-  const freshness = displayFreshness(snapshot, refreshMinutes, now)
-  if (freshness === "pending") return pending
-  const issue = vehicleIssue(snapshot, "display")
-  if (issue) return { safe: false, text: issue }
-  if (freshness === "stale") {
-    const stamp = formatSyncTime(snapshot.vehicleObservedAt ?? snapshot.fetchedAt, new Date(now)).replace(/更新$/, "")
-    const verb = snapshot.vehicleObservedAt ? "上报" : "同步"
-    return { safe: true, text: `${stamp} ${verb}时无告警`, reportTime: stamp + verb }
-  }
-  return { safe: true, text: "车辆安全" }
+  const fresh = displayFreshness(snapshot, refreshMinutes, now) === "fresh"
+  const issue = fresh ? vehicleIssue(snapshot, "display") : undefined
+  // 行驶只改变锁车位的文案。ALL GOOD 仍须通过实际锁态、门窗、胎压和车辆告警检查。
+  if (snapshot.driving) return { safe: fresh && !issue, text: "行驶中" }
+  if (!fresh) return { safe: false, text: "数据待更新", pending: true }
+  return issue ? { safe: false, ...issue } : { safe: true, text: "车辆安全" }
 }
 
 export function displayAddress(snapshot: VehicleSnapshot, privacy: boolean): string {
@@ -294,12 +289,16 @@ export function chargingLabel(state: ChargingState): string {
   }
 }
 
+export function tireNotice(check: VehicleSnapshot["checks"][number]) {
+  return /胎压|轮胎|\bt[iy]res?\b|TPMS|t[iy]re[_ -]?pressure/i.test([check.id, check.title, check.detail].join(" "))
+}
+
 // 四轮胎压汇总：必须四轮都有有效数据才说“四轮胎压正常”；任何一轮缺失/未知/异常都不能说正常
 export function tireSummaryText(snapshot: VehicleSnapshot): string {
   const tires = snapshot.tires
-  if (!tires) return "暂无胎压数据"
-  const all = [tires.frontLeft, tires.frontRight, tires.rearLeft, tires.rearRight]
+  const all = [tires?.frontLeft, tires?.frontRight, tires?.rearLeft, tires?.rearRight]
   if (all.some(tire => tire?.status === "warning")) return "有轮胎气压异常"
+  if (snapshot.checks.some(c => c.severity !== "info" && tireNotice(c))) return "请检查轮胎"
   const valid = all.filter(tire => tire != null && tire.status !== "unknown")
   if (valid.length === 0) return "暂无胎压数据"
   if (valid.length < 4 || all.some(tire => !tire || tire.status === "unknown")) return "部分胎压未知"
