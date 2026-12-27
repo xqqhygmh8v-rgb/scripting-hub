@@ -2,10 +2,10 @@
 import { measurement, read, speedReading, speedStamp491 } from './client'
 import { reusable531, tapKey533 } from './delivery'
 import { deliveryKey546, journalV53, logPrefixV53, points514, regularHistory, rowV53, shortV53, slotsV53, timeV53, validKeyV53 } from './journal'
-import { queued532 } from './lifecycle'
-import { backlog, cachedRoutes, item, lightCheckAt, primaryReady, report, sites } from './platforms'
+import { clockOrder730, confirmStandard630, dataMode620, dataReceipt620, rescueState610, queued532 } from './lifecycle'
+import { backlog, cachedRoutes, item, ipPause580, lightCheckAt, primaryReady, report, sites } from './platforms'
 import { hold536, inactive528, overdue535, peerWait536 } from './schedule'
-import { basic, fastNext } from './snapshots'
+import { basic, fastNext, peer521 } from './snapshots'
 import { all525 } from './statistics'
 import { radarVersion, beforeReset, counter520, epoch525, fault520, get, hidden521, hour, maintenanceOn, memo, period523, recent, sizes501, stamp451, versioned, watched527 } from './storage'
 import { flowBytes, flowScope, previousBase, ranges, savedBoard, trafficPercent } from './traffic'
@@ -64,7 +64,8 @@ function stages555(k:string,d:any,p:any,base:any){
 
 function snapshotLine558(p:any){
  if(p?.basic)return '快照 '+stamp451(p.basic)+(p.afterPart559?' · 分项后直读':p.sync558?' · 协同直读':'')
- return p?.part558?'完整快照暂无 · 分项时间 '+stamp451(p.part558):'快照 暂无'
+ if(p?.state551||p?.part558)return '本次分项提交 · 状态 '+(p.state551?stamp451(p.state551):'未记录')+' · 统计 '+(p.stat551?stamp451(p.stat551)+(p.state551>p.stat551?'（缓存）':''):p.state551?'暂无':'旧版时间 '+stamp451(p.part558))
+ return '快照 暂无'
 }
 
 export function delivery532(){
@@ -91,7 +92,8 @@ export function delivery532(){
      const down=p.speed.reason==='已读取'&&p.speed.rev?stamp451(p.speed.rev):p.speed.reason||'暂无'
      lines.push('本次提交读取 · 延迟 '+stamp451(p.latencyAt)+' · 下载 '+down)
    }
-   if(k==='中'&&p?.card&&!p.fallback&&p.ipSample560)lines.push('IP 复查样本 '+stamp451(p.ipSample560))
+   if(p?.card&&!p.fallback&&(p.ipSample560||p.ipHistory580))
+     lines.push((p.ipSample560?'IP 采样 ':'历史 IP 采样 ')+stamp451(p.ipSample560||p.ipHistory580))
    const linked=Array.isArray(wakes)?wakes.find(w=>w?.auto535&&w.version===radarVersion&&recent(w.at,86400000)):null
    if(linked)lines.push('疑似尺寸协同最近一次 '+stamp451(linked.at)+' · 不计入常规间隔')
    if(peers.length)lines.push('疑似点击联动最近一次 '+stamp451(peers[0].at)+' · 不计入常规间隔')
@@ -101,7 +103,7 @@ export function delivery532(){
    const q=versioned('tap532.'+key),done=get('tap532.done.'+key)
    if(!q)continue
    if(k==='竖屏'||q.slot!=='默认')lines.push('实例 '+q.slot)
-   if(q?.stamp)lines.push('点击画面 '+stamp451(q.stamp)+(q.stale?' · 已有更新提交登记 '+stamp451(q.latest)+(k==='竖屏'?' · 尝试轻量绘制':' · 请核对画面'):''))
+   if(q?.stamp||q?.state730)lines.push((q.state730?'点击画面状态采样 ':'点击画面 ')+stamp451(q.state730||q.stamp)+(q.sameClock650?' · 采样时间相同，点击时仍显示较早画面':q.stale?(q.partial700?' · 较新分项已返回，分项时间 ':' · 已有更新提交登记 ')+stamp451(q.nextState740||q.latest)+(k==='竖屏'||k==='大'?' · 请核对重提画面码':' · 请核对画面'):''))
    if(q)lines.push(q.source+' '+stamp451(q.when)+' · '+(done?.id===q.id?done.state+
      (done.failed?'':done.returned?' · 提交返回':' · 提交待确认'):queued532(key)?'等待该尺寸启动':'过期未完成'))
    }
@@ -152,8 +154,8 @@ function statusV53(x:any){
  if(x.doubleFail)return '两次提交失败'
  if(x.fallback)return x.end?'简化返回':'简化未确认'
  if(x.failed)return '执行或提交异常'
- if(x.end)return !x.card?'提示页返回':x.basic?(x.expected&&x.basic<x.expected?'较早快照返回':'完整返回'):'分项或空值返回'
- if(x.post)return x.bridge?'已到调用前，未确认返回':'发起提交，未确认返回'
+ if(x.end)return !x.card?'提示页返回':x.basic?(x.expected&&x.basic<x.expected?'较早快照返回':'完整返回'):x.state620||x.stat||x.part?'分项返回':'无基础样本返回'
+ if(x.post)return x.bridge?'已到调用前，未确认返回':'仅登记，未见调用前记录'
  if(x.build)return '已进入组装，提交未记录'
  if(x.readEnd)return '已读，组装未记录'
  return x.read?'已开始读取，结果未记录':'已启动，读取未记录'
@@ -162,7 +164,7 @@ function statusV53(x:any){
 function batchLineV53(b:any){
  if(!b)return '暂无维护记录'
  const lines=[b.source+' #'+shortV53(b.id)+' · '+stamp451(b.at)]
- if(b.event)lines.push(b.event)
+ if(b.event)lines.push(b.event+(b.retryOf?' · 原批次 #'+shortV53(b.retryOf):''))
  if(b.collected)lines.push('基础返回 '+timeV53(b.collected)+' · '+b.result+' · 原采样 '+timeV53(b.sample))
  if(b.written)lines.push('完整写入已返回 '+timeV53(b.written))
  if(b.saved)lines.push('共享复读 '+timeV53(b.saved)+' · '+(b.readBackFull?'完整快照 ':'分项 ')+timeV53(b.readBackFull||b.readBackPart))
@@ -179,7 +181,7 @@ export function optionsV53(){
  const list:string[]=[]
  for(const size of sizes501)for(const slot of slotsV53){
    const k=size+'.'+slot
-   if(rowV53(k))list.push(k)
+   if(rowV53(k)||size==='竖屏'&&(rescueState610(slot)||dataMode620(slot)))list.push(k)
  }
  return list
 }
@@ -193,7 +195,11 @@ function confirmationsV53(key:string):any[]{
 export async function reshow531(key:string,reload:()=>any){
  if(!validKeyV53(key)||!(/^(大|竖屏)\./.test(key))||!rowV53(key))return '请先选择有本版记录的大号或竖屏实例'
  const storage='manual451.reshow531'
- if(recent(versioned(storage)?.when,300000))return '五分钟内已申请，请先核对桌面'
+ const last=versioned(storage)
+ const failure=last?.failedAt??last?.when
+ if(last?.failed){
+   if(recent(failure,15000))return '上次重载异常，'+Math.ceil((failure+15000-Date.now())/1000)+' 秒后可重试'
+ }else if(recent(last?.when,300000))return '五分钟内已申请，请先核对桌面'
  const b=previousBase()
  if(!reusable531(b))return '暂无五分钟内的完整共享快照，请先使用原维护方式'
  if(recent(versioned('quick451')?.when,15000)||recent(versioned('manual451.reload534')?.when,12000)||
@@ -203,20 +209,30 @@ export async function reshow531(key:string,reload:()=>any){
  const value={key,when,id,lastId:rowV53(key)?.id,version:radarVersion,basic:b.when,epoch:epoch525(),started:b.started}
  if(!memo(storage,value)||get(storage)?.id!==id)return '重提登记未成功，未请求重载'
  try{await reload();return '已请求重载，原快照时间不变。请核对桌面画面码'}
- catch{if(get(storage)?.id===id)memo(storage,{...value,failed:true});return '重载调用异常，请核对桌面'}
+ catch{
+   if(get(storage)?.id!==id||!memo(storage,{...value,failed:true,failedAt:Date.now()}))return '重载调用异常，请核对桌面'
+   return '重载调用异常，请核对桌面，15 秒后可重试'
+ }
 }
 
+// 登记后还可能重新对齐或取消。只有进入桥接的画面才可人工核对。
+function presented720(x:any,key:string){
+ return x.key===key&&x.card&&!x.failed&&!x.fallback&&!x.chart?.error&&x.post>=x.at&&
+   Number.isSafeInteger(x.bridge)&&x.bridge>=x.post&&x.bridge<=Date.now()
+}
 export function seenOptionsV53(key:string){
  if(!validKeyV53(key))return []
  const seen=confirmationsV53(key)
- return journalV53(key).filter(x=>x.code&&x.card&&!x.failed&&!x.fallback).slice(0,3).map(x=>({id:x.id,code:x.code,time:timeV53(x.post),seen:seen.some(m=>m.id===x.id)}))
+ return journalV53(key).filter(x=>x.code&&presented720(x,key)).slice(0,3).map(x=>({id:x.id,code:x.code,time:timeV53(x.post),seen:seen.some(m=>m.id===x.id)}))
 }
 
 export function confirmV53(key:string,id:string,code:string){
  if(!validKeyV53(key)||!seenOptionsV53(key).some(x=>x.id===id&&x.code===code))return '记录已变化，请重读'
  const mark=logPrefixV53+'seen.'+key
  const marked=[{id,at:Date.now()},...confirmationsV53(key).filter(m=>m.id!==id)].slice(0,8)
- return memo(mark,marked)&&get(mark)?.[0]?.id===id?'已记录人工确认 '+key+' · '+code:'未能保存确认'
+ if(!memo(mark,marked)||get(mark)?.[0]?.id!==id)return '未能保存确认'
+ if(key.startsWith('竖屏.'))confirmStandard630(key.slice(3),journalV53(key).find(x=>x.id===id&&x.code===code),marked[0].at,true)
+ return '已记录人工确认 '+key+' · '+code
 }
 
 function instanceLineV53(x:any,seen:any){
@@ -225,38 +241,102 @@ function instanceLineV53(x:any,seen:any){
  segments.push('对照 '+(x.trial||'B')+' · '+(x.trial==='A'?'允许原协同':'组件不追加全局重载')+(x.end?' · 接口返回不代表桌面已更新':''))
  if(x.target)segments.push('上轮目标 '+t(x.target))
  if(x.target&&x.at>x.target+60000)segments.push('超过上轮目标 '+Math.floor((x.at-x.target)/60000)+' 分钟启动')
- if(x.tap)segments.push('点击登记 '+t(x.tap))
+ if(x.tap)segments.push('点击登记 '+t(x.tap)+(x.retry750?' · 上轮仅登记，本次点击补交':''))
  if(x.stale531?.returned)segments.push('点击来自 '+t(x.stale531.older)+' 的界面 · 较新一轮已于 '+t(x.stale531.returned)+' 返回 · 请核对同一实例的画面码')
- if(x.stale531&&x.stale531.to>x.stale531.from)segments.push((x.stale531.board?'排行':'顶部')+'按钮来自旧画面 '+t(x.stale531.from)+' · 此前更晚的提交登记 '+t(x.stale531.to))
+ if(x.stale531&&x.stale531.to>x.stale531.from)segments.push((x.stale531.board?'排行':['下载轻测','节点延迟','IP 检测'].includes(x.source)?x.source:'顶部')+'按钮来自旧画面 '+t(x.stale531.from)+(x.stale531.partial700?' · 较新分项时间 ':' · 此前更晚的提交登记 ')+t(x.stale531.to))
  if(x.protected531)segments.push('本次优先显示，暂停追加全局重载')
  if(x.read)segments.push('读 '+t(x.read)+(x.readEnd?' → '+t(x.readEnd)+' · '+(x.readEnd-x.read)+' ms':''))
  if(x.readEnd)segments.push((x.origin||'无来源')+' · '+(x.reuse?'复用':'本轮读取')+' · 首读完整快照 '+t(x.readAt))
- if(x.sample||x.stat)segments.push((x.kind==='all'?'全来源':x.kind==='regular'?'常规来源':'基础')+'采样 '+t(x.sample)+' · 统计 '+t(x.stat)+(x.split?' · 分来源合并':''))
+ if(x.sample||x.stat||x.state620)segments.push('状态 '+t(x.state620??x.sample)+' · '+(x.kind==='all'?'全来源':x.kind==='regular'?'常规来源':'')+'统计 '+t(x.stat)+(x.stat&&(x.state620||x.sample)>x.stat?'（缓存）':'')+(x.split?' · 分来源合并':''))
+ if(x.repeat600)segments.push('同一实例复用同次快照，未再次核对线路')
+ if(x.build>x.dataReady600)segments.push('读取后至组装 '+(x.build-x.dataReady600)+' ms'+(x.rankWait600?' · 包含排行等待与本地对齐':' · 本地准备或线路补读'))
  if(x.build)segments.push('开始组装 '+t(x.build)+(x.layout?' · '+x.layout:'')+(x.aligned?' · 已重新对齐':''))
  if(x.board||x.ip||x.platform)segments.push('节点 '+t(x.board)+(x.pending?' 待核对':'')+' · IP '+t(x.ip)+' · 平台最近 '+t(x.platform))
  if(x.chart)segments.push(x.chart.error?'排行组装失败':('排行 '+x.chart.rows+' 行 · '+x.chart.segments+' 段 · 组装 '+x.chart.ms+' ms'))
- if(x.latency||x.speed)segments.push('延迟 '+t(x.latency)+' · 下载 '+t(x.speed))
+ if(x.chart?.route630)segments.push('标准页 · '+x.chart.route630+(x.chart.pass630?' · 重新对齐 '+x.chart.pass630+' 次':'')+(x.chart.note630?' · '+x.chart.note630:''))
+ if(x.chart?.layers620)segments.push(x.chart.layers620==='原生重试'?'合成提交异常 · 原生标准页重试':'标准页静态合成 · '+x.chart.layers620)
+ const draw=x.render760
+ if(draw&&(draw.stage||draw.large&&draw.attempts)){
+   segments.push('图层 '+draw.attempts+' 次'+(draw.large&&draw.used?' · 半幅地图已合成':'')+
+     (draw.stage?' · '+draw.stage:'')+(draw.until?' · '+t(draw.until)+' 后可重试':''))
+ }
+ if(x.repair710)segments.push(x.repair710)
+ if(x.latency||x.speed)segments.push('延迟 '+t(x.latency)+' · '+(x.speedSample710?'下载采样 '+t(x.speedSample710):x.speedFailed710?'下载暂无有效采样':'下载记录 '+t(x.speed))+
+   (x.speedFailed710?' · 未完成 '+t(x.speed):''))
  if(x.originalPost)segments.push('原提交登记 '+t(x.originalPost))
  if(x.post)segments.push('组装完成 '+t(x.ready)+(Number.isFinite(x.buildMs)?' · '+x.buildMs+' ms':'')+'\n提交登记 '+t(x.post)+(x.bridge?' · 调用前 '+t(x.bridge):'')+' · 返回 '+t(x.end)+(x.end?' · '+(x.end-(x.bridge||x.post))+' ms':''))
  if(x.ready&&x.bridge>=x.ready)segments.push('组装完成至调用前 '+(x.bridge-x.ready)+' ms')
  if(x.newer535)segments.push('返回时已见更新快照 '+t(x.newer535)+' · 本次提交内容不变，待下次启动核对')
  if(x.failed)segments.push('异常 '+t(x.failed))
- if(x.post)segments.push((x.basic?'提交快照 '+t(x.basic):x.part?'提交分项 '+t(x.part):'提交快照 —')+' · 下次目标 '+t(x.next))
+ if(x.post)segments.push((x.basic?'提交快照 '+t(x.basic):x.state620||x.stat||x.part?'提交分项 · 状态 '+t(x.state620??x.sample)+' · 统计 '+t(x.stat):'提交快照 —')+' · 下次目标 '+t(x.next))
  if(!x.post&&x.build)segments.push('组装所用快照 '+t(x.basic))
  if(x.expected)segments.push('登记采样或快照 '+t(x.expected)+(x.post&&x.basic?(x.expected===x.basic?' · 一致':x.expected<x.basic?' · 使用后续快照':' · 早于登记'):' · 未提交完整快照'))
- segments.push((x.code?'画面码 '+x.code+' · ':'')+(seen?.id===x.id?'人工确认 '+stamp451(seen.at):'桌面未核实'))
+ const tapped=versioned('manual451.visible600.'+x.key)?.matched===x.id
+ segments.push((x.code?'画面码 '+x.code+' · ':'')+(seen?.id===x.id?'人工确认 '+stamp451(seen.at):tapped?'点击画面已匹配':'桌面未核实'))
  return segments.join('\n')
 }
 
+function recoveryLine610(slot:string){
+ const r=rescueState610(slot),choice=dataMode620(slot),entry=dataReceipt620(slot,choice)
+ const t=timeV53,k='竖屏.'+slot,lines:string[]=[]
+ if(r){
+   const why=r.old?' · '+r.source+'回传 '+t(r.old)+' · 此前已提交 '+t(r.latest):' · 手动申请'
+   lines.push(k+(rescueState610(slot,true)||!r.first?' · 恢复卡 ':' · 历史恢复卡 ')+r.code+' · '+t(r.at)+why)
+   const steps:{at:number,label:string}[]=[]
+   const add=(at:number,label:string)=>{if(at)steps.push({at,label})}
+   add(r.failed,'提交或重载异常')
+   if(!r.seen)lines.push(r.returned?'恢复卡接口返回 '+t(r.returned)+' · 未确认看到':r.posted?'已申请提交，未见返回':'等候竖屏启动')
+   add(r.seen,'卡片按钮已点击')
+   const v=r.standard620
+   if(r.restored&&r.fullFrame!==v?.frame)add(r.restored,(r.reduced?'轻量布局':'原布局')+'接口返回 · '+(r.kind||'完整')+' · 画面码 '+r.fullCode)
+   add(r.retry,'再次点击同卡')
+   add(r.reissued,'最近重试')
+   if(v)add(v.at,'标准页接口返回 · '+v.kind+' · 画面码 '+v.code)
+   const attempted=journalV53(k).find(x=>x.chart?.rescue630===r.id&&x.bridge&&x.code&&!x.failed&&!x.fallback)
+   if(attempted&&!attempted.end)add(attempted.bridge,'标准页调用前登记 · 未见返回 · 画面码 '+attempted.code)
+   add(r.confirmed,(r.manual630?'标准页人工确认':'原界面点击匹配')+(r.confirmedCode630?' · '+r.confirmedCode630:''))
+   for(const step of steps.sort((a,b)=>a.at-b.at))lines.push(t(step.at)+' '+step.label)
+   if(!r.confirmed&&r.retry>r.restored)lines.push('再次点击时仍可操作旧卡')
+   if(r.reloadFailed)lines.push('重载请求异常')
+   if(!r.confirmed&&r.seen&&!choice&&rescueState610(slot,true))lines.push(v?'标准页桌面未核实':'待核对下方标准页提交记录')
+ }
+ if(choice)lines.push(k+' · 手动轻量数据 · '+(entry?
+   t(entry.at)+' 接口返回 · '+entry.kind+' · 画面码 '+entry.code+
+   '\n状态 '+t(entry.state)+' · 统计 '+t(entry.stat)+(entry.seen?' · 点击匹配 '+t(entry.seen):' · 桌面未核实'):'未见接口返回'))
+ return lines.join('\n')
+}
 function displayEvidence534(k:string,history:any[],seen:any[]){
  const notes:string[]=[]
- const cards=history.filter(x=>x.post&&x.end&&x.card&&x.basic&&!x.fallback&&!x.failed&&!x.chart?.error)
- const newer=(a:any,b:any)=>a.kind===b.kind&&(a.basic>b.basic||
-   a.basic===b.basic&&a.board&&b.board&&a.board>b.board&&a.chart?.scope!=null&&a.chart.scope===b.chart?.scope)
- const describe=(x:any)=>(x.code||'未标码')+'（快照 '+timeV53(x.basic)+(x.board?'，排行 '+timeV53(x.board):'')+'）'
+ if(k.startsWith('竖屏.')){
+   const entry=recoveryLine610(k.slice(3))
+   if(entry)notes.push(entry)
+ }
+ const observation=versioned('manual451.visible600.'+k)
+ const held=k.startsWith('竖屏.')&&versioned('manual451.layout630.'+k.slice(3))
+ if(recent(held?.at,172800000))notes.push('旧页点击 '+timeV53(held.at)+' · 此前标准帧 '+timeV53(held.frame)+' 已返回 · '+held.prior+' · '+(recent(held.at,1800000)?'后续优先'+(held.mixed?'混合':'分层')+'标准页':'历史记录'))
+ if(recent(observation?.at,172800000))notes.push(k+' · '+(['下载轻测','节点延迟','IP 检测'].includes(observation.source)?observation.source:'顶部按钮')+(observation.state730?'回传状态采样 ':'回传快照 ')+timeV53(observation.state730||observation.stamp)+
+    ' · 点击 '+timeV53(observation.at)+(observation.matched?' · 已匹配实例记录':' · 画面记录未匹配')+
+    (observation.sameClock650?' · 同一采样时间已有后续画面返回，点击仍来自较早画面':observation.nextState740||observation.latest?' · 点击前已有更新的接口返回 '+timeV53(observation.returned)+(observation.partial700?' · 分项时间 ':' · 对应快照 ')+timeV53(observation.nextState740||observation.latest)+'，疑似仍显示旧画面':''))
+ // Compare the actual sample clocks. A later write alone does not make a
+ // partial frame with cached counters newer than a previously returned view.
+ const frames=history.filter(x=>presented720(x,k)&&(x.basic||x.state620||x.stat))
+ const cards=frames.filter(x=>x.end>=x.bridge&&x.end<=Date.now())
+ const state=(x:any)=>x.state620??x.sample??x.basic??0
+ const newer=(a:any,b:any)=>{
+   const order=clockOrder730(a,b)
+   if(order!==null&&order!==0)return order>0
+   if(order===null){
+     const sa=state(a),sb=state(b),ta=a.stat||0,tb=b.stat||0
+     if(sa<sb||ta<tb||ta&&tb&&a.kind!==b.kind)return false
+     if(sa>sb||ta>tb)return true
+   }
+   return a.board&&b.board&&a.board>b.board&&a.chart?.scope!=null&&a.chart.scope===b.chart?.scope
+ }
+ const describe=(x:any)=>(x.code||'未标码')+'（'+(x.basic?'快照 '+timeV53(x.basic):
+   '分项状态 '+timeV53(state(x))+'，统计 '+timeV53(x.stat))+(x.board?'，排行 '+timeV53(x.board):'')+'）'
  const late=cards.find(x=>cards.some(y=>y.end<x.end&&y.end>=x.at&&newer(y,x)))
  if(late)notes.push(k+' · 并发提交中旧数据较晚返回 '+describe(late)+'，请核对桌面，无法确认换图顺序。')
- const viewed=seen.length&&history.find(x=>x.id===seen[0].id&&x.post&&x.card&&x.basic&&!x.fallback&&!x.failed)
+ const viewed=seen.length&&frames.find(x=>x.id===seen[0].id&&x.bridge<=seen[0].at)
  const next=viewed&&cards.find(x=>x.end<=seen[0].at&&newer(x,viewed))
  if(next)notes.push(k+' · 人工记录为旧画面 '+describe(viewed)+'，确认前已有较新提交 '+describe(next)+'。请核对实际观察时间。')
  return notes
@@ -269,7 +349,7 @@ export function instanceReportV53(key='',batch=''){
   if(batch&&!b)return '所选批次已过期或被替换，请重选'
   const order=validKeyV53(key)?[key]:optionsV53()
   const ticket=batch?null:versioned('manual451.reshow531')
-  const lines=['Loon Radar 5.4.1 · 最近 48 小时有限记录',batchLineV53(b)]
+  const lines=['Loon Radar '+radarVersion+' · 最近 48 小时有限记录',batchLineV53(b)]
   if(!key&&b?.registered)for(const k of sizes501)if(!order.some(s=>s.startsWith(k+'.')))lines.push(k+' · 保留记录中未见实例')
   if(!order.length)lines.push('尚无实例启动记录')
   for(const k of order){
@@ -290,6 +370,12 @@ export function instanceReportV53(key='',batch=''){
     if(b?.registered){
      lines.push(k+' · '+(first?'匹配 '+matches.length+' 次 · 首次等待 '+Math.max(0,first.at-(b.request||b.registered))+' ms · '+statusV53(matches[0]):
        after?'未匹配，另有 '+after.source+' 启动 '+timeV53(after.at):'保留记录中未见匹配启动'))
+    }
+    if(b?.registered&&b.part){
+      const recovery=history.find(x=>x.at>=b.registered&&x.at<b.at+300000&&x.end&&x.bridge&&x.card&&
+          !x.failed&&!x.fallback&&x.basic>b.part&&x.stat>b.part&&x.stat<=x.basic)
+      if(recovery)lines.push(k+' · 分项后有更新的完整返回 '+timeV53(recovery.basic)+
+        (recovery.batch===b.id?' · 匹配交接':' · 独立启动，不计为本批次回执')+' · 桌面待核对')
     }
     const rows=(batch?matches:history).slice(0,key?8:1)
     for(const x of rows)lines.push(instanceLineV53(x,seen.find(m=>m.id===x.id)))
@@ -388,7 +474,8 @@ function speedSync491(rows:any[]|null){
     const status=!s?'无新版读取记录':!ref?'无共享结果':ref.at<=Date.now()-86400000?'结果过期':
       current.reason==='线路不符'?'线路不符':!current.revision?'线路待核对':s.rev===ref.rev?s.reason:
       post.begin<ref.rev?'等待新提交':s.rev?'仍为旧结果':s.reason
-    return k+' · '+status+(s?.rev?' · 记录 '+stamp451(s.rev):'')
+    return k+' · '+status+(s?.sampleAt710?' · 有效采样 '+stamp451(s.sampleAt710):'')+
+      (s?.rev&&s.rev!==s.sampleAt710?' · 记录更新 '+stamp451(s.rev):'')
   })]
 }
 
@@ -423,7 +510,8 @@ export function cooperation526(){
 }
 
 export function compareIntervals(previous=false){
- const versions=previous?['5.4.0','5.3.5','5.3.4']:[radarVersion,'5.4.0','5.3.5']
+ const prior=['7.5.0','7.4.0','7.3.0']
+ const versions=previous?prior:[radarVersion,...prior.slice(0,2)]
  const fmt=(ms:number)=>(ms/60000).toFixed(1)
  const describe=(ts:number[])=>{
    const points=Array.from(new Set(ts)).sort((a,b)=>b-a)
@@ -447,7 +535,13 @@ export function intervalSummary(){
  const h=regularHistory(k),points=points514(k,version,h)
  const mem=h.filter(x=>x.ok&&x.version===version&&Number.isFinite(x.mem)&&x.mem>0).map(x=>x.mem).sort((a,b)=>a-b),t=mem.length
  const raw=get('wake500'+k)
- const wakes:any[]=(Array.isArray(raw)?raw:[]).filter(w=>w?.version===version&&!w.fast&&recent(w.at,86400000))
+ const all:any[]=(Array.isArray(raw)?raw:[]).filter(w=>w?.version===version&&recent(w.at,86400000))
+ const wakes=all.filter(w=>!w.fast)
+ const maintenance=all.filter(w=>w.fast&&w.maintenance570)
+ const taps=all.filter(w=>w.fast&&!w.maintenance570&&w.interaction570)
+ const other=all.filter(w=>w.fast&&!w.maintenance570&&!w.interaction570)
+ const group=(name:string,x:any[])=>name+' '+x.length+' 次，返回 '+x.filter(w=>w.returned).length+' 次'
+ const breakdown=all.length?'\n'+[group('全部',all),group('常规',wakes),group('维护',maintenance),group('交互',taps),group('其他',other)].join(' · '):''
  const nWake=wakes.length
  const rate=(flag:string)=>nWake?Math.round(100*wakes.filter(w=>w[flag]&&(flag!=='snapshot'||w.returned)).length/nWake)+'%':'—'
  const dataReturns=wakes.filter(w=>w.returned&&w.snapshot)
@@ -458,7 +552,7 @@ export function intervalSummary(){
  const suffix=t?' · Loon 中位 '+((mem[(t-1)>>1]+mem[t>>1])/2000000).toFixed(1)+' MB（'+t+' 次）':''
  const gaps=points.slice(1).map((x,i)=>points[i]-x),sorted=gaps.slice().sort((a,b)=>a-b),n=gaps.length
  function fmt(x:number){return (x/60000).toFixed(1)}
- return k+' · '+(points.length?'距今 '+fmt(Date.now()-points[0])+' 分 · ':'')+(n?'最近 '+fmt(gaps[0])+' · 中位 '+fmt((sorted[(n-1)>>1]+sorted[n>>1])/2)+' · 最长 '+fmt(sorted[n-1])+' 分（'+n+' 段）':points.length?'仅 1 次':'无记录')+suffix+lag+detail+confirmed+(n?' · 平均 '+fmt(gaps.reduce((a,b)=>a+b,0)/n)+' 分 · 间隔 P95 '+fmt(sorted[Math.ceil(n*.95)-1])+' 分 · 超 15/30 分 '+gaps.filter(x=>x>900000).length+'/'+gaps.filter(x=>x>1800000).length+' 次':'')
+ return k+' · '+(points.length?'距今 '+fmt(Date.now()-points[0])+' 分 · ':'')+(n?'最近 '+fmt(gaps[0])+' · 中位 '+fmt((sorted[(n-1)>>1]+sorted[n>>1])/2)+' · 最长 '+fmt(sorted[n-1])+' 分（'+n+' 段）':points.length?'仅 1 次':all.length?'暂无常规完整快照':'暂无本版启动记录')+suffix+lag+detail+confirmed+(n?' · 平均 '+fmt(gaps.reduce((a,b)=>a+b,0)/n)+' 分 · 间隔 P95 '+fmt(sorted[Math.ceil(n*.95)-1])+' 分 · 超 15/30 分 '+gaps.filter(x=>x>900000).length+'/'+gaps.filter(x=>x>1800000).length+' 次':'')+breakdown
  }).join('\n')
 }
 
@@ -481,9 +575,9 @@ function health538(){
 
 function platform538(){
  try{
- const b=previousBase(),c=b&&cachedRoutes(b),a=get('manual451.ip538'),j=get('manual451.jobs538')
+ const full=previousBase(),b=peer521(full)||full,c=b&&cachedRoutes(b),a=get('manual451.ip538'),j=get('manual451.jobs538')
  if(!c)return '没有当前线路缓存，等待基础和策略核对'
- const now=Date.now(),ip=item(c,'ip'),next=Math.min(ip?.next||Infinity,lightCheckAt(ip)||Infinity)
+ const now=Date.now(),ip=item(c,'ip'),next=ipPause580(c,ip)?.retryAt||Math.min(ip?.next||Infinity,lightCheckAt(ip)||Infinity)
  const counts=[0,0,0,0],ai:string[]=[],notes=get('skip518.batch')||{}
  sites.forEach(([name],i)=>{
   const e=item(c,'site'+i),r=notes[i]
@@ -491,11 +585,12 @@ function platform538(){
   counts[bucket]++
   if(i>=6&&bucket!==0)ai.push(name+' '+(bucket===3?'待核对线路':bucket===2?'退避至 '+stamp451(e.next):r?.at>Math.max(e?.when||0,c.tunnel||0)&&recent(r.at,hour)?r.note:'待补测'))
  })
- const success=Math.max(ip?.checked||0,ip?.ok&&!ip.stale?ip.when:0)
+ const success=ip?.ok&&ip.ip?ip.when:0
  return ['当前线路 · 有效 '+counts[0]+' · 待补 '+counts[1]+' · 退避 '+counts[2]+' · 待核 '+counts[3],
  ai.join('\n')||'AI 暂无到期项目',
  j&&j.at>=(c.tunnel||0)?'最近自动计划 '+stamp451(j.at)+' · '+j.origin+' · AI '+j.jobs.filter((i:number)=>i>=6).length+' 项':'暂无自动计划记录',
- 'IP 尝试 '+stamp451(a?.at>=(c.tunnel||0)?a.at:0)+' · 成功 '+stamp451(success),
+ 'IP 最近尝试 '+(a?.at>=(c.tunnel||0)?stamp451(a.at)+' · '+(a.state==='检测中'&&!recent(a.at,30000)?'结束未确认':a.state||'结果未记录'):'暂无'),
+ '本线路采样 '+stamp451(success)+' · 上次轻查一致 '+stamp451(ip?.checked||0),
  'IP 复查 '+(next===Infinity?'等待采样':next<=now?'已到期':stamp451(next))].join('\n')
  }catch{return '线路记录不完整，等待重新采集'}
 }
@@ -543,9 +638,9 @@ export function sourceCounts523(){
 }
 
 function moduleLog(){
- const t=get('maint5300'),b=previousBase(),board=savedBoard(),scope=flowScope()
+ const t=get('maint5300'),b=previousBase(),scope=flowScope(),board=savedBoard(scope,true)
  const lines=['最近维护 '+(t?stamp451(t.at)+' · '+t.note+' · '+(t.reload||'未申请重载'):'暂无触发'),
-   '基础 '+stamp451(b?.when)+' · '+(b?.owner||'暂无')+' · '+ranges[scope]+' '+stamp451(board&&board.id===b?.stats?.neId?board.at:0)]
+   '基础 '+stamp451(b?.when)+' · '+(b?.owner||'暂无')+' · '+ranges[scope]+' '+stamp451(board&&(board.independent570||board.id===b?.stats?.neId)?board.at:0)+(board?.independent570?' · 独立小计':'')]
  for(const key of ['ip','dns','media','ai']){
    const x=get('write5300.'+key)
    if(x&&!beforeReset(x.at))lines.push(x.name+' '+stamp451(x.at)+' · '+x.origin+' · '+x.state)
@@ -604,4 +699,83 @@ function platformCoverage(b:any){
  const maintained=records.filter(e=>e.collectedVersion===radarVersion&&e.collector==='维护').length
  const counts=[0,6].map(i=>d.entries.slice(i,i+6).filter(e=>e&&!e.old).length)
  return '有效期内记录 '+(counts[0]+counts[1])+'/12 · 流媒体 '+counts[0]+'/6 · AI '+counts[1]+'/6 · 待补 '+q.pending+' · 待核对 '+q.missing+'\n有效证据 '+evidence+'/12 · 失败退避 '+failed+' · 其他 '+(records.length-evidence-failed)+'（有效证据不代表解锁）'+'\n当前记录中由本版组件自动写入 '+automated+'/12 · 维护写入 '+maintained+'/12'
+}
+
+export function health551(){
+ const full=previousBase(),part=peer521(full),b=part||full
+ const t=get('maint5300'),r=get('manual451.work551')
+ const plan=t?.token&&t.token===r?.token&&r.epoch===epoch525()&&!beforeReset(t.at)?r:null
+ const show=(v:any)=>Number.isFinite(v)&&v>0&&v<=Date.now()?stamp451(v):'暂无'
+ const state=part?.times?.st||full?.started
+ const stat=part?part.times?.stats:full?.stats?.at510
+ const st=b?.st,rows=b?.rows||null
+ const routes=st&&rows?cachedRoutes(b):null
+ const solo=get('manual451.ipRoutes558')
+ const ipRoutes=b&&solo?.when>(routes?.when||0)&&recent(solo.when,2*hour)?cachedRoutes(b,solo):routes
+ const ip=ipRoutes&&item(ipRoutes,'ip'),dns=routes&&item(routes,'dns')
+ const rank=savedBoard(flowScope(),true)
+ const attempt=get('manual451.ip538')
+ const trace=attempt&&attempt.at>=(st?.startedAt||0)&&!beforeReset(attempt.at)&&recent(attempt.at,86400000)
+ const pause=ipRoutes&&ipPause580(ipRoutes,ip)
+ const dueIP=pause?.retryAt||Math.min(lightCheckAt(ip)||Infinity,ip?.next||Infinity)
+ const match=rank&&(b?.stats?rank.id===b.stats.neId&&rank.kind525===b.stats.kind525:rank.independent570&&rank.tunnel570===st?.startedAt)
+ const coverage=(off:number)=>{
+   if(!routes)return '线路待核对'
+   const valid=sites.slice(off,off+6).map((_,i)=>item(routes,'site'+(i+off))).filter(x=>x&&!x.stale&&x.next>Date.now())
+   return valid.length+'/6 有记录 · 最近 '+show(Math.max(0,...valid.map(x=>x.when)))
+ }
+ const lines=[
+ '最近维护 '+show(t?.at)+' · '+(t?.reload||'无重载记录'),
+ plan?'本轮统计'+plan.stats+' · '+(plan.stats==='超时'&&full?.started>plan.sample&&!part?'后续已恢复完整统计 · ':'')+(plan.recovery?'独立恢复 · ':'')+(plan.retry&&!(full?.started>=plan.sample)?'等待统计复查':plan.board&&!plan.boardOK?'排行待复查':'已结束')+
+   '\n派发 流媒体 '+plan.media+' · AI '+plan.ai+(plan.idle?' · '+plan.idle:''):'',
+ '状态采样 '+show(state),
+ '统计采样 '+show(stat)+(stat&&stat<state?' · 缓存':''),
+ '完整快照写入 '+show(full?.when)+(part?' · 本轮分项':''),
+ '节点排行 '+(match?show(rank.at)+(stat-rank.at>=60000?' · 落后统计 '+Math.floor((stat-rank.at)/60000)+' 分钟':'')+(rank.independent570?' · 独立小计，待复核':rank.partial||rank.retryMissing?' · 待核对':rank.at<stat?' · 早于统计':''):'暂无同口径记录'),
+ 'IP 最近成功采样 '+show(ip?.ok&&ip.ip?ip.when:0)+(ip?.stale||ip?.when&&Date.now()-ip.when>=hour?' · 历史':''),
+ trace?'最近尝试 '+show(attempt.at)+' · '+(attempt.light?'轻查':'完整采样')+' · '+(attempt.state==='检测中'&&!recent(attempt.at,30000)?'未确认完成':attempt.state||'结果未记录'):'',
+ '上次轻查一致 '+show(ip?.checked)+' · 下次可查 '+(pause?stamp451(dueIP)+' · 超时退避':!ip?'等候采样':dueIP<=Date.now()?'已到期':Number.isFinite(dueIP)?stamp451(dueIP):'待核对'),
+ 'DNS 样本 '+show(dns?.when)+(dns?.stale?' · 缓存':dns&&!dns.ok?' · 失败':''),
+ '延迟 '+show(measurement(rows).at)+(plan?.benchmark?' · '+plan.benchmark:''),
+ '流媒体 '+coverage(0)+'\nAI '+coverage(6)]
+ for(const slot of slotsV53){
+   const card=rescueState610(slot)
+   // Keep expired rescue details in the per-instance history only.
+   if(card?.first&&!rescueState610(slot,true)&&!dataMode620(slot))continue
+   const line=recoveryLine610(slot);if(line)lines.push(line)
+ }
+ for(const k of sizes501){
+   const v=versioned('post452'+k),d=versioned('diag452'+k)
+   if(!v&&!d)continue
+   const key=k+'.'+(v?.slot||'默认'),x=k==='大'||k==='竖屏'?rowV53(key):null
+   const exact=x?.key===key&&x.id===v?.tag&&x.card&&!x.failed&&!x.fallback
+   const prepared=exact&&x.prepared&&!x.bridge&&!v.returnedAt
+   lines.push(k+' · '+(d?.begin>(v?.begin||0)?'已启动，暂无本轮提交':!v?.card?'未提交完整界面':v.returnedAt?'接口返回 '+show(v.returnedAt):prepared?'仅登记，未见调用前记录':'未取得返回')+
+    (v?.card&&!(d?.begin>v.begin)?v.basic?' · 完整快照 '+timeV53(v.basic):' · 分项状态 '+timeV53(v.state551)+' · 统计 '+timeV53(v.stat551):'')+
+    (v?.boardAt?' · 排行 '+timeV53(v.boardAt):''))
+   const plan=versioned('next454'+k)
+   if(!prepared&&v?.card&&!(d?.begin>v.begin)&&plan?.at>=v.begin&&plan.date>0&&
+      (plan.slot||'默认')===(v.slot||'默认')){
+     const overdue=Date.now()-plan.date
+     // A sibling scan can start before this card's write and finish later.
+     // Compare like sample clocks only for the exact submitted generation.
+     const counter=exact&&x.bridge&&x.basic===v.basic&&x.kind===full?.stats?.kind525&&
+       x.stat>0&&x.stat===x.sample&&x.stat<=v.basic?x.stat:v.basic
+     const pending=!!(full?.when>Number(v.basic||0)&&full.started>Math.max(v.state551||0,v.stat551||0,counter||0)&&
+       !part&&!beforeReset(full.started)&&!hidden521(full.started))
+     lines.push(k+'.'+(v.slot||'默认')+' · 目标 '+timeV53(plan.date)+(plan.why?' · '+plan.why:'')+
+       (overdue>=60000?' · 已过 '+Math.floor(overdue/60000)+' 分钟未见后续启动':'')+
+       (pending?' · 新统计待提交 '+timeV53(full.stats?.at510):''))
+   }
+   if(k==='大'||k==='竖屏'){
+     const seen=x&&confirmationsV53(key).some(q=>q.id===x.id)
+     const tap=versioned('manual451.visible600.'+key)
+     if(x?.card&&x.bridge&&!x.failed&&!x.fallback)lines.push(key+(x.chart?.route630?' · 标准页 · '+x.chart.route630:'')+(x.code?' · 画面码 '+x.code:'')+
+       (seen?' · 人工确认':tap?.matched===x.id?' · 点击画面已匹配':' · 桌面未核实')+
+       (!x.end?' · 未见接口返回':''))
+     if(tap?.sameClock650&&recent(tap.at,1800000))lines.push(key+' · '+timeV53(tap.at)+' 点击了同一采样时间的较早画面')
+     else if((tap?.nextState740||tap?.latest)&&recent(tap.at,1800000))lines.push(key+' · '+timeV53(tap.at)+(tap.state730?' 点击时状态采样 ':' 点击时仍为 ')+timeV53(tap.state730||tap.stamp)+' · 点击前已返回 '+timeV53(tap.returned)+(tap.partial700?' · 分项时间 ':' · 快照 ')+timeV53(tap.nextState740||tap.latest))
+   }
+ }
+ return lines.filter(Boolean).join('\n')
 }

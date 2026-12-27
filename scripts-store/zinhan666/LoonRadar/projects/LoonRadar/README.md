@@ -1,60 +1,54 @@
 # Loon Radar · Scripting 通用分享版
 
-在 iPhone 或 iPad 的 Scripting 小组件里查看 Loon 隧道流量、节点延迟、出口 IP 和 12 个平台的检测结果。
+在 iPhone 或 iPad 桌面查看 Loon 出口、节点流量与 12 项服务检测结果。支持四种组件尺寸。
 
 **[一键导入最新版](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Flatest%2Fdownload%2FLoonRadar-Share.scripting%22%5D)**　·　[直接下载最新版](https://github.com/zinhan666/LoonRadar/releases/latest/download/LoonRadar-Share.scripting)　·　[中文使用说明](USAGE.md)　·　[历史版本](https://github.com/zinhan666/LoonRadar/releases)
 
-[四种尺寸实拍](#桌面实拍)　·　[设置定时维护](#设置定时维护)　·　[核对维护结果](USAGE.md#核对定时维护结果)
+![Loon Radar v7.6 大号和竖屏超大号设计效果图，展示半幅出口地图、测速、服务检测及节点流量排行](./radar-760.png)
 
-**首次使用**　用 iPhone 或 iPad 的 Safari 打开「一键导入最新版」，在 Scripting 中运行 **Loon Radar Share 504**。
+*左为大号，右为竖屏超大号。本文效果图按 v7.6 界面绘制，使用示例数据。实际显示随设备、设置和采样结果变化。*
 
-<details>
-<summary>展开首次连接步骤和界面预览</summary>
+[快速开始](#快速开始)　·　[小号与中号](#小号与中号)　·　[应用内界面](#应用内界面)　·　[定时维护](#设置定时维护)　·　[桌面仍显示旧数据](USAGE.md#提交返回后桌面仍旧)
+
+## v7.6.0 更新
+
+- **大号和竖屏超大号**　点地区行重新采样 IP，点半幅地图查看出口、线路和 DNS。延迟与下载分别操作。竖屏还可查看分色流量条、节点占比和上下行明细。
+- **后台刷新**　提交前重新核对统计与快照。若较早的提交晚于新提交返回，后续唤醒时可补交一次仍然有效的新快照。重复启动时合并临近的复查请求。
+- **统计与绘制**　统计超时保留原采样时间，其他分项可继续更新。静态图层合成失败时保留原生布局，按钮、链接和计时仍使用原生控件。
+
+**核对刷新**　标题栏的「统计」时间对应请求统计采样。绿色时钟显示隧道运行时长。接口返回后，iOS 仍需调度桌面重绘。若桌面长时间未变，可在「诊断 → 按实例追踪刷新」核对同一实例的画面码。[查看排查步骤](USAGE.md#按实例追踪刷新)
+
+## 快速开始
+
+用 iPhone 或 iPad 的 Safari 打开顶部的「一键导入最新版」，在 Scripting 中运行 **Loon Radar Share 504**。从旧版升级时请先备份个人改动，导入后核对脚本版本和桌面绑定。
 
 1. 在 Loon 中开启本机 MCP，复制自己的 Key。在脚本的「连接 Loon」卡片中粘贴，点 **验证并保存 Key**。请勿在截图或反馈中公开 Key。
 2. 验证通过后，打开 **测速 → 读取并选择测速组**，点选组名。这里只指定测速目标，不会切换 Loon 的当前策略。
 3. 回到 **概览 → 刷新基础数据**，核对采集时间。想立即检测平台时，在 Wi-Fi 下点 **完整联网检测**。
 4. 在桌面添加 Scripting 小组件。长按组件，选择「编辑小组件」，脚本选 **Loon Radar Share 504**，参数留空。每种尺寸都要核对绑定。
 
-<img src="./ui-5218-setup.png" alt="首次连接示意，粘贴本机 MCP Key 后点验证并保存 Key" width="345">
+[只有内存有值时如何排查](USAGE.md#只有内存有值)　·　[地图与参数设置](USAGE.md#出口-ip-与地图)　·　[更新后检查桌面](USAGE.md#更新后检查桌面)
+
+## 小号与中号
+
+![小号与中号设计效果图，展示测速组、延迟、下载测速、IP 纯净度与服务地区](./compact-760.png)
+
+小号适合快速看延迟和服务地区。中号增加流量、请求和内存统计，也可以在组件参数里填 `ip` 显示精简地图。
+
+## 应用内界面
+
+**概览与测速**　切换「当前隧道」「今日」「近 24 小时」查看排行。下载可选 4 MiB 轻测或 10 秒深测，两者均会消耗流量。
+
+![概览和测速页设计效果图，展示基础快照、节点流量与下载深测的逐秒结果](./app-760-overview.png)
+
+<details>
+<summary>查看首次连接、诊断和设置的效果图</summary>
+
+连接时使用本机 Loon MCP Key。诊断页可核对分项读取结果，设置页可选择请求来源、地图样式和显示方式。
+
+![首次连接、诊断和设置设计效果图，展示连接表单、环境检查与地图选项](./app-760-setup.png)
 
 </details>
-
-## v5.4.1 R2 更新
-
-- **竖屏流量条**　默认排除 DIRECT 时，如果节点下载和上传分别与已核对小计一致，即使总量还在复核，也会按小计显示分色条，并标注「小计·总量待核」。上下行对不上时只保留数字。
-- **后台刷新**　减少大号和竖屏重复读取快照、写入日志及时间不足时的重试。提交前再次核对权限、统计范围和直连开关，避免继续提交已失效的数据。
-- **实例诊断**　增加组装完成到提交前的耗时记录。若点击来自同一实例的较早画面，诊断会提示核对画面码。提交返回后仍需核对桌面是否换图。
-
-[只有内存有值时如何排查](USAGE.md#只有内存有值)
-
-## 脚本页面与常用操作
-
-以下为通用版页面代码配合示例数据生成的布局预览，设置页展示上半部分。实际字体和间距随设备变化。点击图片可查看大图。
-
-| 概览 | 测速 |
-| :---: | :---: |
-| <img src="./ui-5218-overview.png" alt="概览页，刷新基础快照、复查 IP、检测平台和查看节点排行" width="318"> | <img src="./ui-5218-speed.png" alt="测速页，选择测速组、测节点延迟、轻测和深测" width="318"> |
-| 切换流量范围会刷新排行。点 **查看节点明细** 核对完整名称、占比及上下行流量。 | 点 **测节点延迟** 查看毫秒数。下载可选 **轻测 · 4 MiB** 或先选上限再开始深测，都会消耗流量。 |
-
-| 诊断 | 设置 |
-| :---: | :---: |
-| <img src="./ui-5218-diagnosis.png" alt="诊断页，平台自动补测、刷新记录和版本对比" width="318"> | <img src="./ui-5218-settings.png" alt="设置页，更换 Key、切换快照格式和允许后台维护" width="318"> |
-| 展开 **平台自动补测** 查看本地记录。要立即检测，请回到概览。 | 点 **本机 MCP Key** 更换授权，点 **切换快照格式** 选择时刻或已过去时长。 |
-
-**桌面仍显示旧版？** 在「概览 → 桌面绑定与刷新」核对脚本名称，点 **请求刷新所有尺寸**，稍后点 **重读提交记录**。绿色时钟显示隧道运行时长，判断数据是否更新请看快照时间。[查看刷新排查步骤](USAGE.md#更新后检查桌面)
-
-## 桌面实拍
-
-以下为早期测试版的四尺寸实拍，标题、测速时间及节点流量布局以当前版本为准。公开下载版本以 [Releases](https://github.com/zinhan666/LoonRadar/releases/latest) 为准。截图中的时间、节点、测速结果和待补测数量来自各自采样时刻。
-
-| 小号 | 中号 |
-| :---: | :---: |
-| <img src="./radar-small.jpg" alt="小号，测速组、延迟及分流地区" width="225"> | <img src="./radar-medium.jpg" alt="中号，流量、内存和策略地区" width="490"> |
-
-| 大号 | 竖屏超大号 |
-| :---: | :---: |
-| <img src="./radar-large.jpg" alt="大号，出口、测速、流媒体和 AI 服务" width="410"> | <img src="./radar-portrait.jpg" alt="竖屏超大号，节点流量排行、上下行占比和 AI 服务" width="360"> |
 
 ## 设置定时维护
 
@@ -85,12 +79,14 @@
 
 前三项按[脚本描述](script.json)、源码注释和设置页署名列出。感谢原作者分享。平台名称与图标用于识别对应服务。
 
+[出口地图](radar.tsx)使用 [Natural Earth](https://www.naturalearthdata.com/) 底图和 [NOAA ETOPO1](https://www.ncei.noaa.gov/products/etopo-global-relief-model/etopo1) 地形、海深数据。地图在本地绘制，标记表示出口城市或地区的大致位置。
+
 ## 安装与更新
 
 - 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v5.4.1 R2 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v5.4.1) · [导入指定版 v5.4.1](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.4.1%2FLoonRadar-Share.scripting%22%5D) · [下载 v5.4.1](https://github.com/zinhan666/LoonRadar/releases/download/v5.4.1/LoonRadar-Share.scripting)
-- 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。图标已打包在安装包内。
+- [v7.6.0 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v7.6.0) · [导入指定版 v7.6.0](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv7.6.0%2FLoonRadar-Share.scripting%22%5D) · [下载 v7.6.0](https://github.com/zinhan666/LoonRadar/releases/download/v7.6.0/LoonRadar-Share.scripting)
+- 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。平台图标与离线地图均随安装包提供。
 
 <details>
 <summary>维护者发布约定</summary>
@@ -123,8 +119,8 @@
 
 ## 审查问题
 
-1. 手动刷新与多个尺寸同时启动时，哪些路径会推迟或重复 5 分钟补测和 10 分钟常规刷新？
-2. 20 分钟逾期恢复对重载失败、未提交、旧快照和并发写入的处理是否正确？
+1. 手动刷新与多个尺寸同时启动时，哪些路径会推迟或重复补测和常规刷新？
+2. 逾期恢复对重载失败、未提交、旧快照和并发写入的处理是否正确？
 3. 12 个平台在策略变化后是否只使受影响的缓存失效？区分可达、待验证与实际可用。
 4. 三种时间范围切换、跨日和隧道重连时，下载、上传及百分比能否对账？
 5. 按版本检查快照间隔、中位数、最长断档和启动偏差。区分脚本启动、提交返回和桌面实际显示。

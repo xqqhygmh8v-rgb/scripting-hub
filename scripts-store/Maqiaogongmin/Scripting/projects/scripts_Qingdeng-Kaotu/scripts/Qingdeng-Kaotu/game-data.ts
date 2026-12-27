@@ -2,6 +2,7 @@
 // Route A (Dream Quest / Night of the Full Moon) EAP-calibrated balance, 36 cards, 12 enemies, 4 Nightmare tiers.
 
 import { GAME_CLASSES, NEW_CLASS_CARDS, NEW_CLASS_BLESSINGS, type ClassId } from "./class-data"
+import { CHAPTER2_CARDS, CHAPTER2_CONSUMABLES, CHAPTER2_BLESSINGS, CHAPTER2_ENEMIES, CHAPTER2_EVENTS, CHAPTER2_CODEX } from "./chapter2-data"
 export type { ClassId }
 
 export type CardType = "attack" | "action" | "equip" | "counter" | "special" | "curse" | "mana" | "spell"
@@ -47,7 +48,7 @@ export interface ConsumableDef {
   tag: string
   desc: string
   lore: string
-  effectKey: "soul_talisman" | "fox_wine" | "cinnabar_pill" | "paper_substitute"
+  effectKey: "soul_talisman" | "fox_wine" | "cinnabar_pill" | "paper_substitute" | "golden_shears" | "osmanthus_dew" | "opera_doll"
 }
 
 export interface EnemyIntent {
@@ -55,6 +56,7 @@ export interface EnemyIntent {
   value: number
   hits?: number
   chargeThreshold?: number
+  curseId?: string
   label: string
 }
 
@@ -108,8 +110,12 @@ export interface DialogueChoice {
   triggerBattle?: string
   nextEvent?: string
   endingId?: string
+  endingFoley?: string
   bonusSparks?: number
   flag?: string
+  reqClass?: ClassId
+  reqFlag?: string
+  forbidFlag?: string
   reply: string
 }
 
@@ -119,6 +125,8 @@ export interface StoryEventDef {
   speaker: string
   art: string
   bg?: string
+  voice?: string
+  sfx?: string
   body: string
   choices: DialogueChoice[]
 }
@@ -203,6 +211,7 @@ export const GAME_DATA = {
       lore: "以生辰八字贴于背脊的素白纸人，危急时替主受劫，化作满地残灰。",
       effectKey: "paper_substitute",
     },
+    ...CHAPTER2_CONSUMABLES,
   ] as ConsumableDef[],
 
   talents: [
@@ -215,10 +224,10 @@ export const GAME_DATA = {
   ] as TalentDef[],
 
   nightmares: [
-    { tier: 0, name: "常世 · 暮雨", desc: "常世难度，完整体验兰若古刹一程。" },
-    { tier: 1, name: "劫数一 · 阴云压境", desc: "敌方生命 +20%~44%（按幕递增）、攻击 +1（精英/首领 +2）、破招 +2，精英/首领 +4/+8 甲，回血 85%，通关 +2 星火。" },
-    { tier: 2, name: "劫数二 · 邪祟入骨", desc: "敌方生命 +35%~70%、攻击 +2（精英/首领 +4）、破招 +3；蓄力破半甲；单回合第 4 张牌起敌 +2 甲；涨价 10%，开局 +1「妄念」，回血 80%。" },
-    { tier: 3, name: "劫数三 · 兰若绝境", desc: "敌方生命 +50%~95%、攻击 +3（精英/首领 +5）、破招 +4；蓄力破半甲；单回合第 4 张牌起敌 +2 甲且自损 1 血；涨价 15%，开局 +1「妄念」，回血 75%。" },
+    { tier: 0, hpBonus: 0, name: "常世 · 暮雨", desc: "常世难度，完整体验兰若古刹一程。" },
+    { tier: 1, hpBonus: 20, name: "劫数一 · 阴云压境", desc: "敌方生命 +{hp}%、攻击 +1（精英/首领 +2）、破招 +2，精英/首领 +4/+8 甲，回血 85%，通关 +2 星火。" },
+    { tier: 2, hpBonus: 35, name: "劫数二 · 邪祟入骨", desc: "敌方生命 +{hp}%、攻击 +2（精英/首领 +4）、破招 +3；蓄力破半甲；单回合第 4 张牌起敌 +2 甲；涨价 10%，开局 +1「{curse}」，回血 80%。" },
+    { tier: 3, hpBonus: 40, name: "劫数三 · 兰若绝境", desc: "敌方生命 +{hp}%、攻击 +3（精英/首领 +4）、破招 +4；蓄力破半甲；单回合第 4 张牌起敌 +2 甲；涨价 15%，开局 +1「{curse}」，回血 75%。" },
   ],
 
   starterDeck: [
@@ -864,6 +873,7 @@ export const GAME_DATA = {
       effectKey: "atk_multi",
     },
     ...(NEW_CLASS_CARDS as unknown as CardDef[]),
+    ...CHAPTER2_CARDS,
   ] as CardDef[],
 
   blessings: [
@@ -982,6 +992,7 @@ export const GAME_DATA = {
       source: "alignment",
     },
     ...(NEW_CLASS_BLESSINGS as unknown as BlessingDef[]),
+    ...CHAPTER2_BLESSINGS,
   ] as BlessingDef[],
 
   enemies: {
@@ -1278,6 +1289,7 @@ export const GAME_DATA = {
       ],
       postBattleEventId: "evt_ending_true_demon",
     },
+    ...CHAPTER2_ENEMIES,
   } as Record<string, EnemyDef>,
 
   events: {
@@ -1609,6 +1621,7 @@ export const GAME_DATA = {
         },
       ],
     },
+    ...CHAPTER2_EVENTS,
   } as Record<string, StoryEventDef>,
 
   codex: {
@@ -1623,6 +1636,7 @@ export const GAME_DATA = {
       { id: "bg_08_crypt_hall", name: "兰若地宫", desc: "主殿青砖下隐藏百年的秘殿，镇压着状元枯骨与九尾赤魅。" },
       { id: "bg_09_ending_dawn", name: "破晓官道", desc: "仁心真结局绘卷：暴雨初霁，金曦破雾，青灯照亮前程。" },
       { id: "bg_10_ending_demon", name: "红烛鬼宴", desc: "执念真结局绘卷：猩红喜烛彻夜不熄，赤焰青灯映照鬼途。" },
+      ...CHAPTER2_CODEX.scenes,
     ],
     nodes: [
       { id: "node_sutra_shelf", name: "藏经残阁", desc: "遗落在藏经阁的旧书架与盲翁，可以旧卷置换新秘卷并继承星级。" },
@@ -1633,12 +1647,14 @@ export const GAME_DATA = {
       { id: "node_spring", name: "山泉药庐", desc: "荒寺偏院一口清冽甘泉，可回复气血，满血饮用更可增上限。" },
       { id: "node_incense", name: "香案升星", desc: "古寺供奉的青铜香案，可焚香为任意可成长卡牌升星（最多 3★）。" },
       { id: "node_copy_desk", name: "拓碑抄经案", desc: "藏经阁深处的青石抄经案，可将一张心仪卡牌连同星级完整拓印一份。" },
+      ...CHAPTER2_CODEX.nodes,
     ],
     endings: [
       { id: "ch1_mercy", name: "常世 · 持灯仁途", art: "bg_03_boss_shrine", condition: "击败无相老僧，秉持仁心离开兰若寺" },
       { id: "ch1_demon", name: "常世 · 斩邪功名", art: "bg_03_boss_shrine", condition: "击败无相老僧，心怀执念离开兰若寺" },
       { id: "true_dawn", name: "真结局 · 破晓青灯", art: "bg_09_ending_dawn", condition: "仁心 ≥ 5 且不低于执念，步入地宫击败墨骨文魁" },
       { id: "true_demon", name: "真结局 · 红烛鬼宴", art: "bg_10_ending_demon", condition: "执念 ≥ 4 且高于仁心，步入地宫击败九尾赤魅" },
+      ...CHAPTER2_CODEX.endings,
     ],
   },
 

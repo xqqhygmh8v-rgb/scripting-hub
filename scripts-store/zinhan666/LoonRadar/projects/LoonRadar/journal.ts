@@ -1,11 +1,13 @@
 // 按尺寸与实例记录启动、提交和返回
 import type { Run } from './lifecycle'
-import { radarVersion, get, hour, memo, packWake, raw525, recent, sizes501, unpackWake, versioned, wakeKey } from './storage'
+import { radarVersion, get, hour, memo, packWake, patchWake750, raw525, recent, sizes501, unpackWake, versioned, wakeKey } from './storage'
 
 export const pendingWake=new WeakMap<Run,{snapshot?:boolean,direct562?:boolean}>()
 
 export function updateWake(run:Run,flags:{returned?:boolean,snapshot?:boolean,direct562?:boolean,skip?:boolean}){
- const key='wake500'+run.size,packed=wakeKey(key),data=raw525(packed)
+ const key='wake500'+run.size,packed=wakeKey(key)
+ if(patchWake750(packed,run.tag,flags))return
+ const data=raw525(packed)
  if(data?.version===radarVersion&&Number.isSafeInteger(data.anchor)&&Array.isArray(data.rows)){
    const i=data.rows.findIndex((w:any)=>Array.isArray(w)?data.anchor+w[0]+'-'+w[3]===run.tag:w?.tag===run.tag)
    if(i<0)return
@@ -86,12 +88,17 @@ export function stepV53(run:Run,stage:string,i:any={}){
       tap:run.tapAt||undefined,target:run.targetAt||undefined,cold:run.cold||undefined}
    const context=priorRuns531.get(run)
    if(run.trial)x.trial=run.trial
+   if(context?.retry750)x.retry750=true
    if(context?.stale)x.stale531=context.stale
    if(context?.replay)x.replay531=context.replay.id
    flightV53.set(run,x)
   }
   if(x.end)return
   if(stage==='基础读取')x.read=now
+  else if(stage==='分项补采'){
+    x.repair710=i.mode+(i.complete?' · 已读回完整统计':' · 未取得同批完整统计')
+    return // Emit with the next normal checkpoint, no extra keychain write.
+  }
   else if(stage==='实例读毕'){
     x.readEnd=now;x.readAt=i.basic||0;x.origin=['小','中','大','竖屏','维护','手动','分项','完整'].includes(i.path)?i.path:'其他';x.sample=i.sample||0
     x.kind=i.kind==='all'||i.kind==='regular'?i.kind:undefined;x.stat=i.stat||0;x.split=i.split||undefined;x.reuse=i.reuse||undefined
@@ -100,10 +107,18 @@ export function stepV53(run:Run,stage:string,i:any={}){
     x.kind=i.kind==='all'||i.kind==='regular'?i.kind:undefined;x.board=i.board||0;x.split=i.split||undefined
     x.reuse=i.reuse||x.reuse;x.aligned=i.rebuilt||x.basic!==x.readAt||undefined
     x.ip=i.ip||undefined;x.speed=i.speed||undefined;x.latency=i.latency||undefined
+    x.repeat600=i.repeat600||undefined;x.rankWait600=i.rankWait600||undefined;x.dataReady600=i.dataReady600
     x.direct540=i.direct540||undefined;x.layout=i.layout;x.platform=i.platform||undefined;x.pending=i.pending||undefined
   }else if(stage==='已提交'){
-    if(i.fallback&&x.post){x.originalPost=x.post;x.bridge=undefined}
-    x.ip=i.ipSample560||x.ip;x.speed=i.speed?.rev||x.speed;x.latency=i.latencyAt||x.latency
+    // A rejected composite and its native retry share a run. No retry
+    // may inherit a bridge checkpoint made for another layout or sample.
+    if(x.post){
+      if(i.fallback)x.originalPost=x.post
+      x.bridge=undefined
+    }
+    x.ip=i.ipSample560||i.ipHistory580||x.ip;x.speed=i.speed?.rev||x.speed;x.latency=i.latencyAt||x.latency
+    x.speedSample710=i.speed?.sampleAt710
+    x.speedFailed710=['测速未完成','沿用历史'].includes(i.speed?.reason)||undefined
     x.post=now;x.next=i.date||0;x.fallback=!!i.fallback
     // Another slot may replace the size-wide plan before this one wakes.
     if(i.plan&&(run.size==='大'||run.size==='竖屏')){
@@ -111,6 +126,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
       x.delays=i.plan.delays||undefined;x.failures=i.plan.failures||undefined
     }
     x.chart=i.fallback?undefined:i.chart
+    x.render760=i.fallback?undefined:i.render760
     const context=priorRuns531.get(run)
     // A normal layout can catch up via the routine cache or at final alignment.
     // Use the actual submitted clock and the previous slot's clock, not the layout label.
@@ -121,6 +137,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
       x.stat>0&&x.stat<=i.tapBasic&&recent(x.stat,300000)
     x.protected531=i.card&&!i.fallback&&i.tapBasic?context?.anchor||
         (advance531||context?.repeat===i.tapBasic||ownDiagV53.get(run)?.catchup555||run.staleTap||(run as any).reshow531?now:undefined):undefined
+    x.state620=i.card&&!i.fallback?(i.tapBasic?x.sample:i.state551)||0:0
     x.card=!!i.card;x.basic=i.fallback?0:i.tapBasic||0;x.part=i.part558||0;x.board=i.boardAt||x.board
     x.code=!i.fallback&&!i.chart?.error&&i.card&&/^\d{4}$/.test(i.displayCode)?i.displayCode:undefined
     x.buildMs=i.timing555?.build;x.ready=i.readyAt||now
@@ -145,7 +162,7 @@ export function batchV53(token:string,at:number,source:string,patch:any){
  try{
    if(!token||!recent(at,48*hour))return
    const head=rowV53('batch')
-   const opening=patch.event==='进入维护'||patch.event==='重载失败后重试'||patch.event==='5 分钟内去重'||patch.event==='未配置授权'||patch.event==='维护未开启'
+   const opening=patch.event==='分项恢复后补发'||patch.event==='进入维护'||patch.event==='重载失败后重试'||patch.event==='5 分钟内去重'||patch.event==='未配置授权'||patch.event==='维护未开启'
    const old=head?.id===token?head:head&&!opening?journalV53('batch').find(b=>b.id===token):null
    if(head&&!old&&!opening)return
    writeV53('batch',{v:radarVersion,id:token,at,source,...old,...patch},head)
@@ -160,13 +177,13 @@ export function triggerV53(reason:string){
 export function reloadV53(token:string){
  try{
   const d=get(deliveryKey546),t=get('tick518')
-  if(token&&d?.id===token&&t?.token===token)batchV53(token,t.retry548?d.at:t.at,d.origin,{request:Date.now()})
+  if(token&&d?.id===token&&t?.token===token)batchV53(token,t.retry548||t.republished600?d.at:t.at,d.origin,{request:Date.now()})
  }catch{}
 }
 export function cached535(p:any){return ['首屏复用','复用共享快照','优先渲染'].includes(p.cache)}
 
 export function recordRegular(now:number,ok:boolean,prior:any,pending=false){
-  const h=regularHistory(prior.size)
+  const h=regularHistory(prior.size).filter(x=>!prior.tag||x.tag!==prior.tag)
   const next=[{at:now,tag:prior.tag,pending,candidate:ok,mem:prior.cache==='已写入'?prior.mem:undefined,version:prior.version,ok:ok&&!pending,reused:cached535(prior),basic:prior.basic||0},...h]
   if(!pending)savePoints514(prior.size,next)
   memo('regularLog474'+prior.size,next.slice(0,12))
@@ -201,7 +218,7 @@ export function points514(k:string,version:string,rows:any[],old=get('regularLog
 }
 
 function savePoints514(k:string,rows:any[]){
- for(const version of new Set(rows.filter(x=>x?.ok&&/^5[.][0-9]+[.][0-9]+$/.test(x.version)).map(x=>x.version))){
+ for(const version of new Set(rows.filter(x=>x?.ok&&/^(?:[5-9]|[1-9][0-9]+)[.][0-9]+[.][0-9]+$/.test(x.version)).map(x=>x.version))){
   const key='regularLog474.points.'+version+'.'+k, old=get(key)
   const next=points514(k,version,rows,old)
   if(!Array.isArray(old)||old.length!==next.length||next.some((n,i)=>old[i]!==n))memo(key,next)

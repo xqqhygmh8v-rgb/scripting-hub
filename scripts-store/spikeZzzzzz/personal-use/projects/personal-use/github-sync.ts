@@ -335,11 +335,12 @@ export async function uploadGitHubData(): Promise<void> {
   try {
     const repoInfo = await request<any>(token, `/repos/${encodeURIComponent(meta.owner)}/${encodeURIComponent(meta.repository)}`);
     if (repoInfo.value?.private !== true) throw new GitHubSyncError("安全拦截：目标仓库已不再是私有仓库，已停止上传");
-    const snapshot = { schema: 2, recordedAt: Date.now(), library: exportLocalLibrarySnapshot(), shelf: readShelfSnapshot(), settings: safeSettingsSnapshot() };
+    const gfRaw = (() => { try { const r = Storage.get("sehviewer_global_filters_v1") as string; return r ? JSON.parse(r) : null; } catch { return null; } })();
+    const snapshot = { schema: 2, recordedAt: Date.now(), library: exportLocalLibrarySnapshot(), shelf: readShelfSnapshot(), settings: safeSettingsSnapshot(), globalFilters: gfRaw };
     const body = encryptSnapshot(snapshot);
     const path = `/repos/${encodeURIComponent(meta.owner)}/${encodeURIComponent(meta.repository)}/contents/${encodePath(FILE_PATH)}`;
-    let sha = meta.fileSha;
-    if (!sha) { try { sha = (await request<any>(token, path)).value?.sha; } catch (e: any) { if (e.status !== 404) throw e; } }
+    let sha: string | undefined;
+    try { sha = (await request<any>(token, `${path}?ref=${encodeURIComponent(meta.branch)}`)).value?.sha; } catch (e: any) { if (e.status !== 404) throw e; }
     const payload: any = { message: "Update encrypted reader sync data", content: bytesToBase64(Data.fromRawString(body)!), branch: meta.branch };
     if (sha) payload.sha = sha;
     const result = await request<any>(token, path, { method: "PUT", body: JSON.stringify(payload) });
@@ -367,6 +368,9 @@ export async function downloadAndMergeGitHubData(): Promise<void> {
     if (!decoded?.library) throw new GitHubSyncError("远程同步资料缺少本地资料库");
     mergeRemoteLibrarySnapshot(decoded.library);
     if (decoded.shelf) mergeShelfSnapshot(decoded.shelf);
+    if (decoded.globalFilters && Array.isArray(decoded.globalFilters.categories) && Array.isArray(decoded.globalFilters.rules)) {
+      try { if (!Storage.get("sehviewer_global_filters_v1")) Storage.set("sehviewer_global_filters_v1", JSON.stringify(decoded.globalFilters)); } catch {}
+    }
     writeMeta({ ...meta, fileSha: result.value.sha, lastDownloadAt: Date.now(), lastRemoteDeleteAt: undefined, lastError: undefined });
   } catch (e: any) {
     writeMeta({ ...meta, lastError: e.message || "读取失败" });

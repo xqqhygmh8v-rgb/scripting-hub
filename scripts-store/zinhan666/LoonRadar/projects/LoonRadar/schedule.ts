@@ -8,17 +8,55 @@ import { previousBase, savedBoard } from './traffic'
 
 export function schedule(run:Run){
   const d=ownDiagV53.get(run)||get('diag452'+run.size),priorTarget=versioned('next454'+run.size)
+  const context=priorRuns531.get(run)
   const last=priorTarget?.version===run.version&&(!priorTarget.slot||priorTarget.slot===run.slot)?
-    priorTarget:priorRuns531.get(run)?.plan||null
-  const now=Date.now(),previous=last?.date
+    priorTarget:context?.plan||null
+  const now=Date.now()
   const auth=/授权|配置|先运行设置/.test(d?.mcp||'')
   const failed=!auth&&(d?.mcp!=='正常'||d?.stage==='执行异常'||d?.fallback&&['大','竖屏'].includes(run.size)||d?.cache==='写入失败')
+  // A new display-only wake can arrive milliseconds before the old target.
+  // Coalesce that tail once into the normal five-minute check. Keep useful
+  // absolute targets (including true module checks) through subsequent echoes.
+  const background=!run.tapAt&&d?.tag===run.tag&&(run.size==='大'||run.size==='竖屏')
+  const complete=background&&!auth&&!failed&&d.basic>0
+  const imminent=(at:number)=>at>now&&at<now+60000
+  const inherit=(at:number)=>complete&&imminent(at)?now+300000:at
+  const previous=inherit(last?.date)
+  // Direct reads also copy run.targetAt to retryAt. An old date in that
+  // field must not undo the same guard via the module or retry branch.
+  const retryAt=d?.skipFill?inherit(d.retryAt):d?.retryAt
   // A verified partial handoff is a cache read, not another failed network attempt.
-  if(!auth&&d?.tag===run.tag&&d?.part553&&d.stage!=='执行异常'&&d.cache!=='写入失败'&&d.part553===run.handoff546?.partAt&&d.mcp==='部分成功'&&!d.fallback){
-    const date=Math.max(now+60000,Math.min(now+300000,previous>now?previous:Infinity))
+  if(!auth&&d?.tag===run.tag&&(d.echo750||d.part553&&d.part553===run.handoff546?.partAt)&&
+     d.stage!=='执行异常'&&d.cache!=='写入失败'&&d.mcp==='部分成功'&&!d.fallback){
+    const date=Math.min(now+300000,previous>now?Math.max(background?now+60000:now,previous):Infinity)
     return {date,delays:0,rounds:0,failures:0,why:'分项复查'}
   }
+  // Respect the returned slot's absolute deadline even across another
+  // slot's wake, a maintenance echo or a second wake close to expiry.
+  const prior=context?.previous
+  const same=!!(d?.basic&&d.skipFill&&prior?.card&&prior.basic===d.basic&&
+    prior.returnedAt>=prior.at&&prior.returnedAt<=run.begin)
+  if(!auth&&!failed&&!run.tapAt&&d?.tag===run.tag&&(d.repeat600||same)){
+    const at=inherit(context?.plan?.date)
+    const keep=Math.min(previous>now?previous:Infinity,at>now?at:Infinity)
+    // A timeline due during local assembly still needs a sampling wake.
+    if(run.targetAt>run.begin&&run.targetAt<=now&&keep>now+60000)
+      return {date:now+60000,delays:last?.delays||0,rounds:last?.rounds||0,failures:0,why:'检测复查',preserved:true}
+    if(keep<=now+1800000){
+      const retry=retryAt>now&&retryAt<keep
+      return {date:retry?retryAt:keep,delays:last?.delays||0,rounds:last?.rounds||0,failures:0,
+        why:retry?'检测复查':last?.why||'同代保留目标',preserved:true}
+    }
+  }
   const count=failed?Math.min(5,1+(recent(last?.at,hour)?Number(last?.failures||0):0)):0
+  // A healthy tunnel with a slow statistics scan should not back off
+  // every module for 30 minutes. Keep the original target if still useful.
+  if(failed&&d?.tag===run.tag&&d.statsOnly650&&d.mcp==='部分成功'&&!d.fallback&&
+     d.stage!=='执行异常'&&d.cache!=='写入失败'&&!run.tapAt&&!run.handoff546){
+    const target=now+(count<=2?5:count===3?10:15)*60000
+    const date=previous>now?Math.min(target,Math.max(now+60000,previous)):target
+    return {date,delays:0,rounds:last?.rounds||0,failures:count,why:'统计超时复查'}
+  }
   const slow=/延后|失败|超时|预算|中断/.test(d?.note||'')||run.source==='版本升级'||run.source==='快照逾期'||run.source==='保存授权'
   const delays=slow&&!failed&&!auth?Math.min(4,1+(recent(last?.at,hour)?Number(last?.delays||0):0)):0
   const minutes=run.size==='竖屏'&&!get('post452竖屏')?.card&&!auth?5:auth?30:failed?[5,5,5,10,15,30][count]:d?.changed?5:slow?[5,5,10,15,30][delays]:15
@@ -45,31 +83,37 @@ export function schedule(run:Run){
   // Do not drop a still-future module deadline just because base stats are new.
   if(!auth&&!failed&&previous>now&&previous<date&&d?.skipFill&&
      ['检测复查','待测补齐','预算补测','线路复核','补测退避'].includes(last?.why))
-    return {date:Math.max(now+60000,Math.min(previous,d.retryAt>0?d.retryAt:Infinity)),delays,rounds,failures:count,why:'检测复查'}
-  const retry=!auth&&!failed&&d?.retryAt>0&&d.retryAt<date
-  if(retry)date=Math.min(date,Math.max(now+60000,d.retryAt))
+    return {date:Math.min(previous,Math.max(now+60000,retryAt>0?retryAt:Infinity)),delays,rounds,failures:count,why:'检测复查',preserved:true}
+  const retry=!auth&&!failed&&retryAt>0&&retryAt<date
+  if(retry)date=Math.min(date,Math.max(now+60000,retryAt))
   // Keep normal updates at least ten minutes apart.
   const regular=!auth&&!failed&&!retry&&!fill&&!d?.changed&&!slow&&!d?.budgetSkip&&d?.basic>0&&
     d.basic<=now&&now-d.basic<900000&&delay===15&&date>=d.basic+900000&&
     (!run.id||!previous||previous>=d.basic+900000||recent(d.basic,300000))
   if(regular&&run.begin&&sizes501.includes(run.size)){
-    const phase=['竖屏','大','中','小'].indexOf(run.size)*225000
+    const order=['竖屏','大','中','小'].indexOf(run.size)
+    const phase=order*225000
     const slot=Math.floor((date-phase)/900000)*900000+phase
-    // Never pull a regular target inside 10 minutes; overflow to the next 15-min slot (capped at +3m45s).
-    date=slot>=now+600000?slot:Math.min(date+225000,slot+900000)
-    if(d?.retryAt>now&&d.retryAt<date)return {date:Math.max(now+60000,d.retryAt),delays,rounds,failures:count,why:'检测复查'}
+    // A missed phase must never extend the data deadline. Stagger backwards
+    // within the available window. An existing same-slot plan can be earlier.
+    date=slot>=now+600000?slot:Math.max(now+600000,date-order*60000)
+    if(!run.tapAt&&last?.why==='错峰刷新'&&previous>now)date=Math.min(date,previous)
     return {date,delays,rounds,failures:count,why:'错峰刷新'}
   }
-  return {date,delays,rounds,failures:count,why:retry?'检测复查':d?.budgetSkip&&!failed&&!auth?'预算补测':fill?(eligible?(rounds>=2?'补测退避':'待测补齐'):'线路复核'):auth?'等待授权':failed?'基础异常退避':d?.changed?'策略变化':slow?'诊断恢复':run.id?'快速刷新':'常规'}
+  if(!failed&&!auth&&!slow&&!run.tapAt&&last?.why==='错峰刷新'&&previous>now&&previous<=date)
+    return {date:previous,delays,rounds,failures:count,why:'错峰刷新',preserved:true}
+  const ceiling710=retry&&!slow&&!run.tapAt&&last?.why==='错峰刷新'&&previous>date?previous:undefined
+  return {date,delays,rounds,failures:count,ceiling710,why:retry?'检测复查':d?.budgetSkip&&!failed&&!auth?'预算补测':fill?(eligible?(rounds>=2?'补测退避':'待测补齐'):'线路复核'):auth?'等待授权':failed?'基础异常退避':d?.changed?'策略变化':slow?'诊断恢复':run.id?'快速刷新':'常规'}
 }
 
 export function nextRefresh(run:Run){
  const plan=schedule(run),context=priorRuns531.get(run)
  // Phase only shared, non-urgent retry deadlines. Keep the earliest data check.
- if(!run.tapAt&&!run.handoff546&&plan.why==='检测复查'&&plan.date>=Date.now()+60000&&
+ if(!run.tapAt&&!run.handoff546&&!plan.preserved&&!ownDiagV53.get(run)?.repeat600&&plan.why==='检测复查'&&plan.date>=Date.now()+60000&&
     ownDiagV53.get(run)?.retryAt===plan.date&&sizes501.includes(run.size)){
    const offset=(3-sizes501.indexOf(run.size))*12000
-   plan.date+=offset
+   const ceiling=plan.ceiling710||Infinity
+   plan.date=Math.min(plan.date+offset,ceiling)
  }
  // Only the synchronous present path can consume this decision, once.
  if(context&&ownDiagV53.get(run)?.stage==='调用界面提交')context.presentPlan=plan
@@ -120,7 +164,7 @@ export function requestPeers(run:Run){
  const dispatch=run.handoff546
  if(dispatch&&(run.source!=='维护同步'||run.tapAt||dispatch.partAt||!dispatch.basic||
    !maintenanceOn()||dispatch.epoch!==epoch525()||hidden521(dispatch.basic)||beforeReset(dispatch.basic)||
-   !recent(dispatch.basic,300000)||recent(dispatch.at,90000)||!recent(dispatch.at,300000)||
+   !recent(dispatch.started||dispatch.basic,300000)||recent(dispatch.at,90000)||!recent(dispatch.at,300000)||
    versioned(deliveryKey546)?.id!==dispatch.id||get('manual451.help555')?.id===dispatch.id))
    return skip('本轮维护已请求全部尺寸')
  if(run.source==='尺寸协同'||run.source==='疑似点击联动')return skip('联动防循环')

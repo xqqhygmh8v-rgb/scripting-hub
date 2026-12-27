@@ -767,7 +767,7 @@ function LoginView({ onLogin }: { onLogin: () => void }) {
       <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
         <PageBackground />
         <List
-          listStyle="inset"
+          listStyle="plain"
           listRowSpacing={10}
           listSectionSpacing={24}
           scrollContentBackground="hidden"
@@ -909,6 +909,99 @@ function CachedRemoteImage({
   );
 }
 
+function isPadScreen(): boolean {
+  try { return (Device.screen.width || 0) >= 680; } catch { return false; }
+}
+function presentFull(element: any) {
+  return Navigation.present({ element, modalPresentationStyle: "fullScreen" });
+}
+function gridColumnCount(isDetail = false): number {
+  let w = 0;
+  try { w = Device.screen.width || 0; } catch {}
+  if (isDetail) return w >= 1000 ? 5 : w >= 680 ? 4 : 2;
+  return w >= 1000 ? 4 : w >= 680 ? 3 : 2;
+}
+function gridCardWidth(cols: number, gap = 12, pad = 28): number {
+  let w = 390;
+  try { w = Device.screen.width || 390; } catch {}
+  return Math.max(130, Math.floor((w - pad - gap * (cols - 1)) / cols));
+}
+function chunkRows<T>(items: T[], cols: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += cols) out.push(items.slice(i, i + cols));
+  return out;
+}
+function GalleryPosterCard({ item, cardWidth, onLanguageDetected, onAppear, onDisappear }: {
+  item: EHGalleryListItem; cardWidth: number; onLanguageDetected?: (gid: number, language: string) => void;
+  onAppear?: () => void; onDisappear?: () => void;
+}) {
+  const title = extractTitle(item);
+  const coverHeight = Math.round(cardWidth * 1.38);
+  const thumbPath = useObservable<string | null>(item.thumbnailUrl ? getCachedImagePath(item.thumbnailUrl) : null);
+  const started = useRef(false);
+  useEffect(() => {
+    const url = item.thumbnailUrl; started.current = false;
+    thumbPath.setValue(url ? getCachedImagePath(url) : null);
+    if (!url) return;
+    const fn = (p: string | null) => { if (p) thumbPath.setValue(p); };
+    let ls = thumbnailCacheListeners.get(url);
+    if (!ls) { ls = new Set(); thumbnailCacheListeners.set(url, ls); }
+    ls.add(fn);
+    return () => { ls?.delete(fn); if (ls?.size === 0) thumbnailCacheListeners.delete(url); };
+  }, [item.thumbnailUrl]);
+  const appear = () => {
+    if (item.thumbnailUrl && !started.current) { started.current = true; requestThumbnailCache(item.thumbnailUrl, true); }
+    onAppear?.();
+  };
+  return (
+    <Button buttonStyle="plain" frame={{ width: cardWidth, alignment: "topLeading" }} onAppear={appear} onDisappear={onDisappear}
+      action={() => void presentFull(<NavigationStack><GalleryDetailView gid={item.gid} token={item.token} initialTitle={title} onLanguageDetected={onLanguageDetected} /></NavigationStack>)}>
+      <VStack alignment="leading" spacing={6} padding={8} frame={{ width: cardWidth, alignment: "topLeading" }}
+        background={{ style: detailSurfaceFill(), shape: { type: "rect", cornerRadius: 14, style: "continuous" } }} clipShape={roundedClip(14)}>
+        <ZStack frame={{ width: cardWidth - 16, height: coverHeight }} background={{ style: coverBackdropFill(), shape: { type: "rect", cornerRadius: 10, style: "continuous" } }} clipShape={roundedClip(10)}>
+          {thumbPath.value ? <Image filePath={thumbPath.value} resizable aspectRatio={{ value: null, contentMode: "fit" }} frame={{ width: cardWidth - 16, height: coverHeight }} /> : <ProgressView tint={spinnerTint()} />}
+        </ZStack>
+        <Text font={isPadScreen() ? "subheadline" : "caption"} fontWeight="semibold" foregroundStyle={labelColor()} lineLimit={2} multilineTextAlignment="leading" frame={{ width: cardWidth - 16, minHeight: 36, alignment: "topLeading" }}>{title}</Text>
+        <HStack spacing={4} frame={{ width: cardWidth - 16, alignment: "leading" }}>
+          <Text font="caption2" fontWeight="semibold" foregroundStyle={(categoryColors[item.category] || "#888") as Color} lineLimit={1}>{categoryTranslations[item.category] || item.category}</Text>
+          <Spacer />
+          <Text font="caption2" foregroundStyle={secondaryLabelColor()} lineLimit={1}>★{Number(item.rating || 0).toFixed(1)} · {Number(item.fileCount || 0)}P</Text>
+        </HStack>
+      </VStack>
+    </Button>
+  );
+}
+function renderPosterGrid(
+  items: EHGalleryListItem[],
+  opts: {
+    keyPrefix: string;
+    onLanguageDetected?: (gid: number, language: string) => void;
+    onAppearItem?: (item: EHGalleryListItem, index: number) => void;
+    onDisappearItem?: (item: EHGalleryListItem, index: number) => void;
+  },
+) {
+  const cols = gridColumnCount(false);
+  const cardWidth = gridCardWidth(cols, 12, 28);
+  return chunkRows(items, cols).map((rowItems, rowIdx) => (
+    <HStack key={`${opts.keyPrefix}-${rowItems[0]?.gid ?? rowIdx}`} spacing={12} alignment="top" frame={{ maxWidth: "infinity", alignment: "leading" }} listRowBackground={<></>} listRowSeparator="hidden">
+      {rowItems.map((item, colIdx) => {
+        const idx = rowIdx * cols + colIdx;
+        return (
+          <GalleryPosterCard
+            key={`${item.gid}-${item.token}`}
+            item={item}
+            cardWidth={cardWidth}
+            onLanguageDetected={opts.onLanguageDetected}
+            onAppear={opts.onAppearItem ? () => opts.onAppearItem!(item, idx) : undefined}
+            onDisappear={opts.onDisappearItem ? () => opts.onDisappearItem!(item, idx) : undefined}
+          />
+        );
+      })}
+      {rowItems.length < cols ? <Spacer /> : null}
+    </HStack>
+  ));
+}
+
 function GalleryRow({
   item,
   onLanguageDetected,
@@ -933,10 +1026,13 @@ function GalleryRow({
     ? item.thumbnailWidth / item.thumbnailHeight
     : 0.72;
   const thumbnailRatio = Math.max(0.55, Math.min(1.65, sourceRatio));
-  const thumbnailWidth = thumbnailRatio >= 1.15 ? 116 : thumbnailRatio >= 0.88 ? 102 : 92;
+  const pad = isPadScreen();
+  const thumbnailWidth = pad
+    ? (thumbnailRatio >= 1.15 ? 220 : thumbnailRatio >= 0.88 ? 196 : 180)
+    : (thumbnailRatio >= 1.15 ? 142 : thumbnailRatio >= 0.88 ? 128 : 118);
   const thumbnailHeight = Math.round(thumbnailWidth / thumbnailRatio);
 
-  const mediaSlotHeight = Math.max(104, thumbnailHeight);
+  const mediaSlotHeight = Math.max(pad ? 190 : 132, thumbnailHeight);
   const rowMinHeight = mediaSlotHeight;
   
   const thumbPath = useObservable<string | null>(null);
@@ -973,7 +1069,7 @@ function GalleryRow({
     const previousSite = api.exhentai;
     if (localSite) api.exhentai = localSite === "ex";
     try {
-      await Navigation.present(
+      await presentFull(
         <NavigationStack>
           <GalleryDetailView gid={item.gid} token={item.token} initialTitle={title} onLanguageDetected={onLanguageDetected} />
         </NavigationStack>
@@ -993,7 +1089,7 @@ function GalleryRow({
           listRowBackground={<></>}
           listRowSeparator="hidden"
         >
-          <HStack spacing={12} alignment="top" frame={{ maxWidth: "infinity", minHeight: rowMinHeight, alignment: "leading" }}>
+          <HStack spacing={pad ? 16 : 12} alignment="top" frame={{ maxWidth: "infinity", minHeight: rowMinHeight, alignment: "leading" }}>
         <ZStack frame={{ width: thumbnailWidth, height: mediaSlotHeight }} alignment="center">
           {item.thumbnailUrl ? (
             thumbPath.value ? (
@@ -1159,19 +1255,19 @@ function DetailGalleryImageRow({
         action={onOpen}
         onLongPressGesture={{ minDuration: 500, perform: saveImage }}
       >
-          <HStack spacing={12} alignment="center" frame={{ maxWidth: "infinity", alignment: "leading" }}> 
+          <HStack spacing={isPadScreen() ? 16 : 12} alignment="center" frame={{ maxWidth: "infinity", alignment: "leading" }}> 
             {img.showkey && img.spriteX !== undefined && img.thumbnailUrl ? (
-              <SpriteThumb spriteUrl={img.thumbnailUrl} spriteX={img.spriteX} />
+              <SpriteThumb spriteUrl={img.thumbnailUrl} spriteX={img.spriteX} displayWidth={isPadScreen() ? 180 : 130} displayHeight={isPadScreen() ? 270 : 195} />
             ) : img.thumbnailUrl ? (
               <CachedRemoteImage
                 url={img.thumbnailUrl}
-                width={100}
-                height={150}
-                radius={10}
+                width={isPadScreen() ? 180 : 130}
+                height={isPadScreen() ? 270 : 195}
+                radius={12}
                 fill={detailThumbnailFill()}
               />
             ) : (
-              <VStack frame={{ width: 100, height: 75 }} background="thinMaterial" clipShape={roundedClip(8)} alignment="center">
+              <VStack frame={{ width: isPadScreen() ? 180 : 130, height: isPadScreen() ? 135 : 98 }} background="thinMaterial" clipShape={roundedClip(10)} alignment="center">
                 <Text font="subheadline" fontWeight="semibold" foregroundStyle={secondaryLabelColor()}>#{img.page + 1}</Text>
               </VStack>
             )}
@@ -1479,19 +1575,45 @@ function GalleryImagesSection({
     const timer = setTimeout(append, 50);
     return () => clearTimeout(timer);
   }, [loadedImages.length, fileCount]);
+  const cols = gridColumnCount(true);
+  const tileW = gridCardWidth(cols, 10, 28);
+  const tileH = Math.round(tileW * 1.42);
+  const rows = chunkRows(loadedImages, cols);
   return (
     <Section>
-      <ShelfHeader title="图片" caption={`${loadedImages.length}/${fileCount}`} />
-      {loadedImages.map((img, index) => (
-        <DetailGalleryImageRow
-          onNearEnd={index === Math.max(0, loadedImages.length - 10) ? append : undefined}
-          key={img.page}
-          gid={gid}
-          img={img}
-          downloadLock={downloadLock}
-          onOpen={() => onOpen(img)}
-          onNotice={onNotice}
-        />
+      <ShelfHeader title="图片预览" caption={`${loadedImages.length}/${fileCount}`} />
+      {rows.map((rowItems, rowIdx) => (
+        <HStack key={`img-row-${rowItems[0]?.page ?? rowIdx}`} spacing={10} alignment="top" frame={{ maxWidth: "infinity", alignment: "leading" }} listRowBackground={<></>} listRowSeparator="hidden">
+          {rowItems.map((img, colIdx) => {
+            const index = rowIdx * cols + colIdx;
+            return (
+              <Button key={img.page} buttonStyle="plain" frame={{ width: tileW }}
+                onAppear={index === Math.max(0, loadedImages.length - 10) ? append : undefined}
+                action={() => onOpen(img)}
+                onLongPressGesture={{ minDuration: 500, perform: async () => {
+                  if (downloadLock.current) return;
+                  downloadLock.current = true;
+                  try { const ok = await saveSingleImageToPhotos(gid, img); onNotice(ok ? `第 ${img.page + 1} 页已保存到相册` : "保存失败，请检查相册权限"); }
+                  catch (e: any) { onNotice(`保存失败：${e?.message || "未知错误"}`); }
+                  finally { downloadLock.current = false; }
+                } }}>
+                <VStack spacing={4} frame={{ width: tileW }}>
+                  {img.showkey && img.spriteX !== undefined && img.thumbnailUrl ? (
+                    <SpriteThumb spriteUrl={img.thumbnailUrl} spriteX={img.spriteX} displayWidth={tileW} displayHeight={tileH} />
+                  ) : img.thumbnailUrl ? (
+                    <CachedRemoteImage url={img.thumbnailUrl} width={tileW} height={tileH} radius={10} fill={detailThumbnailFill()} />
+                  ) : (
+                    <VStack frame={{ width: tileW, height: tileH }} background="thinMaterial" clipShape={roundedClip(10)} alignment="center">
+                      <Text font="subheadline" fontWeight="semibold" foregroundStyle={secondaryLabelColor()}>#{img.page + 1}</Text>
+                    </VStack>
+                  )}
+                  <Text font="caption" fontWeight="semibold" foregroundStyle={secondaryLabelColor()} lineLimit={1}>第 {img.page + 1} 页</Text>
+                </VStack>
+              </Button>
+            );
+          })}
+          {rowItems.length < cols ? <Spacer /> : null}
+        </HStack>
       ))}
       {moreError.value ? (
         <GlassSurface>
@@ -1510,6 +1632,21 @@ function GalleryImagesSection({
       ) : null}
     </Section>
   );
+}
+
+function readSavedPage(gid: number, token: string): number {
+  const stableKey = "eh_book_progress_" + (api.exhentai ? "ex" : "eh") + "_" + gid;
+  const legacyKey = searchScope() + "_book_" + gid + "_" + token;
+  const a = Number(Storage.get(stableKey));
+  if (Number.isFinite(a) && a > 0) return a;
+  const b = Number(Storage.get(legacyKey));
+  return Number.isFinite(b) && b > 0 ? b : 0;
+}
+function writeSavedPage(gid: number, token: string, page: number): void {
+  if (!Number.isFinite(page) || page < 0) return;
+  const val = String(Math.floor(page));
+  try { Storage.set("eh_book_progress_" + (api.exhentai ? "ex" : "eh") + "_" + gid, val); } catch {}
+  try { Storage.set(searchScope() + "_book_" + gid + "_" + token, val); } catch {}
 }
 
 function GalleryDetailView({
@@ -1549,7 +1686,7 @@ function GalleryDetailView({
   const openTag = async (item:DetailTagItem)=>{
     if(openingTag.current || !isActive.current)return;
     openingTag.current=true;
-    try{await Navigation.present(<NavigationStack><TagSearchPage query={item.query}/></NavigationStack>)}
+    try{await presentFull(<NavigationStack><TagSearchPage query={item.query}/></NavigationStack>)}
     catch{if(isActive.current)showCopyNotice("无法打开标签，请重试")}
     finally{openingTag.current=false}
   };
@@ -1629,8 +1766,28 @@ function GalleryDetailView({
       if (isActive.current && page === 0) loading.setValue(false);
     }
   };
-  const progressKey=searchScope()+"_book_"+gid+"_"+token;
-  const savedImage=useObservable<number>(()=>Number(Storage.get(progressKey)||0));
+  const savedImage=useObservable<number>(()=>readSavedPage(gid,token));
+  const resuming=useObservable(false);
+  const resumeReading = async (fromStart = false) => {
+    const g = gallery.value;
+    if (!g || resuming.value) return;
+    if (fromStart || savedImage.value <= 0) {
+      if (images.value[0]) void openReader(images.value[0]);
+      return;
+    }
+    resuming.setValue(true);
+    try {
+      const target = Math.min(savedImage.value, Math.max(0, g.fileCount - 1));
+      const idx = await locatePicture(target, { active: () => isActive.current, progress: (m) => showCopyNotice(m) }, () => images.value, async () => {
+        const page = currentPage.current + 1;
+        if (detailPagesInFlight.current.has(page)) {
+          while (isActive.current && detailPagesInFlight.current.has(page)) await new Promise<void>(r => setTimeout(() => r(), 100));
+        } else await loadGallery(page);
+      }, () => moreError.value);
+      if (idx >= 0 && isActive.current) void openReader(images.value[idx]);
+    } catch (e: any) { showCopyNotice(e?.message || "恢复阅读失败"); }
+    finally { if (isActive.current) resuming.setValue(false); }
+  };
   const readerPresenting = useRef(false);
   const openReader = async (img: EHImageItem) => {
     if (readerPresenting.current) return;
@@ -1640,7 +1797,7 @@ function GalleryDetailView({
     if (startIndex < 0) return;
     readerPresenting.current = true;
     try {
-      await Navigation.present(
+      await presentFull(
         <ReaderView
           gid={gid}
           token={token}
@@ -1652,7 +1809,7 @@ function GalleryDetailView({
       );
     } finally {
       readerPresenting.current = false;
-      if(isActive.current)savedImage.setValue(Number(Storage.get(progressKey)||0));
+      if(isActive.current)savedImage.setValue(readSavedPage(gid,token));
     }
   };
   const startZipDownload = async () => {
@@ -1798,7 +1955,7 @@ function GalleryDetailView({
     <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <PageBackground />
       <List
-        listStyle="inset"
+        listStyle="plain"
         listRowSpacing={10}
         listSectionSpacing={24}
         scrollContentBackground="hidden"
@@ -1847,20 +2004,20 @@ function GalleryDetailView({
                     >
                       {extractTitle(g as any)}
                     </Text>
-                    <HStack spacing={12} alignment="top" frame={{ maxWidth: "infinity", alignment: "leading" }}>
+                    <HStack spacing={isPadScreen() ? 16 : 12} alignment="top" frame={{ maxWidth: "infinity", alignment: "leading" }}>
                       {g.coverUrl ? (
-                        <ZStack frame={{ width: 96, height: 140 }} shadow={detailImageShadow()}>
-                          <ZStack frame={{ width: 96, height: 140 }} background={{ style: detailSurfaceFill(), shape: { type: "rect", cornerRadius: 10, style: "continuous" } }} clipShape={roundedClip(10)}>
+                        <ZStack frame={{ width: isPadScreen() ? 180 : 124, height: isPadScreen() ? 260 : 180 }} shadow={detailImageShadow()}>
+                          <ZStack frame={{ width: isPadScreen() ? 180 : 124, height: isPadScreen() ? 260 : 180 }} background={{ style: detailSurfaceFill(), shape: { type: "rect", cornerRadius: 12, style: "continuous" } }} clipShape={roundedClip(12)}>
                             <CachedRemoteImage
                               url={g.coverUrl}
-                              width={96}
-                              height={140}
-                              radius={10}
+                              width={isPadScreen() ? 180 : 124}
+                              height={isPadScreen() ? 260 : 180}
+                              radius={12}
                               fill={detailSurfaceFill()}
                             />
                             <Rectangle
                               fill={detailImageLighting()}
-                              frame={{ width: 96, height: 140 }}
+                              frame={{ width: isPadScreen() ? 180 : 124, height: isPadScreen() ? 260 : 180 }}
                               allowsHitTesting={false}
                             />
                           </ZStack>
@@ -1925,6 +2082,20 @@ function GalleryDetailView({
                         </HStack>
                       </HStack>
                       { }
+                      <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
+                        <GlassActionButton
+                          title={resuming.value ? "定位中…" : savedImage.value > 0 ? `继续阅读 · 第 ${savedImage.value + 1} / ${g.fileCount} 页` : `开始阅读 · 共 ${g.fileCount} 页`}
+                          systemImage={savedImage.value > 0 ? "bookmark.fill" : "book.fill"}
+                          tint={GLASS_TOKENS.accent}
+                          disabled={resuming.value || images.value.length === 0}
+                          action={() => void resumeReading(false)}
+                        />
+                        {savedImage.value > 0 ? (
+                          <Button buttonStyle="bordered" disabled={resuming.value} action={() => void resumeReading(true)}>
+                            <Text font="caption" fontWeight="semibold">从第1页</Text>
+                          </Button>
+                        ) : null}
+                      </HStack>
                       <GlassActionButton title={syncing.value?"同步中…":synced.value?"已收藏 · 本地和账号":locallyFavorited.value?"同步到账号收藏":"收藏 · 本地和账号"} systemImage="heart.fill" disabled={syncing.value} action={()=>void collect(g)}/>
                       {syncInfo.value?<Text font="caption">{syncInfo.value}</Text>:null}
                       <GlassActionButton title="收藏作者和标签" systemImage="person.2.fill" action={()=>void launchShelf("tags",g)}/>
@@ -3227,9 +3398,18 @@ function ReaderView({
   const saveNoticeTimer = useRef<any>(null);
   const stitchedVisibleIdx = useRef(safeStartPage);
   const visibleJumpPage=useObservable(safeStartPage);
-  const bookKey=useRef(searchScope()+"_book_"+gid+"_"+token);
-  const savePosition=(i:number)=>{const page=allImages.value[i]?.page;if(page!==undefined)try{Storage.set(bookKey.current,String(page))}catch{}};
+  const scrollLockUntil=useRef(safeStartPage>0?Date.now()+900:0);
+  const savePosition=(i:number)=>{const page=allImages.value[i]?.page;if(page!==undefined)writeSavedPage(gid,token,page)};
   const scrollTarget = useObservable({ page: initialImages[safeStartPage]?.page ?? 0, revision: 0 });
+  const scrubBarOpen = useObservable(false);
+  const scrubActive = useObservable(false);
+  const scrubPage = useObservable((initialImages[safeStartPage]?.page ?? 0) + 1);
+  const scrubPreview = useObservable<EHImageItem | null>(null);
+  const scrubNote = useObservable("");
+  const scrubHideTimer = useRef<any>(null);
+  const scrubJumpTimer = useRef<any>(null);
+  const scrubSeq = useRef(0);
+  const scrubBatch = Math.ceil(initialImages.length / Math.max(1, initialNextDetailPage)) || 20;
   
 
   
@@ -3352,9 +3532,13 @@ function ReaderView({
   const visiblePages = useRef(new Set<number>());
   const syncVisible = () => {
     if (!isActive.current || !visiblePages.current.size) return;
+    if (Date.now() < scrollLockUntil.current) return;
     const top = Math.min(...visiblePages.current);
     if(top!==stitchedVisibleIdx.current)savePosition(top);
-    stitchedVisibleIdx.current = top;if(visibleJumpPage.value!==top)visibleJumpPage.setValue(top);
+    stitchedVisibleIdx.current = top;
+    if(visibleJumpPage.value!==top)visibleJumpPage.setValue(top);
+    const pg = (allImages.value[top]?.page ?? top) + 1;
+    if (!scrubActive.value && scrubPage.value !== pg) scrubPage.setValue(pg);
     if (focus.current !== top) maybeLoadMore(top);
   };
   const handleStitchedVisible = (idx: number) => {
@@ -3387,6 +3571,8 @@ function ReaderView({
       waiting.current = [];
       requestSeq.current += 1;
       if (saveNoticeTimer.current) clearTimeout(saveNoticeTimer.current);
+      if (scrubHideTimer.current) clearTimeout(scrubHideTimer.current);
+      if (scrubJumpTimer.current) clearTimeout(scrubJumpTimer.current);
     };
   }, []);
   const loadPage = async (idx: number) => {
@@ -3432,6 +3618,7 @@ function ReaderView({
   const goTo = (idx: number) => {
     if (idx < 0 || idx >= allImages.value.length) return;
     currentIdx.setValue(idx);
+    scrubPage.setValue((allImages.value[idx]?.page ?? idx) + 1);
     savePosition(idx);
     displayPath.setValue("");
     loadPage(idx);
@@ -3454,11 +3641,59 @@ function ReaderView({
     }, () => moreError.value);
     if (idx < 0 || !task.active() || !isActive.current) return;
     if (!stitched || isAnimated.value) { goTo(idx); return; }
+    scrollLockUntil.current = Date.now() + 900;
     stitchedVisibleIdx.current = idx;visibleJumpPage.setValue(idx);
+    scrubPage.setValue(target + 1);
     savePosition(idx);
     maybeLoadMore(idx);
     currentIdx.setValue(idx);
     scrollTarget.setValue({ page: target, revision: scrollTarget.value.revision + 1 });
+  };
+  const handleLiveScrub = (raw: number) => {
+    const n = Math.max(1, Math.min(fileCount, Math.round(raw)));
+    const target = n - 1;
+    const id = ++scrubSeq.current;
+    scrubActive.setValue(true);
+    scrubPage.setValue(n);
+    scrubNote.setValue("");
+    if (scrubHideTimer.current) clearTimeout(scrubHideTimer.current);
+    scrubHideTimer.current = setTimeout(() => { if (isActive.current) scrubActive.setValue(false); }, 1400);
+    const localIdx = allImages.value.findIndex((x) => x.page === target);
+    if (localIdx >= 0) {
+      scrubPreview.setValue(allImages.value[localIdx]);
+      if (scrubJumpTimer.current) clearTimeout(scrubJumpTimer.current);
+      scrubJumpTimer.current = setTimeout(() => {
+        if (!isActive.current || id !== scrubSeq.current) return;
+        if (!stitched || isAnimated.value) { goTo(localIdx); return; }
+        scrollLockUntil.current = Date.now() + 700;
+        stitchedVisibleIdx.current = localIdx; visibleJumpPage.setValue(localIdx); currentIdx.setValue(localIdx);
+        savePosition(localIdx); maybeLoadMore(localIdx);
+        scrollTarget.setValue({ page: target, revision: scrollTarget.value.revision + 1 });
+      }, 90);
+    } else {
+      scrubPreview.setValue(null);
+      scrubNote.setValue("松手后自动定位到第 " + n + " 页…");
+      if (scrubHideTimer.current) clearTimeout(scrubHideTimer.current);
+      if (scrubJumpTimer.current) clearTimeout(scrubJumpTimer.current);
+      scrubJumpTimer.current = setTimeout(async () => {
+        if (!isActive.current || id !== scrubSeq.current) return;
+        try {
+          const previewRes = await api.getGalleryInfo(gid, token, Math.floor(target / scrubBatch));
+          if (isActive.current && id === scrubSeq.current) scrubPreview.setValue(previewRes.images.find((x) => x.page === target) || null);
+        } catch {}
+        if (!isActive.current || id !== scrubSeq.current) return;
+        try {
+          await jumpPicture(target, { active: () => isActive.current && id === scrubSeq.current, progress: (m) => { if (isActive.current) scrubNote.setValue(m); } });
+          if (isActive.current && id === scrubSeq.current) scrubNote.setValue("");
+        } catch (e: any) { if (isActive.current) scrubNote.setValue(e?.message || "定位失败"); }
+        finally {
+          if (isActive.current && id === scrubSeq.current) {
+            if (scrubHideTimer.current) clearTimeout(scrubHideTimer.current);
+            scrubHideTimer.current = setTimeout(() => { if (isActive.current) scrubActive.setValue(false); }, 1200);
+          }
+        }
+      }, 240);
+    }
   };
   const nextPage = () => goTo(currentIdx.value + 1);
   const prevPage = () => goTo(currentIdx.value - 1);
@@ -3514,6 +3749,7 @@ function ReaderView({
 
   return (
     <ZStack
+      alignment="bottom"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
      
       navigationTitle={stitched ? `目录 ${allImages.value.length} / ${fileCount} 张` : `${currentIdx.value + 1} / ${fileCount}`}
@@ -3521,27 +3757,6 @@ function ReaderView({
     >
       <PageBackground />
       <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-        { }
-        <VStack spacing={3} padding={{horizontal:10,vertical:4}}>
-          <PageJump gid={gid} token={token} current={()=>allImages.value[stitched?visibleJumpPage.value:currentIdx.value]?.page||0} images={allImages.value} batch={Math.ceil(initialImages.length/Math.max(1,initialNextDetailPage))||20} limit={fileCount} onJump={jumpPicture} />
-          <VStack alignment="leading" spacing={2}>
-          {stitched ? (
-            <Text font="caption" foregroundStyle={secondaryLabelColor()}>{stitchedAxis === "vertical" ? "上下连续阅读" : "横向阅读"} · 共 {fileCount} 张</Text>
-          ) : (
-            <Text font="caption" foregroundStyle={secondaryLabelColor()}>{pageInfo.value}</Text>
-          )}
-          {isAnimated.value ? (
-            <Text font="caption" foregroundStyle="#ff9500">⚠ 此帖含动态图片，已切换为单张滑动切换</Text>
-          ) : null}
-          {moreError.value ? (
-            <Button buttonStyle="plain" action={ensureMore}><Text font="caption" foregroundStyle="#ff3b30">目录加载失败，点击继续</Text></Button>
-          ) : null}
-          {moreLoading.value ? (
-            <Text font="caption" foregroundStyle={tertiaryLabelColor()}>自动加载后续图片...</Text>
-          ) : null}
-          </VStack>
-        </VStack>
-
         { }
         {stitched ? (
           <ScrollViewReader>
@@ -3710,8 +3925,11 @@ function ReaderView({
           </Button>
           <Spacer />
           {stitched ? (
-            wholeBook ? (
-              <Button buttonStyle="plain" action={() => {
+            <Button
+              buttonStyle="plain"
+              background={{ style: elevatedControlFill(), shape: { type: "rect", cornerRadius: GLASS_TOKENS.radius.control, style: "continuous" } }}
+              shadow={elevatedControlShadow()}
+              action={() => {
                 if (moreError.value) void ensureMore();
                 if (failed.current.size) {
                   for (const page of failed.current) pageImageUrlCache.delete(gid + "-" + page);
@@ -3719,10 +3937,16 @@ function ReaderView({
                   warm(focus.current);
                   report();
                 }
-              }}>
-                <Text font="subheadline" foregroundStyle={labelColor()}>{progress.value}</Text>
-              </Button>
-            ) : <Text font="body" foregroundStyle={labelColor()}>目录 {allImages.value.length} / {fileCount} 张</Text>
+                if (fileCount > 1) scrubBarOpen.setValue(!scrubBarOpen.value);
+              }}
+            >
+              <HStack spacing={5} padding={{ horizontal: 12, vertical: 5 }} frame={{ height: 34 }}>
+                <Image systemName="slider.horizontal.3" font="caption" foregroundStyle={scrubBarOpen.value ? GLASS_TOKENS.accent : labelColor()} />
+                <Text font="subheadline" fontWeight="semibold" foregroundStyle={labelColor()} lineLimit={1}>
+                  {`${scrubPage.value} / ${fileCount}`}{failed.current.size ? ` · 重试${failed.current.size}` : ""}
+                </Text>
+              </HStack>
+            </Button>
           ) : (
             <>
               <Button
@@ -3765,6 +3989,45 @@ function ReaderView({
           </Button>
         </HStack>
       </VStack>
+      {isAnimated.value || moreError.value ? (
+        <VStack spacing={4} padding={{ horizontal: 12, vertical: 6 }}
+          background={{ style: controlFill("rgba(255,255,255,0.92)", "rgba(34,34,38,0.92)"), shape: "capsule" }}>
+          {isAnimated.value ? <Text font="caption" foregroundStyle="#ff9500">⚠ 动态图已切换为单张模式</Text> : null}
+          {moreError.value ? <Button buttonStyle="plain" action={ensureMore}><Text font="caption" foregroundStyle="#ff3b30">目录加载失败，点此重试</Text></Button> : null}
+        </VStack>
+      ) : null}
+      {fileCount > 1 && scrubBarOpen.value ? (
+        <VStack padding={{ bottom: 58, horizontal: 12 }} frame={{ maxWidth: "infinity" as const }}>
+          <HStack spacing={10} padding={{ horizontal: 14, vertical: 6 }} frame={{ maxWidth: "infinity" as const }} alignment="center"
+            background={{ style: controlFill("rgba(255,255,255,0.94)", "rgba(32,32,36,0.94)"), shape: { type: "rect", cornerRadius: 14, style: "continuous" } }}
+            shadow={{ color: glassShadowColor("elevated"), radius: 12, y: 4 }}>
+            <Slider min={1} max={Math.max(2, fileCount)} step={1} value={Math.max(1, Math.min(fileCount, scrubPage.value))} onChanged={handleLiveScrub} frame={{ maxWidth: "infinity", minHeight: 34 }} />
+            <Button buttonStyle="plain" action={() => { scrubBarOpen.setValue(false); scrubActive.setValue(false); }}>
+              <Text font="caption" fontWeight="semibold" foregroundStyle={GLASS_TOKENS.accent} padding={{ horizontal: 4, vertical: 4 }}>收起</Text>
+            </Button>
+          </HStack>
+        </VStack>
+      ) : null}
+      {scrubActive.value ? (
+        <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "bottom" }} padding={{ bottom: 112 }} allowsHitTesting={false}>
+          <VStack spacing={8} padding={12} alignment="center"
+            background={{ style: controlFill("rgba(255,255,255,0.96)", "rgba(34,34,38,0.96)"), shape: { type: "rect", cornerRadius: 16, style: "continuous" } }}
+            shadow={{ color: glassShadowColor("elevated"), radius: 14, y: 6 }}>
+            <Text font="headline" foregroundStyle={labelColor()}>第 {scrubPage.value} / {fileCount} 页</Text>
+            {scrubPreview.value?.thumbnailUrl ? (
+              scrubPreview.value.spriteX !== undefined ? (
+                <SpriteThumb key={`scrub-${scrubPreview.value.page}`} spriteUrl={scrubPreview.value.thumbnailUrl} spriteX={scrubPreview.value.spriteX} displayWidth={150} displayHeight={225} />
+              ) : (
+                <CachedRemoteImage key={`scrub-${scrubPreview.value.page}`} url={scrubPreview.value.thumbnailUrl} width={150} height={225} radius={10} fill={detailThumbnailFill()} />
+              )
+            ) : (
+              <VStack frame={{ width: 150, height: 90 }} alignment="center">
+                <Text font="caption" foregroundStyle={secondaryLabelColor()} multilineTextAlignment="center">{scrubNote.value || "加载预览中…"}</Text>
+              </VStack>
+            )}
+          </VStack>
+        </ZStack>
+      ) : null}
       {saveNotice.value ? (
         <ZStack
           frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "bottom" }}
@@ -3806,17 +4069,19 @@ function StitchInitialScroll({
 }) {
 
   const proxyRef = useRef(proxy);
+  const lastHandled = useRef("");
   proxyRef.current = proxy;
   useEffect(() => {
     if (!shouldScroll) return;
+    const key = targetPage + ":" + revision;
+    if (lastHandled.current === key) return;
+    lastHandled.current = key;
     const timer = setTimeout(() => {
       try {
         proxyRef.current.scrollTo(targetPage, "top");
       } catch { onFailure(); }
-    }, 350);
+    }, revision > 0 ? 80 : 320);
     return () => clearTimeout(timer);
-    
-    
   }, [shouldScroll, targetPage, revision]);
   return children;
 }
@@ -4169,7 +4434,7 @@ async function launchShelf(entry="",g?:any){
   try{
     await controller.loadHTML(shelfHTML);
     void tick();
-    await controller.present({fullscreen:true,navigationTitle:"SEhViewer · 书架"});
+    await controller.present({fullscreen:true,navigationTitle:"观看历史与搜索记录"});
   }catch(e:any){await alert({message:e.message||"请更新 Scripting 后重试"})}
   finally{active=false;shelfActive=false;controller.dispose()}
 }
@@ -4249,26 +4514,84 @@ function AccountFavorites({hideAI,embedded=false,active=true}:{hideAI:boolean,em
     <HStack padding={{horizontal:14}}>
       <GlassActionButton title="账号关注 · 作者、社团、角色和标签" systemImage="person.2.fill" action={()=>void launchShelf("tags")}/>
     </HStack>
-    <List key={"fav-"+mode.value+"-"+identity.value} listStyle="inset" listRowSpacing={8} frame={{maxWidth:"infinity",maxHeight:"infinity"}}>
+    <List key={"fav-"+mode.value+"-"+identity.value} listStyle="plain" listRowSpacing={8} frame={{maxWidth:"infinity",maxHeight:"infinity"}}>
       <Section>
         <Text font="caption" foregroundStyle={secondaryLabelColor()}>当前显示 {visible.length} 部（账号 {rows.value.length} · 本地 {localItems.length}，自动去重）{hideAI&&!showAll.value?" · 已开启 AI 屏蔽":""}</Text>
         {hideAI?<Button title={showAll.value?"恢复 AI 屏蔽":"显示全部收藏"} action={()=>showAll.setValue(!showAll.value)}/>:null}
-        {visible.map((item,i)=><GalleryRow key={String(item.gid)} item={item} onAppear={()=>{
-          if(mode.value!=="local"&&i>=visible.length-5&&!error.value&&more.value)void load()
-        }}/>)}
+        {renderPosterGrid(visible, {
+          keyPrefix: "fav",
+          onAppearItem: (_, i) => { if (mode.value !== "local" && i >= visible.length - 6 && !error.value && more.value) void load(); },
+        })}
         {mode.value!=="local"&&loading.value?<Text>正在同步账号收藏…</Text>:mode.value!=="local"&&error.value?<VStack>
-          <Text foregroundStyle="red">{error.value}（下方仍可正常浏览本地收藏）</Text><Button title="重试读取账号收藏" action={()=>void load(!cursor.current)}/>
+          <Text foregroundStyle="red">{error.value}（本地收藏已显示在上方）</Text><Button title="重试读取账号收藏" action={()=>void load(!cursor.current)}/>
         </VStack>:mode.value!=="local"&&more.value?<Button title="继续加载更多账号收藏" action={()=>void load()}/>:<Text font="caption">{visible.length?"已到末尾":merged.length?"作品已被当前筛选隐藏":"该范围暂无收藏"}</Text>}
       </Section>
     </List>
   </VStack>
 }
 function openAccountFavorites(hideAI:boolean){
-  return Navigation.present(<NavigationStack><AccountFavorites hideAI={hideAI}/></NavigationStack>);
+  return presentFull(<NavigationStack><AccountFavorites hideAI={hideAI}/></NavigationStack>);
 }
 
 
-function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSignal?: boolean | number; hideAIContent?: boolean }) {
+const GLOBAL_FILTERS_KEY = "sehviewer_global_filters_v1";
+const globalFilterSubscribers = new Set<(f: Filters) => void>();
+function loadGlobalFilters(): Filters {
+  try {
+    const raw = Storage.get(GLOBAL_FILTERS_KEY) as string;
+    if (!raw) return emptyFilters();
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.categories) && Array.isArray(parsed.rules)) {
+      return { categories: parsed.categories, rules: parsed.rules };
+    }
+  } catch {}
+  return emptyFilters();
+}
+function saveGlobalFilters(next: Filters): void {
+  const clean: Filters = { categories: [...(next.categories || [])], rules: [...(next.rules || [])] };
+  try { Storage.set(GLOBAL_FILTERS_KEY, JSON.stringify(clean)); } catch {}
+  globalFilterSubscribers.forEach((fn) => { try { fn(clean); } catch {} });
+}
+function subscribeGlobalFilters(fn: (f: Filters) => void): () => void {
+  globalFilterSubscribers.add(fn);
+  return () => { globalFilterSubscribers.delete(fn); };
+}
+function effectiveFiltersForQuery(base: Filters, query: string): Filters {
+  const m = /^([a-z]+):"?([^"$]+)\$?"?$/i.exec((query || "").trim());
+  if (!m) return base;
+  const qNs = m[1].toLowerCase(), qName = m[2].trim().toLowerCase().replace(/_/g, " ");
+  return {
+    categories: base.categories,
+    rules: base.rules.filter((r) => !(r.exclude && r.ns.toLowerCase() === qNs && r.name.trim().toLowerCase().replace(/_/g, " ") === qName)),
+  };
+}
+function matchesGlobalFiltersClient(item: EHGalleryListItem, f: Filters): boolean {
+  if (f.categories.length && !f.categories.includes(item.category)) return false;
+  if (!f.rules.length) return true;
+  const tagSet = new Set((item.tags || []).map((t) => `${String(t.namespace || "").toLowerCase()}:${String(t.name || "").trim().toLowerCase().replace(/_/g, " ")}`));
+  for (const r of f.rules) {
+    const k = `${r.ns.toLowerCase()}:${r.name.trim().toLowerCase().replace(/_/g, " ")}`;
+    if (r.exclude ? tagSet.has(k) : !tagSet.has(k)) return false;
+  }
+  return true;
+}
+
+type BrowseSpot = { page: number; cursor?: number; updatedAt: number };
+function browseSpotStoreKey(): string { return "sehviewer_browse_spots_v1_" + (api.exhentai ? "ex" : "eh"); }
+function readBrowseSpots(): Record<string, BrowseSpot> {
+  try { return JSON.parse((Storage.get(browseSpotStoreKey()) as string) || "{}") || {}; } catch { return {}; }
+}
+function saveBrowseSpot(key: string, page: number, cursor?: number): void {
+  if (!Number.isInteger(page) || page < 0) return;
+  try {
+    const map = readBrowseSpots();
+    map[key] = { page, cursor, updatedAt: Date.now() };
+    const entries = Object.entries(map).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0)).slice(0, 24);
+    Storage.set(browseSpotStoreKey(), JSON.stringify(Object.fromEntries(entries)));
+  } catch {}
+}
+
+function BrowseView({ refreshSignal = 0, hideAIContent = false, onExit }: { refreshSignal?: boolean | number; hideAIContent?: boolean; onExit?: () => void }) {
   
   const appearanceTick = useObservable(0);
   useEffect(() => {
@@ -4290,6 +4613,33 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
   const browseRequestSeq = useRef(0);
   const browseInFlight = useRef(new Set<string>());
   const lastPopularBottomRefresh = useRef(0);
+  const browseFilters = useObservable<Filters>(emptyFilters());
+  const browseFilterRef = useRef<Filters>(emptyFilters());
+  const savedBrowseSpot = useObservable<BrowseSpot | null>(null);
+  const browseSpotKey = (type: string, cat: string | null, f: Filters) => `${type}|${cat || "all"}|${hasFilters(f) ? JSON.stringify(f) : ""}`;
+  const refreshSavedBrowse = (type: string, cat: string | null, f: Filters) => {
+    const hit = readBrowseSpots()[browseSpotKey(type, cat, f)] || null;
+    savedBrowseSpot.setValue(hit && hit.page > 0 ? hit : null);
+  };
+  const applyBrowseFilters = (next: Filters) => {
+    browseFilterRef.current = next;
+    browseFilters.setValue(next);
+    const cat = listType.value === "category" ? selectedCategory.value : null;
+    refreshSavedBrowse(listType.value, cat, next);
+    void loadGalleries(0, listType.value, cat, { forceRefresh: true });
+  };
+  const resumeBrowsePage = () => {
+    const spot = savedBrowseSpot.value;
+    if (!spot || spot.page <= 0 || !spot.cursor) return;
+    const cat = listType.value === "category" ? selectedCategory.value : null;
+    const gf = browseFilterRef.current;
+    const gfSig = hasFilters(gf) ? JSON.stringify(gf) : "";
+    const prefix = `${api.exhentai ? "ex" : "eh"}|${listType.value}|${cat || "all"}|${gfSig}|`;
+    galleryPageCache.delete(`${prefix}${spot.page}`);
+    galleryNextCursorCache.set(`${prefix}${spot.page - 1}`, spot.cursor);
+    galleries.setValue([]);
+    void loadGalleries(spot.page, listType.value, cat);
+  };
   const visibleGalleries = hideAIContent ? galleries.value.filter((item) => !item.isAI) : galleries.value;
 
   useEffect(() => {
@@ -4312,7 +4662,9 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
     options: { forceRefresh?: boolean } = {},
   ) => {
     const effectiveCategory = type === "category" ? category : null;
-    const sourcePrefix = `${api.exhentai ? "ex" : "eh"}|${type}|${effectiveCategory || "all"}|`;
+    const gf = browseFilterRef.current;
+    const gfSig = hasFilters(gf) ? JSON.stringify(gf) : "";
+    const sourcePrefix = `${api.exhentai ? "ex" : "eh"}|${type}|${effectiveCategory || "all"}|${gfSig}|`;
     const cacheKey = `${sourcePrefix}${page}`;
     if (browseInFlight.current.has(cacheKey)) return;
     browseInFlight.current.add(cacheKey);
@@ -4365,14 +4717,18 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
             items = [];
             break;
           }
-          const result = await api.getBrowsePage({ type: "home", cursor }, !!options.forceRefresh);
+          const result = hasFilters(gf)
+            ? await api.searchPage(searchOptions("", gf, cursor))
+            : await api.getBrowsePage({ type: "home", cursor }, !!options.forceRefresh);
           items = result.items;
           nextCursor = result.nextCursor;
           break;
         }
-        case "popular":
-          items = await api.getPopular(page, !!options.forceRefresh);
+        case "popular": {
+          const rawPop = await api.getPopular(page, !!options.forceRefresh);
+          items = hasFilters(gf) ? rawPop.filter((it) => matchesGlobalFiltersClient(it, gf)) : rawPop;
           break;
+        }
         case "favorites":
           items = await api.getFavorites(page);
           break;
@@ -4382,11 +4738,13 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
             items = [];
             break;
           }
-          const result = await api.getBrowsePage({
-            type: "category",
-            category: effectiveCategory ? effectiveCategory as any : undefined,
-            cursor,
-          }, !!options.forceRefresh);
+          const result = hasFilters(gf)
+            ? await api.searchPage(searchOptions("", { categories: effectiveCategory ? [effectiveCategory as EHCategory] : gf.categories, rules: gf.rules }, cursor))
+            : await api.getBrowsePage({
+                type: "category",
+                category: effectiveCategory ? effectiveCategory as any : undefined,
+                cursor,
+              }, !!options.forceRefresh);
           items = result.items;
           nextCursor = result.nextCursor;
           break;
@@ -4396,6 +4754,11 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
       }
       if (requestSeq !== browseRequestSeq.current) return;
       storeGalleryPageCache(cacheKey, items, nextCursor);
+      if (type === "home" || type === "category") {
+        const prevCur = page > 0 ? galleryNextCursorCache.get(`${sourcePrefix}${page - 1}`) : undefined;
+        if (page > 0 && prevCur) saveBrowseSpot(browseSpotKey(type, effectiveCategory, gf), page, prevCur);
+        refreshSavedBrowse(type, effectiveCategory, gf);
+      }
       if (page === 0) {
         if (type !== "popular" || !sameGallerySnapshot(galleries.value, items)) {
           galleries.setValue(items);
@@ -4427,6 +4790,7 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
     <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <PageBackground />
       <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+
         { }
         <HStack
           spacing={8}
@@ -4521,10 +4885,11 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
                { forceRefresh: true },
              )}
           />
+          {onExit ? <GlassIconButton title="退出" systemName="xmark.circle" action={onExit} /> : null}
         </HStack>
 
         <List
-          listStyle="inset"
+          listStyle="plain"
           listRowSpacing={10}
           listSectionSpacing={24}
           scrollContentBackground="hidden"
@@ -4546,30 +4911,56 @@ function BrowseView({ refreshSignal = 0, hideAIContent = false }: { refreshSigna
               {api.exhentai ? "🧿 ExHentai 里站" : "🌐 E-Hentai 表站"}
             </Text>
             <GlassActionButton title="观看历史与搜索记录" systemImage="clock.arrow.circlepath" action={()=>void launchShelf()} />
-            {visibleGalleries.map((item, index) => (
-              <GalleryRow
-                key={`${item.gid}-${item.token}`}
-                item={item}
-                onLanguageDetected={handleLanguageDetected}
-                onAppear={() => {
-                  for (let offset = 1; offset <= 3; offset++) {
-                    const nextUrl = visibleGalleries[index + offset]?.thumbnailUrl;
-                    if (nextUrl) requestThumbnailCache(nextUrl);
-                  }
-                  const remaining = visibleGalleries.length - index - 1;
-                  if (loading.value || visibleGalleries.length === 0) return;
-                  if (listType.value === "popular") {
-                    if (remaining === 0) refreshPopularAtBottom();
-                  } else if (hasMore.value && remaining <= 4) {
-                    loadGalleries(
-                      currentPage.value + 1,
-                      listType.value,
-                      listType.value === "category" ? selectedCategory.value : null,
-                    );
-                  }
-                }}
-              />
-            ))}
+            <HStack spacing={8} padding={{ vertical: 4 }} frame={{ maxWidth: "infinity", alignment: "leading" }} listRowBackground={<></>} listRowSeparator="hidden">
+              <Button buttonStyle="plain" action={() => {
+                Keyboard.hide();
+                Navigation.present(<NavigationStack><FilterSheet initial={browseFilters.value} apply={applyBrowseFilters} /></NavigationStack>);
+              }}>
+                <HStack spacing={6} padding={{ horizontal: 10, vertical: 7 }} background={{ style: elevatedControlFill(), shape: "capsule" }}>
+                  <Image systemName="line.3.horizontal.decrease.circle" foregroundStyle={GLASS_TOKENS.accent} />
+                  <Text font="subheadline" fontWeight="semibold" foregroundStyle={GLASS_TOKENS.accent}>筛选</Text>
+                </HStack>
+              </Button>
+              {hasFilters(browseFilters.value) ? (
+                <Button buttonStyle="plain" action={() => applyBrowseFilters(emptyFilters())}>
+                  <Text font="caption" foregroundStyle={GLASS_TOKENS.accent}>清除</Text>
+                </Button>
+              ) : null}
+              <Text font="caption" foregroundStyle={secondaryLabelColor()} lineLimit={1}>
+                第 {currentPage.value + 1} 页{hasFilters(browseFilters.value) ? " · " + summary(browseFilters.value) : ""}
+              </Text>
+              <Spacer />
+              {savedBrowseSpot.value && savedBrowseSpot.value.page > currentPage.value && savedBrowseSpot.value.cursor ? (
+                <Button buttonStyle="bordered" action={resumeBrowsePage}>
+                  <Text font="caption" fontWeight="semibold">回到上次第 {savedBrowseSpot.value.page + 1} 页</Text>
+                </Button>
+              ) : currentPage.value > 0 ? (
+                <Button buttonStyle="plain" action={() => loadGalleries(0, listType.value, listType.value === "category" ? selectedCategory.value : null, { forceRefresh: true })}>
+                  <Text font="caption" foregroundStyle={GLASS_TOKENS.accent}>回第1页</Text>
+                </Button>
+              ) : null}
+            </HStack>
+            {renderPosterGrid(visibleGalleries, {
+              keyPrefix: "browse",
+              onLanguageDetected: handleLanguageDetected,
+              onAppearItem: (_, index) => {
+                for (let offset = 1; offset <= 4; offset++) {
+                  const nextUrl = visibleGalleries[index + offset]?.thumbnailUrl;
+                  if (nextUrl) requestThumbnailCache(nextUrl);
+                }
+                const remaining = visibleGalleries.length - index - 1;
+                if (loading.value || visibleGalleries.length === 0) return;
+                if (listType.value === "popular") {
+                  if (remaining === 0) refreshPopularAtBottom();
+                } else if (hasMore.value && remaining <= 6) {
+                  loadGalleries(
+                    currentPage.value + 1,
+                    listType.value,
+                    listType.value === "category" ? selectedCategory.value : null,
+                  );
+                }
+              },
+            })}
           </Section>
           { }
           {errorMsg.value ? (
@@ -4762,7 +5153,8 @@ type SearchSpot = {
 };
 function searchScope() {
   const c = loadConfig();
-  const user = (c.cookie || "").match(/(?:^|;\s*)ipb_member_id=(\d+)/)?.[1] || "guest";
+  const cookie = loadAccountCookie() || c.cookie || "";
+  const user = cookie.match(/(?:^|;\s*)ipb_member_id=(\d+)/)?.[1] || "guest";
   return "seh151_" + (user !== "guest" && (!c.siteChosen140 || c.exhentai) ? "ex_" : "eh_") + user;
 }
 function readSpots(scope:string):SearchSpot[] {
@@ -4774,7 +5166,7 @@ function readSpots(scope:string):SearchSpot[] {
 }
 function recordSpot(scope:string,spot:SearchSpot) {
   const key=(x:SearchSpot)=>JSON.stringify([x.q,x.filters]);
-  const list=[spot,...readSpots(scope).filter(v=>key(v)!==key(spot))].slice(0,8);
+  const list=[spot,...readSpots(scope).filter(v=>key(v)!==key(spot))].slice(0,25);
   Storage.set(scope,JSON.stringify(list));
   return list;
 }
@@ -4805,9 +5197,9 @@ function FilterBar({value,apply,spots,restore,clear}: {value: Filters; apply:(f:
     </Button>
     <Text font="caption" foregroundStyle={secondaryLabelColor()} lineLimit={1}
       frame={{maxWidth:"infinity",alignment:"leading"}}>{active ? summary(value) : "分类、语言和内容标签"}</Text>
-    {spots.length ? <Menu buttonStyle="plain" label={<Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent} padding={{vertical:8}}>已保存</Text>}>
+    {spots.length ? <Menu buttonStyle="plain" label={<Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent} padding={{vertical:8}}>已保存({spots.length})</Text>}>
       {spots.map((s,i)=><Button key={String(i)} title={spotTitle(s)} action={()=>restore(s)} />)}
-      <Button title="清空已保存的搜索" action={clear} />
+      <Button title="清空已保存的页码记录" action={clear} />
     </Menu> : null}
     {active ? <Button buttonStyle="plain" action={()=>apply(emptyFilters())}>
       <Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent} padding={{vertical:8}}>清除</Text>
@@ -4850,7 +5242,7 @@ function FilterSheet({initial,apply}: {initial:Filters;apply:(f:Filters)=>void})
           background={{style:"#1265bb",shape:"capsule"}}>应用</Text>
       </Button>
     </HStack>
-    <List listStyle="inset" listRowSpacing={5}>
+    <List listStyle="plain" listRowSpacing={5}>
       <Section>
         <ShelfHeader title="作品分类" caption="可多选，匹配任一类。留空则不限分类。"/>
         {[0,2,4,6,8].map(i=><HStack spacing={8} key={"cats"+i}>
@@ -5071,6 +5463,12 @@ function SearchView({
   };
 
   const applyFilters = (value: Filters) => {
+    const q = keyword.value.trim();
+    const hit = readSpots(scope).find((s) => s.q === q && JSON.stringify(s.filters) === JSON.stringify(value));
+    if (hit && hit.page > 0) {
+      restore(hit, true);
+      return;
+    }
     filterRef.current = value;
     filters.setValue(value);
     ++searchRequestSeq.current;
@@ -5083,12 +5481,17 @@ function SearchView({
     pageCache.current = new Map<number, EHGallerySearchPage>();
     estimated.setValue(false);
     loading.setValue(false);
-    doSearch(0, keyword.value.trim(), true);
+    doSearch(0, q, true);
   };
 
   const startSearch = (kw?: string) => {
     const next = (kw ?? keyword.value).trim();
     if (!next && !hasFilters(filterRef.current)) return;
+    const hit = readSpots(scope).find((s) => s.q === next && JSON.stringify(s.filters) === JSON.stringify(filterRef.current));
+    if (hit && hit.page > 0) {
+      restore(hit, true);
+      return;
+    }
     nearby.current = new Map<number, EHGallerySearchPage>();
     estimated.setValue(false);
     pageCache.current = new Map<number, EHGallerySearchPage>();
@@ -5110,6 +5513,7 @@ function SearchView({
     <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <PageBackground />
       <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+
         { }
         <HStack
           spacing={8}
@@ -5205,7 +5609,7 @@ function SearchView({
 
         <List
           key={`search-results-list-${resultsListIdentity.value}`}
-          listStyle="inset"
+          listStyle="plain"
           listRowSpacing={10}
           listSectionSpacing={24}
           scrollContentBackground="hidden"
@@ -5284,18 +5688,21 @@ function SearchView({
                   {` · 已找到 ${totalIsApproximate.value ? "约 " : ""}${totalCount.value.toLocaleString()} 条结果`}
                 </Text>
               </ZStack>
-              {feed.start>0 ? <Button buttonStyle="plain" action={()=>movePage(feed.start-1)}>
-                <Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent} padding={{vertical:10}}>↑ 查看第 {feed.start} 页</Text>
-              </Button> : null}
-              {visibleResults.map((item,index) => (
-                <GalleryRow
-                  key={`${item.gid}-${item.token}`}
-                  item={item}
-                  onLanguageDetected={handleLanguageDetected}
-                  onAppear={()=>feed.appear(item.gid,index>=visibleResults.length-5)}
-                  onDisappear={()=>feed.disappear(item.gid)}
-                />
-              ))}
+              {feed.start>0 ? <HStack spacing={12} padding={{vertical:6}}>
+                <Button buttonStyle="plain" action={()=>movePage(feed.start-1)}>
+                  <Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent}>↑ 上一页（第 {feed.start} 页）</Text>
+                </Button>
+                <Spacer />
+                <Button buttonStyle="plain" action={()=>movePage(0)}>
+                  <Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent}>回到第 1 页</Text>
+                </Button>
+              </HStack> : null}
+              {renderPosterGrid(visibleResults, {
+                keyPrefix: "search",
+                onLanguageDetected: handleLanguageDetected,
+                onAppearItem: (item, index) => feed.appear(item.gid, index >= visibleResults.length - 6),
+                onDisappearItem: (item) => feed.disappear(item.gid),
+              })}
               <HStack key={"tail-"+feed.end} frame={{maxWidth:"infinity",alignment:"center"}} padding={{vertical:12}}
                 onAppear={()=>{if(!feed.done&&!feed.error&&!feed.busy)void feed.more()}}>
                 {feed.error ? <Button buttonStyle="plain" action={()=>void feed.more()}>
@@ -5446,6 +5853,12 @@ function TagSearchPage({ query }: { query: string }) {
 
   
   const applyFilters = (value: Filters) => {
+    const q = keyword.value.trim();
+    const hit = readSpots(scope).find((s) => s.q === q && JSON.stringify(s.filters) === JSON.stringify(value));
+    if (hit && hit.page > 0) {
+      restore(hit, true);
+      return;
+    }
     filterRef.current = value;
     filters.setValue(value);
     ++searchRequestSeq.current;
@@ -5458,7 +5871,7 @@ function TagSearchPage({ query }: { query: string }) {
     pageCache.current = new Map<number, EHGallerySearchPage>();
     estimated.setValue(false);
     loading.setValue(false);
-    doSearch(0, keyword.value.trim(), true);
+    doSearch(0, q, true);
   };
 
   const opened=useRef("");
@@ -5472,8 +5885,10 @@ function TagSearchPage({ query }: { query: string }) {
     pageCache.current = new Map<number, EHGallerySearchPage>();
     resultsListIdentity.setValue(resultsListIdentity.value + 1);
     keyword.setValue(query);
-    const saved=readSpots(scope).find(s=>s.q===query);
-    if(saved)restore(saved,false);else doSearch(0, query);
+    filterRef.current = emptyFilters();
+    filters.setValue(emptyFilters());
+    const saved = readSpots(scope).find(s => s.q === query);
+    if (saved) restore(saved, false); else doSearch(0, query);
     return leave;
   }, [query,scope]);
 
@@ -5493,6 +5908,7 @@ function TagSearchPage({ query }: { query: string }) {
     <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <PageBackground />
       <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+
         { }
         <HStack
           spacing={8}
@@ -5536,7 +5952,7 @@ function TagSearchPage({ query }: { query: string }) {
 
         <List
           key={`tag-search-results-list-${resultsListIdentity.value}`}
-          listStyle="inset"
+          listStyle="plain"
           listRowSpacing={10}
           listSectionSpacing={24}
           scrollContentBackground="hidden"
@@ -5570,18 +5986,21 @@ function TagSearchPage({ query }: { query: string }) {
               >
                 {api.exhentai ? "🧿 ExHentai 里站" : "🌐 E-Hentai 表站"} · 标签搜索 · 已找到 {totalIsApproximate.value ? "约 " : ""}{totalCount.value.toLocaleString()} 条结果
               </Text>
-              {feed.start>0 ? <Button buttonStyle="plain" action={()=>movePage(feed.start-1)}>
-                <Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent} padding={{vertical:10}}>↑ 查看第 {feed.start} 页</Text>
-              </Button> : null}
-              {visibleResults.map((item,index) => (
-                <GalleryRow
-                  key={`${item.gid}-${item.token}`}
-                  item={item}
-                  onLanguageDetected={handleLanguageDetected}
-                  onAppear={()=>feed.appear(item.gid,index>=visibleResults.length-5)}
-                  onDisappear={()=>feed.disappear(item.gid)}
-                />
-              ))}
+              {feed.start>0 ? <HStack spacing={12} padding={{vertical:6}}>
+                <Button buttonStyle="plain" action={()=>movePage(feed.start-1)}>
+                  <Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent}>↑ 上一页（第 {feed.start} 页）</Text>
+                </Button>
+                <Spacer />
+                <Button buttonStyle="plain" action={()=>movePage(0)}>
+                  <Text font="subheadline" foregroundStyle={GLASS_TOKENS.accent}>回到第 1 页</Text>
+                </Button>
+              </HStack> : null}
+              {renderPosterGrid(visibleResults, {
+                keyPrefix: "search",
+                onLanguageDetected: handleLanguageDetected,
+                onAppearItem: (item, index) => feed.appear(item.gid, index >= visibleResults.length - 6),
+                onDisappearItem: (item) => feed.disappear(item.gid),
+              })}
               <HStack key={"tail-"+feed.end} frame={{maxWidth:"infinity",alignment:"center"}} padding={{vertical:12}}
                 onAppear={()=>{if(!feed.done&&!feed.error&&!feed.busy)void feed.more()}}>
                 {feed.error ? <Button buttonStyle="plain" action={()=>void feed.more()}>
@@ -5680,7 +6099,7 @@ function LocalLibraryView() {
     const previousSite = api.exhentai;
     api.exhentai = record.site === "ex";
     try {
-      await Navigation.present(<NavigationStack><TagSearchPage query={record.query} /></NavigationStack>);
+      await presentFull(<NavigationStack><TagSearchPage query={record.query} /></NavigationStack>);
     } finally {
       api.exhentai = previousSite;
     }
@@ -5739,7 +6158,7 @@ function LocalLibraryView() {
     <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <PageBackground />
       <List
-        listStyle="inset"
+        listStyle="plain"
         listRowSpacing={4}
         listSectionSpacing={6}
         scrollContentBackground="hidden"
@@ -5995,12 +6414,14 @@ function SettingsView({
   onExhentaiChange,
   onAppearanceChange,
   onContentPreferenceChange,
+  onExit,
 }: {
   isLoggedIn: Observable<boolean>;
   onLogin: () => void;
   onExhentaiChange: () => void;
   onAppearanceChange: () => void;
   onContentPreferenceChange: (hideAIContent: boolean) => void;
+  onExit?: () => void;
 }) {
   
   const appearanceTick = useObservable(0);
@@ -6158,7 +6579,7 @@ function SettingsView({
     <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <PageBackground />
       <List
-        listStyle="inset"
+        listStyle="plain"
         listRowSpacing={10}
         listSectionSpacing={24}
         scrollContentBackground="hidden"
@@ -6219,10 +6640,11 @@ function SettingsView({
             <ShelfHeader title="内容与隐私" caption="管理本地资料、浏览记录与内容显示偏好" />
             <SettingsSurface>
               <VStack alignment="leading" spacing={10} padding={14} frame={{ maxWidth: "infinity", alignment: "leading" }}>
-                <GlassActionButton title="自动更新" systemImage="arrow.down.circle" action={()=>void Navigation.present(<NavigationStack><PrivateUpdatePanel/></NavigationStack>)}/>
+                <GlassActionButton title="自动更新" systemImage="arrow.down.circle" action={()=>void presentFull(<NavigationStack><PrivateUpdatePanel/></NavigationStack>)}/>
                 <GlassActionButton title="观看历史与搜索记录" systemImage="clock.arrow.circlepath" action={()=>void launchShelf()}/>
+{onExit ? <GlassActionButton title="退出阅读器" systemImage="xmark.circle" destructive action={onExit}/> : null}
                 <GlassActionButton title="账号收藏" systemImage="heart.circle" action={()=>void openAccountFavorites(hideAIContent.value)}/>
-                <GlassActionButton title="本地资料库" systemImage="books.vertical.fill" tint={browserImportLabelColor()} action={async () => { await Navigation.present(<NavigationStack><LocalLibraryView /></NavigationStack>); }} />
+                <GlassActionButton title="本地资料库" systemImage="books.vertical.fill" tint={browserImportLabelColor()} action={async () => { await presentFull(<NavigationStack><LocalLibraryView /></NavigationStack>); }} />
                 <SettingsToggle
                   title="屏蔽 AI 内容"
                   systemImage="wand.and.stars.inverse"
@@ -6624,7 +7046,7 @@ function SettingsView({
         { }
         <Section>
           <VStack alignment="leading" spacing={10} frame={{ maxWidth: "infinity", alignment: "leading" }} listRowBackground={<></>} listRowSeparator="hidden">
-            <ShelfHeader title="关于" caption="个人使用 v2.3.7 · 自动更新 & 私有同步" />
+            <ShelfHeader title="关于" caption="个人使用 v2.4.9 · 自动更新 & 私有同步" />
             <SettingsSurface>
               <VStack alignment="leading" spacing={4} padding={14} frame={{ maxWidth: "infinity", alignment: "leading" }}>
                 <Text font="body" foregroundStyle={labelColor()}>个人使用</Text>
@@ -6714,7 +7136,7 @@ function saveConfig(partial: Partial<Config>): void {
 
 
 
-const updateVersion="2.3.7";
+const updateVersion="2.4.9";
 const updateKey="sehviewer.private.update.reader.v1";
 const updateSource="https://api.github.com/repos/spikeZzzzzz/personal-use";
 const updateRaw="https://raw.githubusercontent.com/spikeZzzzzz/personal-use/main";
@@ -6910,6 +7332,7 @@ function PrivateUpdatePanel(){
 
 
 function MainApp() {
+  const rootDismiss = Navigation.useDismiss();
   useEffect(()=>{startUpdateCheck()},[]);
   const tabIndex = useObservable<number>(()=>readSpots(searchScope()).length ? 1 : 0);
   const isLoggedIn = useObservable(api.isLoggedIn);
@@ -6969,7 +7392,7 @@ function MainApp() {
     >
       { }
       <NavigationStack tag={0} tabItem={<Label title="浏览" systemImage="photo.on.rectangle" />}>
-        <BrowseView refreshSignal={exhentaiEnabled.value} hideAIContent={hideAIContent.value} />
+        <BrowseView refreshSignal={exhentaiEnabled.value} hideAIContent={hideAIContent.value} onExit={rootDismiss} />
       </NavigationStack>
 
       { }
@@ -6991,6 +7414,7 @@ function MainApp() {
             appearanceMode.setValue(currentAppearance);
             appearanceScheme.setValue(resolvedAppearance);
           }}
+          onExit={rootDismiss}
         />
       </NavigationStack>
     </TabView>
@@ -7015,7 +7439,7 @@ async function run() {
   
   currentAppearance = loadConfig().appearance || "system";
   resolvedAppearance = currentAppearance === "system" ? systemAppearance : currentAppearance;
-  await Navigation.present(
+  await presentFull(
     <NavigationStack>
       <AppRoot />
     </NavigationStack>,

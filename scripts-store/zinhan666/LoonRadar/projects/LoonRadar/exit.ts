@@ -112,7 +112,15 @@ export async function networkType(asn:string,timeout=3000):Promise<string>{
   }catch{return ''}
 }
 
+// Never pass an address through to a widget. No masked text is created by default.
+export function mask550(addr:string){
+ const v4=addr.split('.')
+ if(v4.length===4&&v4.every(n=>/^\d{1,3}$/.test(n)&&Number(n)<256))return v4[0]+'.*.*.'+v4[3]
+ const v6=addr.toLowerCase().match(/^([a-f0-9]{1,4}):[a-f0-9:]*:([a-f0-9]{1,4})$/)
+ return v6?v6[1]+':*:*:'+v6[2]:''
+}
 type Options={
+  masked550?:boolean,
   only?:string,marker?:(address:string)=>string,
   path?:(domain:string)=>string, health?:any, save?:(state:any)=>void,
   backup?:string, bgpKey?:string, retry?:boolean
@@ -301,24 +309,19 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
   const verification=!ip||!addr?'待检测':disagrees?'有分歧':matchCount>=3?'多源核对':matchCount===2?'双源核对':'单源'
   const compared=[...new Set(same.filter(x=>x!==first&&!used.includes(x.domain)).map(x=>x.domain))]
   const audit=[verification,'主来源 · '+(first?.name||'无')+' · 同地址可比来源 '+(addr?corroborated.length:0)+' 个',...evidence,...supplement,'住宅属性 · '+verdict+'。运营商、风险低及未标记机房均不能确认住宅用途。',...factors,bgp,...notes].filter(Boolean)
+  if(ip&&addr&&opts.masked550&&!disagrees)Object.assign(ip,{mask550:mask550(addr)})
   return {ip,verification,compared,tag:addr?opts.marker?.(addr):undefined,used,supplement,audit,originConflict,ipError:ip?'':'查询失败',host:first?.domain||'',source:first?.name||'',summary:[...notes,...supplement].join(' · ')}
 }
-// Some Loon versions return per-host errors on concurrent batches.
-let pendingMatch:Promise<void>=Promise.resolve()
-function serialMatch(requests:object[]){
-  const next=pendingMatch.then(()=>read('loon_rule_match_batch',{requests}))
-  pendingMatch=next.then(()=>{},()=>{})
-  return next
-}
-export async function simulated(urls:string[],rows:any[],flow:string,roots?:Record<string,string>):Promise<string[]> {
+export async function simulated(urls:string[],rows:any[],flow:string,roots?:Record<string,string>,end?:number):Promise<string[]> {
   if(flow!=='rule'||!urls.length) return []
   if(urls.length>20){
-    const parts=await Promise.all(Array.from({length:Math.ceil(urls.length/15)},(_,i)=>simulated(urls.slice(i*15,i*15+15),rows,flow,roots)))
+    const parts=await Promise.all(Array.from({length:Math.ceil(urls.length/15)},(_,i)=>simulated(urls.slice(i*15,i*15+15),rows,flow,roots,end)))
     return parts.flat()
   }
   try {
     const requests=urls.map(url=>({host:url.split('/')[2],url,protocol:'https',port:443,resolve:true}))
-    const r=await serialMatch(requests)
+    const r=await read('loon_rule_match_batch',{requests},undefined,end)
+    if(end!=null&&Date.now()>=end)return urls.map(()=>'')
     const list=r.results??r.items
     if(!Array.isArray(list))return urls.map(()=>'')
     const ordered=list.length===urls.length&&list.every((x,i)=>x?.host===requests[i].host)

@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-27T05:24:34+00:00",
-  "count": 36,
-  "project_count": 129,
+  "updated_at": "2026-12-27T12:59:00+00:00",
+  "count": 35,
+  "project_count": 125,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -406,18 +406,18 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 47,
+      "stars": 48,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "5.4.1",
+          "version": "7.6.0",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
-          "files": 37,
+          "files": 41,
           "icon": "waveform.path.ecg",
           "source": "tree"
         }
@@ -754,6 +754,26 @@
       ]
     },
     {
+      "repo": "chaoscard/Scripting",
+      "url": "https://github.com/chaoscard/Scripting",
+      "stars": 4,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "Pix-Scripting",
+          "version": "1.9.4",
+          "description": "液态玻璃风格 Pixiv 客户端",
+          "dir": "scripts-store/chaoscard/Scripting/projects/Pix-Scripting",
+          "entry": "index.tsx",
+          "files": 174,
+          "icon": "paintpalette",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "zy5120/BMW-Companion-ScriptingAPP-",
       "url": "https://github.com/zy5120/BMW-Companion-ScriptingAPP-",
       "stars": 4,
@@ -769,26 +789,6 @@
           "entry": "index.tsx",
           "files": 88,
           "icon": "car.side.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "chaoscard/Scripting",
-      "url": "https://github.com/chaoscard/Scripting",
-      "stars": 3,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "其他",
-      "projects": [
-        {
-          "name": "Pix-Scripting",
-          "version": "1.9.4",
-          "description": "液态玻璃风格 Pixiv 客户端",
-          "dir": "scripts-store/chaoscard/Scripting/projects/Pix-Scripting",
-          "entry": "index.tsx",
-          "files": 174,
-          "icon": "paintpalette",
           "source": "tree"
         }
       ]
@@ -1353,11 +1353,11 @@
         },
         {
           "name": "青灯考途",
-          "version": "0.7.5",
-          "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹，斩妖除魔。",
+          "version": "0.8.4",
+          "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹、归家柳府，斩妖破局。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu",
           "entry": "index.tsx",
-          "files": 16,
+          "files": 17,
           "icon": "flame.fill",
           "source": "tree"
         }
@@ -1453,12 +1453,32 @@
       "projects": [
         {
           "name": "个人使用",
-          "version": "2.3.7",
+          "version": "2.4.9",
           "description": "个人使用版（基于 Suairk 原作修改）。Cookie 本机钥匙串自动保存，支持专属私有仓库加密同步。",
           "dir": "scripts-store/spikeZzzzzz/personal-use/projects/personal-use",
           "entry": "index.tsx",
           "files": 13,
           "icon": "book.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "unmime/scripting-muse-quota",
+      "url": "https://github.com/unmime/scripting-muse-quota",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "Muse 额度监控",
+          "version": "1.5.1",
+          "description": "每周余量、重置时间与永久词元",
+          "dir": "scripts-store/unmime/scripting-muse-quota/projects/scripting-muse-quota",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "chart.bar.fill",
           "source": "tree"
         }
       ]
@@ -1473,8 +1493,8 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.58",
-          "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
+          "version": "2.63",
+          "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity／OpenDesign 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
           "files": 14,
@@ -1504,56 +1524,6 @@
       ]
     },
     {
-      "repo": "xiaowen13d/scripting",
-      "url": "https://github.com/xiaowen13d/scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Good 小组件",
-          "version": "1.4.7",
-          "description": "Good 问候 + 三根竖条（当前天气、最高/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。",
-          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_good-widget",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "cloud.moon.fill",
-          "source": "tree"
-        },
-        {
-          "name": "XuiPulse 面板监控",
-          "version": "2.8.4",
-          "description": "通过 3x-ui 面板内置 MCP 监控服务器 CPU、内存、磁盘、流量与入站状态，带桌面小组件。",
-          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_xuipulse",
-          "entry": "index.tsx",
-          "files": 8,
-          "icon": "server.rack",
-          "source": "tree"
-        },
-        {
-          "name": "健身小组件",
-          "version": "1.2.0",
-          "description": "读取「健康」数据，展示今日步数、步行距离、已爬楼层与近一周步数趋势折线图；支持小号与中号两种尺寸。",
-          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_fitness-widget",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "figure.run",
-          "source": "tree"
-        },
-        {
-          "name": "天气位置小组件",
-          "version": "1.8.0",
-          "description": "上层显示天气与下雨提前提示（天气数据源可切换：彩云 / 中国天气 / Open-Meteo），下层显示以当前定位为中心的矢量地图（彩色 / 浅色可选，基于 OpenStreetMap 数据自绘）；每 5 分钟刷新，跟随深色模式。 支持街道名称开关和 50%–200% 地图缩放。",
-          "dir": "scripts-store/xiaowen13d/scripting/projects/scripts_weather-widget",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "cloud.sun.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "xiaoxiangzima/deepseek-usage-widget",
       "url": "https://github.com/xiaoxiangzima/deepseek-usage-widget",
       "stars": 0,
@@ -1569,26 +1539,6 @@
           "entry": "index.tsx",
           "files": 13,
           "icon": "sparkles",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "xqqhygmh8v-rgb/link-purifier",
-      "url": "https://github.com/xqqhygmh8v-rgb/link-purifier",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "模板与示例",
-      "projects": [
-        {
-          "name": "链接净化",
-          "version": "1.0.0",
-          "description": "粘贴一段分享文案或链接，自动提取其中所有 http/https 链接并净化：去掉 utm_*、spm、share_*、from、ref、fbclid、gclid 等跟踪参数，保留 id、token 等必要参数，同时去掉尾部多余标点。逐条展示净化前后对比与去掉的参数个数，支持一键复制；多个链接可逐个复制或全部复制。内置淘宝分享、小红书分享、带 UTM 的链接、多链接混排等示例。纯本地运行，不联网、不收集数据，只使用剪贴板权限。",
-          "dir": "scripts-store/xqqhygmh8v-rgb/link-purifier/projects/link-purifier",
-          "entry": "index.tsx",
-          "files": 4,
-          "icon": "wand.and.stars",
           "source": "tree"
         }
       ]

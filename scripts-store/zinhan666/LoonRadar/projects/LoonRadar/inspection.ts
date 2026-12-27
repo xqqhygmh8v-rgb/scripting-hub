@@ -231,5 +231,5 @@ export function summary520(){
     return partial?.version===radarVersion&&partial.at>=Number(get('reset523')||0)&&partial.at>Number(get('basic451')?.started||0)&&recent(partial.at,24*hour)?[note,'最近一次分项读取 · '+stamp451(partial.at),...partial.lines,partial.tip].filter(Boolean).join('\n'):note
   }
   const last=partial?.version===radarVersion&&partial?.at>r.at&&partial.at>Number(get('basic451')?.started||0)&&recent(partial.at,24*hour)?['最近一次分项读取 · '+stamp451(partial.at),...partial.lines]:[]
-  return ['Loon Radar 5.4.1 · '+stamp451(r.at),...r.lines,r.tip,...last].filter(Boolean).join('\n')
+  return ['Loon Radar '+radarVersion+' · '+stamp451(r.at),...r.lines,r.tip,...last].filter(Boolean).join('\n')
 }

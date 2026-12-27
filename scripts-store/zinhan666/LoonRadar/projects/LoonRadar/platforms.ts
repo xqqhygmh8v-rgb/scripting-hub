@@ -1,3 +1,4 @@
+import {view550,epoch525,hidden521} from './storage'
 // 线路匹配、平台缓存与按预算补测
 import { policies, read, resolve } from './client'
 import { estimate, ipSample, networkType, simulated, sources } from './exit'
@@ -49,28 +50,31 @@ function marker(address:string){
   }
   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)
 }
-export type Context={frameSites548?:any[],tunnel?:number,roots?:Record<string,string>,selection?:string,saveRoutes?:()=>void,scope:string,paths:string[],extra:Record<string,string>,match:(u:string[])=>Promise<string[]>}
+export type Context={when?:number,frameSites548?:any[],tunnel?:number,roots?:Record<string,string>,selection?:string,saveRoutes?:()=>void,scope:string,paths:string[],extra:Record<string,string>,match:(u:string[],end?:number)=>Promise<string[]>}
 export type Hop={k:number,url:string}
 export const hops=(v:any):Hop[]=>Array.isArray(v?.hops)?v.hops.filter((x:Hop)=>Number.isInteger(x.k)&&x.k>=0&&x.k<targets.length&&typeof x.url==='string'&&x.url&&redirect(x.k,x.url)===x.url):[]
 
-export async function context(st:any,rows:any[],ipOnly=false):Promise<Context>{
+export async function context(st:any,rows:any[],ipOnly=false,end?:number):Promise<Context>{
   const scope=JSON.stringify([st.activeProfile,st.flowMode])
   const global=st.globalPolicy?.name??st.globalPolicy??st.policy
   const target=typeof global==='string'?resolve(rows,global):null
   const globalNode=target?.node||(target?.label==='直连'?'DIRECT':target?.label==='拒绝'?'REJECT':
     typeof global==='string'?global:'')
   const roots:Record<string,string>={}
-  const match=async (list:string[])=>st.flowMode==='rule'?simulated(list,rows,st.flowMode,roots):
+  // Each phase supplies its own deadline. Verification can outlive the first match.
+  const match=async (list:string[],stop?:number)=>st.flowMode==='rule'?simulated(list,rows,st.flowMode,roots,stop):
     list.map(()=>st.flowMode==='direct'?'DIRECT':(st.flowMode==='global'||st.flowMode==='proxy')?globalNode:'')
   const extras=ipOnly?[]:sites.flatMap((_,i)=>{
     const saved=get('detail'+i)
     const valid=saved?.when>Date.now()-6*hour&&saved.when<=Date.now()
     return [...hops(get('site'+i)).map(h=>h.url),...(valid?extraURLs(i,saved):[])]
   })
-  const [primary,other]=await Promise.all([match(ipOnly?providers:urls),match(extras)])
+  const primaryUrls=ipOnly?providers:urls
+  const unique=[...new Set(extras.filter(url=>!primaryUrls.includes(url)))]
+  const [primary,other]=await Promise.all([match(primaryUrls,end),match(unique,end)])
   const paths=urls.map((_,i)=>primary[ipOnly?i-targets.length:i]||'')
   const extra:Record<string,string>={}
-  extras.forEach((u,i)=>extra[u]=other[i]||'')
+  for(const u of extras){const i=primaryUrls.indexOf(u);extra[u]=(i>=0?primary[i]:other[unique.indexOf(u)])||''}
   const c:Context={tunnel:st.startedAt,scope,paths,extra,match,roots,selection:selection(rows)}
   if(!ipOnly)c.saveRoutes=()=>remember(c,rows,st)
   else c.saveRoutes=()=>memo('manual451.ipRoutes558',{tunnel:st.startedAt,key:scopeKey(st),selection:c.selection,
@@ -80,7 +84,7 @@ export async function context(st:any,rows:any[],ipOnly=false):Promise<Context>{
 
 export async function live(ipOnly=false,end=Infinity){
   const [st,rows]=await Promise.all([read('loon_status'),policies()])
-  const c=await context(st,rows,ipOnly)
+  const c=await context(st,rows,ipOnly,Number.isFinite(end)?end:undefined)
   if(!ipOnly&&Date.now()<end)c.saveRoutes?.()
   return c
 }
@@ -120,9 +124,16 @@ export function item(c:Context,id:string){
   if(i>=0&&!ready(c,i,v))return null
   if(id==='ip'&&v?.host&&!c.paths[ipIndex(v.host)])return null
   if(!v||!Number.isFinite(v.when)||!Number.isFinite(v.next)||v.next<=v.when||v.path!==route(c,id,v)||v.when>Date.now())return null
-  if(priorTunnel(c,v.when)&&!(v.state==='限流'&&v.next>Date.now()))return null
+  if((priorTunnel(c,v.when)||i<0&&beforeReset(v.when))&&!(v.state==='限流'&&v.next>Date.now()))return null
   if(v.ok&&!v.stale&&v.next>v.when+ttl(id,v.state))return {...v,next:v.when+ttl(id,v.state)}
   return v
+}
+
+export function ipPause580(c:Context,ip:any){
+  const last=get('manual451.ip538')
+  return last?.retryAt>Date.now()&&recent(last.at,1800000)&&last.tunnel===c.tunnel&&
+    !beforeReset(last.at)&&last.path===route(c,'ip')&&
+    !(Math.max(ip?.when||0,ip?.failedAt||0,ip?.checkAttempt||0)>last.at)?last:null
 }
 
 export function due(c:Context,id:string){
@@ -135,9 +146,9 @@ export function commit(c:Context,id:string,data:any,failed:boolean){
   const attempts=failed?(old?.attempts||0)+1:0
   const cap=id==='ip'||id==='dns'||['超时','连接失败'].includes(data.state)?hour/2:data.state==='异常'?hour:data.state==='验证'?2*hour:6*hour
   const transient=id.startsWith('site')&&['超时','连接失败'].includes(data.state)
-  const retry=now+Math.max(Math.min((transient?300000:data.retry||hour/4)*2**Math.min(attempts-1,4),cap),data.wait||0)
+  const retry=now+Math.max(Math.min((transient?300000:data.retry||(id==='ip'?300000:hour/4))*2**Math.min(attempts-1,4),cap),data.wait||0)
   if(failed&&!data.changed&&old?.ok&&now-old.when<ttl(id)*2&&!['验证','限流'].includes(data.state)&&!id.startsWith('site')){
-    put(id,{...old,attempts,stale:true,next:retry})
+    put(id,{...old,attempts,failedAt:now,stale:true,next:retry})
     return
   }
   put(id,{...data,...(id.startsWith('site')?{lastOK:failed?(old?.lastOK||(old?.ok?old.when:0)):now}:{}),path:route(c,id,data),when:now,next:failed?retry:now+ttl(id,data.state),ok:!failed,attempts})
@@ -161,6 +172,14 @@ function location(c:Context,e:any,i:number,ip:any){
   if(same)return {area:'≈'+ip.ip.code,via:'同一最终节点的 IP 样本'+note}
   const area=estimate(node,'')
   return {area,via:(area==='直连'?'直连线路':area==='—'?'无出口证据':'节点名称推断')+note}
+}
+
+function ipEvidence580(ip:any){
+  const attempt=ip?.checkAttempt||0,checked=ip?.checked||0
+  const failed=Math.max(ip?.failedAt||0,attempt>checked?attempt:0)
+  return {ipRechecked:checked>ip?.when&&checked>failed?checked:undefined,
+    ipChecked:checked||ip?.when,failed570:failed||undefined,
+    cached:!!(ip?.old||ip?.stale||failed>checked)}
 }
 
 export function report(c:Context){
@@ -202,7 +221,8 @@ export function report(c:Context){
       return /预算|窗口/.test(x.note)?'限时延后':/未获得/.test(x.note)?'待重试':/批次/.test(x.note)?'排队中':'待复核'
     return v?'待补测':'待测'
   })
-  return {entries,why,routeUnverified:false,ipRechecked:ip?.checked>ip?.when?ip.checked:undefined,ipChecked:ip?.checked||ip?.when,dnsWhen:d?.when,ip:ip?.ip,verification:ip?.verification,source:ip?.source,ipWhen:ip?.when,cached:ip?.old,ipError:ip?.ipError,
+  return {entries,why,routeUnverified:false,...ipEvidence580(ip),dnsWhen:d?.when,ip:ip?.ip,verification:ip?.verification,source:ip?.source,ipWhen:ip?.when,
+    matched570:!!(ip?.ok&&ip.ip),ipError:ip?.ipError,
     a:d?.a,aaaa:d?.aaaa,dnsOld:d?.old,results:entries.map(e=>e?.state),regions:entries.map(e=>e?.area),old:entries.map(e=>e?.old)}
 }
 
@@ -259,6 +279,13 @@ export function lightCheckAt(ip:any){
  return ip?.ok&&!ip.stale&&ip.ip&&ip.host&&!ip.host.includes('ipbgp')?ip.checkAfter||ip.when+hour/2:0
 }
 
+export function ipPlan580(c:Context){
+ const ip=item(c,'ip'),now=Date.now(),checkAt=lightCheckAt(ip)
+ const full=!ip||ip.next<=now,light=checkAt>0&&checkAt<=now
+ const pause=(full||light)&&ipPause580(c,ip)
+ return {ip,full:!pause&&full,light:!pause&&light,ready:!pause&&(full||light),pause}
+}
+
 export function retryTarget(c?:Context|null){
  let next=Infinity
  const ip=c?item(c,'ip'):null
@@ -283,7 +310,8 @@ export function backlog(c?:Context|null){
   return {pending,missing}
 }
 
-export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widget:boolean,progress:(s:string)=>void,end=Infinity,onBatch?:(indices:number[])=>void,minimal=false,origin='组件',onIdle?:(reason:string)=>void){
+export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widget:boolean,progress:(s:string)=>void,end=Infinity,onBatch?:(indices:number[])=>void,minimal=false,origin='组件',onIdle?:(reason:string)=>void,valid551=()=>true){
+  const managed551=mode==='auto'&&origin==='维护'
   const zone=widget&&(mode==='media'||mode==='ai')
   const auto=mode==='auto'||zone,only=mode==='ip'
   const reasons:Record<number,{at:number,note:string}>={}
@@ -297,7 +325,9 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
   const queue=mode==='auto'?readSites548(c):c
   if(mode==='auto')workState(queue,'已核对队列')
   const batch527=mode==='auto'?get('batch526'):null
-  const ipOnly527=batch527&&c.tunnel&&batch527.tunnel===c.tunnel&&recent(batch527.at,60000)&&lightCheckAt(item(c,'ip'))>0&&lightCheckAt(item(c,'ip'))<=Date.now()
+  const plan=ipPlan580(c),cachedIP=plan.ip
+  const ipOnly527=mode==='auto'&&!managed551&&plan.ready&&batch527&&c.tunnel&&
+    batch527.tunnel===c.tunnel&&recent(batch527.at,60000)
   const jobs=sites.map((_,i)=>i).filter(i=>{
     if(ipOnly527)return false
     if(!primaryReady(c,i)){skipReason(i,'等待策略核对');return false}
@@ -355,7 +385,7 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
       if(jobs.length)onIdle?.('剩余时间不足')
       for(const i of jobs)skipReason(i,'预算不足')
       jobs.length=0
-      if(cutoff-Date.now()<400||!lightCheckAt(item(c,'ip'))||lightCheckAt(item(c,'ip'))>Date.now())return {c,message:'本轮预算不足'}
+      if(cutoff-Date.now()<400||!managed551&&!plan.light)return {c,message:'本轮预算不足'}
     }
     if(jobs.length){
       if(!zone){if(c.tunnel)memo('batch526',{at:Date.now(),tunnel:c.tunnel});if(minimal)memo('forcedAI526',jobs[0]>=6?Date.now():0);onBatch?.(jobs);memo('turn520',jobs[0]<6?'ai':'media')}
@@ -367,11 +397,9 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
   const previous=get('ip')
   const uncertain=previous?.host&&!priorTunnel(c,previous.when)&&!c.paths[ipIndex(previous.host)]&&
     previous.when<=Date.now()&&previous.next>Date.now()
-  const check=lightCheckAt(item(c,'ip'))
-  const lightDue=check>0&&Date.now()>=check
-  const platformOnly=mode==='media'||mode==='ai'||minimal&&jobs.length>0&&!lightDue&&!due(c,'ip')&&!due(c,'dns')
-  const wantIP=!platformOnly&&(!auto||(!uncertain&&c.paths.slice(targets.length,-1).some(x=>!!x&&!x.startsWith('REJECT'))&&due(c,'ip')))
-  const cachedIP=item(c,'ip')
+  const lightDue=plan.light
+  const platformOnly=mode==='media'||mode==='ai'||minimal&&jobs.length>0&&!plan.ready&&!due(c,'dns')
+  const wantIP=!platformOnly&&(!auto||plan.full&&!uncertain&&c.paths.slice(targets.length,-1).some(x=>!!x&&!x.startsWith('REJECT')))
   const light=auto&&!platformOnly&&!wantIP&&lightDue
   const wantDNS=!platformOnly&&!only&&(!auto||due(c,'dns'))
   const deferredAI=()=>Object.entries(reasons).some(([i,r])=>Number(i)>=6&&/预算|较长窗口/.test(r.note))
@@ -380,9 +408,15 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
   if(mode==='auto')memo('manual451.jobs538',{at:start,origin,jobs:jobs.slice(),light,wantIP})
   const pending:{id:string,data:any,failed:boolean}[]=[]
   let summary=''
-  const ipTask=async()=>{
+  const ticket551=managed551?get('tick518')?.token:undefined
+  const e551=managed551?epoch525():''
+  const live551=()=>!managed551?valid551():(!ticket551||get('tick518')?.token===ticket551)&&maintenanceOn()&&
+    valid551()&&e551===epoch525()&&!hidden521(start)&&!beforeReset(start)&&!priority527()
+  const attemptedIP=wantIP||light
+  let ipState='等待响应'
+  const ipTask=async(cutoff:number)=>{
     if(!wantIP&&!light)return
-    memo('manual451.ip538',{at:Date.now(),origin,light})
+    memo('manual451.ip538',{at:start,origin,light,state:'检测中',tunnel:c.tunnel})
     let changed=false
     if(light&&cachedIP.tag){
       const single=await ipSample(Math.max(1,Math.min(1000,cutoff-Date.now())),h=>h===cachedIP.host,false,undefined,
@@ -396,8 +430,9 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
       pending.push({id:'ip',data:{host:cachedIP.host,used:cachedIP.used,ipError:'出口变化',changed:true},failed:true})
       if(Date.now()+500>=cutoff)return
     }
-    const sample=await ipSample(auto?Math.max(1,Math.min(1900,cutoff-Date.now())):widget?1800:5000,host=>Date.now()<cutoff&&!!c.paths[ipIndex(host)]&&!c.paths[ipIndex(host)].startsWith('REJECT'),false,undefined,{...prefs(c),marker,save:v=>{if(Date.now()<cutoff)prefs(c).save(v)}})
-    if(Date.now()>=cutoff)return
+    const sample=await ipSample(auto?Math.max(1,Math.min(1900,cutoff-Date.now())):widget?1800:5000,host=>Date.now()<cutoff&&!!c.paths[ipIndex(host)]&&!c.paths[ipIndex(host)].startsWith('REJECT'),false,undefined,{...prefs(c),masked550:view550().masked,marker,save:v=>{if(Date.now()<cutoff)prefs(c).save(v)}})
+    if(Date.now()>=cutoff){ipState='采集超时';return}
+    ipState='等待线路复核'
     if(!auto||Date.now()+1950<cutoff)await enrich(sample,widget).catch(()=>undefined)
     const {ip,verification,compared,source,host,tag,ipError,used,supplement,summary:notes}=sample
     summary=(ip?'采用 '+source:'IP 查询失败')+' · '+notes
@@ -408,13 +443,14 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
     }
     pending.push({id:'ip',data:{ip,verification,compared,source,host,tag,ipError,used,supplement},failed:!ip})
   }
-  const dnsTask=async()=>{
+  const dnsTask=async(cutoff:number)=>{
     if(!wantDNS)return
     const [a,aaaa]=await Promise.all([dns('A',auto?cutoff:undefined),dns('AAAA',auto?cutoff:undefined)])
+    if(auto&&Date.now()>=cutoff)return
     pending.push({id:'dns',data:{a,aaaa},failed:(!a.ok&&!a.empty)||(!aaaa.ok&&!aaaa.empty)})
   }
 
-  const serviceTask=async()=>{
+  const serviceTask=async(jobs:number[],cutoff:number)=>{
     if(zone&&mode==='ai')jobs.sort((a,b)=>Number(a>7)-Number(b>7))
     let count=0
     await runSites(jobs,cutoff,auto,async i=>{
@@ -429,7 +465,7 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
         }
         const result=await probe(i,auto,async(k,url)=>{
           if(Date.now()>=cutoff){unsafe=true;return false}
-          const n=c.extra[url]||(await c.match([url]))[0]
+          const n=c.extra[url]||(await c.match([url],auto?cutoff:undefined))[0]
           if(!n){unsafe=true;return false}
           if(n!==c.paths[k]||n.startsWith('REJECT')){links.push({k,url});c.extra[url]=n;return false}
           links.push({k,url})
@@ -448,9 +484,10 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
   }
   let count=0,done=0,ipSaved=false,lastContext=c
   const source=mode==='auto'?origin:zone?'分区手动':'设置'
+  const committed=new Set<string>()
   const flush=async(finished:typeof pending,end:number)=>{
     const dnsOnly=auto&&finished.every(t=>t.id==='dns')
-    const status=dnsOnly?await within(read('loon_status'),end):null
+    const status=dnsOnly?await within(read('loon_status',{},undefined,end),end):null
     const after=dnsOnly?(status&&JSON.stringify([status.activeProfile,status.flowMode])===c.scope?c:null)
       :auto?await within(verifyBatch480(c,finished,end),end):await live(only)
     const checkedStart=status?.startedAt??after?.tunnel
@@ -461,23 +498,31 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
     if(!after||Date.now()>=end)return {c,message:'复核超时，保留缓存'}
     const extra=finished.flatMap(t=>hops(t.data).map(h=>h.url)).filter(url=>!after.extra[url])
     if(extra.length){
-      const more=auto?(await within(after.match(extra),end)||[]):await after.match(extra)
+      const more=auto?(await within(after.match(extra,end),end)||[]):await after.match(extra)
       extra.forEach((url,i)=>after.extra[url]=more[i]||'')
     }
-    if(!dnsOnly&&Date.now()<end&&!beforeReset(start))after.saveRoutes?.()
+    if(!live551()||Date.now()>=end)return {c,message:'已由新一轮接替'}
+    if(!dnsOnly&&!beforeReset(start))after.saveRoutes?.()
     if(!dnsOnly)lastContext=after
     for(const {id,data,failed} of finished){
       if(mode==='auto'&&priority527()||Date.now()>=end||beforeReset(start)||origin==='维护'&&!maintenanceOn())break
+      if(committed.has(id))continue
+      if(id==='ip')ipState='线路变化或已有较新样本'
       if(id==='ip'&&data.host&&!c.paths[ipIndex(data.host)])continue
       if(id.startsWith('site')&&(!primaryReady(after,Number(id.slice(4)))||hops(data).some(h=>!after.extra[h.url])))continue
       if(route(c,id,data)!==route(after,id,data))continue
-      if(get(id)?.when>start||id==='ip'&&Math.max(get(id)?.checked||0,get(id)?.checkAttempt||0)>start)continue
+      const prior=get(id)
+      if(prior?.when>start||id==='ip'&&Math.max(prior?.checked||0,prior?.checkAttempt||0,prior?.failedAt||0)>start)continue
 
       if(id==='ip'&&data.checkOnly){
         const cur=item(after,id)
         if(cur?.when===data.when&&cur?.tag===data.tag){
           const at=Date.now()
-          if(memo(id,{...cur,checkAttempt:at,checked:data.verified?at:cur.checked,checkAfter:at+(data.verified?hour/2:600000)}))memo('write5300.ip',{name:'IP 轻查',at,origin:source,state:data.verified?'一致':'未确认，保留样本'})
+          if(memo(id,{...cur,checkAttempt:at,checked:data.verified?at:cur.checked,checkAfter:at+(data.verified?hour/2:600000)})){
+            committed.add(id)
+            ipState=data.verified?'一致':'未确认，保留样本'
+            memo('write5300.ip',{name:'IP 轻查',at,origin:source,state:ipState})
+          }else ipState='写入失败'
         }
         continue
       }
@@ -485,7 +530,9 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
         data.collector=mode==='auto'?(origin==='维护'?'维护':'组件自动 · '+origin):zone?'手动分区':'设置检测'
         data.collectedVersion=radarVersion
       }
-      try{commit(after,id,data,failed)}catch{continue}
+      try{commit(after,id,data,failed)}catch{if(id==='ip')ipState='写入失败';continue}
+      committed.add(id)
+      if(id==='ip')ipState=failed?'查询失败':'采样完成'
       const key=id.startsWith('site')?(data.i<6?'media':'ai'):id
       memo('write5300.'+key,{name:id.startsWith('site')?sites[data.i][0]:id.toUpperCase(),at:Date.now(),origin:source,state:data.state||(failed?'失败':'完成')})
       if(id.startsWith('site')){done++;if(success(data.state))count++;delete reasons[data.i]}
@@ -501,7 +548,19 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
     }
     return null
   }
-  const tasks=Promise.all([ipTask(),dnsTask(),serviceTask()].map(task=>auto?task.catch(()=>undefined):task))
+  // Common route verification stays batched. Isolate budgets and failure of
+  // the four network jobs. No new transports or retries for manual actions.
+  const limit551=(ms:number)=>managed551?Math.min(cutoff,start+ms):cutoff
+  const ipEnd=limit551(2100),dnsEnd=limit551(1250)
+  const lanes=managed551?[jobs.filter(i=>i<6),jobs.filter(i=>i>=6)]:[jobs]
+  const work551=(task:Promise<void>,stop:number)=>managed551?within(task.catch(()=>undefined),stop):auto?task.catch(()=>undefined):task
+  try{
+  const ipWork=ipTask(ipEnd)
+  const tasks=Promise.all([work551(auto?ipWork.catch(()=>{ipState='查询中断'}):ipWork,ipEnd),work551(dnsTask(dnsEnd),dnsEnd),
+    ...lanes.filter(x=>x.length).map(group=>{
+      const stop=limit551(group[0]<6?2150:2650)
+      return work551(serviceTask(group,stop),stop)
+    })])
   const early=new Set<string>()
   if(auto){
     // One bounded checkpoint while slow peers are still loading.
@@ -510,7 +569,7 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
       const chunk=pending.filter(x=>!x.data.changed)
       if(!ready&&chunk.length&&!beforeReset(start)){
         await flush(chunk,Math.min(cutoff,Date.now()+850)).catch(()=>null)
-        for(const x of chunk)if((get(x.id)?.when||0)>=start||x.data.checkOnly&&get(x.id)?.checkAfter>Date.now())early.add(x.id)
+        for(const x of chunk)if(committed.has(x.id)||(get(x.id)?.when||0)>=start)early.add(x.id)
       }
     }
     await within(tasks,cutoff)
@@ -525,11 +584,23 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
   const rest=independent.length?remaining.filter(t=>t.id!=='dns'):remaining
   const [issue]=await Promise.all([rest.length?flush(rest,end):Promise.resolve(null),
     independent.length?flush(independent,end).catch(()=>null):Promise.resolve(null)])
-  if(issue)return {...issue,c:lastContext}
+  if(issue){if(!committed.has('ip'))ipState=issue.message;return {...issue,c:lastContext}}
   const after=lastContext
   if(wantIP&&!ipSaved)summary='IP 线路变化或有更新结果，本次未写入。'
   if(auto)return {c:after,message:(deferredAI()?'预算不足，延后 AI · ':'')+(wantIP&&!ipSaved?'IP 延后 · ':'')+'平台更新 '+done+' / '+jobs.length+(finished.some(t=>t.failed)?' · 部分失败':'')+(finished.length<jobs.length+Number(wantIP||light)+Number(wantDNS)?' · 部分延后':'')}
   return {c:after,message:(only?'':'已更新 '+done+'/'+(platformOnly?6:12)+'，确认解锁或可用 '+count+' 项。')+summary}
+  }finally{
+    if(attemptedIP){
+      const last=get('manual451.ip538')
+      if(last?.at===start&&last.origin===origin&&!beforeReset(start)&&live551()){
+        if(!committed.has('ip')&&ipState==='等待响应')ipState=Date.now()>=ipEnd?'采集超时':'未取得响应'
+        if(!committed.has('ip')&&ipState==='等待线路复核')ipState='复核未完成'
+        const stalled=auto&&!committed.has('ip')&&['采集超时','未取得响应','查询中断'].includes(ipState)
+        memo('manual451.ip538',{...last,state:ipState,end:Date.now(),
+          ...(stalled?{path:route(c,'ip'),retryAt:Date.now()+300000}:{})})
+      }
+    }
+  }
   }finally{
     if(writtenSites.size||Object.keys(reasons).length){
       const notes=get('skip518.batch')||{}
@@ -549,11 +620,11 @@ async function verifyBatch480(c:Context,batch:{id:string,data:any}[],end:number)
     noteReconnect(c,st.startedAt)
     return null
   }
-  if(st.flowMode!=='rule'||JSON.stringify([st.activeProfile,st.flowMode])!==c.scope||selection(rows)!==c.selection)return context(st,rows)
+  if(st.flowMode!=='rule'||JSON.stringify([st.activeProfile,st.flowMode])!==c.scope||selection(rows)!==c.selection)return context(st,rows,false,end)
   const keys=new Set<number>(),extra=new Set<string>()
   for(const {id,data} of batch){
     if(id==='ip'){
-      if(!data.host)return context(st,rows)
+      if(!data.host)return context(st,rows,false,end)
       for(const h of [data.host,...(data.used||[]),...(data.compared||[])]){const k=ipIndex(h);if(k>=0)keys.add(k)}
     }else if(id.startsWith('site')){
       indices(Number(id.slice(4))).forEach(k=>keys.add(k))
@@ -561,7 +632,7 @@ async function verifyBatch480(c:Context,batch:{id:string,data:any}[],end:number)
     }
   }
   const list=[...keys],links=[...extra]
-  const match=await c.match([...list.map(k=>urls[k]),...links])
+  const match=await c.match([...list.map(k=>urls[k]),...links],end)
   const after:Context={...c,paths:c.paths.slice(),extra:{...c.extra}}
   list.forEach((k,j)=>after.paths[k]=match[j]||'')
   links.forEach((url,j)=>after.extra[url]=match[list.length+j]||'')
@@ -575,7 +646,7 @@ export async function refreshZone(mode:'media'|'ai'){
   if(!lock?.background&&lock?.until>start&&lock.until-start<=30000){return workState480('已有检测，请稍后重试')}
   put(key,{tag,until:end+500})
   try{
-    const c=await within(live(false,end),end-2500)
+    const c=await within(live(false,end-2500),end-2500)
     if(!c||get(key)?.tag!==tag){return workState480('分区线路未核对')}
     const res=await within(update(c,mode,true,()=>{},end),end)
     const note=res?.message||'分区超时或没有可检测项'
@@ -598,7 +669,7 @@ function cachedReport(c:Context|null,note:string){
   return report(samples)
 }
 
-export async function autoRefresh(st:any,rows:any[],end=Date.now()+5350,onBatch?:(indices:number[])=>void,minimal=false,origin='组件',onIdle?:(reason:string)=>void){
+export async function autoRefresh(st:any,rows:any[],end=Date.now()+5350,onBatch?:(indices:number[])=>void,minimal=false,origin='组件',onIdle?:(reason:string)=>void,valid551=()=>true){
   if(priority527()){onIdle?.('用户操作优先');return null}
   const tag526=claim526('autoLease526',end)
   if(!tag526){
@@ -611,9 +682,17 @@ export async function autoRefresh(st:any,rows:any[],end=Date.now()+5350,onBatch?
     onIdle?.('已有检测进行中')
     return cachedReport(cachedRoutes({st,rows}),'已有检测，延后')
   }
-  const c=await within(context(st,rows),end)
+  // Independent of the heavy counter. Stop a slow rule match before it consumes
+  // the entire widget deadline, while leaving maintenance time for verification.
+  const stop600=Math.min(end,Date.now()+(origin==='维护'?2150:1650))
+  const c=await within(context(st,rows,false,stop600),stop600)
   if(priority527()){onIdle?.('用户操作优先');return null}
-  if(!c||Date.now()>=end){onIdle?.('线路核对未及时完成');return null}
+  const timedOut=!c||Date.now()>=stop600
+  if(timedOut||!valid551()){
+    onIdle?.('线路核对未及时完成')
+    if(timedOut&&valid551()&&get('autoLease526')?.tag===tag526)memo('manual451.routeTimeout600',{at:Date.now(),origin})
+    return null
+  }
   if(get('autoLease526')?.tag!==tag526||tunnelChanged(c,get('part520.st')?.value)){onIdle?.('执行权或隧道变化');return null}
   const outage=!c.paths.slice(0,targets.length).some(Boolean)
   const saved=cachedRoutes({st,rows})
@@ -624,9 +703,9 @@ export async function autoRefresh(st:any,rows:any[],end=Date.now()+5350,onBatch?
   put('lock',{tag,background:true,until:now+10000})
   try{
     if(get('lock')?.tag!==tag)return report(c)
-    const result=await update(c,'auto',true,()=>{},end,onBatch,minimal,origin,onIdle)
+    const result=await update(c,'auto',true,()=>{},end,onBatch,minimal,origin,onIdle,()=>valid551()&&get('lock')?.tag===tag&&get('autoLease526')?.tag===tag526)
     const samples=readSites548(result.c)
-    if(Date.now()<end){
+    if(Date.now()<end&&valid551()){
       workState(samples,!samples.paths.slice(0,targets.length).some(Boolean)?'平台线路核对失败，等待复核':result.message||'缓存有效')
     }
     const current=report(samples)
@@ -709,9 +788,12 @@ export function mediumIP558(b:any){
  const routes=cachedRoutes(b,ref)
  if(!routes)return null
  const ip=item(routes,'ip')
- if(!ip||!recent(ip.when,2*hour)||beforeReset(ip.when))return null
- return {ip:ip.ip,ipWhen:ip.when,ipChecked:ip.checked||ip.when,verification:ip.verification,
-   cached:!!ip.stale||!ip.ok||!recent(ip.when,hour)||Date.now()>=ip.next||(!b.complete&&!b.fresh)}
+ if(!ip||!recent(ip.when,2*hour))return null
+ const trusted=b.complete||b.fresh||b.times?.st===b.started&&b.times?.rows===b.started&&!!b.started
+ const ev=ipEvidence580(ip)
+ return {...ev,ip:ip.ip,ipWhen:ip.when,verification:ip.verification,source:ip.source,ipError:ip.ipError,
+    matched570:!!(ip.ok&&ip.ip&&trusted),
+    cached:ev.cached||!ip.ok||!recent(ip.when,hour)||Date.now()>=ip.next||!trusted}
 }
 
 // One timestamp per service plus IP and DNS. A later DNS result must not mask a missing site.

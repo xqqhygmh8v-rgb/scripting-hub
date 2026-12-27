@@ -1,7 +1,7 @@
 // Parrot 管理接口数据层（Scripting 中 fetch / Keychain / Storage 为全局对象）
 
 
-export const VERSION = "2.58"
+export const VERSION = "2.63"
 export type DataSource = "parrot" | "official" | "sub2api"
 export function getSource(): DataSource { const s = Storage.get<string>("ai_usage_source_v1"); return s === "official" || s === "sub2api" ? s : "parrot" }
 let officialRenewalScope = 0
@@ -163,6 +163,7 @@ function parrotPlan(provider: string, detail: any, summary?: any) {
 // Plan data belongs to the quota snapshot, never to the user's override store.
 export function accountPlan(a?: Account): string {
   if (a?.provider === "openai" || a?.provider === "codex") return codexPlan(a.planName, true) ?? ""
+  if (a?.provider === "opendesign") return a.planName ?? ""
   if (a?.provider === "claude") return claudePlan(a.planName) ?? ""
   if (a?.provider === "antigravity") return tierLabel(a.planName) ?? tierLabel(a.antigravity?.tier) ?? ""
   return ""
@@ -252,6 +253,7 @@ export type Account = {
   resetCredits: number | null // 未提供/查询失败为未知
   resetExpiries?: ResetExpiry[]
   resetUnsupported?: boolean
+  openDesignCardError?: string
 }
 
 export type UsageData = {
@@ -1080,6 +1082,7 @@ class DetailRefreshError extends Error {}
 function officialDetailCredential(account: Account): unknown {
   return account.provider === "claude" ? ClaudeOAuth.detailCredential(account.id)
     : account.provider === "deepseek" ? dsCredentials().find(a => a.id === account.id)
+    : account.provider === "opendesign" ? OpenDesign.credentials().find(a => a.id === account.id)
     : account.provider === "workbuddy" ? WorkBuddyCN.credentials().find(a => a.id === account.id)
     : account.provider === "antigravity" ? Antigravity.credentials().find(a => a.id === account.id)
     : credentials().find(a => a.id === account.id)
@@ -1095,7 +1098,8 @@ export async function refreshAccount(id: string, source: DataSource, scope = acc
   let expectedCredential: string | undefined
   // Renewal may return a normalized record while Keychain preserves unrelated metadata.
   const signature = (value: unknown) => {
-    const fields = old?.provider === "deepseek" ? ["id", "mode", "token"] : old?.provider === "workbuddy" ? ["id", "uid", "domain", "access", "refresh", "expiresAt"]
+    const fields = old?.provider === "opendesign" ? ["id", "control", "workspace", "member"]
+      : old?.provider === "deepseek" ? ["id", "mode", "token"] : old?.provider === "workbuddy" ? ["id", "uid", "domain", "access", "refresh", "expiresAt"]
       : old?.provider === "antigravity" ? ["id", "access", "refresh", "expiresAt"] : old?.provider === "claude" ? ["id", "accountId", "organizationId", "access", "refresh", "expiresAt", "scope"] : ["id", "accountId", "subject", "access", "refresh", "expiresAt"]
     return value ? JSON.stringify(fields.map(field => (value as Record<string, unknown>)[field])) : undefined
   }
@@ -1115,6 +1119,7 @@ export async function refreshAccount(id: string, source: DataSource, scope = acc
       observe(credential)
       if (old.provider === "claude") account = await ClaudeOAuth.readOne(id, observe, current)
       else if (old.provider === "deepseek") account = await dsOfficial(credential as DeepSeekCredential)
+      else if (old.provider === "opendesign") account = await OpenDesign.read(credential as ReturnType<typeof OpenDesign.credentials>[number])
       else if (old.provider === "workbuddy") account = await WorkBuddyCN.read(credential as ReturnType<typeof WorkBuddyCN.credentials>[number], observe)
       else if (old.provider === "antigravity") account = await Antigravity.read(credential as ReturnType<typeof Antigravity.credentials>[number], observe, current)
       else if (old.provider === "openai" || old.provider === "codex") account = await fetchAccount(credential as Credential, credentials().findIndex(a => a.id === id), observe)
@@ -1244,8 +1249,17 @@ export const iconSvg = (path: string, color: string) =>
 export const CLAUDE_SVG = iconSvg(CLAUDE_PATH, "#D97757")
 export const OPENAI_SVG = { light: iconSvg(OPENAI_PATH, "#1C1C1E"), dark: iconSvg(OPENAI_PATH, "#FFFFFF") }
 
+const openDesignMark = (color: string) => `<svg width="291" height="291" viewBox="0 0 291 291" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M145.5 0C225.857 0 291 65.1426 291 145.5C291 225.857 225.857 291 145.5 291H19.3581C8.64385 291 0.000681982 282.358 0.000616442 271.644C0.000417939 239.193 1.50624e-09 174.523 0 145.5C0 65.1426 65.1426 5.2069e-06 145.5 0ZM145.501 29.1004C81.2147 29.1004 29.1004 81.2147 29.1004 145.501C29.1005 209.786 81.2147 261.9 145.501 261.9C209.786 261.9 261.9 209.786 261.9 145.501C261.9 81.2147 209.786 29.1004 145.501 29.1004Z" fill="${color}"/>
+<path d="M137.934 215.04L94.3119 100.247C92.9002 96.5317 96.5286 92.8895 100.219 94.3172L215.067 138.749C219.793 140.578 218.491 147.633 213.427 147.633H146.769V213.4C146.769 218.499 139.744 219.804 137.934 215.04Z" fill="${color}"/>
+</svg>`
+export function openDesignIcon(muted: boolean) {
+  const colors = muted ? tide.secondary : tone("#202020", "#FFFFFF")
+  return { light: openDesignMark(colors.light), dark: openDesignMark(colors.dark) }
+}
+
 // DeepSeek brand mark shape: https://api-docs.deepseek.com/img/logo-mark-light.svg (embedded offline); fill recolored to blue #4D6BFE.
-export const DEEPSEEK_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"27\" height=\"20\" viewBox=\"0.163 1.75 26.634 19.6\" fill=\"none\" role=\"img\" aria-label=\"DeepSeek\">\n  <path d=\"M26.5174 3.39471C26.235 3.2567 26.1137 3.52006 25.9487 3.65346C25.8923 3.69659 25.8446 3.75294 25.7969 3.80469C25.3846 4.24516 24.9027 4.53439 24.2737 4.49989C23.3536 4.44814 22.5682 4.73737 21.8735 5.44119C21.7258 4.57349 21.2353 4.0554 20.4889 3.72304C20.0985 3.55054 19.7034 3.37746 19.4297 3.00197C19.2388 2.73459 19.1865 2.43673 19.091 2.14289C19.0301 1.96579 18.9697 1.78466 18.7656 1.75418C18.5442 1.71968 18.4574 1.90541 18.3705 2.06067C18.0232 2.69549 17.8887 3.39471 17.9019 4.10313C17.9324 5.6965 18.6051 6.96556 19.9421 7.86834C20.0939 7.97184 20.133 8.07535 20.0852 8.22658C19.9938 8.53766 19.8857 8.83955 19.7903 9.15063C19.7293 9.34901 19.6384 9.39271 19.4257 9.30588C18.692 8.9994 18.0583 8.54571 17.4982 7.99772C16.5477 7.07827 15.6881 6.06336 14.6162 5.26869C14.3644 5.08296 14.1125 4.91045 13.8521 4.746C12.7584 3.68394 13.9952 2.81164 14.2816 2.70814C14.5812 2.60003 14.3857 2.22857 13.4179 2.23317C12.4502 2.2372 11.5646 2.56151 10.4359 2.99335C10.2708 3.05832 10.0972 3.10547 9.91951 3.14457C8.8954 2.95022 7.83162 2.90709 6.72069 3.03245C4.62877 3.26533 2.95777 4.25436 1.72954 5.94261C0.254043 7.97184 -0.0932678 10.2777 0.33167 12.6824C0.778458 15.2171 2.07225 17.3153 4.06008 18.9558C6.12152 20.6567 8.49577 21.4905 11.2047 21.3306C12.8498 21.2358 14.6812 21.0155 16.7473 19.2669C17.2682 19.5262 17.8151 19.6297 18.7219 19.7074C19.4205 19.7723 20.0933 19.6729 20.6143 19.5648C21.4302 19.3923 21.3739 18.6367 21.0789 18.4981C18.6874 17.3843 19.2124 17.8374 18.7351 17.4706C19.9501 16.033 21.8063 13.4776 22.379 9.99821C22.4353 9.61409 22.5072 9.073 22.4986 8.76192C22.494 8.57216 22.5377 8.49856 22.7545 8.47671C23.3536 8.40771 23.935 8.24383 24.4692 7.94999C26.0188 7.10357 26.6439 5.71318 26.7911 4.04678C26.8129 3.79204 26.7865 3.52869 26.5174 3.39471ZM13.0143 18.3946C10.6964 16.5724 9.5722 15.9726 9.10816 15.9985C8.67402 16.0244 8.75222 16.5212 8.84768 16.8449C8.94773 17.1646 9.07768 17.3849 9.25996 17.6655C9.38589 17.8512 9.47272 18.1272 9.13404 18.3348C8.38766 18.7965 7.08985 18.1796 7.0289 18.1491C5.51833 17.2595 4.25559 16.0853 3.36546 14.4793C2.50581 12.9337 2.0067 11.2753 1.92447 9.50542C1.90262 9.07818 2.02855 8.92695 2.45406 8.84932C3.01413 8.74582 3.59144 8.72397 4.15093 8.80619C6.51656 9.15178 8.53027 10.2092 10.2185 11.8848C11.1822 12.8388 11.9114 13.979 12.6623 15.0929C13.461 16.2757 14.3201 17.4027 15.4144 18.3268C15.8008 18.6505 16.109 18.8966 16.404 19.0783C15.5144 19.1778 14.0297 19.1991 13.0143 18.3958V18.3946ZM14.1252 11.2489C14.1252 11.0591 14.277 10.9079 14.4679 10.9079C14.511 10.9079 14.5501 10.9165 14.5852 10.9292C14.6329 10.9464 14.6766 10.9723 14.7111 11.0114C14.7721 11.0718 14.8066 11.158 14.8066 11.2489C14.8066 11.4386 14.6548 11.5899 14.4639 11.5899C14.273 11.5899 14.1252 11.4386 14.1252 11.2489ZM17.5759 13.0188C17.3545 13.1096 17.1331 13.1873 16.9203 13.1959C16.5903 13.2131 16.2303 13.0791 16.0348 12.9153C15.7312 12.6605 15.5139 12.5179 15.423 12.0734C15.3839 11.8837 15.4057 11.5899 15.4402 11.4214C15.5185 11.0585 15.4316 10.8257 15.1757 10.614C14.9676 10.4415 14.7025 10.3938 14.4115 10.3938C14.3029 10.3938 14.2034 10.3461 14.1292 10.3076C14.0079 10.2472 13.9078 10.096 14.0033 9.91023C14.0338 9.84985 14.1815 9.70322 14.216 9.67734C14.6111 9.45251 15.0665 9.52612 15.488 9.6946C15.8784 9.85445 16.174 10.1477 16.5989 10.5623C17.033 11.0631 17.1112 11.2011 17.3585 11.5772C17.554 11.871 17.7317 12.1729 17.8536 12.5185C17.9272 12.7341 17.8317 12.9107 17.5759 13.0188Z\" fill=\"#4D6BFE\"/>\n</svg>\n"
+export const DEEPSEEK_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"108\" height=\"80\" viewBox=\"0.163 1.75 26.634 19.6\" fill=\"none\" role=\"img\" aria-label=\"DeepSeek\">\n  <path d=\"M26.5174 3.39471C26.235 3.2567 26.1137 3.52006 25.9487 3.65346C25.8923 3.69659 25.8446 3.75294 25.7969 3.80469C25.3846 4.24516 24.9027 4.53439 24.2737 4.49989C23.3536 4.44814 22.5682 4.73737 21.8735 5.44119C21.7258 4.57349 21.2353 4.0554 20.4889 3.72304C20.0985 3.55054 19.7034 3.37746 19.4297 3.00197C19.2388 2.73459 19.1865 2.43673 19.091 2.14289C19.0301 1.96579 18.9697 1.78466 18.7656 1.75418C18.5442 1.71968 18.4574 1.90541 18.3705 2.06067C18.0232 2.69549 17.8887 3.39471 17.9019 4.10313C17.9324 5.6965 18.6051 6.96556 19.9421 7.86834C20.0939 7.97184 20.133 8.07535 20.0852 8.22658C19.9938 8.53766 19.8857 8.83955 19.7903 9.15063C19.7293 9.34901 19.6384 9.39271 19.4257 9.30588C18.692 8.9994 18.0583 8.54571 17.4982 7.99772C16.5477 7.07827 15.6881 6.06336 14.6162 5.26869C14.3644 5.08296 14.1125 4.91045 13.8521 4.746C12.7584 3.68394 13.9952 2.81164 14.2816 2.70814C14.5812 2.60003 14.3857 2.22857 13.4179 2.23317C12.4502 2.2372 11.5646 2.56151 10.4359 2.99335C10.2708 3.05832 10.0972 3.10547 9.91951 3.14457C8.8954 2.95022 7.83162 2.90709 6.72069 3.03245C4.62877 3.26533 2.95777 4.25436 1.72954 5.94261C0.254043 7.97184 -0.0932678 10.2777 0.33167 12.6824C0.778458 15.2171 2.07225 17.3153 4.06008 18.9558C6.12152 20.6567 8.49577 21.4905 11.2047 21.3306C12.8498 21.2358 14.6812 21.0155 16.7473 19.2669C17.2682 19.5262 17.8151 19.6297 18.7219 19.7074C19.4205 19.7723 20.0933 19.6729 20.6143 19.5648C21.4302 19.3923 21.3739 18.6367 21.0789 18.4981C18.6874 17.3843 19.2124 17.8374 18.7351 17.4706C19.9501 16.033 21.8063 13.4776 22.379 9.99821C22.4353 9.61409 22.5072 9.073 22.4986 8.76192C22.494 8.57216 22.5377 8.49856 22.7545 8.47671C23.3536 8.40771 23.935 8.24383 24.4692 7.94999C26.0188 7.10357 26.6439 5.71318 26.7911 4.04678C26.8129 3.79204 26.7865 3.52869 26.5174 3.39471ZM13.0143 18.3946C10.6964 16.5724 9.5722 15.9726 9.10816 15.9985C8.67402 16.0244 8.75222 16.5212 8.84768 16.8449C8.94773 17.1646 9.07768 17.3849 9.25996 17.6655C9.38589 17.8512 9.47272 18.1272 9.13404 18.3348C8.38766 18.7965 7.08985 18.1796 7.0289 18.1491C5.51833 17.2595 4.25559 16.0853 3.36546 14.4793C2.50581 12.9337 2.0067 11.2753 1.92447 9.50542C1.90262 9.07818 2.02855 8.92695 2.45406 8.84932C3.01413 8.74582 3.59144 8.72397 4.15093 8.80619C6.51656 9.15178 8.53027 10.2092 10.2185 11.8848C11.1822 12.8388 11.9114 13.979 12.6623 15.0929C13.461 16.2757 14.3201 17.4027 15.4144 18.3268C15.8008 18.6505 16.109 18.8966 16.404 19.0783C15.5144 19.1778 14.0297 19.1991 13.0143 18.3958V18.3946ZM14.1252 11.2489C14.1252 11.0591 14.277 10.9079 14.4679 10.9079C14.511 10.9079 14.5501 10.9165 14.5852 10.9292C14.6329 10.9464 14.6766 10.9723 14.7111 11.0114C14.7721 11.0718 14.8066 11.158 14.8066 11.2489C14.8066 11.4386 14.6548 11.5899 14.4639 11.5899C14.273 11.5899 14.1252 11.4386 14.1252 11.2489ZM17.5759 13.0188C17.3545 13.1096 17.1331 13.1873 16.9203 13.1959C16.5903 13.2131 16.2303 13.0791 16.0348 12.9153C15.7312 12.6605 15.5139 12.5179 15.423 12.0734C15.3839 11.8837 15.4057 11.5899 15.4402 11.4214C15.5185 11.0585 15.4316 10.8257 15.1757 10.614C14.9676 10.4415 14.7025 10.3938 14.4115 10.3938C14.3029 10.3938 14.2034 10.3461 14.1292 10.3076C14.0079 10.2472 13.9078 10.096 14.0033 9.91023C14.0338 9.84985 14.1815 9.70322 14.216 9.67734C14.6111 9.45251 15.0665 9.52612 15.488 9.6946C15.8784 9.85445 16.174 10.1477 16.5989 10.5623C17.033 11.0631 17.1112 11.2011 17.3585 11.5772C17.554 11.871 17.7317 12.1729 17.8536 12.5185C17.9272 12.7341 17.8317 12.9107 17.5759 13.0188Z\" fill=\"#4D6BFE\"/>\n</svg>\n"
 
 // ---------- 格式化 ----------
 // Display-only; deadlines remain epoch milliseconds and statistics keep their configured timezone.
@@ -1275,16 +1289,16 @@ export function fmtUsd(n: number | null): string {
 // even a zero percentage or a reset timestamp is evidence of a 5h window.
 export function isWeeklyOnly(a: Account): boolean {
   const five = a.fiveHour
-  return (a.provider === "openai" || a.provider === "codex" || a.provider === "claude" || a.provider === "antigravity") &&
+  return (a.provider === "openai" || a.provider === "codex" || a.provider === "claude" || a.provider === "antigravity" || a.provider === "opendesign") &&
     Number.isFinite(a.sevenDay?.remainingPercent) && five?.remainingPercent == null &&
     five?.usedPercent == null && five?.resetsAt == null
 }
 
-export function fmtPct(v: number | null): string {
+export function fmtPct(v: number | null, provider?: string): string {
   if (v == null || !Number.isFinite(v)) return "--"
   if (v > 0 && v < 1) return "<1%"
   const rounded = Math.round(v)
-  if (v < rounded && [20, 50, 80, 100].includes(rounded)) {
+  if (provider !== "opendesign" && v < rounded && [20, 50, 80, 100].includes(rounded)) {
     const fine = v.toFixed(1)
     return Number(fine) < rounded ? `${fine}%` : `<${rounded}%`
   }
@@ -1351,7 +1365,7 @@ function persist(items: Credential[]) {
 function officialDisplay(item: Credential, index: number): string {
   return item.email || `账号 ${index + 1}（邮箱未提供）`
 }
-export function officialAccounts(): { id: string; name: string; email: string; provider: "codex" | "claude" | "deepseek" | "workbuddy" | "antigravity" }[] {
+export function officialAccounts(): { id: string; name: string; email: string; provider: "codex" | "claude" | "deepseek" | "workbuddy" | "antigravity" | "opendesign" }[] {
   function safe<T>(fn: () => T[]): T[] { try { return fn() } catch { return [] } }
   // Legacy Codex records have no provider field; their dedicated credential collection identifies them.
   return [
@@ -1360,6 +1374,7 @@ export function officialAccounts(): { id: string; name: string; email: string; p
     ...safe(() => dsCredentials().map(a => ({ id: a.id, name: a.name, email: "", provider: "deepseek" as const }))),
     ...safe(WorkBuddyCN.accounts),
     ...safe(Antigravity.accounts),
+    ...safe(OpenDesign.accounts),
   ]
 }
 // Local management includes authorized accounts even before their first usage collection.
@@ -1380,6 +1395,10 @@ function officialSnapshot(accounts = officialAccounts(), sort = true): UsageData
   const names = new Map(accounts.map(a => [a.id, a.name]))
   const list = cache.accounts.map(a => {
     const clean = { ...a } as Account & { antigravityRead?: unknown }
+    if (clean.provider === "opendesign" && clean.resetExpiries && clean.resetCredits === clean.resetExpiries.length) {
+      clean.resetExpiries = clean.resetExpiries.filter(card => card.at == null || card.at > Date.now())
+      clean.resetCredits = clean.resetExpiries.length
+    }
     delete clean.antigravityRead // discard retired 1.37 diagnostic metadata, including fallback writes
     return { ...clean, name: names.get(a.id) ?? a.name }
   })
@@ -1391,6 +1410,7 @@ export function officialCached(accounts?: ReturnType<typeof officialAccounts>, s
 }
 export function logoutOfficial(id: string) {
   if (id.startsWith("antigravity:")) { Antigravity.logout(id); forgetRenewalCooldown("Antigravity", id); saveAntigravityMode(id, "summary", "official") }
+  else if (id.startsWith("opendesign:")) OpenDesign.logout(id)
   else if (id.startsWith("workbuddy:")) WorkBuddyCN.logout(id)
   else if (id.startsWith("deepseek:")) { if (!Keychain.set(DS_KEY, JSON.stringify(dsCredentials().filter(x => x.id !== id)))) throw new Error("DeepSeek钥匙串保存失败"); changeDetailIdentity(id) }
   else if (id.startsWith("claude:")) { logoutClaude(id); forgetRenewalCooldown("Claude", id) }
@@ -1754,11 +1774,12 @@ export async function loadOfficialUsage(): Promise<LoadResult> {
   const source = getSource(), sourceRevision = officialRenewalScope, identities = new Map(detailIdentityRevisions), version = readVersion(Storage.get<UsageData>(CACHE))
   try {
     const items = credentials()
-    if (!items.length && !claudeAccounts().length && !dsCredentials().length && !WorkBuddyCN.credentials().length && !Antigravity.credentials().length) return { data: null, stale: false, error: "请在脚本中添加官方账号" }
+    if (!items.length && !claudeAccounts().length && !dsCredentials().length && !WorkBuddyCN.credentials().length && !Antigravity.credentials().length && !OpenDesign.credentials().length) return { data: null, stale: false, error: "请在脚本中添加官方账号" }
     // A throttled Claude or offline Codex must not discard other successful reads.
-    const [codex, claude] = await Promise.all([
+    const [codex, claude, openDesign] = await Promise.all([
       Promise.all(items.map((item, i) => fetchAccount(item, i).catch(e => quotaFallback(item.id, officialDisplay(item, i), "openai", e)))),
       loadClaudeAccounts(true),
+      Promise.all(OpenDesign.credentials().map(OpenDesign.read)),
     ])
     const deepseek = (await Promise.all(dsCredentials().map(dsOfficial))).filter((a): a is Account => !!a)
     const workbuddy = (await Promise.all(WorkBuddyCN.credentials().map(item => WorkBuddyCN.read(item)))).filter((a): a is Account => !!a)
@@ -1772,7 +1793,7 @@ export async function loadOfficialUsage(): Promise<LoadResult> {
       return { data: null, stale: false, error: "账号来源或登录已改变" }
     const latest = Storage.get<UsageData>(CACHE)
     if (latest && (latest.batchVersion ?? 0) > version) return { data: officialCached(), stale: true, error: null }
-    const rows = [...codex, ...claude, ...deepseek, ...workbuddy, ...antigravity].filter(a => live.has(a.id))
+    const rows = [...codex, ...claude, ...deepseek, ...workbuddy, ...antigravity, ...openDesign.filter((a): a is Account => !!a)].filter(a => live.has(a.id))
     const merged = mergeQuotaRows(rows, latest, version)
     const failures = merged.filter(a => a.quotaStale || a.balance?.stale || a.credits?.error)
     const error = failures.map(a => a.readError || a.balance?.error || a.credits?.error || "额度读取失败").join("；") || null
@@ -2756,10 +2777,174 @@ async function dsSub2(cfg: ReturnType<typeof getSub2APIConfig>, row: any, old?: 
 function quotaFallback(id: string, name: string, provider: string, err?: unknown): Account {
   const old = officialSnapshot()?.accounts.find(a => a.id === id)
   const rawMsg = typeof (err as any)?.message === "string" ? (err as any).message : ""
-  const msg = /^(?:Codex|Claude|Antigravity|官方|钥匙串)/.test(rawMsg) ? rawMsg : "额度读取失败，保留原账号缓存；可重试"
+  const msg = /^(?:Codex|Claude|Antigravity|OpenDesign|官方|钥匙串)/.test(rawMsg) ? rawMsg : "额度读取失败，保留原账号缓存；可重试"
   return { ...(old ?? { id, name, provider, enabled: true, available: false, fiveHour: { usedPercent: null, remainingPercent: null, resetsAt: null }, sevenDay: { usedPercent: null, remainingPercent: null, resetsAt: null }, resetCredits: null }), quotaStale: true, readError: msg }
 }
 
+
+// OpenDesign Vela device authorization. The device secret is transient; only the
+// control credential is stored for personal quota and read-only card queries.
+namespace OpenDesign {
+const KEY = "ai_usage_opendesign_v1"
+const API = "https://amr-api.open-design.ai/api/v1"
+const DEVICE = "/cli/device-authorizations"
+type Credential = { id: string; uid: string; email: string; control: string; workspace: string; member: string }
+export type Login = { url: string; device: string; secret: string; expires: number; delay: number;
+  cancelled: boolean; started: boolean; timer?: ReturnType<typeof setTimeout>; wake?: () => void; controller?: AbortController }
+class Failure extends Error {}
+class AccessDenied extends Failure {}
+function field(v: unknown, max = 512): v is string {
+  return typeof v === "string" && !!v.trim() && v.length <= max && !/[\x00-\x1f\x7f]/.test(v)
+}
+function identifier(v: unknown): v is string { return field(v) && /^[a-zA-Z0-9_:@-]+$/.test(v) }
+function controlKey(v: unknown): v is string { return field(v, 8192) && /^[!-~]+$/.test(v) }
+export function credentials(): Credential[] {
+  const raw = Keychain.get(KEY)
+  if (!raw) return []
+  try {
+    const rows = JSON.parse(raw)
+    if (Array.isArray(rows) && rows.every(c => identifier(c?.uid) && c.id === `opendesign:${c.uid}` && field(c.email) &&
+      controlKey(c.control) && identifier(c.workspace) && identifier(c.member))) return rows
+  } catch {}
+  throw new Failure("OpenDesign 登录记录无法读取，请检查钥匙串")
+}
+function persist(rows: Credential[]) {
+  if (!Keychain.set(KEY, JSON.stringify(rows))) throw new Failure("OpenDesign 钥匙串保存失败")
+}
+export function accounts() {
+  return credentials().map(c => ({ id: c.id, name: c.email, email: c.email, provider: "opendesign" as const }))
+}
+export function logout(id: string) {
+  persist(credentials().filter(c => c.id !== id)); changeDetailIdentity(id)
+}
+async function wire(path: string, key?: string, body?: object, flow?: Login, timeout = 12) {
+  const headers: Record<string, string> = { Accept: "application/json", "User-Agent": `ai-usage/${VERSION}` }
+  if (key) headers.Authorization = `Bearer ${key}`
+  if (body) headers["Content-Type"] = "application/json"
+  let res: any
+  try {
+    res = await fetch(API + path, { method: body ? "POST" : "GET", headers, timeout, handleRedirect: async () => null,
+      ...(body ? { body: JSON.stringify(body) } : {}), ...(flow?.controller ? { signal: flow.controller.signal } : {}) })
+  } catch { throw new Failure("OpenDesign 网络请求失败，请重试") }
+  if (res.status === 401 || res.status === 403) throw new AccessDenied("OpenDesign 登录失效或无权限，请重新授权")
+  if (res.status === 429) throw new Failure("OpenDesign 请求过于频繁，请稍后重试")
+  if (res.status < 200 || res.status >= 300) throw new Failure(`OpenDesign 请求失败（HTTP ${res.status}）`)
+  try { return await res.json() } catch { throw new Failure("OpenDesign 响应格式异常") }
+}
+export async function begin(valid: () => boolean): Promise<Login> {
+  if (!valid()) throw new Failure("OpenDesign 登录已取消")
+  const d = await wire(DEVICE, undefined, { cliVersion: VERSION, host: "AI Usage", profile: "prod" })
+  const expires = timestamp(d?.expiresAt)
+  if (!valid() || !identifier(d?.deviceId) || !field(d.deviceSecret, 8192) || !field(d.userCode, 64) ||
+    !field(d.activationUrl, 4096) || !/^https:\/\/open-design\.ai\/cloud\//i.test(d.activationUrl) ||
+    d.activationUrl.includes(d.deviceSecret) || !(expires > Date.now())) throw new Failure("OpenDesign 未返回有效的设备授权页，请重新登录")
+  return { url: d.activationUrl, device: d.deviceId, secret: d.deviceSecret,
+    expires: Math.min(expires, Date.now() + 900000), delay: Number.isFinite(d.pollIntervalSeconds) && d.pollIntervalSeconds > 0 ? Math.max(1000, d.pollIntervalSeconds * 1000) : 5000,
+    started: false, cancelled: false, controller: typeof AbortController === "function" ? new AbortController() : undefined }
+}
+export function cancel(d: Login) {
+  d.cancelled = true; d.secret = ""; d.controller?.abort()
+  if (d.timer != null) clearTimeout(d.timer)
+  d.wake?.(); d.wake = undefined; d.timer = undefined
+}
+export async function finish(d: Login, valid: () => boolean) {
+  const guard = () => {
+    if (d.cancelled || !valid() || getSource() !== "official" || Date.now() >= d.expires) throw new Failure("OpenDesign 授权已取消或过期")
+  }
+  if (d.started) throw new Failure("OpenDesign 请重新发起授权")
+  d.started = true
+  try {
+    while (true) {
+      guard()
+      await new Promise<void>(resolve => { d.wake = resolve; d.timer = setTimeout(resolve, Math.min(d.delay, d.expires - Date.now())) })
+      d.timer = undefined; d.wake = undefined; guard()
+      const token = await wire(`${DEVICE}/${encodeURIComponent(d.device)}/token`, undefined, { deviceSecret: d.secret }, d)
+      guard()
+      if (token?.status === "pending") continue
+      if (token?.status !== "approved" || !controlKey(token.controlKey) || !identifier(token.user?.id)) throw new Failure("OpenDesign 设备授权未通过，请重新登录")
+      const key = token.controlKey
+      const [me, directory] = await Promise.all([wire("/me", key, undefined, d), wire("/workspaces", key, undefined, d)])
+      guard()
+      if (me?.id !== token.user.id || !field(me.email) || !me.email.includes("@")) throw new Failure("OpenDesign 无法核对登录账号")
+      const rows = Array.isArray(directory?.items) ? directory.items.filter((w: any) => w?.workspaceType === "personal" && w.memberStatus === "active" && w.lifecycleState === "active") : []
+      if (rows.length !== 1 || !identifier(rows[0]?.workspaceId) || !identifier(rows[0]?.workspaceMemberId)) throw new Failure("OpenDesign 未找到唯一可用的个人工作区")
+      const id = `opendesign:${me.id}`, entries = credentials(), index = entries.findIndex(c => c.id === id)
+      const next = { id, uid: me.id, email: me.email, workspace: rows[0].workspaceId, member: rows[0].workspaceMemberId, control: key }
+      if (index < 0) entries.push(next); else entries[index] = next
+      guard(); persist(entries); changeDetailIdentity(id)
+      return
+    }
+  } catch (e) { throw e instanceof Failure ? e : new Failure("OpenDesign 登录未保存，请重试") }
+  finally { cancel(d) }
+}
+function windowFor(rows: any[], duration: number): QuotaWindow {
+  const matching = rows.filter(w => w?.durationSeconds === duration)
+  if (!matching.length) return emptyWindow()
+  const w = matching[0]
+  const credits = (v: any) => typeof v === "string" && /^\d{1,32}$/.test(v) ? Number(v) : NaN
+  const left = credits(w.remainingCredits), limit = credits(w.limitCredits)
+  if (matching.length !== 1 || !(limit > 0 && left >= 0 && left <= limit) ||
+    (w.resetsAt != null && !Number.isFinite(timestamp(w.resetsAt)))) throw new Failure("OpenDesign 额度窗口异常")
+  const remainingPercent = cleanPct(left / limit * 100)
+  return { remainingPercent, usedPercent: cleanPct(100 - remainingPercent), resetsAt: w.resetsAt ?? null }
+}
+// Only a complete available list is a count. Never persist card IDs or paging cursors.
+async function readCards(c: Credential, current: () => boolean) {
+  const cards = new Map<string, ResetExpiry>(), seen = new Set<string>()
+  const deadline = Date.now() + 3000
+  let cursor = ""
+  try {
+    for (let page = 0; page < 10; page++) {
+      const seconds = Math.floor((deadline - Date.now()) / 1000)
+      if (seconds < 1 || getSource() !== "official" || !current()) break
+      const query = "/reset-cards?tab=available&limit=100" + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "")
+      const result = await wire(query, c.control, undefined, undefined, seconds)
+      if (!Array.isArray(result?.items) || result.items.length > 100 ||
+          (result.accountId != null && result.accountId !== c.uid)) break
+      for (const item of result.items) {
+        if (!field(item?.id) || (item.accountId != null && item.accountId !== c.uid)) throw new Failure()
+        const at = timestamp(item.expiresAt)
+        cards.set(item.id, { at: Number.isFinite(at) ? at : null, count: 1 })
+      }
+      if (result.nextCursor == null || result.nextCursor === "") {
+        const resetExpiries = [...cards.values()].filter(card => card.at == null || card.at > Date.now())
+          .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
+        return { resetCredits: resetExpiries.length, resetExpiries, openDesignCardError: undefined }
+      }
+      if (!field(result.nextCursor, 2048) || seen.has(result.nextCursor)) break
+      cursor = result.nextCursor; seen.add(cursor)
+    }
+  } catch (e) {
+    if (e instanceof AccessDenied) return { resetCredits: null, resetExpiries: undefined, openDesignCardError: "当前登录无权查询重置卡，请到官网查看" }
+  }
+  return { resetCredits: null, resetExpiries: undefined, openDesignCardError: "重置卡查询失败，请刷新或到官网查看" }
+}
+const tiers = new Map([["go", "Go"], ["plus", "Go Plus"], ["pro", "Go Pro"], ["max", "Go Max"]])
+export async function read(c: Credential): Promise<Account | null> {
+  const current = () => credentials().some(x => x.id === c.id && x.control === c.control && x.member === c.member && x.workspace === c.workspace)
+  try {
+    const [reply, cards] = await Promise.all([
+      wire(`/workspaces/${encodeURIComponent(c.workspace)}/billing/preflight`, c.control),
+      readCards(c, current),
+    ])
+    if (!current()) return null
+    const plan = reply?.codingPlan
+    if (reply?.schemaVersion !== 1 || reply.workspaceId !== c.workspace || reply.workspaceMemberId !== c.member ||
+      plan?.workspaceId !== c.workspace || typeof plan.eligible !== "boolean" || !Array.isArray(plan.windows)) throw new Failure("OpenDesign 无法核对当前工作区或额度")
+    const fiveHour = windowFor(plan.windows, 18000), sevenDay = windowFor(plan.windows, 604800)
+    if ((plan.windows.length || plan.eligible === true) && sevenDay.remainingPercent == null) throw new Failure("OpenDesign 未提供可识别的周额度")
+    return { id: c.id, name: c.email, provider: "opendesign", enabled: true, available: true, planName: tiers.get(plan.tier),
+      fiveHour, sevenDay, ...cards, resetUnsupported: true }
+  } catch (err) {
+    if (!current()) return null
+    return quotaFallback(c.id, c.email, "opendesign", err instanceof Failure ? err : new Failure("OpenDesign 额度读取失败"))
+  }
+}
+}
+export type OpenDesignLogin = OpenDesign.Login
+export const beginOpenDesignLogin = OpenDesign.begin
+export const finishOpenDesignLogin = OpenDesign.finish
+export const cancelOpenDesignLogin = OpenDesign.cancel
 
 // WorkBuddy CN personal CLI profile, from danger-dream/Parrot 25b93d3 oauth/workbuddy.
 // Private client protocol, not OAuth/PKCE or an API-key balance API. No check-in/trial endpoints.

@@ -2,8 +2,8 @@
 import { policies, read } from './client'
 import type { Run } from './lifecycle'
 import { label525, slow560, stats525 } from './statistics'
-import { radarVersion, beforeReset, claim526, counter520, epoch525, fault520, get, hidden521, hour, memo, recent, release526, scopeKey, stamp451, within } from './storage'
-import { flowScope, nodeBoard, previousBase } from './traffic'
+import { radarVersion, beforeReset, claim526, counter520, epoch525, fault520, get, hidden521, hour, maintenanceOn, memo, period523, priority527, recent, release526, scopeKey, selection, sizes501, stamp451, versioned, waitForOwner660, within } from './storage'
+import { flowScope, nodeBoard, previousBase, scanCost750 } from './traffic'
 
 export function healthLevel(stamp:number,incomplete:boolean){
   const age=Date.now()-stamp
@@ -29,9 +29,9 @@ export async function capture532(){
 }
 
 // Only merge a coherent set of module snapshots, never promote it to a complete sample.
-export function peer521(b:any){
+export function peer521(b:any,fromCard620=false){
   const p=get('partial520')
-  if(!p?.times||p.version!==radarVersion||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
+  if(!p?.times||p.version!==radarVersion&&!(fromCard620&&['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0'].includes(p.version))||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
   const data:any={},times={...p.times}
   for(const k of ['st','rows','stats','mm']){
     if(!times[k])continue
@@ -42,13 +42,16 @@ export function peer521(b:any){
       continue
     }
     const x=get('part520.'+k)
+    if(k==='stats'&&x?.disabled){delete times.stats;continue}
     if(!x?.value||x.at!==p.times[k]||beforeReset(x.at)||!recent(x.at,1800000))return
     if(k!=='st'&&(!data.st?.startedAt||x.tunnel!==data.st.startedAt||x.scope!==scopeKey(data.st)))return
     data[k]=x.value
   }
   if(!data.st||!data.rows||p.times.st!==p.at||p.times.rows!==p.at)return
-  if(data.stats&&hidden521(p.times.stats))return
-  return {...data,started:p.at,partAt:times.stats||(p.owner==='维护'?0:p.at),times,when:0,complete:false,changed502:true,issue:p.tip}
+  if(data.stats&&hidden521(times.stats)){delete data.stats;delete times.stats}
+  const statsOnly=!!(p.statsOnly&&p.version===radarVersion&&times.mm===p.at&&times.stats!==p.at&&data.mm)
+  return merge551({...data,started:p.at,partAt:times.stats||(p.owner==='维护'?0:p.at),times,when:0,
+    complete:false,changed502:true,issue:statsOnly?'请求统计读取超时':p.tip,statsOnly})
 }
 
 export function local481(){
@@ -59,19 +62,73 @@ export function boot481(run:Run){
   memo('boot500'+run.size,{when:Date.now(),version:run.version})
 }
 
-export async function basic(end:number,owner='手动'){
+export async function basic(end:number,owner='手动',launch?:Start551,repair?:()=>boolean){
   const started=Date.now(),manual=owner==='手动'
   const prior=previousBase(),got:any={},errors:any={}
+  let statsMs750=0
   const collect=async(k:string,job:Promise<any>)=>{
-    try{const data=await job;if(Date.now()<end)got[k]=data}
+    const t=Date.now()
+    try{
+      const data=await job
+      if(Date.now()<end){
+        got[k]=data
+        if(k==='stats')statsMs750=Date.now()-t
+      }
+    }
     catch(e){errors[k]=fault520(e)}
   }
   const epoch=epoch525()
-  const fetchStats=()=>stats525(started,end,owner==='维护')
-  const tasks=[collect('st',read('loon_status',{},undefined,end)),collect('rows',policies(end)),
-    collect('stats',fetchStats()),collect('mm',read('loon_memory',{},undefined,end))]
-  if(manual||get('part520.stats')?.disabled||get('access521')?.disabled||!recent(get('access521')?.at,600000))tasks.push(collect('access',read('loon_request_status',{},undefined,end)))
-  await within(Promise.all(tasks),end)
+  // Do not serialize unrelated work behind a long request database scan.
+  // startServices gets only this generation's light inputs, never cached policy rows.
+  const light=[collect('st',read('loon_status',{},undefined,end)),collect('rows',policies(end))]
+  const memory=collect('mm',read('loon_memory',{},undefined,end))
+  const check=manual||get('part520.stats')?.disabled||get('access521')?.disabled||!recent(get('access521')?.at,600000)
+  if(check)light.push(collect('access',read('loon_request_status',{},undefined,end)))
+  // A delayed ordinary wake can outlive the 20-minute strategy hint.
+  // Verify the preceding timeout against this run's existing light jobs.
+  // Keep room for a full single scan even when validation is inconclusive.
+  const regular750=!repair&&sizes501.includes(owner)
+  const confirm740=owner==='维护'||regular750?async(at:number,firstAfter?:number)=>{
+    const p=get('partial520')
+    if(p?.version!==radarVersion||!p.statsOnly||p.at!==at||
+       p.times?.st!==at||p.times.rows!==at||p.times.mm!==at||
+       (regular750?!p.shortSingle750||!sizes501.includes(p.owner):p.owner!=='维护'))return false
+    const deadline=regular750?Math.min(end-2050,started+175):Math.min(end-3150,started+300)
+    if(!await within(Promise.all(light),deadline))return false
+    if(got.access?.accessAllowed===false||got.access?.retentionEnabled===false)throw Error('检查权限')
+    const st=get('part520.st'),groups=get('part520.rows'),part=get('part520.stats')
+    // Give the last good whole read one more turn after an isolated miss.
+    // A widget's persisted end includes status, policies and storage. Trust
+    // the scan's own slow marker rather than charging it for those jobs.
+    // A second missed cycle puts the previous success outside the window.
+    if((!regular750||firstAfter===part?.at)&&prior?.started===part?.at&&prior?.stats?.at510===part?.at&&part?.value&&
+       prior.stats.kind525==='all'&&prior.stats.epoch525===epoch&&
+       prior.st?.startedAt===got.st?.startedAt&&scopeKey(prior.st)===scopeKey(got.st)&&
+       !prior.stats.undated525&&!prior.stats.split553&&!prior.stats.slowAt700&&
+       prior.when>prior.started&&prior.when-prior.started<=(regular750?2450:1800)&&
+       at>prior.when&&at-prior.started<2100000)return false
+    return !!(got.st?.startedAt&&st?.at===at&&st.tunnel===got.st.startedAt&&
+      st.scope===scopeKey(got.st)&&groups?.at===at&&groups.tunnel===st.tunnel&&
+      groups.scope===st.scope&&Array.isArray(groups.value)&&Array.isArray(got.rows)&&
+      selection(groups.value)===selection(got.rows)&&(!check||got.access?.retentionEnabled&&got.access.accessAllowed)&&
+      !(part?.at>=at)&&!(get('basic451')?.started>=at)&&get('partial520')?.at===at&&
+      (regular750||maintenanceOn()&&period523()===30)&&epoch525()===epoch&&!beforeReset(at)&&!hidden521(at))
+  }:undefined
+  const probe={split:false,oneShot:!!repair,priorWrite730:prior?.when,confirm740}
+  const statsJob=collect('stats',stats525(started,end,owner==='维护',probe,prior?.stats))
+  let open=true
+  const inputs=Promise.all(light).then(async()=>{
+    if(!launch)return
+    // Fast counters take the normal path. Only overlap work when the scan
+    // is still pending after the first 180 ms.
+    if(Date.now()<started+180)await within(statsJob,Math.min(end,started+180))
+    if(got.stats||errors.stats||!open||!got.st?.flowMode||!got.st.startedAt||!Array.isArray(got.rows)||
+       check&&(!got.access?.retentionEnabled||!got.access?.accessAllowed)||Date.now()>=end||
+       epoch!==epoch525()||beforeReset(started)||hidden521(started)||get('part520.st')?.at>started)return
+    try{launch(got.st,got.rows,started)}catch{}
+  })
+  await within(Promise.all([inputs,memory,statsJob]),end)
+  open=false
   if(Object.values(errors).includes('先运行设置'))throw Error('先运行设置')
   if(errors.st==='检查授权'){
     if(!(get('access521')?.at>started)&&!(get('part520.stats')?.at>started)&&!beforeReset(started)){
@@ -101,13 +158,19 @@ export async function basic(end:number,owner='手动'){
   const deniedBefore=gate?.disabled||get('part520.stats')?.disabled
   const waiting=deniedBefore&&!(access?.retentionEnabled===true&&access?.accessAllowed===true)&&!(errors.access==='接口不支持'&&count!=null&&downloadBytes!=null&&uploadBytes!=null)
   const blocked=waiting||['检查授权','检查权限','请求留存关闭'].includes(errors.access)||errors.stats==='检查权限'||errors.stats==='检查授权'||errors.stats==='请求留存关闭'||access?.retentionEnabled===false||access?.accessAllowed===false
-  const stats=!blocked&&count!=null&&downloadBytes!=null&&uploadBytes!=null?{kind525:a.kind525,epoch525:epoch,split553:!!a.split553,undated525:a.undated525,neId,nodes:a.nodes,at510:started,count,downloadBytes,uploadBytes,statuses:active==null||active>count?undefined:{active}}:null
+  const stats=!blocked&&count!=null&&downloadBytes!=null&&uploadBytes!=null?{kind525:a.kind525,epoch525:epoch,split553:!!a.split553,...(a.longSplit740&&a.split553&&!restart?{longSplit740:true}:{}),slowAt700:restart?undefined:a.slowAt700,undated525:a.undated525,neId,nodes:a.nodes,at510:started,count,downloadBytes,uploadBytes,statuses:active==null||active>count?undefined:{active}}:null
+  if(stats&&statsMs750>=900&&!stats.split553&&!stats.undated525)
+    scanCost750.set(stats,statsMs750)
   const usedBytes=counter520(m?.usedBytes,m?.memoryUsedBytes)
   const mm=usedBytes!=null?{usedBytes,availableBytes:counter520(m?.availableBytes)}:null
   if(blocked)errors.stats=access?.retentionEnabled===false?'请求留存关闭':access?.accessAllowed===false?'诊断访问关闭':errors.stats||errors.access||'访问状态待确认'
   const complete=!!(st&&rows&&stats&&mm)
   const newer=previousBase()
-  if(newer&&newer.started>started&&newer.started<=Date.now()){
+  // Two families can start in the same millisecond. Do not publish a timeout
+  // over an already complete snapshot at the same cutoff on the same tunnel.
+  const same=!!(newer&&newer.started===started&&!complete&&!blocked&&!restart&&
+    newer.stats?.at510===started&&st?.startedAt===newer.st?.startedAt&&scopeKey(st)===scopeKey(newer.st))
+  if(newer&&(same||newer.started>started&&newer.started<=Date.now())){
     if(manual&&!(get('env520')?.at>started))memo('env520',{at:started,version:radarVersion,lines:['其他尺寸已写入更新快照，请重试环境检查。']})
     return {...newer,complete:true,reused:true,fresh:true,issue:''}
   }
@@ -116,7 +179,33 @@ export async function basic(end:number,owner='手动'){
   // An abort can race the outer timer. The fetch may even resolve normally
   // after collect() stopped accepting values. In that case no catch block ran.
   if(!blocked&&!restart&&st&&rows&&mm&&!got.stats&&!errors.stats&&Date.now()>=end&&
-     (owner==='维护'||end-started<=3000)&&end>started)slow560(started,epoch)
+     (owner==='维护'||end-started<=3000)&&end>started)slow560(started,epoch,probe.split,!!repair,
+       probe.split&&end-started<=2600?'short':!probe.split&&owner==='维护'&&end-started>=2000?'long':undefined)
+  // A failed handoff repair must leave all four part keys untouched. Revocation
+  // and tunnel changes still invalidate the old generation in the normal path.
+  const changed=repair&&st&&(scopeKey(st)!==scopeKey(baseline)||
+    rows&&selection(rows)!==selection(get('part520.rows')?.value||[]))
+  if(repair&&!blocked&&!restart&&(!repair()||!complete&&!changed))
+    return {started,owner,when:0,st:null,stats:null,rows:null,mm:null,complete:false,reused:false,fresh:false,issue:'分项补采未完成'}
+  // Partial data remains the valid handoff until the replacement can
+  // actually be read back. Never orphan its four parts on a failed write.
+  const save=(when:number)=>!(get('basic451')?.started>started)&&
+    memo('basic451',{started,owner,st,rows,stats,mm,when})
+  let committed=0
+  // A changed route must still invalidate the old handoff, even if the
+  // replacement cannot be persisted.
+  if(repair&&complete&&!restart&&!changed){
+    const at=Date.now(),readBack=save(at)?get('basic451'):null
+    if(readBack?.started!==started||readBack.when!==at||readBack.stats?.at510!==started||
+       readBack.stats.epoch525!==epoch||readBack.stats.neId!==stats?.neId||
+       readBack.stats.kind525!==stats?.kind525||readBack.stats.count!==count||
+       readBack.stats.downloadBytes!==downloadBytes||readBack.stats.uploadBytes!==uploadBytes||
+       readBack.st?.startedAt!==st?.startedAt||scopeKey(readBack.st)!==scopeKey(st)||
+       !readBack.mm||!Array.isArray(readBack.rows)||selection(readBack.rows)!==selection(rows||[])||
+       epoch!==epoch525()||hidden521(started)||beforeReset(started))
+      return {started,owner,when:0,st:null,stats:null,rows:null,mm:null,complete:false,reused:false,fresh:false,issue:'补采写入失败'}
+    committed=at
+  }
   if(blocked)memo('access521',{at:started,disabled:true,cutoff:started})
   else if(stats&&(deniedBefore||access?.retentionEnabled===true&&access?.accessAllowed===true))memo('access521',{...gate,disabled:false,at:started})
   if(blocked&&!(get('part520.stats')?.at>started))memo('part520.stats',{at:started,disabled:true})
@@ -136,8 +225,8 @@ export async function basic(end:number,owner='手动'){
     if(!valid)errors[k]??=got[k]!==undefined?'字段缺失':'读取超时'
     lines.push(names[k]+' · '+(valid?'正常':errors[k])+(times[k]?' · '+(valid?'':'缓存 ')+stamp451(times[k]):''))
   }
-  const when=complete?Date.now():0
-  const saved=complete&&!(get('basic451')?.started>started)&&memo('basic451',{started,owner,st,rows,stats,mm,when})
+  const when=committed||(complete?Date.now():0)
+  const saved=!!committed||complete&&save(when)
   const writeTimeV53=saved?Date.now():0
   const reason=blocked?errors.stats:''
   const flag=(v:any)=>typeof v==='boolean'?(v?'已开':'已关'):errors.access||'未知'
@@ -146,12 +235,16 @@ export async function basic(end:number,owner='手动'){
   if(manual||!complete){
     if(manual)lines.unshift('本机 MCP · '+(st?'已连接':errors.st),'请求留存 · '+flag(access?.retentionEnabled),'诊断访问 · '+flag(access?.accessAllowed))
     if(manual&&!complete&&!(get('partial520')?.at>started))
-      memo('partial520',{version:radarVersion,at:started,lines:lines.filter(l=>Object.values(names).some(n=>l.startsWith(n+' · '))),tip,times})
+      memo('partial520',{version:radarVersion,at:started,owner,lines:lines.filter(l=>Object.values(names).some(n=>l.startsWith(n+' · '))),tip,times})
     const key=manual?'env520':'partial520'
-    if(!(get(key)?.at>started))memo(key,{version:radarVersion,at:started,owner,lines,tip,times})
+    const statsOnly=!!(!manual&&writeOK&&!blocked&&errors.stats==='读取超时'&&st?.startedAt&&rows&&mm&&
+      times.st===started&&times.rows===started&&times.mm===started)
+    const shortSingle750=statsOnly&&regular750&&!probe.split&&Date.now()-started>=1800
+    if(!(get(key)?.at>started))memo(key,{version:radarVersion,at:started,owner,lines,tip,times,statsOnly,
+      ...(shortSingle750?{shortSingle750:true}:{})})
   }
   const issue=!writeOK||complete&&!saved?'快照写入失败':complete?'':reason||Object.keys(names).filter(k=>errors[k]).map(k=>names[k]+errors[k]).join('、')
-  return {...parts,started,owner,when,writtenV53:writeTimeV53,partAt:times.stats||times.st||times.mm||times.rows||0,times,complete,reused:false,fresh:!!(st&&rows),issue}
+  return merge551({...parts,started,owner,when,writtenV53:writeTimeV53,partAt:times.stats||times.st||times.mm||times.rows||0,times,complete,reused:false,fresh:!!(st&&rows),issue})
 }
 
 export async function force470(){
@@ -175,16 +268,75 @@ export async function manualBase(){
 // a second late full read or writes a newer, incomplete generation.
 const sharedBaseKey562='manual451.base562'
 
-export async function sharedBase562(owner:string,end:number,known:number,note?:(stage:string)=>void){
+// A partial maintenance reload can be the only wake for many minutes.
+// Elect one short, single-strategy reader across all families and slots.
+// A new delivery token for the same underlying partial cannot retry the scan.
+export async function repairHandoff710(run:Run){
+ const d=run.handoff546
+ // An unrelated reload can change the wake reason but leave a valid
+ // maintenance handoff attached. Match the original dispatch independently.
+ const linked=run.source==='尺寸协同'||run.source==='疑似点击联动'
+ if(!d?.partAt||!d.id||!run.id||!linked&&(run.source!=='维护同步'||run.id!==d.id)||run.tapAt||
+    run.trial==='E'||run.trial==='F'||priority527()||!maintenanceOn())return false
+ const end=Math.min(run.begin+2450,d.partAt+300000,d.at+300000)
+ const key='manual451.repair710',lease=sharedBaseKey562
+ const eligible=()=>{
+   const current=versioned('manual451.delivery546'),part=get('manual451.part553')
+   return current?.id===d.id&&current.revision===2&&current.partAt===d.partAt&&
+     current.epoch===d.epoch&&current.scope===d.scope&&current.tunnel===d.tunnel&&
+     part?.token===d.id&&part.at===d.partAt&&part.epoch===d.epoch&&part.tunnel===d.tunnel&&
+     get('tick518')?.token===d.id&&get('partial520')?.at===d.partAt&&
+     !(get('basic451')?.started>=d.partAt)&&recent(d.at,300000)&&recent(d.partAt,300000)&&
+     !hidden521(d.partAt)&&!beforeReset(d.partAt)&&d.epoch===epoch525()&&maintenanceOn()&&!priority527()
+ }
+ if(!(end>Date.now())||get('basic451')?.started>=d.partAt)return false
+ const same=(row:any)=>row?.partAt===d.partAt&&row.epoch===d.epoch&&row.tunnel===d.tunnel
+ const prev=get(key)
+ let takeover=false
+ if(same(prev)){
+   const peer=get(lease),now=Date.now()
+   // A released lease means the attempt ended, even when it failed. A
+   // terminated host may instead leave both keys behind. Never wait for
+   // an expired lease or revive a retry under a different delivery token.
+   if(!prev.tag||peer?.tag!==prev.tag||!recent(peer.at,300000)||
+      !Number.isSafeInteger(peer.until)||peer.until<=peer.at||peer.until>peer.at+2700)return false
+   if(peer.until>now){
+     const stop=Math.min(end,peer.until)
+     for(const delay of [100,200,300,400,400,400,350,300]){
+       if(get(lease)?.tag!==prev.tag||priority527()||Date.now()>=stop)break
+       if(!await waitForOwner660(Math.min(delay,stop-Date.now())))break
+     }
+     return '共享补采'
+   }
+   if(prev.id!==d.id||prev.takeover||!recent(prev.at,300000)||now-prev.at<75000)return false
+   takeover=true
+ }
+ if(end-Date.now()<1800||prev?.epoch===d.epoch&&prev.tunnel===d.tunnel&&recent(prev.at,75000))return false
+ const p=peer521(null)
+ if(!p?.statsOnly||p.started!==d.partAt||p.st?.startedAt!==d.tunnel||scopeKey(p.st)!==d.scope||
+    recent(p.times.stats,300000)||!eligible())return false
+ if(takeover&&get(lease)?.tag!==prev.tag)return false
+ const tag=claim526(lease,end)
+ if(!tag)return false
+ try{
+   const valid=()=>get(lease)?.tag===tag&&get(key)?.tag===tag&&eligible()
+   if(get(key)?.tag!==prev?.tag||get(lease)?.tag!==tag||end-Date.now()<1800||
+      !memo(key,{at:Date.now(),tag,id:d.id,takeover,epoch:d.epoch,tunnel:d.tunnel,partAt:d.partAt})||!valid())return false
+   await basic(end,run.size,undefined,valid)
+   return takeover?'补采接管':'本轮补采'
+ }finally{release526(lease,tag)}
+}
+
+export async function sharedBase562(owner:string,end:number,known:number,note?:(stage:string)=>void,launch?:Start551){
  const key=sharedBaseKey562,epoch=epoch525(),start=Date.now()
  const readOwn=async()=>{
    const tag=claim526(key,end)
    if(!tag)return
-   try{return await basic(end,owner)}finally{release526(key,tag)}
+   try{return await basic(end,owner,launch)}finally{release526(key,tag)}
  }
  const first=await readOwn()
  if(first)return first
- const peer=get(key),g=globalThis as any
+ const peer=get(key)
  const join=()=>{
    const b=previousBase()
    if(b?.when>known&&b.started>=(peer?.at??start)&&b.started<=b.when&&b.st?.startedAt&&
@@ -198,24 +350,20 @@ export async function sharedBase562(owner:string,end:number,known:number,note?:(
    if(p?.started>=(peer?.at??start)&&p.times.st===p.started&&p.times.mm===p.started&&
       recent(p.started,4000)&&!hidden521(p.started)){
      note?.('同轮分项读取')
-     return {...p,partAt:p.times.stats||0,fresh:false,reused:true,issue:p.issue||'同轮统计待重试'}
+     return {...p,joinedStatsOnly:p.statsOnly,partAt:p.times.stats||0,fresh:false,reused:true,issue:p.issue||'同轮统计待重试'}
    }
  }
  if(!peer?.tag||!recent(peer.at,3750)||!(peer.until>start&&peer.until<=peer.at+3800)){
-   return join()||basic(end,owner)
+   return join()||basic(end,owner,launch)
  }
  // A maintenance invocation can use a peer's complete result. Keep enough
  // time for its own recovery if the widget only managed a partial read.
- const stop=Math.min(peer.until,end-(note?75:1050))
+ // Simultaneous widget launches share the same deadline. Returning early
+ // would miss a partial published by the owner's final timeout callback.
+ const stop=Math.min(peer.until,note?end:end-1050)
  for(const delay of [85,155,210,250,300,300,200,180,170,170,140,120,100,100,100,100]){
    const wait=Math.min(delay,stop-Date.now())
-   if(wait<=0)break
-   if(typeof g.setTimeout==='function')await new Promise<void>(r=>g.setTimeout(r,wait))
-   else {
-     const sig=g.AbortSignal?.timeout?.(wait)
-     if(!sig?.addEventListener)break
-     await new Promise<void>(r=>sig.addEventListener('abort',()=>r(),{once:true}))
-   }
+   if(!await waitForOwner660(wait))break
    if(epoch!==epoch525()||beforeReset(peer.at))break
    const current=get(key)
    if(current?.tag!==peer.tag||get('basic451')?.started>=peer.at){
@@ -246,4 +394,19 @@ export async function refreshBoard(scope=flowScope()){
  await manualBase()
  const s=previousBase()?.stats
  if(s&&recent(s.at510,10000))await nodeBoard(s,Date.now()+2400,scope)
+}
+
+type Start551=(st:any,rows:any[],at:number)=>void
+// Counters and completion have different clocks. A timeout cannot promote a
+// cached counter to a new complete generation or discard a newer, verified one.
+function merge551(b:any){
+ if(b.complete||!b.st?.startedAt||!b.times?.st||!Array.isArray(b.rows)||!b.times?.rows||
+    b.issue==='快照写入失败'||beforeReset(b.started)||hidden521(b.started))return b
+ const t=b.times.stats||0
+ const full=previousBase(),stamp=full?.stats?.at510
+ if(!full||!stamp||stamp!==full.started||stamp>full.when||stamp>b.started||!recent(stamp,1800000)||
+    full.st?.startedAt!==b.st.startedAt||scopeKey(full.st)!==scopeKey(b.st)||beforeReset(stamp)||hidden521(stamp)||
+    full.stats.epoch525!==epoch525()||b.stats&&b.stats.neId!==full.stats.neId)return b
+ if(t>=stamp)return b
+ return {...b,stats:full.stats,partAt:stamp,times:{...b.times,stats:stamp}}
 }

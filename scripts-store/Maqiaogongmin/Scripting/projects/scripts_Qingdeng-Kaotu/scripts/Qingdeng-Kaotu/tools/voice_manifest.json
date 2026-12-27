@@ -84,6 +84,108 @@
       "gender": "male",
       "voice_id": "",
       "voice_prompt": "A seasoned, calm, atmospheric Chinese classical folklore storyteller in his 50s with rich low-mid timbre, measured literary pacing, and subtle nocturnal gravitas."
+    },
+    "c2_cuixiu": {
+      "display_name": "青灯考途-翠袖",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A soft-spoken, polite young adult Chinese woman in her early 20s with a delicate, slightly breathy Mandarin timbre and gentle, composed classical drama cadence."
+    },
+    "c2_paper_qingya": {
+      "display_name": "青灯考途-纸青崖",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A timid, fragile, sincere young Chinese male voice in his early 20s, softer and slightly thinner than a real scholar, earnest and gently hesitant with bittersweet warmth."
+    },
+    "c2_mother": {
+      "display_name": "青灯考途-沈母",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A weathered, tender, quiet elderly Chinese rural mother in her late 50s with a warm slightly hoarse Mandarin voice, restrained affection and weary resilience."
+    },
+    "c2_paper_servant": {
+      "display_name": "青灯考途-喜门纸仆",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A stiff, hollow, eerily cheerful young Chinese paper-effigy servant voice with unnatural wooden cadence and thin papery resonance."
+    },
+    "c2_lantern_maid": {
+      "display_name": "青灯考途-提灯丫鬟",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A hushed, trembling, ghostly young Chinese maid voice with fragile breathiness and unsettlingly polite nocturnal whispers."
+    },
+    "c2_wine_matron": {
+      "display_name": "青灯考途-劝酒喜娘",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A syrupy, overly enthusiastic, cunning middle-aged Chinese matchmaker voice with theatrical warmth that turns subtly sinister."
+    },
+    "c2_blind_musician": {
+      "display_name": "青灯考途-盲眼琴师",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A frail, hollow, sorrowful elderly Chinese blind musician in his 60s with a thin resonant voice and slow mournful classical cadence."
+    },
+    "c2_fan_scholar": {
+      "display_name": "青灯考途-画扇书生",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A bitter, refined, emotionally frayed young Chinese scholar in his late 20s with sharp resentful phrasing and tragic theatrical tension."
+    },
+    "c2_opera_dan": {
+      "display_name": "青灯考途-戏台花旦",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A haunting, stylized Chinese classical opera female voice with crisp melodic inflection, ethereal poise, and chilling theatrical detachment."
+    },
+    "c2_mirror_phantom": {
+      "display_name": "青灯考途-镜中影傀",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "An uncanny, echoing, slightly fractured young Chinese male whisper voice that sounds like an unfinished hollow reflection."
+    },
+    "c2_accountant": {
+      "display_name": "青灯考途-无影账房",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A dry, sharp, calculating elderly Chinese bookkeeper in his 50s with a nasally, transactional, coldly amused cadence."
+    },
+    "c2_troupe_master": {
+      "display_name": "青灯考途-戏骨班主",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A booming, gravelly, theatrical middle-aged Chinese opera troupe master with commanding stage projection and eerie dark humor."
+    },
+    "c2_tailor": {
+      "display_name": "青灯考途-金剪绣娘",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A cold, clinical, hushed middle-aged Chinese seamstress voice with razor-sharp precision, calm eerie detachment, and dry menace."
+    },
+    "c2_fox_avenger": {
+      "display_name": "青灯考途-赤尾追魂使",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A fierce, icy, commanding adult Chinese female warrior voice in her late 20s with sharp cutting edges and blazing vengeful intensity."
+    },
+    "c2_liu_ruyan": {
+      "display_name": "青灯考途-柳如烟",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A hauntingly graceful, velvety adult Chinese female voice in her late 20s, capable of shifting from tender obsessive elegance to raw, cracked elderly grief and madness."
+    },
+    "c2_xie_zhiqiu": {
+      "display_name": "青灯考途-百家身谢知秋",
+      "gender": "male",
+      "voice_id": "",
+      "voice_prompt": "A gentle, weary, deeply poignant young-to-middle-aged Chinese scholar voice with fragile breath, quiet dignity, and tragic self-awareness."
+    },
+    "c2_liu_matriarch": {
+      "display_name": "青灯考途-柳老夫人",
+      "gender": "female",
+      "voice_id": "",
+      "voice_prompt": "A cold, aristocratic, imperious elderly Chinese matriarch in her 70s with clipped ruthless authority, unsettling calm, and brittle terrifying composure."
     }
   },
   "lines": [
@@ -401,6 +503,402 @@
       "character": "boss_jiuwei",
       "text": "<chuckle> 记住这缕焦香，<short pause> 我们在京城再会……",
       "style": "lingering, smoky, teasing farewell with mysterious poise"
+    },
+    {
+      "key": "vo_c2_paper_servant_intro",
+      "character": "c2_paper_servant",
+      "text": "公子先莫跨门槛。<short pause> 容小人数数，连影子一共几位？",
+      "style": "eerily polite, stiff papery voice, uncanny slow counting cadence"
+    },
+    {
+      "key": "vo_c2_paper_servant_defeat",
+      "character": "c2_paper_servant",
+      "text": "少了一个…… <short pause> 方才明明还跟在脚后的。",
+      "style": "confused, fading hollow whisper, eerie trailing off"
+    },
+    {
+      "key": "vo_c2_lantern_maid_intro",
+      "character": "c2_lantern_maid",
+      "text": "头低些。<short pause> 上头晾着那一排，专爱蹭活人的脸。",
+      "style": "hushed, eerie warning, soft ghostly intimacy"
+    },
+    {
+      "key": "vo_c2_lantern_maid_charge",
+      "character": "c2_lantern_maid",
+      "text": "借公子的肩头，<short pause> 搁一搁罢。",
+      "style": "fragile, unsettlingly close whisper, chillingly gentle"
+    },
+    {
+      "key": "vo_c2_lantern_maid_break",
+      "character": "c2_lantern_maid",
+      "text": "<gasp> 哎呀，针脚开了！",
+      "style": "startled, panicking frail gasp"
+    },
+    {
+      "key": "vo_c2_lantern_maid_defeat",
+      "character": "c2_lantern_maid",
+      "text": "劳您喊一声翠袖姐姐…… <short pause> 我的头，自己安不正。",
+      "style": "pitiful, fading breathy plea, eerie sadness"
+    },
+    {
+      "key": "vo_c2_wine_matron_intro",
+      "character": "c2_wine_matron",
+      "text": "<chuckle> 酒浅了，照不见家里人。<short pause> 公子再满上些。",
+      "style": "overly sweet, sly, coaxing matchmaker tone"
+    },
+    {
+      "key": "vo_c2_wine_matron_charge",
+      "character": "c2_wine_matron",
+      "text": "心里头，<short pause> 藏着哪一位呀？",
+      "style": "teasing, intrusive, creepily warm whisper"
+    },
+    {
+      "key": "vo_c2_wine_matron_break",
+      "character": "c2_wine_matron",
+      "text": "<gasp> 哎哟，全洒裙子上了！",
+      "style": "flustered, annoyed, sharp exclamation"
+    },
+    {
+      "key": "vo_c2_wine_matron_defeat",
+      "character": "c2_wine_matron",
+      "text": "我瞧见我爹了…… <short pause> 他还活着哪……",
+      "style": "suddenly soft, dazed, heartbreakingly nostalgic fade"
+    },
+    {
+      "key": "vo_c2_blind_musician_intro",
+      "character": "c2_blind_musician",
+      "text": "楼上那位若又弹起来，<short pause> 劳烦您告诉我一声，他弹到第几段了。",
+      "style": "hollow, melancholic, quiet weary politeness"
+    },
+    {
+      "key": "vo_c2_blind_musician_defeat",
+      "character": "c2_blind_musician",
+      "text": "<sigh> 总算…… <short pause> 肯停一停了。",
+      "style": "relieved, exhausted elderly sigh, fading peacefully"
+    },
+    {
+      "key": "vo_c2_fan_scholar_intro",
+      "character": "c2_fan_scholar",
+      "text": "我在她家尽了七年夫道。<short pause> 那人一回来，我倒成了奸夫。",
+      "style": "bitter, wounded pride, trembling quiet rage"
+    },
+    {
+      "key": "vo_c2_fan_scholar_charge",
+      "character": "c2_fan_scholar",
+      "text": "劳兄台，<short pause> 替我评评这个理！",
+      "style": "intense, desperate, sharp accusing outburst"
+    },
+    {
+      "key": "vo_c2_fan_scholar_break",
+      "character": "c2_fan_scholar",
+      "text": "<grunt> 把扇子还我！",
+      "style": "panicked, possessive, ragged shout"
+    },
+    {
+      "key": "vo_c2_fan_scholar_defeat",
+      "character": "c2_fan_scholar",
+      "text": "扇面上最小那个娃，<short pause> 都已经会写我的名字了……",
+      "style": "heartbroken, soft, devastating quiet grief"
+    },
+    {
+      "key": "vo_c2_opera_dan_intro",
+      "character": "c2_opera_dan",
+      "text": "台下那位爷，<short pause> 劳您把鞋往边上挪挪，您坐着我相公了。",
+      "style": "eerie operatic poise, chillingly casual politeness"
+    },
+    {
+      "key": "vo_c2_opera_dan_charge",
+      "character": "c2_opera_dan",
+      "text": "再拜一拜高堂！",
+      "style": "crisp, theatrical, high classical stage projection"
+    },
+    {
+      "key": "vo_c2_opera_dan_break",
+      "character": "c2_opera_dan",
+      "text": "<gasp> 咿呀——唱岔了！",
+      "style": "startled theatrical yelp, mask slipping"
+    },
+    {
+      "key": "vo_c2_opera_dan_defeat",
+      "character": "c2_opera_dan",
+      "text": "<sigh> 替我卸了头面罢…… <short pause> 我还要赶早市呢。",
+      "style": "tired, mundane, eerily human fading murmur"
+    },
+    {
+      "key": "vo_c2_mirror_phantom_intro",
+      "character": "c2_mirror_phantom",
+      "text": "你再转过来些，<short pause> 让我瞧清楚另一边耳朵。",
+      "style": "uncanny, curious, hollow echoing whisper"
+    },
+    {
+      "key": "vo_c2_mirror_phantom_charge",
+      "character": "c2_mirror_phantom",
+      "text": "别动，<short pause> 就快描好了！",
+      "style": "urgent, obsessive, creeping intensity"
+    },
+    {
+      "key": "vo_c2_mirror_phantom_break",
+      "character": "c2_mirror_phantom",
+      "text": "啧，<short pause> 又描歪了。",
+      "style": "frustrated, flat uncanny annoyance"
+    },
+    {
+      "key": "vo_c2_mirror_phantom_defeat",
+      "character": "c2_mirror_phantom",
+      "text": "这一张…… <short pause> 也揉烂了罢。",
+      "style": "resigned, fading hollow papery whisper"
+    },
+    {
+      "key": "vo_c2_accountant_intro",
+      "character": "c2_accountant",
+      "text": "试样向来不收钱。<short pause> 公子若是不喜，明早揭下来糊窗户便是。",
+      "style": "slick, coldly transactional, slyly amused elderly merchant"
+    },
+    {
+      "key": "vo_c2_accountant_charge",
+      "character": "c2_accountant",
+      "text": "现银不够也无妨。<short pause> 公子这一口牙，倒长得齐整。",
+      "style": "greedy, chillingly casual appraisal, sinister chuckle underneath"
+    },
+    {
+      "key": "vo_c2_accountant_break",
+      "character": "c2_accountant",
+      "text": "<gasp> 那颗金的！<short pause> 快替老夫踩住！",
+      "style": "flustered, stingy panic, sharp cry"
+    },
+    {
+      "key": "vo_c2_accountant_defeat",
+      "character": "c2_accountant",
+      "text": "小姐亲眼看上的东西，老夫做不得主。<short pause> 您亲自同她议价去罢。",
+      "style": "dry, grudging retreat, cold parting warning"
+    },
+    {
+      "key": "vo_c2_troupe_master_intro",
+      "character": "c2_troupe_master",
+      "text": "<chuckle> 太太歇去了。<short pause> 劳烦相公，亲自上台替咱们吊一回嗓！",
+      "style": "booming, darkly theatrical, mocking stage command"
+    },
+    {
+      "key": "vo_c2_troupe_master_charge",
+      "character": "c2_troupe_master",
+      "text": "搭把手，<short pause> 抬新郎进洞房！",
+      "style": "loud, rhythmic, menacing opera call"
+    },
+    {
+      "key": "vo_c2_troupe_master_break",
+      "character": "c2_troupe_master",
+      "text": "倒了倒了，<short pause> 快扶住喜灯！",
+      "style": "rattled, chaotic stage-manager panic"
+    },
+    {
+      "key": "vo_c2_troupe_master_defeat",
+      "character": "c2_troupe_master",
+      "text": "诸位看客坐稳。<short pause> 末一折，没有锣鼓。",
+      "style": "suddenly quiet, grave, chillingly solemn finale"
+    },
+    {
+      "key": "vo_c2_tailor_intro",
+      "character": "c2_tailor",
+      "text": "公子惯用右手执笔。<short pause> 那便先取左边的罢，往后吃饭穿衣也方便。",
+      "style": "calm, clinical, terrifyingly considerate seamstress"
+    },
+    {
+      "key": "vo_c2_tailor_charge",
+      "character": "c2_tailor",
+      "text": "深吸一口气。<short pause> 皮子绷紧了，才好下剪。",
+      "style": "hushed, focused, razor-cold body-horror precision"
+    },
+    {
+      "key": "vo_c2_tailor_break",
+      "character": "c2_tailor",
+      "text": "<gasp> 别踩那根线——<short pause> 连着我的眼皮！",
+      "style": "sharp, visceral panic and pain"
+    },
+    {
+      "key": "vo_c2_tailor_defeat",
+      "character": "c2_tailor",
+      "text": "若见了我家姑爷，别同他说我还做活。<short pause> 他以为我早赎身了。",
+      "style": "weak, dignified, unexpectedly tender fading plea"
+    },
+    {
+      "key": "vo_c2_xuanchen_intro",
+      "character": "taoist",
+      "text": "又是你这酸书生！<short pause> 这一炉胶，贫道好容易才熬清亮！",
+      "style": "irritated, arrogant, darkly obsessive Taoist priest"
+    },
+    {
+      "key": "vo_c2_xuanchen_charge",
+      "character": "taoist",
+      "text": "让贫道听听，<short pause> 你心里还剩几声喊娘的？",
+      "style": "cruel, mocking, menacing ritual taunt"
+    },
+    {
+      "key": "vo_c2_xuanchen_break",
+      "character": "taoist",
+      "text": "<grunt> 火小些！<short pause> 糊底了！",
+      "style": "grunting in pain, frantic frustration"
+    },
+    {
+      "key": "vo_c2_xuanchen_defeat",
+      "character": "taoist",
+      "text": "<cough> 你只管放。<short pause> 单凭这一声娘，它们认得回去的路么？",
+      "style": "coughing, cynical, darkly hollow parting sneer"
+    },
+    {
+      "key": "vo_c2_fox_avenger_intro",
+      "character": "c2_fox_avenger",
+      "text": "小青已经被你卖过一回！<short pause> 这儿还剩她一张旧皮，你瞧瞧，值你几条狗命？",
+      "style": "furious, icy hatred, sharp cutting vengeful delivery"
+    },
+    {
+      "key": "vo_c2_fox_avenger_charge",
+      "character": "c2_fox_avenger",
+      "text": "小青妹妹那时，<short pause> 也是这般求过你的么？！",
+      "style": "blazing rage and grief, fierce lethal intensity"
+    },
+    {
+      "key": "vo_c2_fox_avenger_break",
+      "character": "c2_fox_avenger",
+      "text": "<grunt> 这一刀，<short pause> 算你的。",
+      "style": "gritted teeth, sharp stubborn defiance"
+    },
+    {
+      "key": "vo_c2_fox_avenger_defeat",
+      "character": "c2_fox_avenger",
+      "text": "别拿脏手碰。<short pause> 她生前最爱惜这身毛。",
+      "style": "cold, aching protective sorrow, quiet withdrawal"
+    },
+    {
+      "key": "vo_c2_ruyan_intro",
+      "character": "c2_liu_ruyan",
+      "text": "头一回替他换手，我挑了个琴师的。<short pause> 样样都好，就是夜里总想弹琴。",
+      "style": "eerily calm, gentle conversational tone, unsettling intimacy"
+    },
+    {
+      "key": "vo_c2_ruyan_p1_charge",
+      "character": "c2_liu_ruyan",
+      "text": "写慢些。<short pause> 大喜的日子，新郎官的名字，须得写得端正。",
+      "style": "soft, controlling, sweetly possessive command"
+    },
+    {
+      "key": "vo_c2_ruyan_phase2",
+      "character": "c2_liu_ruyan",
+      "text": "<breath> 我活到了七十一岁！他陪了我整整一辈子！<short pause> 你们凭什么教我学会舍得？！",
+      "style": "raw, cracked, heart-wrenching elderly rage and desperate grief"
+    },
+    {
+      "key": "vo_c2_ruyan_p2_charge",
+      "character": "c2_liu_ruyan",
+      "text": "他疼的时候，喊的是我的名字！<short pause> 你们谁替我守着灯听过一宿？！",
+      "style": "agonized, fierce, weeping fury"
+    },
+    {
+      "key": "vo_c2_ruyan_break_1",
+      "character": "c2_liu_ruyan",
+      "text": "<gasp> 轻些！<short pause> 那一只怕疼！",
+      "style": "frantic, maternal-like protective shock"
+    },
+    {
+      "key": "vo_c2_ruyan_break_2",
+      "character": "c2_liu_ruyan",
+      "text": "<sigh> ……好了。<short pause> 就要断干净了。",
+      "style": "exhausted, hollow, quiet tragic release"
+    },
+    {
+      "key": "vo_c2_ruyan_defeat",
+      "character": "c2_liu_ruyan",
+      "text": "翠袖…… <short pause> 往后替我买针，买针眼……大些的罢。",
+      "style": "frail, fading elderly murmur, deeply heartbreaking"
+    },
+    {
+      "key": "vo_c2_xie_intro",
+      "character": "c2_xie_zhiqiu",
+      "text": "我这具拼凑起来的身子，劳烦公子帮我拆开罢。<short pause> 我只留心口这一页纸。",
+      "style": "gentle, weary, calm bittersweet dignity"
+    },
+    {
+      "key": "vo_c2_xie_charge",
+      "character": "c2_xie_zhiqiu",
+      "text": "<gasp> 坏了…… <short pause> 这一只手的主人，怕死！",
+      "style": "sudden panicked dread, struggling against his own body"
+    },
+    {
+      "key": "vo_c2_xie_break",
+      "character": "c2_xie_zhiqiu",
+      "text": "<breath> 多谢公子。<short pause> 余下这点骨头，我自己来拆。",
+      "style": "relieved, panting, quietly grateful composure"
+    },
+    {
+      "key": "vo_c2_xie_defeat",
+      "character": "c2_xie_zhiqiu",
+      "text": "你那年伸手去攥那团火，疼不疼啊？<short pause> 你看，你也瞒过我。",
+      "style": "tender, soft, deeply poignant parting whisper"
+    },
+    {
+      "key": "vo_c2_matriarch_intro",
+      "character": "c2_liu_matriarch",
+      "text": "坐上来罢。<short pause> 坐稳了这把椅子，他们疼，你便不疼。",
+      "style": "cold, seductive, aristocratic ruthlessness"
+    },
+    {
+      "key": "vo_c2_matriarch_charge",
+      "character": "c2_liu_matriarch",
+      "text": "跪下！<short pause> 往后这柳府的香火，便由你们来续！",
+      "style": "imperious, booming, tyrannical matriarch command"
+    },
+    {
+      "key": "vo_c2_matriarch_break",
+      "character": "c2_liu_matriarch",
+      "text": "跑什么！<short pause> 外头有你们的户籍么？有你们的祖坟么？！",
+      "style": "sharp, furious, scornful aristocratic sneer"
+    },
+    {
+      "key": "vo_c2_matriarch_defeat",
+      "character": "c2_liu_matriarch",
+      "text": "我脚不脏…… <short pause> 放开！我自己来，我自己来啊……",
+      "style": "crumbling composure, shrill terrified elderly helplessness"
+    },
+    {
+      "key": "vo_c2_story_cuixiu_welcome",
+      "character": "c2_cuixiu",
+      "text": "劳驾公子，朝灯这边再偏半分头。<short pause> 好极了，耳廓也齐整了。",
+      "style": "soft, sweetly eerie, unsettlingly observant maid"
+    },
+    {
+      "key": "vo_c2_story_cuixiu_quit",
+      "character": "c2_cuixiu",
+      "text": "<sigh> 小姐，<short pause> 我也下工了。",
+      "style": "quiet, calm, bittersweet liberation"
+    },
+    {
+      "key": "vo_c2_story_fox_reunion",
+      "character": "fox",
+      "text": "头一夜便认出来了。<short pause> 可她说，两个闺女，她都养得起。",
+      "style": "quiet, wistful, tender yet melancholic classical female voice"
+    },
+    {
+      "key": "vo_c2_story_paper_bed",
+      "character": "c2_paper_qingya",
+      "text": "咱家拢共就一张窄炕。<short pause> 你提前说一声，我好先找木头，替你再搭一张。",
+      "style": "earnest, shy, painfully sincere young male voice"
+    },
+    {
+      "key": "vo_c2_story_paper_sea",
+      "character": "c2_paper_qingya",
+      "text": "<chuckle> 我想去看看海。<short pause> 正因为水多，才想去看看呀。",
+      "style": "light, bittersweet, innocent yearning"
+    },
+    {
+      "key": "vo_c2_story_mother_tea",
+      "character": "c2_mother",
+      "text": "趁热吃罢。<short pause> 吃完了，替我写封信……问问他，盘缠还够不够。",
+      "style": "warm, quiet, deeply restrained maternal love"
+    },
+    {
+      "key": "vo_c2_story_mother_paper",
+      "character": "c2_mother",
+      "text": "……崖儿？",
+      "style": "hushed, trembling, eerie fragile disbelief"
     }
   ]
 }

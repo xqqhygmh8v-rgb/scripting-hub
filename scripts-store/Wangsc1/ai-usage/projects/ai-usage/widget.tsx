@@ -1,5 +1,5 @@
 import { Button, Gauge, HStack, VStack, ZStack, Text, Spacer, Image, SVG, RoundedRectangle, Rectangle, GeometryReader, Widget, VirtualNode, modifiers } from "scripting"
-import { staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, accountPlan, isWeeklyOnly, quotaForecast, forecastText, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, getSource, refreshWidgetForecasts, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, DEEPSEEK_SVG } from "./api"
+import { staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, accountPlan, isWeeklyOnly, quotaForecast, forecastText, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, getSource, refreshWidgetForecasts, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, openDesignIcon, DEEPSEEK_SVG } from "./api"
 
 import { RefreshUsageIntent } from "./app_intents"
 
@@ -27,10 +27,10 @@ function statsBackground() {
     : <RoundedRectangle cornerRadius={16} fill="#104F50" />
 }
 
-function Percent({ value, height, font, muted = false }: { value: number | null; height: number; font?: number; muted?: boolean }) {
+function Percent({ provider, value, height, font, muted = false }: { provider: string; value: number | null; height: number; font?: number; muted?: boolean }) {
   return <Text font={font ?? height + 1} fontWeight="bold" monospacedDigit foregroundStyle={quotaTone(value, muted)}
     fixedSize={font != null ? { horizontal: false, vertical: true } : undefined}
-    frame={{ height }} lineLimit={1} minScaleFactor={0.78}>{fmtPct(value)}</Text>
+    frame={{ height }} lineLimit={1} minScaleFactor={0.78}>{fmtPct(value, provider)}</Text>
 }
 
 // ---------- 分段进度条（剩余额度） ----------
@@ -60,12 +60,13 @@ function LargeSegBar({ remaining, muted = false }: { remaining: number | null; m
 function ProviderIcon({ provider, size, muted = false }: { provider: string; size: number; muted?: boolean }) {
   // SVG paths have explicit fills; changing only the parent's foregroundStyle cannot gray them.
   const graySvg = (path: string) => ({ light: iconSvg(path, SUB.light), dark: iconSvg(path, SUB.dark) })
-  if (provider === "antigravity") return <Image image={antigravityBrandImage(muted)} renderingMode="original" resizable frame={{ width: size, height: size }} />
-  if (provider === "workbuddy") return <Image image={workBuddyBrandImage(muted)} renderingMode="original" resizable frame={{ width: size, height: size }} />
-  if (provider === "deepseek") return <SVG code={DEEPSEEK_SVG} resizable frame={{ width: size, height: size }} />
-  if (provider === "claude") return <SVG code={muted ? graySvg(CLAUDE_PATH) : CLAUDE_SVG} resizable frame={{ width: size, height: size }} />
-  if (provider === "openai" || provider === "codex") return <SVG code={muted ? graySvg(OPENAI_PATH) : OPENAI_SVG} resizable frame={{ width: size, height: size }} />
-  return <Image systemName="sparkle" font={size * 0.85} foregroundStyle={muted ? SUB : FG} frame={{ width: size, height: size }} />
+  if (provider === "antigravity") return <Image image={antigravityBrandImage(muted)} renderingMode="original" resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
+  if (provider === "opendesign") return <SVG code={openDesignIcon(muted)} resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
+  if (provider === "workbuddy") return <Image image={workBuddyBrandImage(muted)} renderingMode="original" resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
+  if (provider === "deepseek") return <SVG code={DEEPSEEK_SVG} resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
+  if (provider === "claude") return <SVG code={muted ? graySvg(CLAUDE_PATH) : CLAUDE_SVG} resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
+  if (provider === "openai" || provider === "codex") return <SVG code={muted ? graySvg(OPENAI_PATH) : OPENAI_SVG} resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
+  return <Image systemName="sparkle" antialiased interpolation="high" font={size * 0.85} foregroundStyle={muted ? SUB : FG} frame={{ width: size, height: size }} />
 }
 
 function shortName(acc: Account) {
@@ -73,7 +74,7 @@ function shortName(acc: Account) {
 }
 
 function providerName(p: string) {
-  return p === "antigravity" ? "Antigravity" : p === "workbuddy" ? "WorkBuddy" : p === "claude" ? "Claude" : p === "openai" || p === "codex" ? "Codex" : p === "deepseek" ? "DeepSeek" : p
+  return p === "opendesign" ? "OpenDesign" : p === "antigravity" ? "Antigravity" : p === "workbuddy" ? "WorkBuddy" : p === "claude" ? "Claude" : p === "openai" || p === "codex" ? "Codex" : p === "deepseek" ? "DeepSeek" : p
 }
 
 export function isQuotaExhausted(acc: Account): boolean {
@@ -132,7 +133,7 @@ function AccountTitle({ acc, font }: { acc: Account; font: number }) {
     {acc.enabled && !acc.available ? <Text font={font - 3} foregroundStyle={RED}>不可用</Text> : null}
     {showReset ? <Spacer /> : null}
     {showReset ? <HStack spacing={2} fixedSize={{ horizontal: true, vertical: true }}>
-      <Image systemName="ticket" font={font - 2} foregroundStyle={tide.accent} />
+      <Image systemName="ticket" antialiased interpolation="high" font={font - 2} foregroundStyle={tide.accent} />
       <Text font={font - 3} fontWeight="semibold" monospacedDigit foregroundStyle={tide.accent} lineLimit={1}
         accessibilityLabel={`重置卡 ${acc.resetCredits} 张`}>{String(acc.resetCredits)}</Text>
     </HStack> : null}
@@ -154,7 +155,7 @@ function RefreshTime({ data }: { data: UsageData }) {
   return <Button intent={RefreshUsageIntent(positions ? { positions } : undefined)} buttonStyle="plain">
     <HStack spacing={3} frame={{ width: 60, height: 32, alignment: "bottomTrailing" }}
       contentShape={{ kind: "interaction", shape: "rect" }}>
-      <Image systemName="arrow.triangle.2.circlepath" font={9} foregroundStyle={SUB} frame={{ width: 12, height: 12 }} />
+      <Image systemName="arrow.triangle.2.circlepath" antialiased interpolation="high" font={9} foregroundStyle={SUB} frame={{ width: 12, height: 12 }} />
       <Text font={9} monospacedDigit foregroundStyle={SUB}>{fmtTime(data.fetchedAt)}</Text>
     </HStack>
   </Button>
@@ -162,22 +163,22 @@ function RefreshTime({ data }: { data: UsageData }) {
 
 // At 3× the last statistics digits end 5 pixels below the compact forecast.
 const FORECAST_BASELINE = 5 / 3
-type Win = { compactDual?: { bar: number; gap: number; lineHeight: number }; muted?: boolean; label: string; w: QuotaWindow; fmt: (iso: string | null) => string; prediction?: { text: string; height: number } }
+type Win = { provider: string; compactDual?: { bar: number; gap: number; lineHeight: number }; muted?: boolean; label: string; w: QuotaWindow; fmt: (iso: string | null) => string; prediction?: { text: string; height: number } }
 function unusedWeek(a: Account) {
-  return !a.readError && a.provider !== "workbuddy" && a.provider !== "deepseek" &&
+  return !a.readError && a.provider !== "opendesign" && a.provider !== "workbuddy" && a.provider !== "deepseek" &&
     a.sevenDay?.remainingPercent === 100 && (a.sevenDay.usedPercent == null || a.sevenDay.usedPercent === 0)
 }
 // Reserve the same two-window height even when the week has no forecast. Keep the title fixed.
 function quotaRows(a: Account, render: (w: Win) => VirtualNode, rowHeight: number, gap: number, scale?: Scale, alignForecast = false, extra = 0) {
   const muted = isQuotaExhausted(a)
-  const week: Win = { label: "7d", w: a.sevenDay, muted, fmt: fmtResetDays }
+  const week: Win = { provider: a.provider, label: "7d", w: a.sevenDay, muted, fmt: fmtResetDays }
   const height = 2 * rowHeight + gap
   const forecast = quotaForecast(a)
   // Only home-screen widgets show the placeholder for an unused week.
   const reserve = (!scale || scale.quotaFont != null) && unusedWeek(a)
   const text = forecast ? forecastText(forecast) : reserve ? "周额度预估 --" : undefined
   if (!isWeeklyOnly(a)) {
-    const five: Win = { label: "5h", w: a.fiveHour, muted, fmt: fmtReset }
+    const five: Win = { provider: a.provider, label: "5h", w: a.fiveHour, muted, fmt: fmtReset }
     if (!text) return [render(five), render(week)]
     // Reuse the two-window slot. Compact rows have the same gap within and
     // between windows, including both sides of the weekly progress bar.
@@ -313,10 +314,10 @@ function quadRows(acc: Account, s: Scale, gap: number, fixedDigits = false, alig
   const rowHeight = Math.max(s.digits, 11) + s.gap + s.bar
   return quotaRows(acc, x => <QuadWindow {...x} s={s} fixedDigits={fixedDigits} />, rowHeight, gap, s, alignForecast, extra)
 }
-function QuadWindow({ label, w, fmt, prediction, s, compactDual, muted = false, fixedDigits = false }: Win & { s: Scale; fixedDigits?: boolean }) {
+function QuadWindow({ provider, label, w, fmt, prediction, s, compactDual, muted = false, fixedDigits = false }: Win & { s: Scale; fixedDigits?: boolean }) {
   const font = s.quotaFont ?? 8
   const height = compactDual?.lineHeight ?? Math.max(11, s.digits)
-  const digits = <Percent value={w.remainingPercent} height={height} font={s.quotaFont} muted={muted} />
+  const digits = <Percent provider={provider} value={w.remainingPercent} height={height} font={s.quotaFont} muted={muted} />
   const time = <HStack alignment="bottom" spacing={0} frame={compactDual || s.quotaFont ? { height } : undefined}>
     <Text font={font} fontWeight="semibold" monospaced foregroundStyle={muted ? SUB : FG} lineLimit={1}>{label}</Text>
     <Text font={font} monospaced monospacedDigit foregroundStyle={SUB} lineLimit={1}>{` · ${fmt(w.resetsAt)}`}</Text>
@@ -431,7 +432,7 @@ function Medium({ data, share }: { data: UsageData; share: number }) {
 
 // ---------- 大号：顶部今日统计 + 从上到下四个账号 ----------
 const LARGE_ROW_HEIGHT = 20
-function LargeQuota({ label, w, fmt, prediction, compactDual, muted = false }: Win) {
+function LargeQuota({ provider, label, w, fmt, prediction, compactDual, muted = false }: Win) {
   return <VStack spacing={3} alignment="leading">
     <HStack spacing={COLUMN_GAP} frame={{ height: compactDual?.lineHeight ?? LARGE_ROW_HEIGHT, maxWidth: "infinity" }}>
       <HStack spacing={0} fixedSize={{ horizontal: false, vertical: true }} frame={{ width: TIME_WIDTH, alignment: "leading" as any }}>
@@ -439,7 +440,7 @@ function LargeQuota({ label, w, fmt, prediction, compactDual, muted = false }: W
         <Text font={LARGE_QUOTA_FONT} monospaced monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.74}>{` · ${fmt(w.resetsAt)}`}</Text>
       </HStack>
       <LargeSegBar remaining={w.remainingPercent} muted={muted} />
-      <HStack frame={{ width: PCT_WIDTH, alignment: "trailing" as any }}><Percent value={w.remainingPercent} height={compactDual?.lineHeight ?? 14} font={LARGE_QUOTA_FONT} muted={muted} /></HStack>
+      <HStack frame={{ width: PCT_WIDTH, alignment: "trailing" as any }}><Percent provider={provider} value={w.remainingPercent} height={compactDual?.lineHeight ?? 14} font={LARGE_QUOTA_FONT} muted={muted} /></HStack>
     </HStack>
     {prediction ? <VStack alignment="leading" padding={FORECAST_INSET} frame={{ height: LARGE_ROW_HEIGHT, maxWidth: "infinity", alignment: "leading" as any }}>
       {forecastLine(prediction.text, LARGE_QUOTA_FONT)}
@@ -485,7 +486,7 @@ function accountEmptyText(error: string | null): string {
 function Message({ text }: { text: string }) {
   return <VStack spacing={6}>
     <Spacer />
-    <Image systemName="exclamationmark.triangle" font={20} foregroundStyle={ORANGE} />
+    <Image systemName="exclamationmark.triangle" antialiased interpolation="high" font={20} foregroundStyle={ORANGE} />
     <Text font={11} multilineTextAlignment="center" foregroundStyle={SUB}>{text}</Text>
     <Spacer />
   </VStack>
@@ -511,14 +512,14 @@ function AccessoryCircular({ acc }: { acc: Account }) {
     label={<Text font={9}>{acc.quotaStale ? (acc.quotaAt ? "缓存" : "失败") : weekly ? "7d" : "5h"}</Text>}
     currentValueLabel={<VStack spacing={1}>
       <ProviderIcon provider={acc.provider} size={11} muted={isQuotaExhausted(acc)} />
-      <Text font={11} fontWeight="semibold" monospacedDigit>{fmtPct(v)}</Text>
+      <Text font={11} fontWeight="semibold" monospacedDigit>{fmtPct(v, acc.provider)}</Text>
     </VStack>} />
 }
 function AccessoryInline({ acc }: { acc: Account }) {
   if (acc.provider === "workbuddy") return <Text lineLimit={1} foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`WorkBuddy 剩余积分 ${acc.credits?.reliable ? fmtWorkBuddyNumber(acc.credits.remaining) : "未提供"}${acc.credits?.error ? acc.credits.reliable ? " 此前快照" : " 读取失败" : ""}`}</Text>
   if (acc.provider === "deepseek") return <Text lineLimit={1}>{`DeepSeek ${acc.balance?.money.map(m => `账户余额 ${fmtDeepSeekMoney(m.currency, m.total)}`).join(" · ") || "余额未提供"}${acc.balance?.available === false ? " 不可用" : ""}${acc.balance?.error ? " 读取失败" : ""}`}</Text>
-  const quota = isWeeklyOnly(acc) ? `7d ${fmtPct(acc.sevenDay.remainingPercent)}`
-    : `5h ${fmtPct(acc.fiveHour.remainingPercent)} · 周 ${fmtPct(acc.sevenDay.remainingPercent)}`
+  const quota = isWeeklyOnly(acc) ? `7d ${fmtPct(acc.sevenDay.remainingPercent, acc.provider)}`
+    : `5h ${fmtPct(acc.fiveHour.remainingPercent, acc.provider)} · 周 ${fmtPct(acc.sevenDay.remainingPercent, acc.provider)}`
   return <Text lineLimit={1} fontWeight="medium" monospacedDigit foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`${acc.quotaStale ? staleQuotaLabel(acc) + " · " : ""}${providerName(acc.provider)} · ${quota}`}</Text>
 }
 function AccessoryRoot({ data, error, family }: { data: UsageData | null; error: string | null; family: string }) {

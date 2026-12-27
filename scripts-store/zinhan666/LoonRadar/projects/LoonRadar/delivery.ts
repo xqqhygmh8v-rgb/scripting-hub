@@ -26,6 +26,12 @@ export function prepareDelivery546(origin:Origin546){
  const id=registerV53(origin)
  if(owned?.origin===origin){
    const d=id?get(deliveryKey546):null
+   // A dropped registration never reached reloadAll. Allow one later
+   // external trigger to recover this exact full sample or collect anew.
+   if(!id&&owned.ne!=null&&origin!=='手动维护'&&maintenanceOn()&&
+      owned.epoch===epoch525()&&!hidden521(owned.started)&&!beforeReset(owned.started)&&
+      get('tick518')?.token===owned.token&&get(deliveryKey546)?.id!==owned.token)
+     memo('manual451.rejected720',{token:owned.token,at:Date.now(),started:owned.started,epoch:owned.epoch})
    batchV53(owned.token,Date.now(),origin,d?.id===owned.token?
      {registered:d.at,verified:Date.now(),part:d.partAt,full:d.basic}:{rejected:true})
  }
@@ -50,14 +56,14 @@ function registerV53(origin:Origin546){
    if(origin==='外部维护')memo('manual451.shortcut546',entry)
    return tick.token
  }
- if(!recent(b?.when,300000)||!b?.stats||!b.st||!Array.isArray(b.rows)||!b.mm||
+ if(!recent(b?.started,300000)||!recent(b?.when,300000)||!b?.stats||!b.st||!Array.isArray(b.rows)||!b.mm||
     !(b.started>=ready.started&&b.started<=b.when)||b.stats.at510!==b.started||
     ready.scope!==scopeKey(b.st)||ready.tunnel!==b.st.startedAt||
     ready.ne!=null&&ready.ne!==b.stats.neId||ready.kind&&ready.kind!==b.stats.kind525)return ''
  if(b.stats.epoch525&&b.stats.epoch525!==epoch525()||get('partial520')?.at>Number(b.started??b.when))return ''
  const id=tick.token
  const entry={id,version:radarVersion,revision:2,origin,at,basic:b.when,started:b.started,split:!!b.stats.split553,epoch:epoch525(),tunnel:b.st.startedAt,scope:scopeKey(b.st),kind:b.stats.kind525,ne:b.stats.neId}
- if(tick.version!==radarVersion||!recent(tick.at,300000)||get('tick518')?.token!==id)return ''
+ if(tick.version!==radarVersion||!recent(tick.at,300000)||get('tick518')?.token!==id||!recent(b.started,300000))return ''
  if(!memo(deliveryKey546,entry)||get(deliveryKey546)?.id!==id)return ''
  if(origin==='外部维护')memo('manual451.shortcut546',entry)
  return id
@@ -67,7 +73,7 @@ function registerV53(origin:Origin546){
 export function deliveryFor546(size:string,slot:string){
  if(!sizes501.includes(size)||!maintenanceOn())return null
  const d=versioned(deliveryKey546)
- if(!d?.id||d.revision!==2||d.epoch!==epoch525()||!recent(d.at,300000)||!recent(d.partAt||d.basic,300000)||beforeReset(d.partAt||d.basic))return null
+ if(!d?.id||d.revision!==2||d.epoch!==epoch525()||!recent(d.at,300000)||!recent(d.partAt||d.started||d.basic,300000)||beforeReset(d.partAt||d.started||d.basic))return null
  // Only match identity here. frame() and latest502() still read current data.
  if(!d.partAt&&!fits546(d,get('basic451')))return null
  if(d.partAt){
@@ -79,7 +85,7 @@ export function deliveryFor546(size:string,slot:string){
  const key=tapKey533(size,slot)
  const previous=get('manual451.received546.'+key)
  // A prepared view can be interrupted before Widget.present returns.
- if(previous?.id===d.id&&previous.ok&&['提交返回','分项返回','恢复后完整返回'].includes(previous.stage)&&!recent(previous.at,12000)){
+ if(previous?.id===d.id&&previous.ok&&['提交返回','分项返回','恢复后完整返回'].includes(previous.stage)&&!recent(previous.first650??previous.at,12000)){
    // A partial return isn't a receipt for a newer complete snapshot.
    if(previous.stage!=='分项返回'||!d.partAt||!recoveredPart560(d,previousBase()))return null
  }
@@ -117,6 +123,12 @@ export function recordDelivery546(run:Run,stage:string,basic:number,ok:boolean){
    const confirmed=prior.ok&&prior.stage?.endsWith('返回')
    if(confirmed&&(!returned||prior.basic>basic||prior.basic===basic&&prior.begin>run.begin))return
    if(!returned&&(prior.begin>run.begin||prior.ok&&!ok))return
+ }
+ // Keep the first successful return fixed even across multiple host echoes.
+ // A recovered complete handoff gets its own window after a partial return.
+ if(returned&&prior?.id===d.id&&prior.ok&&prior.stage===stage){
+   const first=prior.first650??prior.at
+   if(first>=d.at&&first<=record.at)Object.assign(record,{first650:first})
  }
  memo(key,record)
  if(d.origin==='外部维护'&&get('manual451.shortcut546')?.id===d.id)memo('manual451.shortcut546.'+run.tapKey,record)

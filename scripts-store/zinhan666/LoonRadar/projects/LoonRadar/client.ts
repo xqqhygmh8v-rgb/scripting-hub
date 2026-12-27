@@ -14,22 +14,24 @@ type Tool = 'loon_request_top' | 'loon_request_list' | 'loon_request_status' | '
 let id = 0
 // Serialize Loon rule simulations across both diagnostics and trend sampling.
 let matchTail480:Promise<void>=Promise.resolve()
-export function read(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-split'|'widget-split'):Promise<any>{
+export function read(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-first'|'maintenance-split'|'widget-split'):Promise<any>{
   if(tool!=='loon_rule_match_batch')return read480(tool,args,token,end,mode)
   const result=matchTail480.then(()=>read480(tool,args,token,end))
   matchTail480=result.then(()=>{},()=>{})
   return result
 }
-async function read480(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-split'|'widget-split') {
+async function read480(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-first'|'maintenance-split'|'widget-split') {
   const key = token ?? vault?.get(slot)
   if (!key) throw Error('先运行设置')
-  if(end&&Date.now()>=end)throw Error()
-  // Loon can finish one partition while the other is still queued. Give
-  // only split reads a little more of the existing widget budget. Keep
-  // 150 ms for merging/commit when available, with the same hard deadline.
+  if(end!=null&&Date.now()>=end)throw Error('读取超时')
+  // Let the initial maintenance scan use its own reserved window. All
+  // reads remain bounded by the caller deadline, including split retries.
   const split=tool==='loon_request_stats'
-  const cap=split&&mode==='maintenance-split'?2800:split&&mode==='widget-split'&&end?
-    Math.max(2000,Math.min(2300,end-Date.now()-150)):2000
+  // A split-first collection may need almost the full 3.5 s base window.
+  // Leave 200 ms to validate both partitions. Never extend the outer deadline.
+  const cap=split&&mode==='maintenance-first'?3150:split&&mode==='maintenance-split'?
+    (end?Math.min(3250,Math.max(2800,end-Date.now()-200)):2800):split&&mode==='widget-split'&&end?
+    Math.max(2000,Math.min(2300,end-Date.now()-150)):tool==='loon_request_top'?2350:tool==='loon_rule_match_batch'?4500:2000
   const requestId = ++id
   const request = (S as any).fetch ?? globalThis.fetch
   const res = await request(endpoint, {
@@ -279,7 +281,7 @@ export function speedReading(rows:any[]|null){
       const time=fields.map(x=>String(x).padStart(2,'0')).join(':')
       const ok=Number.isFinite(v.mbps)&&v.mbps>0
       const priorDay=!recentLight&&date.toDateString()!==new Date().toDateString()
-      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time:priorDay?'昨天 '+time:time,age,old:!!v.failedAt||age>=6||priorDay,ok,deep:!!v.deep,failed:!!v.failedAt,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
+      return {value:ok?v.mbps.toFixed(v.mbps>=100?0:1):'未完成',time:priorDay?'昨天 '+time:time,age,old:!!v.failedAt||age>=6||priorDay,ok,deep:!!v.deep,failed:!!v.failedAt,sampleAt710:ok?Number(v.when):undefined,revision:Number(v.failedAt||v.when),reason:!ok?'测速未完成':v.failedAt?'沿用历史':'已读取'}
     }
   }catch{}
   return empty
@@ -406,14 +408,14 @@ export async function measureSelected(){
   })
 }
 
-export async function lightLatency(end:number){
+export async function lightLatency(end:number,valid551=()=>true){
  return exclusive(async()=>{
   const target=speedTarget(await policies(end))
   if(!target?.node||target.node==='DIRECT'||Date.now()+750>=end)return '跳过'
   const p=parseLatency(await read('loon_benchmark_node',{node:target.node},undefined,end),target.node)
   if(!p.latency||Date.now()>=end)return '未取得新值'
   const after=speedTarget(await policies(end))
-  if(!after||after.node!==target.node||after.group!==target.group||Date.now()>=end)return '延后'
+  if(!after||after.node!==target.node||after.group!==target.group||Date.now()>=end||!valid551())return '延后'
   vault.set(lastTest,JSON.stringify({node:after.node,group:after.group,when:Date.now(),value:p.latency+' ms'}))
   return '完成'
  })

@@ -1,7 +1,7 @@
 // Loon 面板 app_intents.tsx — 小组件按钮动作
 import { AppIntentManager, AppIntentProtocol, Widget } from 'scripting'
 import { measureSelected, measureDownload } from './client'
-import { finishLight549, noteTap, queue532, recordProbe } from './lifecycle'
+import { chooseData620, resume610, finishLight549, noteTap, queue532, recordProbe } from './lifecycle'
 import { refreshIP, refreshZone } from './platforms'
 import { capture532, fastNext, manualBase, refreshBoard } from './snapshots'
 import { begin527, end527 } from './storage'
@@ -27,11 +27,15 @@ async function tap(name:string,work:(step:(phase:string)=>void)=>Promise<any>,di
      if(!finishLight549(display,tag,received,msg))msg+=' · 尺寸登记失败'
    }catch{msg+=' · 尺寸登记异常'}
  }
- if(name==='IP 检测'&&display?.family==='systemMedium'){
-   try{if(!queue532(display.family,name,tag,{...display,ipStart560:received}))msg+=' · 尺寸登记失败'}
+ if(name==='IP 检测'&&display?.family&&['systemMedium','systemLarge','systemExtraLargePortrait'].includes(display.family)){
+   try{if(!queue532(display.family,name,tag,{...display,ipStart560:received},received))msg+=' · 尺寸登记失败'}
    catch{msg+=' · 尺寸登记异常'}
  }
  if(name!=='基础按钮')fastNext(name==='切换统计范围'?'节点流量':name,name==='IP 检测'?received:0)
+ if(name==='节点延迟'&&display?.family&&['systemLarge','systemExtraLargePortrait'].includes(display.family)){
+   try{if(!queue532(display.family,name,tag,display,received))msg+=' · 尺寸登记失败'}
+   catch{msg+=' · 尺寸登记异常'}
+ }
  noteTap(tag,name,'执行结束',msg)
  noteTap(tag,name,'正在请求桌面刷新',msg)
  try{await Widget.reloadAll();noteTap(tag,name,'已请求桌面刷新',msg)}
@@ -66,10 +70,20 @@ async function refresh532(p:{family:string,slot?:string,scope?:number,stamp?:num
 export const MediaIntent=AppIntentManager.register({name:'LoonRadar504ShareMedia',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('流媒体分区',()=>refreshZone('media'))})
 export const AIIntent=AppIntentManager.register({name:'LoonRadar504ShareAI',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('AI 分区',()=>refreshZone('ai'))})
 export const IPRefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareIPRefreshIntent',protocol:AppIntentProtocol.AppIntent,perform:async(p:LightTap549|undefined)=>tap('IP 检测',()=>refreshIP(()=>{},true),p)})
-export const RefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareLatencyIntent',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点延迟',()=>measureSelected())})
+export const RefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareLatencyIntent',protocol:AppIntentProtocol.AppIntent,perform:async(p:LightTap549|undefined)=>tap('节点延迟',()=>measureSelected(),p)})
 export const DownloadIntent=AppIntentManager.register({name:'LoonRadar504ShareDownloadIntent',protocol:AppIntentProtocol.AppIntent,perform:async(p:LightTap549|undefined)=>tap('下载轻测',step=>measureDownload(4,step),p)})
 export const BaseIntent=AppIntentManager.register({name:'LoonRadar504ShareBase451',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('基础按钮',()=>manualBase())})
-export const Base532Intent=AppIntentManager.register({name:'LoonRadar504ShareBase451V532',protocol:AppIntentProtocol.AppIntent,perform:async(p:{family:string,slot?:string,scope?:number,stamp?:number,frame?:number})=>refresh532(p,'基础按钮')})
+export const Base532Intent=AppIntentManager.register({name:'LoonRadar504ShareBase451V532',protocol:AppIntentProtocol.AppIntent,perform:async(p:{family:string,slot?:string,scope?:number,stamp?:number,frame?:number,resume610?:string,standard620?:string})=>{
+ if(p?.family==='systemExtraLargePortrait'&&p.standard620){
+   await chooseData620(p.slot||'默认',false,()=>Widget.reloadAll(),p.standard620)
+   return
+ }
+ if(p?.family==='systemExtraLargePortrait'&&p.resume610){
+   await resume610(p.slot||'默认',p.resume610,()=>Widget.reloadAll())
+   return
+ }
+ return refresh532(p,'基础按钮')
+}})
 export const RangeIntent=AppIntentManager.register({name:'LoonRadar504shareRange511',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('切换统计范围',()=>boardAction(true))})
 export const Range532Intent=AppIntentManager.register({name:'LoonRadar504shareRange511V532',protocol:AppIntentProtocol.AppIntent,perform:async(p:{family:string,slot?:string,scope?:number,stamp?:number,frame?:number})=>refresh532(p,'切换统计范围')})
 export const BoardIntent=AppIntentManager.register({name:'LoonRadar504shareBoardStable',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})

@@ -1,8 +1,9 @@
+import {radarLabel,view550,saveView550} from './storage'
 import { prepareDelivery546 } from './delivery'
-import { audit525, autoCoverage, automaticCount, batchesV53, beforeOpen546, binding470, compareIntervals, confirmV53, cooperation526, delivery532, deliveryStatus546, diagnostics, instanceReportV53, intervalSummary, maintenanceState523, optionsV53, recover518, reshow531, seenOptionsV53, sourceCounts523, tapInfo } from './diagnostics'
+import { health551, audit525, autoCoverage, automaticCount, batchesV53, beforeOpen546, binding470, compareIntervals, confirmV53, cooperation526, delivery532, deliveryStatus546, diagnostics, instanceReportV53, intervalSummary, maintenanceState523, optionsV53, recover518, reshow531, seenOptionsV53, sourceCounts523, tapInfo } from './diagnostics'
 import { deep, diagnose, environment520, sampleDetails, serviceDetails, speedIP, summary520, type DeepMode } from './inspection'
 import { reloadV53 } from './journal'
-import { noteForeground562, noteTap, probeText, request527 } from './lifecycle'
+import { chooseData620, dataMode620, askCard610, noteForeground562, noteTap, probeText, request527 } from './lifecycle'
 import { choosePeriod523, maintain518, maintenanceResult, toggleLatencyAuto, toggleMaintenance } from './maintenance'
 import { refreshIP, refreshZone } from './platforms'
 import { fastNext, force470, manualBase, refreshBoard } from './snapshots'
@@ -85,6 +86,13 @@ function Setup() {
     finally{setBinding(binding470());setBusy(false);start('')}
   }
   const [cadence,showCadence]=useState('')
+  const [display550,update550]=useState(view550())
+  function configure550(patch:Partial<ReturnType<typeof view550>>){
+    const next={...view550(),...patch}
+    if(!saveView550(next)){setReloadError('IP 样式未保存');return}
+    update550(next)
+    requestFrame('IP 样式')
+  }
   const [doubleRow,setDoubleRow]=useState(!!classic561())
   const [includeDirect,changeDirect]=useState(includeDirectV53())
   const [showBar,setBar]=useState(distribution529())
@@ -339,7 +347,7 @@ function Setup() {
   const warning=binding.includes('旧版提交')
   function bindingView(){
     return <VStack alignment="leading" spacing={8}>
-      {hint('长按桌面小组件 → 编辑小组件 → 选择「Loon Radar Share 504」，参数留空。每种尺寸均可填 p1 至 p4 区分实例。留空保留原布局。')}
+      {hint('长按桌面小组件 → 编辑小组件 → 选择「Loon Radar Share 504」，参数留空。每种尺寸均可填 p1 至 p4 区分实例。留空跟随显示设置。')}
       {binding.split('\n').map((t,i)=><VStack key={String(i)} padding={8} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={10} fill={{light:'#FFFFFF',dark:'#182334'}}/>}><Text font={13} foregroundStyle={/旧版|逾期|未确认/.test(t)?{light:'#945100',dark:'#FFC879'}:muted}>{t}</Text></VStack>)}
       {hint('提交返回仅代表调用完成。竖屏滞留时请打开「诊断 → 竖屏恢复」。若只有某个尺寸长期停在旧版，核对完整名称后可尝试重新添加该组件。')}
       {action('重读提交记录',()=>{setBinding(binding470());notice('已重读本地记录 · '+time(Date.now()))})}
@@ -392,6 +400,11 @@ function Setup() {
   const [traceKey,selectTrace]=useState('')
   const [traceBatch,selectBatch]=useState('')
   const [traceMsg,traceNotify]=useState('')
+  function dataChoice620(slot:string,notify:(text:string)=>void){
+    const active=dataMode620(slot)
+    return action('竖屏.'+slot+(active?' · 轻量数据已开，切回标准布局':' · 直接启用轻量数据'),
+      async()=>notify(await chooseData620(slot,!active,()=>Widget.reloadAll(),active?.id)))
+  }
   const [trial,setTrial]=useState(trial540())
   function compare540(){
     const names=['原协同 · 允许提交后按需请求重载','默认 · 完整界面，提交后不追加重载','简图 · 简化服务图标与仪表','只读 · 保留数据，关闭组件交互','本地 · 完整界面，仅取共享数据','文字 · 仅显示本地时间、计数和画面码']
@@ -420,6 +433,8 @@ function Setup() {
       {action('复制实例记录',()=>copy520(summary,traceNotify))}
       {!traceBatch&&/^(大|竖屏)\./.test(traceKey)?<VStack alignment="leading" spacing={5}>
         {hint('若桌面仍是旧画面，可用五分钟内的完整共享快照再次申请显示。Scripting 会请求重载全部组件，所选实例本次显示四位码。五分钟内限一次。')}
+        {traceKey.startsWith('竖屏.')?dataChoice620(traceKey.slice(3),traceNotify):null}
+        {traceKey.startsWith('竖屏.')&&!dataMode620(traceKey.slice(3))?action('此竖屏仍旧，发送恢复卡',async()=>traceNotify(await askCard610(traceKey.slice(3),()=>Widget.reloadAll()))):null}
         {action('桌面仍旧，重提当前快照',async()=>traceNotify(hasKey()?await reshow531(traceKey,()=>Widget.reloadAll()):'请先设置本机授权'))}
       </VStack>:null}
       {traceMsg?hint(traceMsg):null}
@@ -445,20 +460,28 @@ function Setup() {
         {audit?<Text font={13} monospacedDigit>{audit}</Text>:null}
       </VStack>,label525(base?.stats))}
       {card('竖屏恢复',<VStack alignment="leading" spacing={9}>
-        {hint('标准模式首次启动先显示全部数据和平台文字，下次正常启动恢复图标。稳定模式使用简化图表与文字。诊断只显示基础信息。切换后等待系统重新加载。')}
+        {hint('标准模式持续提交完整布局，不再自动覆盖成恢复卡。稳定模式使用简化图表与文字。诊断只显示基础信息。切换后等待系统重新加载。')}
         <HStack spacing={5}>{modes527.map((name,i)=><Button key={name} buttonStyle="plain" action={async()=>{
           if(busy)return
           if(!setPortrait527(i)){showPortrait('模式保存失败');return}
           setPortraitMode(i)
           await job('切换竖屏模式',async()=>request527(),showPortrait)
         }}>{pill(name,portraitMode===i)}</Button>)}</HStack>
+        {action('恢复默认竖屏标准页（标准 · B）',async()=>{
+          if(!setPortrait527(0)||!select540('B')){showPortrait('模式保存失败');return}
+          setPortraitMode(0);setTrial('B')
+          showPortrait(await chooseData620('默认',false,()=>Widget.reloadAll()))
+        },true)}
         {action('申请恢复竖屏超大号',()=>job('申请恢复竖屏超大号',async()=>{
           let result='基础重读失败，保留已有记录'
           try{result=await manualBase()}catch{}
           return result+' · '+request527()
-        },showPortrait),true)}
+        },showPortrait))}
+        {dataChoice620('默认',showPortrait)}
+        {!dataMode620('默认')?action('向默认竖屏发送恢复卡',async()=>showPortrait(await askCard610('默认',()=>Widget.reloadAll()))):null}
+        {hint('标准模式、对照 B 下可手动选择轻量数据。恢复卡仅用于诊断，下一次启动恢复标准页。其他编号请在按实例追踪刷新中选择。')}
         {portraitNote?hint(portraitNote):null}
-        {hint('恢复会重读基础数据并请求系统刷新所有尺寸，不清除配置。若曾选诊断模式，先切回标准。')}
+        {hint('恢复标准页会将竖屏模式设为标准、全局对照设为 B，并关闭默认实例的轻量数据。申请恢复会另行重读基础数据。重载由系统调度。')}
         {hint('竖屏交互 · 默认经典原生。精简原生保留两个桌面刷新按钮，其余操作进入脚本。全链接会打开脚本，只读关闭交互。')}
         {[0,2].map(k=><HStack key={String(k)} spacing={5}>{[k,k+1].map(i=>{
           const label=['经典原生','精简原生','全链接','只读'][i]
@@ -470,11 +493,11 @@ function Setup() {
             showPortrait('已选择'+label+'，等待系统重载')
           }}>{pill(label,portraitLinks===i)}</Button>
         })}</HStack>)}
-        {hint('若旧画面滞留，可额外添加竖屏并填 p1，对照节点标题中的四位码。')}
-        {flip('默认竖屏显示核对码',showCode,async()=>{
+        {hint('若旧画面滞留，可额外添加竖屏并填 p1，对照节点标题中的四位码。独立地图请看顶栏。')}
+        {flip('大号与竖屏显示核对码',showCode,async()=>{
           if(!toggle530(!showCode)){showPortrait('核对码设置未保存');return}
           setCode(!showCode)
-          await requestFrame('竖屏核对码')
+          await requestFrame('组件核对码')
         })}
         {hint('画面码和提交记录请在「刷新诊断 → 按实例追踪刷新」核对。同尺寸多个组件分别使用 p1 至 p4。')}
         {fold('参与自动恢复的尺寸',()=><VStack spacing={8}>
@@ -494,14 +517,15 @@ function Setup() {
         {fold('维护后各尺寸提交',()=><VStack alignment="leading" spacing={5}><Text font={13}>{deliveryStatus546()}</Text>{hint('按维护批次匹配，交接与样本均在五分钟内有效。后续独立快照单列。分项返回表示统计未取齐。')}</VStack>)}
         {fold('四尺寸协同记录',()=><Text font={13}>{cooperation526()}</Text>)}
         {fold('平台自动补测',()=><Text font={13}>{autoCoverage()}</Text>,'组件 '+automaticCount())}
-        {fold('刷新按钮与后台调度',()=><VStack spacing={6}><Text font={13}>{tapInfo()}</Text><Text font={13}>{delivery532()}</Text>{hint('顶部是基础快照。测速与排行独立计时，灰色速度是历史值。耗时只计脚本执行。目标到期仍未启动时，请核对四尺寸协同记录。')}</VStack>)}
+        {fold('后台刷新健康状态',()=><VStack alignment="leading" spacing={6}><Text font={13}>{health551()}</Text>{hint('状态、统计、排行和检测独立计时。统计超时保留旧数值和原采样时刻。接口返回仅代表调用结束。桌面仍旧时点一次顶部刷新，记录会保留点击前的快照时间。')}</VStack>)}
+        {fold('刷新按钮与后台调度',()=><VStack spacing={6}><Text font={13}>{tapInfo()}</Text><Text font={13}>{delivery532()}</Text>{hint('标题栏优先显示请求统计采样时间，统计缺失或页面无统计栏时显示基础快照时间。IP、测速和排行独立计时，灰色速度是历史值。耗时只计脚本执行。目标到期仍未启动时，请核对四尺寸协同记录。')}</VStack>)}
         {fold('桌面点击自检',()=><VStack spacing={6}><Text font={13}>{probeText()}</Text>{hint('将一个组件的参数改为 tap，点一次自检后收起再展开这里。清空参数恢复面板。')}</VStack>)}
         {fold('检测与缓存核对',()=><Text font={13}>{diagnostics()}</Text>)}
         {fold('刷新间隔与版本对比',()=><VStack alignment="leading" spacing={9}>
           {action('近三版对比',()=>{setIntervalCopy('');showCadence(compareIntervals())})}
           {action('升级前三版对比',()=>{setIntervalCopy('');showCadence(compareIntervals(true))})}
           {action('本版启动与提交统计',()=>{setIntervalCopy('');showCadence(intervalSummary())})}
-          {hint('近三版含当前版本，升级前三版从上一版本往前计算。近 24 小时，每个尺寸最多 120 个采集时间。本版将按钮请求重载后 12 秒内的联动启动单列，旧版沿用原记录。可复制下方统计，未完成间隔不计入中位数。间隔以分钟计，桌面重绘由系统调度。')}
+          {hint('近三版含当前版本，升级前三版从上一版本往前计算。近 24 小时，每个尺寸最多保留 120 次常规和 12 次快速启动。全部为已保留记录，交互含疑似按钮联动。间隔只统计常规完整快照。返回不代表已换图。可复制下方统计，未完成间隔不计入中位数。间隔以分钟计，桌面重绘由系统调度。')}
           {cadence?action('复制当前间隔统计',()=>copy520(cadence,setIntervalCopy)):null}
           {intervalCopy?hint(intervalCopy):null}
           {cadence?<Text font={13}>{cadence}</Text>:null}
@@ -536,18 +560,18 @@ function Setup() {
     </VStack>:null}
 
         {fold('检测频率与数据说明',()=><VStack alignment="leading" spacing={9}>{hint(sampleDetails()||'暂无检测样本')}
-              <Text font={13}>基础信息常规请求目标为 10 分钟。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。组件待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。定时维护每轮最多 4 项，统计超时时，流媒体和 AI 各最多补测 1 项。分区交替，持续无进展时退避至 10 或 15 分钟。点击流媒体或 AI 标题单独限时重测该区，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。下载仅手动，定时延迟需单独开启。实际时间由 iOS 调度。</Text>
+              <Text font={13}>基础信息常规请求目标为 10 分钟。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。组件待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。定时维护每轮最多 4 项。慢统计与到期检测可以并行，短窗口两区优先各补 1 项。分区交替，持续无进展时退避至 10 或 15 分钟。点击流媒体或 AI 标题单独限时重测该区，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。下载仅手动，定时延迟需单独开启。实际时间由 iOS 调度。</Text>
     <Text font={12}>优先使用 IPQuery 与 IPScope，按线路健康状态选用 ipapi.is、ipwho.is 和 IPinfo。DNS 查询 example.net。服务方可见来源 IP。仅在地址相同且地区、ASN 无冲突时补全缺失属性，评分只取主来源。地址用途未知时，向 PeeringDB 查询公开 ASN，使用网络级分类并标为「ASN 类型」。机构类型和 ASN 类型均不能证明是住宅 IP。</Text>
     <Text font={12}>ipapi.is 按风险标记估算纯净度。IPQuery 以 100 减去其风险分，两者口径不同。ipwho.is 仅在响应含安全字段时参与对应标记核对。网络归属、住宅用途和风险分分别判断。底部时间为 IP 样本时间。点击组件底部 IP 检测可直接重查 IP。</Text>
     <Text font={12}>“解锁”仅指样本片名或播放器，“可用”指样本曲目或地区支持。仅“可达”不计入成功。标题统计已测数量，优先提示异常、待核、待补中的前两项。验证、待登录、跳转、部分和未知计入待核，旧记录不计入已测。登录入口可达不代表已登录。匿名检测不验证账号、订阅或实际播放。检测会加载公开页面，建议在 Wi-Fi 下首次运行。≈ 表示同策略取样、同节点样本或节点推断。内容市场单列于详情，不作为出口。IP 检测独立执行，手动测速 6 小时后标为历史，24 小时后显示待测速。</Text>
-    <Text font={11}>快照颜色在组件绘制时确定。蓝色表示完整且未满 20 分钟，琥珀色表示读取不全或已满 20 分钟。时间无效、已满 1 小时，或开启维护后已满两个维护周期时显示红色。内存占比为隧道已用量除以已用量与可用量之和。默认显示动态快照年龄，保留手动时刻偏好。相对时间随系统显示，图标仅代表渲染时的状态。小号和中号地区取自策略选择，平台卡片中的 ≈ 表示推断。「深测值」表示上次结果来自深测。中号、大号及竖屏的原生下载按钮始终执行轻测，最多下载 4 MiB，可能使用蜂窝流量。若显示「旧值」，请核对最近轻测。点「IP 纯净度」复查出口。结果独立计时，见「诊断 → 刷新按钮与后台调度」。历史值沿用旧样本，IP 分数仅作估算。</Text>
+    <Text font={11}>标题栏颜色在组件绘制时确定。蓝色表示数据完整且未满 20 分钟，琥珀色表示读取不全或已满 20 分钟，红色表示时间无效。已满 1 小时或开启维护后已满两个周期时，版本号下方提示待刷新或待触发。内存占比为隧道已用量除以已用量与可用量之和。默认显示采样距今时长，也可切换到采样时刻。相对时间随系统显示，图标仅代表渲染时的状态。小号和中号地区取自策略选择，平台卡片中的 ≈ 表示推断。「深测值」表示上次结果来自深测。中号、大号及竖屏的原生下载按钮始终执行轻测，最多下载 4 MiB，可能使用蜂窝流量。若显示「旧值」，请核对最近轻测。点「IP 纯净度」复查出口。结果独立计时，见「诊断 → 刷新按钮与后台调度」。历史值沿用旧样本，IP 分数仅作估算。</Text>
     <Text font={11}>核对状态只统计同一出口的独立来源。地址不同的结果分开处理，地区、ASN 或可比标记冲突显示有分歧。双源不保证住宅属性。</Text>
         </VStack>)}
       </VStack>)}
     </VStack>
   }
   return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={16}>
-    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>v5.4.1 · 分享版</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
+    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>{radarLabel+' · 分享版'}</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
     {ready&&picked?card('桌面操作',<VStack spacing={8} alignment="leading">
       {hint(key==='base'||key==='board'||key==='range'?'核对本机 Loon 数据并请求桌面刷新。':'会联网检测，可能使用蜂窝和代理流量。')}
       {action(picked[1],runPicked,true)}
@@ -584,20 +608,29 @@ function Setup() {
         {hint('最近完整快照 · '+label525(base?.stats))}
         {choiceNote?hint(choiceNote):null}
       </VStack>)}
+      {card('出口 IP 与地图',<VStack alignment="leading" spacing={9}>
+        <HStack spacing={5}>{['map','info','ip'].map((s,i)=><Button key={s} buttonStyle="plain" action={()=>configure550({style:s})}>{pill((display550.style===s?'✓ ':'')+['地图增强','综合信息','独立地图'][i],display550.style===s)}</Button>)}</HStack>
+        {hint('默认应用于大号和竖屏。长按桌面组件编辑参数，可单独填写 p1 map、p2 ip 或 p3 info。留空跟随设置。竖屏可组合 p1 map classic 或 p2 info summary。中号填 ip 可查看精简地图。')}
+        {hint('大号和竖屏地图增强可点地区行采样 IP，点地图查看该画面的出口、线路和 DNS 详情。综合信息保留仪表。独立地图隐藏流量和服务区。绿点为新样本或近期复核一致，橙点为同线路历史，灰点为查询失败后待复查。超过两小时、线路待核或缺图时隐藏点位。')}
+        <HStack spacing={5}>{['auto','light','dark'].map((s,i)=><Button key={s} buttonStyle="plain" action={()=>configure550({skin:s})}>{pill((display550.skin===s?'✓ ':'')+['地图随系统','浅色','深色'][i],display550.skin===s)}</Button>)}</HStack>
+        {flip('只显示地区示意图',display550.region,()=>configure550({region:!display550.region}))}
+        {flip('独立地图显示脱敏 IP',display550.masked,()=>configure550({masked:!display550.masked}))}
+        {hint('默认隐藏。开启后下次 IP 采样只在本地快照附加遮蔽文字。关闭后停止显示和新增，已有记录随缓存过期。地图不访问外部服务。底图来自 Natural Earth，地形与海深色带由 NOAA ETOPO1 离线概化，标记仅表示出口城市或地区的大致位置。')}
+      </VStack>)}
       {card('小组件显示',<VStack spacing={9}>
-        {(['version','clock','dot'] as const).map((key,i)=><VStack key={key}>{flip(['版本号','快照时间','快照图标'][i],ui500[key],()=>{apply500(toggle500(key));requestFrame('标题显示')})}</VStack>)}
+        {(['version','clock','dot'] as const).map((key,i)=><VStack key={key}>{flip(['版本号','标题栏时间','刷新图标'][i],ui500[key],()=>{apply500(toggle500(key));requestFrame('标题显示')})}</VStack>)}
         {flip('竖屏节点双行兼容模式',doubleRow,async()=>{
           if(!setClassic561(!doubleRow)){setReloadError('节点布局未保存');return}
           setDoubleRow(!doubleRow);await requestFrame('节点布局')
         })}
-        {hint(doubleRow?'双行显示相对流量，顶部可另加分布条。':'默认显示一根分色总条。按列表顺序核对颜色、占比和上下行。总量待核时按已核对节点小计绘制，无法对平时保留数字。')}
+        {hint(doubleRow?'双行显示相对流量，顶部可另加分布条。':'默认显示一根分色总条，标准单行排行用浅色底条标出各节点占比。按列表顺序核对颜色、占比和上下行。总量待核时按已核对节点小计绘制，无法对平时保留数字。')}
         {hint('仅改一个竖屏组件可将参数填为 classic（双行）或 summary（分色）。留空跟随设置。手选稳定模式优先使用简化文字。')}
         {doubleRow?flip('竖屏顶部流量分布条',showBar,async()=>{
           if(!setDistribution529(!showBar)){setReloadError('流量显示设置未保存');return}
           setBar(!showBar);await requestFrame('流量显示')
         }):null}
         {line('切换快照格式',relative?'已过去时长 ⇄':'采集时刻 ⇄',()=>{showRelative(setRelative491(!relative));requestFrame('时间显示')})}
-        {hint('点标题栏的刷新按钮更新基础数据。小号在第二行显示快照时间，其余尺寸显示在按钮内。橙色表示延迟或缓存，红色表示需要刷新。绿色时钟显示隧道运行时长。测速和排行单独计时。')}
+        {hint('点标题栏的刷新按钮更新基础数据。小号在第二行显示快照时间。其余尺寸的刷新按钮优先显示请求统计采样时间，无统计数据或无统计栏时显示快照时间。橙色表示延迟、缓存或数据不完整，红色表示缺少有效时间。绿色时钟显示隧道运行时长。内存、IP、测速和排行分别采样。')}
       </VStack>)}
       {card('桌面交互',<VStack alignment="leading" spacing={9}>
         {flip('小中大号辅助操作打开脚本',viaApp,async()=>{
@@ -622,7 +655,7 @@ function Setup() {
           {action('重读维护记录',()=>{setBinding(binding470());setRunNote('记录已重读 · '+new Date().toLocaleTimeString())})}
           {runNote?hint(runNote):null}
           {flip('维护时轻测延迟',bench,()=>setBench(toggleLatencyAuto()))}
-          {hint('维护可能使用蜂窝流量。同版 5 分钟内去重，轻测延迟至少间隔 30 分钟，不自动下载测速。')}
+          {hint('维护可能使用蜂窝流量。同版 5 分钟内去重，统计恢复后若大号或竖屏漏接，可由下一次外部触发补发一次，轻测延迟至少间隔 30 分钟，不自动下载测速。')}
           <Text font={14} fontWeight="semibold">建议触发周期</Text>
           <HStack spacing={5}>{[10,15,30].map(n=><Button key={String(n)} buttonStyle="plain" action={()=>{if(!busy){setPeriod(choosePeriod523(n));setCronNote('')}}}>{pill((period===n?'✓ ':'')+n+' 分钟',period===n)}</Button>)}</HStack>
           {hint('周期用于生成表达式及判断触发逾期。修改后请同步修改外部定时工具。')}
@@ -638,13 +671,13 @@ function Setup() {
 }
 
 function flowView(scope:number,expanded:boolean,rowsOnly=false){
- const b=savedBoard(scope),st=previousBase()?.stats
- if(!b||!st||b.id!==st.neId)return rowsOnly?null:<Text font={14}>暂无当前隧道的排行，请刷新。</Text>
+ const b=savedBoard(scope,true),st=previousBase()?.stats
+ if(!b||!b.independent570&&(!st||b.id!==st.neId||b.kind525!==st.kind525))return rowsOnly?null:<Text font={14}>暂无当前隧道的排行，请刷新。</Text>
  return <VStack alignment="leading" spacing={9}>
    {!rowsOnly?<VStack alignment="leading" spacing={6}>
-     <Text font={24} fontWeight="bold" monospacedDigit>{(b.unverifiedDirect?'已核对小计 ':'')+flowBytes(b.total)}</Text>
+     <Text font={24} fontWeight="bold" monospacedDigit>{(b.independent570?'独立小计 ':b.unverifiedDirect?'已核对小计 ':'')+flowBytes(b.total)}</Text>
      <Text font={14} monospacedDigit>{'↓ '+flowBytes(b.down)+'    ↑ '+flowBytes(b.up)}</Text>
-     <Text font={12}>{[ranges[scope],new Date(b.at).toLocaleString(),boardStamp(b,st.at510)].filter(Boolean).join(' · ')}</Text>
+     <Text font={12}>{[ranges[scope],new Date(b.at).toLocaleString(),boardStamp(b,st?.at510||0)].filter(Boolean).join(' · ')}</Text>
    </VStack>:null}
    {expanded&&b.reasons?.length?<Text font={12}>{b.reasons.join('、')}</Text>:null}
    {expanded?b.rows.map((r,i)=><VStack key={String(i)} alignment="leading" spacing={6} padding={11} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={{light:'#FFFFFF',dark:'#162132'}}/>}>
@@ -656,17 +689,54 @@ function flowView(scope:number,expanded:boolean,rowsOnly=false){
    </VStack>):null}
  </VStack>
 }
+// A read-only copy of the tapped frame. Never launch the normal foreground maintenance path here.
+function ExitDetail690({sample}:{sample:string}){
+ const dismiss=Navigation.useDismiss()
+ let values:any[]=[]
+ try{
+   const v=sample.length<=1600?JSON.parse(sample):null
+   if(Array.isArray(v)&&v.length===17&&v.slice(0,14).every(x=>typeof x==='string'&&x.length<=72))values=v
+ }catch{}
+ const [city,asn,kind,source,status,risk,score,group,area,dns,delay,lagAt,down,downAt,ipAt,checked,dnsAt]=values
+ const time=(t:number)=>Number.isFinite(t)&&t>0&&t<=Date.now()?new Date(t).toLocaleString('zh-CN'):'—'
+ const row=(label:string,value:string)=><HStack spacing={12}>
+   <Text font={14} foregroundStyle={{light:'#586C85',dark:'#A3B4CA'}}>{label}</Text><Spacer minLength={4}/>
+   <Text font={15} fontWeight="medium">{value}</Text>
+ </HStack>
+ return <NavigationStack><ScrollView><VStack alignment="leading" spacing={16} padding={18}>
+   <HStack><Text font={18} fontWeight="bold">出口详情</Text><Spacer/><Button title="关闭" action={()=>dismiss()}/></HStack>
+   {values.length?<VStack alignment="leading" spacing={14}>
+     <Text font={24} fontWeight="bold">{city}</Text>
+     {row('网络',asn+' · '+kind)}
+     {row('核对',status+' · '+source)}
+     {row('风险估算',risk+' · 纯净度 '+score)}
+     {row('IP 采样',time(ipAt))}
+     {checked?row('IP 复核',time(checked)):null}
+     {row('解析',dns)}
+     {dnsAt?row('DNS 采样',time(dnsAt)):null}
+     {row('测速组',group+' › '+area)}
+     {row('延迟',delay+' · '+lagAt)}
+     {row('下载',down+' · '+downAt)}
+     <Text font={12} foregroundStyle={{light:'#586C85',dark:'#A3B4CA'}}>数据来自点按时的组件画面。返回桌面点地区行可重新采样 IP，点延迟或下载可单独测速。</Text>
+   </VStack>:<Text>无法读取这次采样，请从组件地图重新打开。</Text>}
+ </VStack></ScrollView></NavigationStack>
+}
 function TrafficDetail({scope}:{scope:number}){
  const dismiss=Navigation.useDismiss()
  return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={18}>
    <HStack><Text font={18} fontWeight="bold">节点流量详情</Text><Spacer/><Button title="关闭" action={()=>dismiss()}/></HStack>
    {flowView(scope,true)}
-   <Text font={12}>占比按范围总量计算。顶部细条按总量分段，行内条按最大行缩放。这里只列出已精确匹配的节点和差额，最多核对请求数最多的 12 项。请勿公开含私人节点名称的截图。</Text>
+   <Text font={12}>常规排行按范围总量计算，最多核对请求数最多的 12 项。独立采样按已返回的节点小计计算，完整统计恢复后再核对总量。请勿公开含私人节点名称的截图。</Text>
  </VStack></ScrollView></NavigationStack>
 }
 async function main() {
   try {
     const q=Script.queryParameters
+    if(q?.view==='exit690'){
+      await Navigation.present({element:<ExitDetail690 sample={String(q.sample||'')}/>,modalPresentationStyle:'fullScreen'})
+      Script.exit()
+      return
+    }
     if(q?.view==='traffic'){
       const n=Number(q.scope)
       await Navigation.present({element:<TrafficDetail scope={[0,1,2].includes(n)?n:flowScope()}/>,modalPresentationStyle:'fullScreen'})
@@ -689,7 +759,7 @@ async function main() {
     }catch{}
     await Navigation.present({element:<Setup/>,modalPresentationStyle:'fullScreen'})
   } catch {
-    await (globalThis as any).Dialog?.alert({title:'Loon Radar Share 5.4.1',message:'设置页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
+    await (globalThis as any).Dialog?.alert({title:'Loon Radar Share '+radarLabel,message:'设置页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
   }
   Script.exit()
 }
