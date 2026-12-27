@@ -4,7 +4,7 @@ import { armDelivery562, fits546, recoveredPart560, type Origin546 } from './del
 import { batchV53, deliveryKey546, rowV53, slotsV53, triggerV53 } from './journal'
 import { autoRefresh, backlog, cachedRoutes, due, ipPlan580 } from './platforms'
 import { hold536, inactive528, overdue535, peerPaused } from './schedule'
-import { basic, peer521, sharedBase562 } from './snapshots'
+import { peer521, sharedBase562 } from './snapshots'
 import { claim526, selection, priority527, radarVersion, beforeReset, epoch525, get, hidden521, latencyAuto, maintenanceOn, memo, period523, recent, scopeKey, sizes501, versioned, watched527, within } from './storage'
 import { flowScope, previousBase, savedBoard, subtotal570, widgetBoard526 } from './traffic'
 
@@ -217,7 +217,7 @@ export async function maintain518(manual=false,foreground=false){
   const owned551=()=>get('tick518')?.token===token&&collectionEpoch===epoch525()&&maintenanceOn()&&!beforeReset(now)
   const store551=(b:any,retry:boolean)=>{
    if(!owned551())return
-   memo('manual451.work551',{...ledger,sample:b.started,retry,finished:Date.now(),
+   memo('manual451.work551',{...ledger,sample:b.started,retry,
      ai:batch.filter(i=>i>=6).length,media:batch.filter(i=>i<6).length,idle:idle559})
   }
   const skipped559=()=> '平台及 AI 未派发 · '+(idle559||(Date.now()>=end?'本轮时间已用完':'检测未就绪'))
@@ -235,14 +235,12 @@ export async function maintain518(manual=false,foreground=false){
     const later=Date.now()
     const checkDue=changed||!work||todo?.pending||todo?.missing||ipPlan?.ready||due(work,'dns')
     if(manual||checkDue){
-      ledger.probes=later
       network551=within(autoRefresh(st,rows,end,ids=>batch.push(...ids),partial,'维护',reason=>{idle559=reason},valid).catch(()=>null),end)
     }
     // A failed benchmark has its own cooldown. Only successful values earn the 30 minute hold.
     if(!repair551&&latencyAuto()&&end-later>=1800&&
        (changed||latencyDue(rows))&&
        !recent(get('manual451.latency551'),changed?60000:300000)&&memo('manual451.latency551',later)){
-      ledger.latency=later
       const stop=Math.min(end,later+2150)
       latency551=within(lightLatency(stop,valid).catch(()=>'失败'),stop).then(v=>{
         ledger.benchmark=v||'超时'
@@ -255,9 +253,10 @@ export async function maintain518(manual=false,foreground=false){
     if(!manual&&(!prior||prior.st?.startedAt===st.startedAt)&&get('access521')?.disabled!==true)
      start551(st,rows,stamp,repair551||end-Date.now()<3300)
   }
-  const b=!manual&&prev&&recent(prev.when,15000)?{...prev,complete:true,reused:true,fresh:true,issue:''}:await (manual?basic(now+3500,'维护'):sharedBase562('维护',now+3500,prev?.when||0,undefined,launch551))
-  ledger.baseDone=Date.now()
-  ledger.stats=b.complete?'完整':b.issue==='请求统计读取超时'?'超时':'分项不全'
+  const b=!manual&&prev&&recent(prev.when,15000)?{...prev,complete:true,reused:true,fresh:true,issue:''}:await sharedBase562('维护',now+3500,prev?.when||0,undefined,manual?undefined:launch551)
+  const recoveredStats=!!(!b.complete&&b.writtenV53&&b.times?.stats>=now&&
+    b.stats?.at510===b.times.stats&&b.times.stats<b.started)
+  ledger.stats=b.complete?'完整':recoveredStats?'已补齐，分项同步':b.issue==='请求统计读取超时'?'超时':'分项不全'
   if(get('tick518')?.token!==token){batchV53(token,now,origin,{event:'已被另一轮维护接替'});return false}
   // A timed-out counter must not cancel fresh state, IP and platform work.
   // Publish only the verified parts. No re-dating of cached totals or ranking.
@@ -266,7 +265,7 @@ export async function maintain518(manual=false,foreground=false){
   const sampled=b.started
   const persisted=!!sampled&&(b.complete?get('basic451')?.started===sampled:get('partial520')?.at===sampled)
   batchV53(token,now,origin,{collected:Date.now(),sample:sampled,written:(b as any).writtenV53||0,result:b.issue==='快照写入失败'?'写入失败':
-    b.complete?(b.reused?'复用完整':b.stats?.split553?'分来源合并':'完整'):(b.issue==='请求统计读取超时'?'统计超时':'分项不全'),
+    b.complete?(b.reused?'复用完整':b.stats?.split553?'分来源合并':'完整'):(recoveredStats?'统计已补齐，分项同步':b.issue==='请求统计读取超时'?'统计超时':'分项不全'),
     ...(persisted?{saved:Date.now(),readBackFull:b.complete?b.when:0,readBackPart:b.complete?0:sampled}:{})})
   const partial=!b.complete&&b.issue==='请求统计读取超时'&&b.st?.startedAt&&
     sampled>=now&&sampled<=Date.now()&&sampled<now+3500&&
@@ -281,7 +280,7 @@ export async function maintain518(manual=false,foreground=false){
     const boardJob=groupOnly?subtotal570(sampled,Math.min(end-80,Date.now()+2350),()=>owned551()&&!priority527()).catch(()=>undefined):undefined
     const [partialRank]=await Promise.all([boardJob,network551,latency551])
     if(partialRank?.at===sampled){ledger.board=sampled;ledger.provisional=sampled}
-    store551(b,true)
+    store551(b,!recoveredStats)
     if(!maintenanceOn()||get('tick518')?.token!==token||collectionEpoch!==epoch525()||beforeReset(sampled)||hidden521(sampled)||!recent(sampled,300000))return false
     const done=batch.filter(i=>{const v=get('site'+i);return v?.collector==='维护'&&v.collectedVersion===radarVersion&&v.when>=now})
     // A peer can replace every part while platform probes are still in flight.
@@ -298,7 +297,7 @@ export async function maintain518(manual=false,foreground=false){
     if(!memo('manual451.part553',{at:sampled,tickAt:now,token,epoch:epoch525(),tunnel:b.st.startedAt})){note('分项登记失败');return false}
     const ai=batch.filter(i=>i>=6).length
     const progress=batch.length?'平台写入 '+done.length+'/'+batch.length+(ai?' · AI 写入 '+done.filter(i=>i>=6).length+'/'+ai:' · AI 未派发'):skipped559()
-    note('统计超时，分项同步 · '+(ledger.provisional?'排行独立采样，待核对':savedBoard(scope,true)?.independent570?'复用分组小计，待核对':'排行未更新')+' · '+progress,'分项')
+    note((recoveredStats?'统计已补齐':'统计超时')+'，分项同步 · '+(ledger.provisional?'排行独立采样，待核对':savedBoard(scope,true)?.independent570?'复用分组小计，待核对':'排行未更新')+' · '+progress,'分项')
     return armDelivery562(token,origin,b,collectionEpoch)
   }
   if(!b.reused&&b.st?.startedAt)memo('sample527',{at:b.when,tunnel:b.st.startedAt})

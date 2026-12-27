@@ -31,7 +31,7 @@ export async function capture532(){
 // Only merge a coherent set of module snapshots, never promote it to a complete sample.
 export function peer521(b:any,fromCard620=false){
   const p=get('partial520')
-  if(!p?.times||p.version!==radarVersion&&!(fromCard620&&['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0'].includes(p.version))||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
+  if(!p?.times||p.version!==radarVersion&&!(fromCard620&&['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0'].includes(p.version))||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
   const data:any={},times={...p.times}
   for(const k of ['st','rows','stats','mm']){
     if(!times[k])continue
@@ -51,7 +51,7 @@ export function peer521(b:any,fromCard620=false){
   if(data.stats&&hidden521(times.stats)){delete data.stats;delete times.stats}
   const statsOnly=!!(p.statsOnly&&p.version===radarVersion&&times.mm===p.at&&times.stats!==p.at&&data.mm)
   return merge551({...data,started:p.at,partAt:times.stats||(p.owner==='维护'?0:p.at),times,when:0,
-    complete:false,changed502:true,issue:statsOnly?'请求统计读取超时':p.tip,statsOnly})
+    complete:false,issue:statsOnly?'请求统计读取超时':p.tip,statsOnly})
 }
 
 export function local481(){
@@ -173,6 +173,53 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
   if(newer&&(same||newer.started>started&&newer.started<=Date.now())){
     if(manual&&!(get('env520')?.at>started))memo('env520',{at:started,version:radarVersion,lines:['其他尺寸已写入更新快照，请重试环境检查。']})
     return {...newer,complete:true,reused:true,fresh:true,issue:''}
+  }
+  // A concurrent status-only update is not evidence that access was
+  // restored. Honor explicit denial unless a newer permission or successful
+  // counter superseded it. Timeouts alone never revoke the previous sample.
+  if(last?.at>started&&blocked&&!restart&&st?.startedAt&&last.tunnel===st.startedAt&&
+     last.scope===scopeKey(st)&&!beforeReset(started)&&!deniedBefore&&!(gate?.at>started)&&
+     !(gate?.cutoff>=started)&&!(get('part520.stats')?.at>started)&&!(get('basic451')?.started>started)){
+    memo('access521',{at:started,disabled:true,cutoff:started})
+    if(!(get('part520.stats')?.at>started))memo('part520.stats',{at:started,disabled:true})
+    return {started,owner,when:0,st:null,stats:null,rows:null,mm:null,complete:false,reused:false,fresh:false,issue:'权限状态已变化'}
+  }
+  // A shorter deadline can publish a newer status while this scan is still
+  // running. Retain the older complete sample separately. Never overwrite
+  // the four part keys, or stamp the counter with the later status time.
+  if(last?.at>started&&last.at<=Date.now()&&recent(started,4000)&&!repair&&!manual&&
+     complete&&st?.startedAt&&st.startedAt<=started&&rows&&mm&&stats&&stats.neId!=null&&
+     !stats.undated525&&!restart&&!deniedBefore&&!beforeReset(started)&&!hidden521(started)&&
+     !(gate?.at>started)&&(!newer||newer.started<started)){
+    const part=peer521(null),counter=get('part520.stats')
+    const compatible=(b:any)=>b?.st?.startedAt===st.startedAt&&scopeKey(b.st)===scopeKey(st)&&
+      Array.isArray(b.rows)&&selection(b.rows)===selection(rows)&&b.stats?.neId===stats.neId&&
+      b.stats.kind525===stats.kind525&&b.stats.epoch525===epoch&&b.stats.at510===b.started
+    const raw=get('partial520'),stored=get('basic451')
+    const stable=prior&&newer?prior.started===newer.started&&compatible(prior)&&compatible(newer):
+      !newer&&(!prior&&!stored||stored?.when>0&&stored.when<=Date.now()-2*hour&&
+        compatible(stored)&&(!prior||prior.started===stored.started&&compatible(prior)))
+    // peer521 may already have overlaid a successful counter on the raw
+    // partial. Validate the unmodified reference, including an expired one.
+    const ref=raw?.times?.stats
+    const sameCounter=counter?counter.at<started&&(ref?ref===counter.at:counter.at<=Date.now()-hour/2)&&
+      counter.tunnel===st.startedAt&&counter.scope===scopeKey(st)&&counter.value?.at510===counter.at&&
+      counter.value?.neId===stats.neId&&counter.value.kind525===stats.kind525&&counter.value.epoch525===epoch:!ref
+    if(stable&&sameCounter&&raw?.at===last.at&&part?.statsOnly&&part.started===last.at&&part.st?.startedAt===st.startedAt&&
+       scopeKey(part.st)===scopeKey(st)&&Array.isArray(part.rows)&&selection(part.rows)===selection(rows)&&
+       epoch525()===epoch&&!beforeReset(started)&&!hidden521(started)&&get('partial520')?.at===last.at&&
+       !(get('basic451')?.started>=started)){
+      const when=Date.now()
+      if(memo('basic451',{started,owner,st,rows,stats,mm,when})){
+        const saved=get('basic451'),joined=peer521(null)
+        if(saved?.when===when&&saved.started===started&&compatible(saved)&&joined?.statsOnly&&
+           joined.started===last.at&&joined.times.stats===started&&joined.stats?.neId===stats.neId&&
+           joined.stats.at510===started&&joined.stats.epoch525===epoch&&epoch525()===epoch&&
+           joined.st?.startedAt===st.startedAt&&scopeKey(joined.st)===scopeKey(st)&&
+           selection(joined.rows)===selection(rows)&&!beforeReset(started)&&!hidden521(started))
+          return {...joined,owner,fresh:true,reused:true,writtenV53:when}
+      }
+    }
   }
   if(beforeReset(started)||last?.at>started)return {started,owner,when:0,st:null,stats:null,rows:null,mm:null,complete:false,reused:false,fresh:false,issue:'隧道已切换'}
   if(gate?.at>started||gate?.cutoff>=started)return {started,owner,when:0,st:null,stats:null,rows:null,mm:null,complete:false,reused:false,fresh:false,issue:'权限状态已变化'}

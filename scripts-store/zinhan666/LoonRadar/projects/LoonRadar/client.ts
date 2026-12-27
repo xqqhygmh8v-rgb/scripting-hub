@@ -195,7 +195,7 @@ next()`
 // contributes to the overall average only, not the ten one-second windows.
 export function summarize(v:any,limit:number){
   const ends:number[]=v?.ends,elapsed=v?.elapsed,deep=limit!==4
-  if(![4,...caps].includes(limit)||!Array.isArray(ends)||!v?.ok||v.ok!==true||
+  if(![4,...caps].includes(limit)||!Array.isArray(ends)||v?.ok!==true||
     !ends.length||ends.length>limit||v.attempts!==ends.length||!Number.isInteger(elapsed)||
     elapsed<10||elapsed>(deep?15000:7000)||ends.length<limit&&elapsed<(deep?9900:3600)&&
     !(!deep&&ends.length===1&&ends[0]>=3250))return null

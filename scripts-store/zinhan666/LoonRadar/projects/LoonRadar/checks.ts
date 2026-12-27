@@ -3,10 +3,10 @@ import { speedReading } from './client'
 import { fits546, recoveredPart560, reusable531 } from './delivery'
 import { deliveryKey546, priorRuns531, stepV53 } from './journal'
 import { markWidget, routine539, type Run } from './lifecycle'
-import { autoRefresh, backlog, cachedRoutes, context, due, ipPlan580, mediumIP558, primaryReady, readSites548, report, retryTarget, sites, workState, type Context } from './platforms'
+import { autoRefresh, backlog, cachedRoutes, context, due, ipPlan580, matchedIP780, mediumIP558, primaryReady, readSites548, report, retryTarget, route, sites, workState, type Context } from './platforms'
 import { targets } from './probes'
 import { basic, peer521, repairHandoff710, sharedBase562 } from './snapshots'
-import { beforeReset, claim526, epoch525, get, helpers526, hidden521, hour, maintenanceOn, memo, priority527, recent, scopeKey, selection, sizes501, versioned, watched527, within } from './storage'
+import { readFrame780, beforeReset, claim526, epoch525, get, helpers526, hidden521, hour, maintenanceOn, memo, priority527, recent, scopeKey, selection, sizes501, versioned, watched527, within } from './storage'
 import { changedStatus535, flowScope, previousBase, savedBoard, widgetBoard526 } from './traffic'
 
 export function expired541(b:any){
@@ -15,24 +15,52 @@ export function expired541(b:any){
    !!s&&(s.epoch525&&s.epoch525!==epoch525()||hidden521(s.at510||b.started)))
 }
 
+// Check the actual route + sample as one unit. A sibling can revoke a region
+// without advancing basic451, or replace the sample in the same millisecond.
+export function alignIP780(b:any){
+  const prev=b?.report
+  if(!b?.st||!b.rows||prev?.routeUnverified)return b
+  const sample=readFrame780('ip')
+  // A report produced by report() or mediumIP558 is bound even when ip was
+  // subsequently removed. Standalone reports have no cache to invalidate.
+  if(!sample&&!prev?.bound780)return b
+  const match=sample?matchedIP780(b,sample):null
+  const fresh=match?.view
+  if(!fresh&&!prev?.ip&&!prev?.ipWhen)return b
+  const data=fresh||{ip:undefined,ipWhen:0,ipChecked:0,ipRechecked:undefined,failed570:undefined,
+    verification:undefined,source:undefined,ipError:'线路待核',matched570:false,cached:true,ipNode780:''}
+  const same=prev&&['ipWhen','ipChecked','ipRechecked','failed570','cached','matched570','verification','source','ipError']
+    .every(k=>prev[k]===(data as any)[k])&&JSON.stringify(prev.ip)===JSON.stringify(data.ip)
+  // Only rebind regions inferred from the exit. Platform and egress evidence are independent.
+  let entries=prev?.entries,regions=prev?.regions
+  if(entries&&regions)for(let i=0;i<entries.length;i++){
+    const v=entries[i]
+    if(!v?.via?.startsWith('同一最终节点的 IP 样本'))continue
+    const full=match?.platform
+    const usable=fresh?.matched570&&!fresh.cached&&!fresh.ipError&&fresh.ip?.code&&
+      !/冲突|分歧|待检测/.test((fresh.verification||'')+(fresh.ip.kind||''))&&
+      fresh.ipNode780&&fresh.ipNode780===b.paths?.[i]&&full&&full.paths[i]===fresh.ipNode780&&
+      v.path===route(full,'site'+i,v)
+    const area=usable?'≈'+fresh.ip.code:'—'
+    if(v.area===area&&regions[i]===area)continue
+    if(entries===prev.entries){entries=entries.slice();regions=regions.slice()}
+    entries[i]={...v,area,via:usable?v.via:'出口待核对'}
+    regions[i]=area
+  }
+  if(same&&entries===prev.entries)return b
+  return {...b,report:{...prev,...data,bound780:true,entries,regions}}
+}
+
 function alignModules580(run:Run,b:any){
   if(!b?.st||!b.rows||b.report?.routeUnverified||!['大','竖屏'].includes(run.size)||run.trial==='F')return b
-  const prev=b.report,ip=get('ip')
-  const ipChanged=Math.max(ip?.when||0,ip?.checked||0,ip?.checkAttempt||0,ip?.failedAt||0)>
-      Math.max(prev?.ipChecked||prev?.ipWhen||0,prev?.failed570||0)
+  const prev=b.report
   const others=(get('dns')?.when||0)>(prev?.dnsWhen||0)||
     ['ai','media'].some(k=>get('write5300.'+k)?.at>=run.begin)
-  if(!ipChanged&&!others)return b
   const match=others?cachedRoutes(b):null
   const next=match?report(match):null
-  // Never borrow old site evidence or a new IP across a change of selection.
-  const freshIP=ipChanged?mediumIP558(b):null
   const newer=next&&((next.dnsWhen||0)>(prev?.dnsWhen||0)||
     next.entries.some((e,i)=>e&&e.when>(prev?.entries?.[i]?.when||0)))
-  if(!newer&&!freshIP&&!(ipChanged&&prev?.ip&&ip?.when>=run.begin))return b
-  const aligned=newer?next:prev
-  const view=freshIP?{...aligned,...freshIP}:ipChanged?{...aligned,ip:undefined,ipWhen:0,ipChecked:0,cached:true,matched570:false}:aligned
-  return {...b,report:view,paths:match?.paths||b.paths}
+  return alignIP780(newer?{...b,report:next,paths:match!.paths}:b)
 }
 
 export function latest502(run:Run,b:any,final=false){
@@ -44,29 +72,43 @@ export function latest502(run:Run,b:any,final=false){
   }
   const n=previousBase()
   if(b?.stats?.epoch525&&b.stats.epoch525!==epoch525()){
-    markWidget(run,'统计来源已切换',{basic:0,cacheAt:0,mcp:'部分成功'})
-    return {...b,stats:null,complete:false,when:0,partAt:0,times:{},changed502:true}
+    markWidget(run,'统计来源已切换',{basic:0,mcp:'部分成功'})
+    return {...b,stats:null,complete:false,when:0,partAt:0,times:{}}
   }
   const peer=peer521(b)
+  // The counter can advance inside the same partial while a view is being
+  // built. Re-open only this generation and preserve all four sample clocks.
+  if(!peer&&!switched535&&!b?.complete&&(b?.statsOnly||b?.issue==='请求统计读取超时')&&n&&n.started<b.started&&
+     n.started>(b.times?.stats||0)&&!beforeReset(b.started)){
+    const updated=peer521(null)
+    if(updated?.statsOnly&&updated.started===b.started&&updated.times.stats===n.started&&
+       updated.st?.startedAt===b.st?.startedAt&&scopeKey(updated.st)===scopeKey(b.st)&&
+       Array.isArray(b.rows)&&selection(updated.rows)===selection(b.rows)&&
+       selection(n.rows)===selection(b.rows)&&updated.stats?.neId!=null&&updated.stats.at510===n.started&&
+       !updated.stats.undated525&&(!b.stats||updated.stats.neId===b.stats.neId&&updated.stats.kind525===b.stats.kind525)){
+      markWidget(run,'对齐分项',{basic:0,statsOnly650:true,mcp:'部分成功',cache:'分项读取'})
+      return alignModules580(run,{...b,stats:updated.stats,partAt:n.started,times:{...b.times,stats:n.started}})
+    }
+  }
   if(peer&&(!n||peer.started>n.started)){
     const routes=cachedRoutes(peer)
-    markWidget(run,'对齐分项',{basic:0,mcp:'部分成功',cache:'分项读取',cacheAt:peer.partAt,partStatus551:peer.times?.st,partStat551:peer.times?.stats})
+    markWidget(run,'对齐分项',{basic:0,statsOnly650:!!peer.statsOnly&&!hidden521(peer.started),mcp:'部分成功',cache:'分项读取'})
     // A partial published while this widget was being assembled does not
     // perform the work intentionally deferred by the original render.
     const direct540=!!(b?.direct540&&peer.statsOnly&&b.st?.startedAt===peer.st.startedAt&&
       b.stats?.epoch525===epoch525()&&peer.times.stats===b.stats.at510)
     return {...peer,direct540,report:routes&&['大','竖屏'].includes(run.size)?report(routes):null,paths:routes?.paths||[]}
   }
-  if((!n||n.started<b?.started)&&b&&(switched535||beforeReset(b.started??b.when))){markWidget(run,'隧道已切换',{basic:0,mcp:'降级',note:'等待当前线路快照'});return {...b,changed502:true,complete:false,rows:null,st:null,stats:null,mm:null,report:null,paths:[],when:0,partAt:0,times:{}}}
+  if((!n||n.started<b?.started)&&b&&(switched535||beforeReset(b.started??b.when))){markWidget(run,'隧道已切换',{basic:0,mcp:'降级',note:'等待当前线路快照'});return {...b,complete:false,rows:null,st:null,stats:null,mm:null,report:null,paths:[],when:0,partAt:0,times:{}}}
   if((!n||n.started<b?.started)&&b?.stats&&hidden521(b.stats.at510??b.started??0)){
-    markWidget(run,'统计停用',{basic:0,mcp:'部分成功',cacheAt:0})
+    markWidget(run,'统计停用',{basic:0,mcp:'部分成功'})
     return {...b,stats:null,complete:false,when:0,partAt:b.times?.st||b.started||0,times:{st:b.started}}
   }
   if(final&&b&&!b.complete&&!switched535&&!beforeReset(b.started)&&
      (!n||n.started<b.started)&&b.times?.st===b.started&&b.times?.rows===b.started)return alignModules580(run,b)
   if(n&&b?.complete&&n.when===b.when&&n.started===b.started&&['小','中'].includes(run.size)&&!b.report?.routeUnverified){
     const paths=cachedRoutes(n)?.paths
-    if(paths&&[6,4,1,9].some(i=>paths[i]!==b.paths?.[i]))return {...b,paths,changed502:true}
+    if(paths&&[6,4,1,9].some(i=>paths[i]!==b.paths?.[i]))return {...b,paths}
   }
   if(n&&b?.complete&&n.when===b.when&&n.started===b.started&&n.stats?.neId===b.stats?.neId&&['大','竖屏'].includes(run.size)&&!b.report?.routeUnverified&&n.rows&&b.rows&&scopeKey(n.st)===scopeKey(b.st)&&selection(n.rows)===selection(b.rows)){
     const routes=cachedRoutes(n)
@@ -96,15 +138,18 @@ export function latest502(run:Run,b:any,final=false){
   const routes=large&&matched?readSites548(matched):matched
   const sync=large&&routes?report(routes):null
   const q=large?backlog(routes):null
-  markWidget(run,'对齐最新快照',{basic:n.when,mcp:'正常',cacheAt:n.when,cache:'复用共享快照',...(q?{retryAt:retryTarget(routes),untested:routes?q.pending:12,unresolved:q.missing>0,pending:q.pending+q.missing}:{}),...(changed?{changed:true,note:'提交前线路变化'}:{})})
+  markWidget(run,'对齐最新快照',{basic:n.when,statsOnly650:false,mcp:'正常',cache:'复用共享快照',...(q?{retryAt:retryTarget(routes),untested:routes?q.pending:12,unresolved:q.missing>0,pending:q.pending+q.missing}:{}),...(changed?{changed:true,note:'提交前线路变化'}:{})})
   // basic451 stores a complete generation without transient per-part metadata.
   // Retaining b.times here could pair a new uptime with an older status clock.
   const times=n.times||{st:n.started,stats:n.stats?.at510||n.started,mm:n.started,rows:n.started}
-  return {...b,...n,times,partAt:times.stats||n.started,issue:'',reused:true,fresh:true,changed502:changed||!large&&!!routes,complete:true,...(changed||routes?{report:sync,paths:routes?.paths}:{})}
+  return {...b,...n,times,partAt:times.stats||n.started,issue:'',reused:true,fresh:true,complete:true,...(changed||routes?{report:sync,paths:routes?.paths}:{})}
 }
 
 async function widgetBase562(run:Run,end:number,known:number,launch?:(st:any,rows:any[],at:number)=>void){
- if(run.id||run.tapAt||!sizes501.includes(run.size)||!['常规','打开脚本'].includes(run.source))
+ // An upgrade token is passive. Join the in-flight reader without delaying
+ // a real button action or reusing the result of an unrelated intent.
+ const passive=run.source==='版本升级'||!run.id&&['常规','打开脚本'].includes(run.source)
+ if(run.tapAt||!sizes501.includes(run.size)||!passive)
    return basic(end,run.size)
  return sharedBase562(run.size,end,known,stage=>markWidget(run,stage,{joined562:true}),launch)
 }
@@ -209,7 +254,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     const match=run.trial==='E'&&b?cachedRoutes(b):null
     const routes=match?readSites548(match):null
     markWidget(run,'本地对照',{basic:full?b.when:0,mcp:full?'正常':'部分成功',cache:'优先渲染',
-      skipFill:true,cacheAt:b?.when||b?.partAt||0,note:'只读共享数据，不采集'})
+      skipFill:true,note:'只读共享数据，不采集'})
     return {...(b||{}),waiting562:full?0:Math.max(partialAt||0,priorFull?.started?priorFull.started+1:0),when:full?b.when:0,complete:full,reused:true,quick:true,paths:routes?.paths,report:routes?report(routes):null}
   }
   const reuseFrame=(routes:Context|null|undefined,data:any)=>({
@@ -224,9 +269,11 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
        (run.source!=='下载轻测'||speedReading(p.rows).reason!=='线路不符')){
       const cached=cachedRoutes(p),routes=cached&&readSites548(cached)
       const q=large||helpers526()?backlog(routes):{pending:0,missing:0}
-      markWidget(run,echo750?'同轮分项直读':'维护分项直读',{part553:partial,echo750:!!echo750,basic:0,mcp:'部分成功',cache:'分项读取',cacheAt:p.times.stats||0,
-        skipFill:true,untested:q.pending,unresolved:q.missing>0,pending:q.pending+q.missing,note:'统计超时，分项同步'})
-      log526(run,'分项同步 · 统计待重试')
+      const restored=!!(partial&&p.times.stats===priorFull?.started&&priorFull?.when>=partial&&
+        priorFull.started<partial&&partial-priorFull.started<=4000&&p.stats?.at510===priorFull.started)
+      markWidget(run,echo750?'同轮分项直读':'维护分项直读',{part553:partial,echo750:!!echo750,basic:0,mcp:'部分成功',cache:'分项读取',
+        skipFill:true,untested:q.pending,unresolved:q.missing>0,pending:q.pending+q.missing,note:restored?'统计已补齐，分项同步':'统计超时，分项同步'})
+      log526(run,restored?'分项同步 · 统计已补齐':'分项同步 · 统计待重试')
       // Receiving another partial frame cannot consume the last deferred
       // platform turn. Carry only the flag, never the old route or values.
       const direct540=!!(large&&!run.tapAt&&priorRuns531.get(run)?.previous?.direct540)
@@ -258,7 +305,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
        !hidden521(b.started)&&(!b.stats||b.stats.at510===(full?b.started:b.times?.stats)&&b.stats.epoch525===epoch525())){
       const cached=cachedRoutes(b),routes=cached&&readSites548(cached)
       markWidget(run,'标准页直读',{basic:full?b.when:0,mcp:full?'正常':'部分成功',cache:full?'优先渲染':'分项读取',
-        cacheAt:b.stats?.at510||0,skipFill:true,note:'标准页先呈现，保留各项采样时间',retryAt:Date.now()+180000})
+        skipFill:true,note:'标准页先呈现，保留各项采样时间',retryAt:Date.now()+180000})
       const info=routes?report(routes):null
       return full?reuseFrame(routes,info):{...b,report:info,quick:true,reused:true,paths:routes?.paths}
     }
@@ -271,7 +318,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
        p.times.stats>signal.stamp&&p.times.stats<partialAt&&recent(p.times.stats,300000)&&
        p.stats.at510===p.times.stats&&p.stats.epoch525===epoch525()){
        const cached=cachedRoutes(p),routes=cached&&readSites548(cached)
-       markWidget(run,'点击分项直读',{basic:0,mcp:'部分成功',cache:'分项读取',cacheAt:p.times.stats,
+       markWidget(run,'点击分项直读',{basic:0,mcp:'部分成功',cache:'分项读取',
          skipFill:true,note:'点击时仍为旧画面，保留较新的同隧道统计，待复查'})
        return {...p,partAt:p.times.stats,report:routes?report(routes):null,quick:true,paths:routes?.paths}
     }
@@ -291,7 +338,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
         const cached=cachedRoutes(old),routes=cached&&readSites548(cached)
         const report560=large?{...(routes?report(routes):{}),...ip}:null
         const q=backlog(routes)
-        markWidget(run,'IP 复查直读',{ipRead560:true,basic:old.when,mcp:'正常',cache:'优先渲染',cacheAt:old.when,
+        markWidget(run,'IP 复查直读',{ipRead560:true,basic:old.when,mcp:'正常',cache:'优先渲染',
             retryAt:Math.min(retryTarget(routes)||Infinity,Date.now()+300000),skipFill:true,untested:q.pending,
             unresolved:q.missing>0,pending:q.pending+q.missing,note:ip.cached?'IP 复查失败，保留同线路历史采样':'IP 独立计时，保留完整统计原采集时间'})
         return reuseFrame(routes,report560)
@@ -315,7 +362,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     const routes=help&&cached?readSites548(cached):cached
     const data=large&&routes?report(routes):null
     const queue=help?backlog(routes):{pending:0,missing:0}
-    markWidget(run,'轻测结果直读',{basic:old.when,mcp:'正常',cache:'复用共享快照',cacheAt:old.when,
+    markWidget(run,'轻测结果直读',{basic:old.when,mcp:'正常',cache:'复用共享快照',
       retryAt:retryTarget(routes),skipFill:true,untested:queue.pending,unresolved:queue.missing>0,
       pending:queue.pending+queue.missing,note:'测速与基础快照独立计时'})
     return reuseFrame(routes,data)
@@ -432,7 +479,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     if(repeat600)retryAt=Math.min(run.targetAt||old.started+300000,retryAt||Infinity)
     const kind=overlap760?'旧帧较晚返回后直读':repeat600?'同一快照直读':direct540?'新代次直读':protected531?'重复启动直读':afterPart559?'分项后直读':sync558?'协同快照直读':catchup555?'落后尺寸直读':'维护快照直读'
     const note=afterPart559?'统计已恢复，读取完整新快照':catchup555?'先提交共享快照，排行和平台另行复查':'复用共享快照，分项按期复查'
-    markWidget(run,kind,{repeat600,afterPart559,sync558,catchup555,basic:old.when,mcp:'正常',cache:'优先渲染',cacheAt:old.when,
+    markWidget(run,kind,{repeat600,afterPart559,sync558,catchup555,basic:old.when,mcp:'正常',cache:'优先渲染',
       skipFill:true,untested:pending,unresolved:missing>0,pending:pending+missing,retryAt,note})
     log526(run,kind+' · '+note)
     // Re-reading the same frame must not reset the turn owed to platform checks.
@@ -453,14 +500,14 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     // Reusing an unchanged generation must not push its original target
     // forward when the narrower 90 s direct-read window has just expired.
     const repeat=!!(samePrior&&target539>run.begin)
-    markWidget(run,'快照直读',{repeat600:repeat,retryAt:large?retryTarget(routes539):undefined,basic:old.when,mcp:'正常',cache:'优先渲染',skipFill:true,cacheAt:old.when,note:'快照已覆盖本轮目标或刚更新，仅渲染共享快照'})
+    markWidget(run,'快照直读',{repeat600:repeat,retryAt:large?retryTarget(routes539):undefined,basic:old.when,mcp:'正常',cache:'优先渲染',skipFill:true,note:'快照已覆盖本轮目标或刚更新，仅渲染共享快照'})
     log526(run,'常规启动复用已覆盖本轮目标的共享快照，不发起网络采集')
     return {...reuseFrame(routes539,data539),repeat600:repeat,direct540:carry730}
   }
   if(run.tapAt&&run.source==='基础按钮'&&old?.started>=run.tapAt&&old?.stats&&recent(old.when,45000)){
     const match=cachedRoutes(old),routes=large&&match?readSites548(match):match
     const data=large&&routes?report(routes):null
-    markWidget(run,'点击快照直读',{retryAt:retryTarget(routes),basic:old.when,mcp:'正常',cache:'复用共享快照',skipFill:true,cacheAt:old.when,note:'本轮不等待排行与联网检测'})
+    markWidget(run,'点击快照直读',{retryAt:retryTarget(routes),basic:old.when,mcp:'正常',cache:'复用共享快照',skipFill:true,note:'本轮不等待排行与联网检测'})
     log526(run,'点击复用本次采集，排行独立更新')
     return reuseFrame(routes,data)
   }
@@ -468,7 +515,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     const match=cachedRoutes(old),cached=large&&match?readSites548(match):match
     const data=large&&cached?report(cached):null
     const q=large?backlog(cached):null
-    markWidget(run,'本地首屏',{basic:old.when,mcp:'正常',cache:'首屏复用',retryAt:retryTarget(cached),skipFill:true,untested:q?(cached?q.pending:12):0,unresolved:!!q?.missing,cacheAt:old.when,note:'优先显示正式布局'})
+    markWidget(run,'本地首屏',{basic:old.when,mcp:'正常',cache:'首屏复用',retryAt:retryTarget(cached),skipFill:true,untested:q?(cached?q.pending:12):0,unresolved:!!q?.missing,note:'优先显示正式布局'})
     log526(run,'首屏复用，暂缓补测')
     return {...old,complete:true,report:data,quick,paths:cached?.paths}
   }
@@ -531,7 +578,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
      b.issue==='请求统计读取超时'&&b.fresh&&b.started>=run.begin)&&b.started<=Date.now()&&b.times?.st===b.started&&
      b.times?.rows===b.started&&b.times?.mm===b.started&&b.st?.startedAt&&
      !beforeReset(b.started)&&!hidden521(b.started))
-  const info={statsOnly650,mem:b.complete&&!b.reused?b.mm?.usedBytes:undefined,basic:b.when,changed,cache:b.issue==='快照写入失败'?'写入失败':!b.complete?'分项读取':b.reused?'复用共享快照':'已写入',cacheAt:b.when,mcp:b.complete?'正常':b.fresh||statsOnly650?'部分成功':'降级',note:b.issue||'正常'}
+  const info={statsOnly650,mem:b.complete&&!b.reused?b.mm?.usedBytes:undefined,basic:b.when,changed,cache:b.issue==='快照写入失败'?'写入失败':!b.complete?'分项读取':b.reused?'复用共享快照':'已写入',mcp:b.complete?'正常':b.fresh||statsOnly650?'部分成功':'降级',note:b.issue||'正常'}
   markWidget(run,quick?'快速读取':'读取缓存',info)
   let missed=false
   let routes=cachedRoutes(b,priorRoutes)
@@ -584,7 +631,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
       if(aiDeferred||budgetSkip||attempted.length||!untested&&!missing&&routes)
         memo(budgetKey,{at:Date.now(),aiDeferred,skips:budgetSkip||aiDeferred?Math.min(6,misses+1):0})
     }
-    markWidget(run,'待渲染',{retryAt:retryTarget(routes),budgetSkip,minimal,untested:routes?untested:12,progress,unresolved:missing>0,mediaBatch,aiBatch,noBatch:!quick&&!skip&&b.complete&&!mediaBatch&&!aiBatch,skipFill:quick||skip||!b.complete,pending:untested+missing})
+    markWidget(run,'待渲染',{retryAt:retryTarget(routes),budgetSkip,untested:routes?untested:12,progress,unresolved:missing>0,mediaBatch,aiBatch,skipFill:quick||skip||!b.complete,pending:untested+missing})
   }
   return {...b,report:data,quick,paths:routes?.paths}
 }

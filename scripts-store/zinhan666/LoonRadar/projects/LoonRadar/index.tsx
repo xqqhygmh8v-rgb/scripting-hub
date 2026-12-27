@@ -610,7 +610,7 @@ function Setup() {
       </VStack>)}
       {card('出口 IP 与地图',<VStack alignment="leading" spacing={9}>
         <HStack spacing={5}>{['map','info','ip'].map((s,i)=><Button key={s} buttonStyle="plain" action={()=>configure550({style:s})}>{pill((display550.style===s?'✓ ':'')+['地图增强','综合信息','独立地图'][i],display550.style===s)}</Button>)}</HStack>
-        {hint('默认应用于大号和竖屏。长按桌面组件编辑参数，可单独填写 p1 map、p2 ip 或 p3 info。留空跟随设置。竖屏可组合 p1 map classic 或 p2 info summary。中号填 ip 可查看精简地图。')}
+        {hint('默认应用于大号和竖屏。长按桌面组件编辑参数，可单独填写 p1 map、p2 ip 或 p3 info。留空跟随设置。竖屏可组合 p1 map classic 或 p2 info summary。底部默认显示 AI 服务，参数加 media 可换成流媒体，如 p2 map media。中号填 ip 可查看精简地图。')}
         {hint('大号和竖屏地图增强可点地区行采样 IP，点地图查看该画面的出口、线路和 DNS 详情。综合信息保留仪表。独立地图隐藏流量和服务区。绿点为新样本或近期复核一致，橙点为同线路历史，灰点为查询失败后待复查。超过两小时、线路待核或缺图时隐藏点位。')}
         <HStack spacing={5}>{['auto','light','dark'].map((s,i)=><Button key={s} buttonStyle="plain" action={()=>configure550({skin:s})}>{pill((display550.skin===s?'✓ ':'')+['地图随系统','浅色','深色'][i],display550.skin===s)}</Button>)}</HStack>
         {flip('只显示地区示意图',display550.region,()=>configure550({region:!display550.region}))}

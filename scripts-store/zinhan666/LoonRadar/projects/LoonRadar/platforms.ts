@@ -1,4 +1,4 @@
-import {view550,epoch525,hidden521} from './storage'
+import {view550,epoch525,hidden521,readFrame780} from './storage'
 // 线路匹配、平台缓存与按预算补测
 import { policies, read, resolve } from './client'
 import { estimate, ipSample, networkType, simulated, sources } from './exit'
@@ -75,7 +75,7 @@ export async function context(st:any,rows:any[],ipOnly=false,end?:number):Promis
   const paths=urls.map((_,i)=>primary[ipOnly?i-targets.length:i]||'')
   const extra:Record<string,string>={}
   for(const u of extras){const i=primaryUrls.indexOf(u);extra[u]=(i>=0?primary[i]:other[unique.indexOf(u)])||''}
-  const c:Context={tunnel:st.startedAt,scope,paths,extra,match,roots,selection:selection(rows)}
+  const c:Context={when:Date.now(),tunnel:st.startedAt,scope,paths,extra,match,roots,selection:selection(rows)}
   if(!ipOnly)c.saveRoutes=()=>remember(c,rows,st)
   else c.saveRoutes=()=>memo('manual451.ipRoutes558',{tunnel:st.startedAt,key:scopeKey(st),selection:c.selection,
     paths:c.paths,scope:c.scope,when:Date.now()})
@@ -118,9 +118,9 @@ function priorTunnel(c:{tunnel?:number},at:number){
   return Number.isFinite(c.tunnel)&&Number(c.tunnel)<=Date.now()?at<Number(c.tunnel):beforeReset(at)
 }
 
-export function item(c:Context,id:string){
+export function item(c:Context,id:string,ip780?:any){
   const i=id.startsWith('site')?Number(id.slice(4)):-1
-  const v=i>=0&&c.frameSites548?c.frameSites548[i]:get(id)
+  const v=i>=0&&c.frameSites548?c.frameSites548[i]:id==='ip'&&ip780!==undefined?ip780:get(id)
   if(i>=0&&!ready(c,i,v))return null
   if(id==='ip'&&v?.host&&!c.paths[ipIndex(v.host)])return null
   if(!v||!Number.isFinite(v.when)||!Number.isFinite(v.next)||v.next<=v.when||v.path!==route(c,id,v)||v.when>Date.now())return null
@@ -168,9 +168,9 @@ function location(c:Context,e:any,i:number,ip:any){
     return {area:'≈'+measured.cc,via:'双源线路样本 '+measured.cc+' · '+new Date(measured.when).toLocaleTimeString('zh-CN')+(e.cc?' · '+e.origin+' '+e.cc:'')}
   if(e.cc&&!market(e.origin))return {area:e.cc,via:e.origin}
   const note=e.cc?' · '+e.origin+' '+e.cc:''
-  const same=ip?.ip&&!ip.old&&node===c.paths[ipIndex(ip.host)]
+  const same=ip?.ok&&ip.ip&&!ip.old&&!ip.ipError&&!/冲突|分歧|待检测/.test((ip.verification||'')+(ip.ip.kind||''))&&node===c.paths[ipIndex(ip.host)]
   if(same)return {area:'≈'+ip.ip.code,via:'同一最终节点的 IP 样本'+note}
-  const area=estimate(node,'')
+  const area=estimate(node)
   return {area,via:(area==='直连'?'直连线路':area==='—'?'无出口证据':'节点名称推断')+note}
 }
 
@@ -185,7 +185,7 @@ function ipEvidence580(ip:any){
 export function report(c:Context){
   if(!c.frameSites548)c=readSites548(c)
   const visible=(id:string)=>{
-    const v=item(c,id)
+    const v=item(c,id,id==='ip'?readFrame780('ip'):undefined)
     if(!v||Date.now()-v.when>=ttl(id)*2)return null
     return {...v,old:v.stale||Date.now()-v.when>=ttl(id,v.state)||Date.now()>=v.next}
   }
@@ -221,7 +221,7 @@ export function report(c:Context){
       return /预算|窗口/.test(x.note)?'限时延后':/未获得/.test(x.note)?'待重试':/批次/.test(x.note)?'排队中':'待复核'
     return v?'待补测':'待测'
   })
-  return {entries,why,routeUnverified:false,...ipEvidence580(ip),dnsWhen:d?.when,ip:ip?.ip,verification:ip?.verification,source:ip?.source,ipWhen:ip?.when,
+  return {entries,why,bound780:true,routeUnverified:false,...ipEvidence580(ip),dnsWhen:d?.when,ip:ip?.ip,verification:ip?.verification,source:ip?.source,ipWhen:ip?.when,
     matched570:!!(ip?.ok&&ip.ip),ipError:ip?.ipError,
     a:d?.a,aaaa:d?.aaaa,dnsOld:d?.old,results:entries.map(e=>e?.state),regions:entries.map(e=>e?.area),old:entries.map(e=>e?.old)}
 }
@@ -289,11 +289,10 @@ export function ipPlan580(c:Context){
 export function retryTarget(c?:Context|null){
  let next=Infinity
  const ip=c?item(c,'ip'):null
- if(ip){
-   const target=Math.min(lightCheckAt(ip)||Infinity,ip.next||Infinity)
-   next=target>Date.now()?target:Date.now()+300000
+ if(c&&(ip||c.paths.slice(targets.length,-1).some(x=>x&&!x.startsWith('REJECT')))){
+   const target=ip?Math.min(lightCheckAt(ip)||Infinity,ip.next||Infinity):0
+   next=target>Date.now()?target:ipPause580(c,ip)?.retryAt||Date.now()+300000
  }
- if(c&&!ip&&c.paths.slice(targets.length,-1).some(x=>x&&!x.startsWith('REJECT')))next=Date.now()+300000
  if(c)for(let i=0;i<12;i++){
    const e=item(c,'site'+i)
    if(e&&!e.ok&&['超时','连接失败'].includes(e.state)&&e.next>Date.now())next=Math.min(next,e.next)
@@ -393,19 +392,17 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
       if(!zone)memo('cursor451',(jobs[jobs.length-1]+1)%12)
     }
   }
-  // A missing match is not evidence that the previous provider changed route.
-  const previous=get('ip')
-  const uncertain=previous?.host&&!priorTunnel(c,previous.when)&&!c.paths[ipIndex(previous.host)]&&
-    previous.when<=Date.now()&&previous.next>Date.now()
+  // Each candidate is still filtered by its own resolved, non-rejected route.
+  // A missing route for yesterday's provider must not disable every other source.
   const lightDue=plan.light
   const platformOnly=mode==='media'||mode==='ai'||minimal&&jobs.length>0&&!plan.ready&&!due(c,'dns')
-  const wantIP=!platformOnly&&(!auto||plan.full&&!uncertain&&c.paths.slice(targets.length,-1).some(x=>!!x&&!x.startsWith('REJECT')))
+  const wantIP=!platformOnly&&(!auto||plan.full&&c.paths.slice(targets.length,-1).some(x=>!!x&&!x.startsWith('REJECT')))
   const light=auto&&!platformOnly&&!wantIP&&lightDue
   const wantDNS=!platformOnly&&!only&&(!auto||due(c,'dns'))
   const deferredAI=()=>Object.entries(reasons).some(([i,r])=>Number(i)>=6&&/预算|较长窗口/.test(r.note))
   if(!light&&!wantIP&&!wantDNS&&!jobs.length)return {c,message:deferredAI()?'预算不足，延后 AI':''}
   const start=Date.now()
-  if(mode==='auto')memo('manual451.jobs538',{at:start,origin,jobs:jobs.slice(),light,wantIP})
+  if(mode==='auto')memo('manual451.jobs538',{at:start,origin,jobs:jobs.slice()})
   const pending:{id:string,data:any,failed:boolean}[]=[]
   let summary=''
   const ticket551=managed551?get('tick518')?.token:undefined
@@ -414,32 +411,49 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
     valid551()&&e551===epoch525()&&!hidden521(start)&&!beforeReset(start)&&!priority527()
   const attemptedIP=wantIP||light
   let ipState='等待响应'
+  // A changed local address marker invalidates the old location immediately.
+  // Never wait for the slower regional lookup or route verification to finish.
+  let invalidated780=0
+  const invalidate780=()=>{
+    if(!cachedIP?.ok||!live551()||beforeReset(start)||auto&&priority527())return false
+    const cur=item(c,'ip')
+    if(!cur||cur.when!==cachedIP.when||cur.tag!==cachedIP.tag||cur.path!==cachedIP.path||
+      Math.max(cur.when,cur.checked||0,cur.checkAttempt||0,cur.failedAt||0)>start)return false
+    const at=Date.now()
+    const ok=memo('ip',{when:at,next:at+300000,path:cur.path,host:cur.host,used:cur.used,compared:cur.compared,
+      ok:false,attempts:1,changed:true,ipError:'出口变化',change780:start})
+    if(ok)invalidated780=at
+    return ok
+  }
   const ipTask=async(cutoff:number)=>{
     if(!wantIP&&!light)return
     memo('manual451.ip538',{at:start,origin,light,state:'检测中',tunnel:c.tunnel})
-    let changed=false
+    let changed=''
     if(light&&cachedIP.tag){
       const single=await ipSample(Math.max(1,Math.min(1000,cutoff-Date.now())),h=>h===cachedIP.host,false,undefined,
-        {...prefs(c),only:cachedIP.host,marker}).catch(()=>({tag:''}))
-      if(Date.now()>=cutoff)return
+        {...prefs(c),only:cachedIP.host,marker,until780:cutoff}).catch(()=>({tag:''}))
       if(!single.tag||single.tag===cachedIP.tag){
+        if(Date.now()>=cutoff)return
         pending.push({id:'ip',data:{...cachedIP,checkOnly:true,verified:!!single.tag},failed:!single.tag})
         return
       }
-      changed=true
-      pending.push({id:'ip',data:{host:cachedIP.host,used:cachedIP.used,ipError:'出口变化',changed:true},failed:true})
+      if(!invalidate780())return
+      changed=single.tag
+      ipState='出口变化，等待新采样'
       if(Date.now()+500>=cutoff)return
     }
-    const sample=await ipSample(auto?Math.max(1,Math.min(1900,cutoff-Date.now())):widget?1800:5000,host=>Date.now()<cutoff&&!!c.paths[ipIndex(host)]&&!c.paths[ipIndex(host)].startsWith('REJECT'),false,undefined,{...prefs(c),masked550:view550().masked,marker,save:v=>{if(Date.now()<cutoff)prefs(c).save(v)}})
+    const sample=await ipSample(auto?Math.max(1,Math.min(1900,cutoff-Date.now())):widget?1800:5000,host=>Date.now()<cutoff&&!!c.paths[ipIndex(host)]&&!c.paths[ipIndex(host)].startsWith('REJECT'),false,undefined,{...prefs(c),masked550:view550().masked,marker,until780:auto?cutoff:undefined,save:v=>{if(Date.now()<cutoff)prefs(c).save(v)}})
+    if(!changed&&auto&&cachedIP?.tag&&sample.tag&&sample.host===cachedIP.host&&sample.tag!==cachedIP.tag&&!invalidate780())return
     if(Date.now()>=cutoff){ipState='采集超时';return}
     ipState='等待线路复核'
     if(!auto||Date.now()+1950<cutoff)await enrich(sample,widget).catch(()=>undefined)
     const {ip,verification,compared,source,host,tag,ipError,used,supplement,summary:notes}=sample
     summary=(ip?'采用 '+source:'IP 查询失败')+' · '+notes
     if(changed){
-      if(!ip||host!==cachedIP.host&&c.paths[ipIndex(host)]!==c.paths[ipIndex(cachedIP.host)])return
-      const i=pending.findIndex(x=>x.id==='ip')
-      if(i>=0)pending.splice(i,1)
+      if(!ip||tag!==changed||!host||c.paths[ipIndex(host)]!==c.paths[ipIndex(cachedIP.host)]){
+        ipState='出口变化，等待新采样'
+        return
+      }
     }
     pending.push({id:'ip',data:{ip,verification,compared,source,host,tag,ipError,used,supplement},failed:!ip})
   }
@@ -512,7 +526,9 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
       if(id.startsWith('site')&&(!primaryReady(after,Number(id.slice(4)))||hops(data).some(h=>!after.extra[h.url])))continue
       if(route(c,id,data)!==route(after,id,data))continue
       const prior=get(id)
-      if(prior?.when>start||id==='ip'&&Math.max(prior?.checked||0,prior?.checkAttempt||0,prior?.failedAt||0)>start)continue
+      if(id==='ip'&&invalidated780){
+        if(!prior?.changed||prior.change780!==start||prior.when!==invalidated780)continue
+      }else if(prior?.when>start||id==='ip'&&Math.max(prior?.checked||0,prior?.checkAttempt||0,prior?.failedAt||0)>start)continue
 
       if(id==='ip'&&data.checkOnly){
         const cur=item(after,id)
@@ -566,10 +582,10 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
     // One bounded checkpoint while slow peers are still loading.
     if(cutoff-Date.now()>1150){
       const ready=await within(tasks,Date.now()+650)
-      const chunk=pending.filter(x=>!x.data.changed)
-      if(!ready&&chunk.length&&!beforeReset(start)){
+      if(!ready&&pending.length&&!beforeReset(start)){
+        const chunk=pending.slice()
         await flush(chunk,Math.min(cutoff,Date.now()+850)).catch(()=>null)
-        for(const x of chunk)if(committed.has(x.id)||(get(x.id)?.when||0)>=start)early.add(x.id)
+        for(const x of chunk)if(committed.has(x.id)||!(x.id==='ip'&&invalidated780)&&(get(x.id)?.when||0)>=start)early.add(x.id)
       }
     }
     await within(tasks,cutoff)
@@ -595,7 +611,7 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
       if(last?.at===start&&last.origin===origin&&!beforeReset(start)&&live551()){
         if(!committed.has('ip')&&ipState==='等待响应')ipState=Date.now()>=ipEnd?'采集超时':'未取得响应'
         if(!committed.has('ip')&&ipState==='等待线路复核')ipState='复核未完成'
-        const stalled=auto&&!committed.has('ip')&&['采集超时','未取得响应','查询中断'].includes(ipState)
+        const stalled=auto&&!committed.has('ip')&&['采集超时','未取得响应','查询中断','复核未完成','复核超时，保留缓存'].includes(ipState)
         memo('manual451.ip538',{...last,state:ipState,end:Date.now(),
           ...(stalled?{path:route(c,'ip'),retryAt:Date.now()+300000}:{})})
       }
@@ -631,31 +647,48 @@ async function verifyBatch480(c:Context,batch:{id:string,data:any}[],end:number)
       hops(data).forEach(h=>extra.add(h.url))
     }
   }
-  const list=[...keys],links=[...extra]
+  const list=[...keys],links=[...extra],checking=Date.now()
   const match=await c.match([...list.map(k=>urls[k]),...links],end)
   const after:Context={...c,paths:c.paths.slice(),extra:{...c.extra}}
   list.forEach((k,j)=>after.paths[k]=match[j]||'')
   links.forEach((url,j)=>after.extra[url]=match[list.length+j]||'')
-  after.saveRoutes=()=>remember(after,rows,st)
+  // A slow site-only checkpoint cannot re-date and republish the old IP routes.
+  // Rebase unchecked keys at write time. Prefer an independent IP route
+  // published while this batch was still waiting for the resolver.
+  after.saveRoutes=()=>{
+    const full=get('routes451'),solo=get('manual451.ipRoutes558')
+    const newer=(v:any)=>v?.when>=(c.when||0)&&recent(v.when,2*hour)&&Array.isArray(v.paths)
+    const same=(v:any)=>v.tunnel===c.tunnel&&v.scope===c.scope&&v.selection===c.selection
+    if(newer(full)){
+      if(!same(full))return
+      for(let k=0;k<urls.length;k++)if(!keys.has(k)||k>=targets.length&&full.when>checking)after.paths[k]=full.paths[k]||''
+      for(const u of Object.keys(full.extra||{}))if(!extra.has(u))after.extra[u]=full.extra[u]
+    }
+    if(newer(solo)&&solo.when>=(full?.when||0)){
+      if(!same(solo))return
+      for(let k=targets.length;k<urls.length;k++)if(!keys.has(k)||solo.when>checking)
+        after.paths[k]=solo.when===full?.when&&solo.paths[k]!==full.paths[k]?'':solo.paths[k]||''
+    }
+    remember(after,rows,st)
+  }
   return after
 }
 
 export async function refreshZone(mode:'media'|'ai'){
   const start=Date.now(),end=start+7800,key='lock',tag='zone'+start+Math.random()
   const lock=get(key)
-  if(!lock?.background&&lock?.until>start&&lock.until-start<=30000){return workState480('已有检测，请稍后重试')}
+  if(!lock?.background&&lock?.until>start&&lock.until-start<=30000)return '已有检测，请稍后重试'
   put(key,{tag,until:end+500})
   try{
     const c=await within(live(false,end-2500),end-2500)
-    if(!c||get(key)?.tag!==tag){return workState480('分区线路未核对')}
+    if(!c||get(key)?.tag!==tag)return '分区线路未核对'
     const res=await within(update(c,mode,true,()=>{},end),end)
     const note=res?.message||'分区超时或没有可检测项'
     workState(res?.c||c,note)
-    return workState480((mode==='ai'?'AI':'流媒体')+' · '+note)
-  }catch{return workState480('分区检测失败，保留已核对的缓存')}
+    return (mode==='ai'?'AI':'流媒体')+' · '+note
+  }catch{return '分区检测失败，保留已核对的缓存'}
   finally{if(get(key)?.tag===tag)put(key,null)}
 }
-function workState480(note:string){memo('zone480',{when:Date.now(),note});return note}
 
 export function workState(c:Context,note:string){
   const {pending,missing}=backlog(c)
@@ -696,7 +729,7 @@ export async function autoRefresh(st:any,rows:any[],end=Date.now()+5350,onBatch?
   if(get('autoLease526')?.tag!==tag526||tunnelChanged(c,get('part520.st')?.value)){onIdle?.('执行权或隧道变化');return null}
   const outage=!c.paths.slice(0,targets.length).some(Boolean)
   const saved=cachedRoutes({st,rows})
-  if(!outage)remember(c,rows,st)
+  remember(c,rows,st)
   const now=Date.now(),lock=get('lock')
   if(lock?.until>now&&lock.until-now<=30000){onIdle?.('已有检测进行中');return cachedReport(c,'已有检测，延后')}
   const tag=String(now)+Math.random()
@@ -720,7 +753,7 @@ export async function autoRefresh(st:any,rows:any[],end=Date.now()+5350,onBatch?
             current.results[i]=stale.results[i];current.regions[i]='—';current.old[i]=true
           }
         }
-        if(outage)return {...current,routeUnverified:true,regions:sites.map(()=>'—'),old:sites.map(()=>true)}
+        if(outage)return {...current,routeUnverified:!current.matched570,regions:sites.map(()=>'—'),old:sites.map(()=>true)}
       }
       return current
   }catch{return cachedReport(c,Date.now()<end?'检测中断':'')}
@@ -755,11 +788,17 @@ export const proxy=(node:string)=>!!node&&!/^(DIRECT|REJECT|DEFAULT|FINAL|PROXY)
 export const market=(s:string)=>/市场|片库|页面地区/.test(s)
 
 function remember(c:Context,rows:any[],st:any){
-  if(!c.paths.slice(0,targets.length).some(Boolean))return
+  if(!c.paths.slice(0,targets.length).some(Boolean)){
+    // Do not replace the good platform cache with an outage. A provider-only
+    // route change, including loss of all providers, still revokes old maps.
+    memo('manual451.ipRoutes558',{tunnel:st.startedAt,key:scopeKey(st),selection:selection(rows),
+      paths:c.paths,scope:c.scope,when:Date.now()})
+    return
+  }
   memo('routes451',{tunnel:st.startedAt,key:scopeKey(st),selection:selection(rows),roots:c.roots,paths:c.paths,extra:c.extra,scope:c.scope,when:Date.now()})
 }
 
-export function cachedRoutes(b:any,v=get('routes451')){
+export function cachedRoutes(b:any,v=readFrame780('routes451')){
   if(!b.rows||tunnelChanged(v||{},b.st)||!recent(v?.when,12*hour)||priorTunnel({tunnel:b.st?.startedAt},v.when)||v.key!==scopeKey(b.st))return null
   if(v.selection!==selection(b.rows)){
     if(b.st?.flowMode!=='rule'||!v.roots)return null
@@ -781,19 +820,27 @@ export function cachedRoutes(b:any,v=get('routes451')){
 // Read only the IP entry. A medium render must not create platform work or
 // use a stale route after a network change. IP-only paths require an exact selection.
 export function mediumIP558(b:any){
- if(!b?.st?.startedAt||!Array.isArray(b.rows)||b.report?.routeUnverified||beforeReset(b.started||b.when))return null
- const full=get('routes451'),solo=get('manual451.ipRoutes558')
+ return matchedIP780(b,readFrame780('ip'))?.view||null
+}
+
+// Bind the IP and dependent platform labels to one read of each route record.
+// The full context remains local, outside the report and the widget tree.
+export function matchedIP780(b:any,sample:any){
+ if(!sample||!recent(sample.when,2*hour)||!b?.st?.startedAt||!Array.isArray(b.rows)||b.report?.routeUnverified||beforeReset(b.started||b.when))return null
+ const full=readFrame780('routes451'),solo=readFrame780('manual451.ipRoutes558')
  const ref=solo?.when>(full?.when||0)&&recent(solo.when,2*hour)?solo:full
  if(!ref||!Array.isArray(ref.paths))return null
- const routes=cachedRoutes(b,ref)
+ const platform=Array.isArray(full?.paths)?cachedRoutes(b,full):null
+ const routes=ref===full?platform:cachedRoutes(b,ref)
  if(!routes)return null
- const ip=item(routes,'ip')
- if(!ip||!recent(ip.when,2*hour))return null
+ const ip=item(routes,'ip',sample)
+ if(!ip)return null
+ if(full?.when===solo?.when&&(!Array.isArray(solo.paths)||!cachedRoutes(b,solo)||route(solo,'ip',ip)!==ip.path))return null
  const trusted=b.complete||b.fresh||b.times?.st===b.started&&b.times?.rows===b.started&&!!b.started
  const ev=ipEvidence580(ip)
- return {...ev,ip:ip.ip,ipWhen:ip.when,verification:ip.verification,source:ip.source,ipError:ip.ipError,
+ return {platform,view:{...ev,bound780:true,ipNode780:ip.host?routes.paths[ipIndex(ip.host)]:'',ip:ip.ip,ipWhen:ip.when,verification:ip.verification,source:ip.source,ipError:ip.ipError,
     matched570:!!(ip.ok&&ip.ip&&trusted),
-    cached:ev.cached||!ip.ok||!recent(ip.when,hour)||Date.now()>=ip.next||!trusted}
+    cached:ev.cached||!ip.ok||!recent(ip.when,hour)||Date.now()>=ip.next||!trusted}}
 }
 
 // One timestamp per service plus IP and DNS. A later DNS result must not mask a missing site.

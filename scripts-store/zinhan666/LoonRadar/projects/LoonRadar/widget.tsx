@@ -1,4 +1,4 @@
-import { expired541, frame, latest502 } from './checks'
+import { alignIP780, expired541, frame, latest502 } from './checks'
 import { mixed630, standardRequest630, dataMode620, noteData620, portraitCard610, recordCard610, rescueState610, lightHint549, markWidget, probeText, receipt532, startWidget, wants527 } from './lifecycle'
 import { mediumIP558, resultTimes } from './platforms'
 import { nextRefresh, peerResult, requestPeers } from './schedule'
@@ -54,8 +54,9 @@ const partsV53=rawV53.split(/[\s,，+]+/)
 function layout550(parts:string[]){
  const one=(r:RegExp)=>parts.filter(x=>r.test(x))
  const id=one(/^p[1-4]$/),flow=one(/^(summary|classic)$/),mode=one(/^(map|info|ip)$/)
- if(parts.length!==id.length+flow.length+mode.length||Math.max(id.length,flow.length,mode.length)>1)return
- return {id:id[0],flow:flow[0],mode:mode[0]}
+ const media=portrait&&parts.includes('media')
+ if(parts.length!==id.length+flow.length+mode.length+Number(media)||Math.max(id.length,flow.length,mode.length)>1)return
+ return {id:id[0],flow:flow[0],mode:mode[0],media}
 }
 const param550=layout550(partsV53)
 const slot=param550?.id?slot527(param550.id):'默认'
@@ -71,7 +72,7 @@ const mediumMap550=family471==='systemMedium'&&param550?.mode==='ip'
 const usesDisplay550=heavy||mediumMap550
 function readDisplay550(){
  const pref=usesDisplay550&&typeof view550==='function'?view550():undefined
- return {...pref,style:param550?.mode||pref?.style||'map'}
+ return {...pref,style:param550?.mode||(param550?.media&&pref?.style==='ip'?'map':pref?.style)||'map'}
 }
 let display550=readDisplay550()
 let focus550=usesDisplay550&&display550.style==='ip'
@@ -134,7 +135,7 @@ function mediumPurity558(last:any){
   const ip=last?.ip,n=ip?.score
   const valid=typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100
   const disputed=/冲突|分歧|待核对/.test((last?.verification||'待核对')+(ip?.kind||''))
-  if(!valid)return {value:last&&!ip?'待重试':last?'—':'待检测',color:T2}
+  if(!valid)return {value:ip?'未评分':last?'待重试':'待检测',color:T2}
   if(disputed)return {value:'待核对',color:ORANGE}
   if(last.cached)return {value:'历史 '+n,color:T2}
   return {value:String(n),color:purityTint558(n,false)}
@@ -187,7 +188,8 @@ function newerBase660(base:any){
  const full=get('basic451')
  // A partial may be completed by a sibling without changing its start.
   return full?.when>0&&(full.started>base.started||
-    full.started===base.started&&(!base.complete||full.when>base.when))||get('partial520')?.at>base.started
+    full.started===base.started&&(!base.complete||full.when>base.when)||
+    !base.complete&&(base.statsOnly||base.issue==='请求统计读取超时')&&full.started>(base.times?.stats||0)&&full.started<base.started)||get('partial520')?.at>base.started
 }
 let assembly528=0,mode555=''
 let chartInfo:{rows:number,segments:number,ms:number,scope?:number,error?:boolean,layers620?:string,route630?:string,note630?:string,pass630?:number,request630?:number,rescue630?:string}|undefined
@@ -220,7 +222,7 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   // Normal scheduling is slot-aware. Also cover an overriding first-paint
   // deadline or a deadline expiring while the view was being constructed.
   const earliest=ready555+(card&&heavy&&!run.tapAt?60000:1000)
-  markWidget(run,'调用界面提交',{calling:Date.now(),fallback:['大','竖屏'].includes(run.size)&&!card})
+  markWidget(run,'调用界面提交',{fallback:['大','竖屏'].includes(run.size)&&!card})
   const date=Math.max(earliest,Math.min(nextRefresh(run),firstDeadline))
   const trigger=date===Math.max(earliest,firstDeadline)?(lightRetry551?'轻测缓存复查':'首屏复查'):undefined
   // Scripting may tear down this context at present(). Persist the attempt first.
@@ -231,7 +233,7 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   const render760=draw760||(trial==='B'&&cooling760(until,ready555)?{until,attempts:0}:undefined)
   try{markWidget(run,'已提交',{preparedOnly:true,card,date,render760,...partialClocks551,timing555,chart:chartInfo,readyAt:ready555,displayCode:code528,tapBasic:submittedBasic533,part558,boardAt,boardPending:pending534,coverage,coverageAt:Math.max(0,...coverage),trigger,speed:sync491,latencyAt:latencyAt492,ipSample560,ipHistory580})}catch{}
   // Persistent bookkeeping can span a reset or a filter change in a sibling.
-  if(card&&base&&current&&!localTest&&newerBase660(base)&&!current())return false
+  if(card&&base&&current&&!localTest&&(newerBase660(base)||heavy&&base.report?.bound780&&alignIP780(base)!==base)&&!current())return false
   if(card&&!sameLayout660())return false
   if(card&&base&&(expired541(base)||changedFilter541()||boardAt>0&&hidden521(boardAt)))throw Error('数据范围已变化')
   try{markWidget(run,'桥接调用',{at:Date.now()})}catch{}
@@ -459,14 +461,14 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
   const initialDeadline=fastFirst?run.begin+300000:Infinity
   let mode=error,ok=false
   let stats: any, mm: any, rows: any[] | null = null
-  let flow = '', profile = ''
+  let flow = ''
   let report:any=null
   let routes:string[]=[]
   let stamp=0,old=false,original:any=null
   function applyBase(b:any,first:boolean){
     original=b;startedAt=b.st?.startedAt;uptime=b.st?.uptimeSeconds;rows=b.rows;stats=b.stats;mm=b.mm;report=b.report
     ok=b.complete;old=!ok;stamp=b.when||b.partAt||0
-    flow=b.st?.flowMode||'';profile=b.st?.activeProfile||''
+    flow=b.st?.flowMode||''
     if(!first&&!large)routes=indices.map(i=>b.paths?.[i]||'')
     mode=old?(first&&b.when?'缓存':b.times?.stats&&b.times.stats<b.started?'统计缓存':first||stamp?'部分数据':'待刷新'):
       modeName[flow]??'已连接'
@@ -502,9 +504,15 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
         applyBase(latest502(run,original,true),false)
       filter541=undefined;chartInfo=undefined;boardAt=0;pending534=false
     }
+    // Align before drawing as well as after asynchronous layers. No new network work.
+    if(large&&trial!=='F'&&original&&(original.report?.bound780||!original.report&&get('ip'))){
+      const updated=alignIP780(original)
+      if(updated!==original)applyBase(updated,false)
+    }
     firstDeadline=fastFirst&&old&&!original?.when?run.begin+60000:initialDeadline
     selectLayout660()
-    if(!rejectedInRun)draw760=undefined
+    // Rebuilds discard the bitmaps, not this attempt's cooldown.
+    if(draw760)draw760.used=undefined
     if(!chart550)board=undefined
     const headerState=header551(original,stamp,mode)
     mode=headerState.mode
@@ -514,7 +522,13 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     const alignedBase=(early=false)=>{
       if(!sameLayout660()){aligned=original;return false}
       if(!original||pass===nativePass660)return true
-      if((early||pass)&&!newerBase660(original))return true
+      if((early||pass)&&!newerBase660(original)){
+        if(large&&original.report?.bound780&&trial!=='F'){
+          const updated=alignIP780(original)
+          if(updated!==original){aligned=updated;return false}
+        }
+        return true
+      }
       aligned=latest502(run,original,true)
       return original===aligned
     }
@@ -554,7 +568,6 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     const delayTint=!/ms$/.test(delay)||result.age>=1?T2:parseInt(delay)<=100?GREEN:parseInt(delay)<=200?BLUE:parseInt(delay)<=400?ORANGE:RED
     const memUsed = pick(mm,'usedBytes'), avail = pick(mm,'availableBytes')
     const memRatio = memUsed !== undefined && avail !== undefined && memUsed + avail > 0 ? memUsed / (memUsed + avail) : undefined
-    const time = stamp?new Date(stamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }):'—'
     const assemblingV53=(layout:string)=>{
       coverage=resultTimes(report)
       markWidget(run,'实例组装',{basic:submittedBasic533,sample:original?.started,stat:stats?.at510,kind:stats?.kind525,
@@ -589,7 +602,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       if(portrait&&(fastFirst||run.staleTap)&&preset===0)firstDeadline=Math.min(firstDeadline,Date.now()+120000)
       mode555=data620?'轻量数据':trial==='D'?'只读':trial==='E'?'本地':stable?'稳定':light?'轻量':restoring610?'恢复后原布局':compactRetry||standard620&&run.staleTap?'旧画面重提':run.handoff546?'维护直读':'标准'
       const single=chart550&&preset!==1&&flowParameter!=='classic'&&(flowParameter==='summary'||!classic561())
-      if(mediumMap550||!report?.ip&&!!original&&!report?.routeUnverified&&!!get('manual451.ipRoutes558')){
+      if(mediumMap550||!report?.bound780&&!report?.ip&&!!original&&!report?.routeUnverified&&!!get('manual451.ipRoutes558')){
         const matched=mediumIP558(original)
         if(matched)report={...report,...matched,cached:matched.cached||report?.ipWhen===matched.ipWhen&&report.cached}
         else if(report&&!report.routeUnverified&&!original?.complete)report={...report,routeUnverified:true}
@@ -601,7 +614,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       if(!data620&&light&&preset!==1)markWidget(run,'轻量渲染',{note:'保留流量及平台数据，简化图标'})
       boardAt=board?.at||0
       pending534=!!(board?.partial||board?.retryMissing)
-      const props={...headerState,mapFrame700,canvas640:standard620?canvas640():undefined,display550,mini550:mediumMap550,instanceCode:!chart550&&code528?slot+' '+code528:undefined,frame532:run.begin,manual:!!run.tapAt,light,compactRetry,stable,slot,uptime,startedAt,portrait,flow,profile,rows,delay,setupURL,time,stamp,health:healthLevel(stamp,old),report,result,downTest,...totals()}
+      const props={...headerState,mapFrame700,mediaPanel:param550?.media,canvas640:standard620?canvas640():undefined,display550,mini550:mediumMap550,instanceCode:!chart550&&code528?slot+' '+code528:undefined,frame532:run.begin,light,compactRetry,stable,slot,uptime,startedAt,portrait,rows,delay,setupURL,stamp,health:healthLevel(stamp,old),report,result,downTest,...totals()}
       const sample=stats?.at510||stamp
       const plan:LayerPlan700={}
       const native=nativeAfterChange||rejectedInRun||pass===nativePass660
@@ -665,7 +678,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     }
     mode555=small?'小号':'中号'
     assemblingV53(mode555)
-    const header = <PanelHeader {...headerState} slot={slot} instanceCode={code528?slot+' '+code528:undefined} frame532={run.begin} manual={!!run.tapAt} startedAt={startedAt} uptime={uptime} small={small} setupURL={setupURL} health={healthLevel(stamp,old)} stamp={stamp}/>
+    const header = <PanelHeader {...headerState} slot={slot} instanceCode={code528?slot+' '+code528:undefined} frame532={run.begin} startedAt={startedAt} uptime={uptime} small={small} setupURL={setupURL} health={healthLevel(stamp,old)} stamp={stamp}/>
     const groupCell=needsGroup?<Link url={setupURL} frame={compactColumn}><Cell icon="gearshape" label="测速组" value={rows?'选择 ›':'待连接'} color={BLUE}/></Link>:<Cell icon="globe" label="测速组" value={exit} color={GREEN} />
     const latency=()=><Cell icon="bolt.fill" label="测延迟 ›" value={delay} color={delayTint}/>
     const delayCell=needsGroup?<Cell icon="bolt.fill" label="节点延迟" value="—" color={T2}/>:tapControl('latency',()=><Button buttonStyle="plain" frame={compactColumn} intent={RefreshIntent(undefined)}>{latency()}</Button>,latency)
@@ -752,7 +765,7 @@ function nativeStandard660(props:any,board:any,stamp:number,single:boolean,pass:
 type LayerPlan700={waited?:boolean,native?:()=>any}
 type Layer700={width:number,view:any,height?:number,bitmap?:any}
 // Scoped to a single widget execution, including local realignment passes.
-type LayerHistory710={miss710?:Record<string,string>,native710?:string,draw760?:Draw760}
+type LayerHistory710={miss710?:Record<string,string>,native710?:string,draw760?:Draw760,unusable770?:number}
 async function standardView620(props:any,board:any,stamp:number,single:boolean,pass:number,current:(early:boolean)=>boolean,plan:LayerPlan700,largeMap=false){
  if(!largeMap&&!standard620)return portraitView534(props,board,stamp,single)
  const history:LayerHistory710=props.mapFrame700
@@ -784,8 +797,8 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
  chart.pass630=pass||undefined
  chart.route630='原生'
  if(!renderEnd630)renderEnd630=Math.min(run.begin+4650,now+(largeMap?180:560))
- if(state.stage==='暂用原生')chart.note630='合成退避 · 保留原生'
- else if(history.native710)chart.note630=history.native710
+ if(history.native710)chart.note630=history.native710
+ else if(cooling760(state.until,now))chart.note630='合成退避 · 保留原生'
  else if(w528>460||h528>760)chart.note630='尺寸保护'
  else if(rendererTimedOut630||renderEnd630-Date.now()<40)chart.note630='剩余时间不足'
  else{
@@ -803,11 +816,12 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
      chart.note630='合成接口不可用 · 保留原生'
      return compose()
    }
-   let firstLayer=true
+   let firstLayer=true,unusable=history.unusable770||0
    const used:string[]=[],failed:string[]=[]
    // A repeated old-view tap after a layered submission selects a smaller
    // image footprint for this slot. All content and all controls remain.
-   const order=largeMap?['地图']:mixed?['排行','AI']:['地图','排行','AI','统计','出口']
+   const services=props.mediaPanel?'流媒体':'AI'
+   const order=largeMap?['地图']:mixed?['排行',services]:['地图','排行',services,'统计','出口']
    for(const key of order){
      const input=inputs.get(key)
      if(!input)continue
@@ -817,13 +831,13 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
      // drawn. Reuse only this run's exact map view at the same output width.
      const map=key==='地图'?props.mapFrame700:null
      if(map?.bitmap&&map.view===view&&map.width===width){
-       input.bitmap=map.bitmap;used.push(key);continue
+       input.bitmap=map.bitmap;used.push(key);unusable=0;continue
      }
      const miss=history.miss710?.[key]
      if(miss){failed.push(key+miss);continue}
      if(!(width>0&&width<=460)){failed.push(key+'宽度受限');continue}
      if(remaining660<(input.height?4*width*input.height:drawn660[key]??40*width)){failed.push(key+'像素不足');continue}
-     let reason='',stage='构建视图'
+     let reason='',stage='构建视图',oversize=false
      try{
        // A map has a known finite crop. Pass that height to the renderer
        // instead of asking the host to infer it from oversized vector paths.
@@ -844,20 +858,27 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
          failed.push(key+'超时');break
        }
        const image=rendered.image
+       const iw=image?.width,ih=image?.height
        if(!image)reason='空结果'
-       else if(!(image.width>0&&image.height>0&&Number.isFinite(image.width)&&Number.isFinite(image.height)))reason='尺寸无效'
+       else if(!(iw>0&&ih>0&&Number.isFinite(iw)&&Number.isFinite(ih)))reason='尺寸无效'
        else{
-         const measured=Math.round(width*image.height/image.width*2)/2
+         const measured=Math.round(width*ih/iw*2)/2
          const height=fixed||measured
-         const pixels=Math.max(4*width*height,image.width*image.height)
-         if(Math.abs(width*2-image.width)>2&&Math.abs(width-image.width)>1)reason='宽度不符'
+         if(Math.abs(width*2-iw)>2&&Math.abs(width-iw)>1)reason='宽度不符'
          else if(!(measured>=10&&measured<=h528*.6)||fixed&&Math.abs(measured-fixed)>1)reason='高度受限'
-         else if(pixels>remaining660)reason='像素不足'
-         else{
+         // A rejected image was still allocated. Charge its reported size
+         // before building the Image or considering another draw.
+         const pixels=reason?iw*ih:Math.max(4*width*height,iw*ih)
+         if(pixels>remaining660&&!reason)reason='像素不足'
+         // A malformed result taking most of the remaining allowance is
+         // enough to stop. A second unbounded probe could exceed the budget.
+         oversize=!!reason&&pixels>remaining660/2
+         remaining660=Math.max(0,remaining660-pixels)
+         if(!reason){
            stage='构建图片'
            input.bitmap=<Image image={image} resizable frame={{width,height}}/>
            if(map&&map.view===view){map.bitmap=input.bitmap;map.width=width}
-           drawn660[key]=pixels;remaining660-=pixels;used.push(key)
+           drawn660[key]=pixels;used.push(key)
          }
        }
      }catch{reason='合成异常';state.stage=stage}
@@ -865,21 +886,25 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
        failed.push(key+reason)
        if(largeMap){state.stage=state.stage||reason;state.until=Date.now()+900000}
        const misses=history.miss710??(history.miss710={})
-       // A single unsupported subtree does not imply a broken renderer.
-       // Stop after two distinct blocks produce the same unusable result
-       // before any success. Probe again after the bounded cooldown.
-       if(!used.length&&['空结果','合成异常','尺寸无效'].includes(reason)&&Object.values(misses).includes(reason)){
+       misses[key]=reason
+       // A working map does not guarantee support for subsequent subtrees.
+       // Keep a good layer, but stop probing after two consecutive failures.
+       if(reason!=='像素不足'&&(++unusable>=2||oversize)){
          state.stage=state.stage||reason;state.until=Date.now()+900000
          history.native710='保留原生 '+failed.join('、')+' · 本轮停止合成'
          break
        }
-       misses[key]=reason
-     }
+       if(!remaining660)break
+     }else unusable=0
      // One early checkpoint per pass. A sibling may publish during the first
      // asynchronous draw. Leave the full scope validation to the submit path.
-     if(firstLayer&&!current(true))return null
+     if(firstLayer&&!current(true)){
+       history.unusable770=unusable
+       return null
+     }
      firstLayer=false
    }
+   history.unusable770=unusable
    if(used.length){
      chart.route630=mixed?'混合':'分层'
      state.used=chart.layers620=used.join('、')

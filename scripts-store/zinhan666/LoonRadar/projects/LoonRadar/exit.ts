@@ -121,6 +121,7 @@ export function mask550(addr:string){
 }
 type Options={
   masked550?:boolean,
+  until780?:number,
   only?:string,marker?:(address:string)=>string,
   path?:(domain:string)=>string, health?:any, save?:(state:any)=>void,
   backup?:string, bgpKey?:string, retry?:boolean
@@ -177,6 +178,9 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
     return ''
   }
   const health=opts.health||{}
+  // Auto probes share one absolute deadline across provider waves. Leave
+  // the final 50 ms to hand the result back before the collector closes.
+  const stop780=Number.isFinite(opts.until780)?Math.floor(opts.until780!)-50:Infinity
   const path=(d:string)=>opts.path?.(d)||''
   const state=(d:string)=>health[d]?.path===path(d)?health[d]:null
   const cooling=(d:string)=>state(d)?.until>Date.now()&&state(d).until-Date.now()<=6*3600000
@@ -195,13 +199,17 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
       health[domain]={path:path(domain),fails,when:Date.now(),reason,until:reason?Date.now()+Math.min(360,wait*2**(fails-1))*60000:0}
     }
     const fail=(reason:string)=>{notes.push(name+' '+reason);record(reason)}
+    let clipped780=false
     for(let attempt=0;attempt<2;attempt++)try{
       let raw:any
       if(alt)raw=await alternate(target,opts.backup!,domain==='ipwho.is')
       else{
         const headers:Record<string,string>={'Cache-Control':'no-cache',Accept:'application/json'}
         if(keyed)headers.Authorization='Bearer '+opts.bgpKey
-        const r=await request(custom||'https://'+domain+pathPart,{credentials:'omit',redirect:'error',headers,signal:AbortSignal.timeout(timeoutMs)})
+        const left=stop780===Infinity?Infinity:stop780-Date.now()
+        if(left<200){notes.push(name+' 本轮时间不足');return}
+        clipped780=left<timeoutMs
+        const r=await request(custom||'https://'+domain+pathPart,{credentials:'omit',redirect:'error',headers,signal:AbortSignal.timeout(Math.min(timeoutMs,left))})
         if(r.status!==200)return fail(String(r.status))
         raw=await r.json()
         if(keyed)raw=raw?.data||raw
@@ -218,6 +226,8 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
       return
     }catch(e){
       const reason=/tls|ssl|证书/i.test(String(e))?'TLS 失败':/timeout|abort|超时/i.test(String(e))?'超时':/closed|reset|关闭|重置/i.test(String(e))?'连接关闭':alt?'备用失败或地址不符':'未响应'
+      // A local cutoff must not put an otherwise healthy source in cooldown.
+      if(clipped780&&(reason==='超时'||Date.now()>=stop780)){notes.push(name+' 本轮时间不足');return}
       if(!attempt&&!custom&&!keyed&&opts.retry&&reason==='超时')continue
       return fail(reason)
     }
@@ -339,10 +349,9 @@ export async function simulated(urls:string[],rows:any[],flow:string,roots?:Reco
     })
   } catch {return urls.map(()=>'')}
 }
-export function estimate(node:string,sampleNode:string,code?:string) {
+export function estimate(node:string) {
   if(!node) return '—'
   if(node==='DIRECT') return '直连'
-  if(node===sampleNode && code) return '≈'+code
   const cc=regionCode(node)
   return cc?'≈'+cc:'—'
 }

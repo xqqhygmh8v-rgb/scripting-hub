@@ -4,17 +4,20 @@
 
 **[一键导入最新版](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Flatest%2Fdownload%2FLoonRadar-Share.scripting%22%5D)**　·　[直接下载最新版](https://github.com/zinhan666/LoonRadar/releases/latest/download/LoonRadar-Share.scripting)　·　[中文使用说明](USAGE.md)　·　[历史版本](https://github.com/zinhan666/LoonRadar/releases)
 
-![Loon Radar v7.6 大号和竖屏超大号设计效果图，展示半幅出口地图、测速、服务检测及节点流量排行](./radar-760.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./radar-dark-791.png">
+  <img src="./radar-791.png" alt="Loon Radar v7.9.1 大号和竖屏超大号，含半幅地图、流量排行、流媒体和 AI 检测进度">
+</picture>
 
-*左为大号，右为竖屏超大号。本文效果图按 v7.6 界面绘制，使用示例数据。实际显示随设备、设置和采样结果变化。*
+*左侧为大号，右侧为竖屏超大号。效果图使用示例数据。[浅色预览](./radar-791.png) · [深色预览](./radar-dark-791.png)*
 
 [快速开始](#快速开始)　·　[小号与中号](#小号与中号)　·　[应用内界面](#应用内界面)　·　[定时维护](#设置定时维护)　·　[桌面仍显示旧数据](USAGE.md#提交返回后桌面仍旧)
 
-## v7.6.0 更新
+## v7.9.1 更新
 
-- **大号和竖屏超大号**　点地区行重新采样 IP，点半幅地图查看出口、线路和 DNS。延迟与下载分别操作。竖屏还可查看分色流量条、节点占比和上下行明细。
-- **后台刷新**　提交前重新核对统计与快照。若较早的提交晚于新提交返回，后续唤醒时可补交一次仍然有效的新快照。重复启动时合并临近的复查请求。
-- **统计与绘制**　统计超时保留原采样时间，其他分项可继续更新。静态图层合成失败时保留原生布局，按钮、链接和计时仍使用原生控件。
+- **服务区**　流媒体与 AI 服务采用无底分栏，上行显示服务名，下行显示地区与状态。两个分区各自计算进度，六项都有有效记录时收起本区进度条。点标题或「检测」可单独重测。
+- **出口与测速**　半幅地图在 IP 采样失败时保留布局，出口待核对时隐藏旧地区和标记。风险评级不明确时显示「风险待核」，缺少纯净度时显示「未评分」。测速数字与分隔线之间留出空间，原生点击区域保持不变。
+- **竖屏超大号**　默认保留节点排行和 AI 服务。在组件参数中填 `p2 map media` 可将底部切换为流媒体，保留地图和排行。
 
 **核对刷新**　标题栏的「统计」时间对应请求统计采样。绿色时钟显示隧道运行时长。接口返回后，iOS 仍需调度桌面重绘。若桌面长时间未变，可在「诊断 → 按实例追踪刷新」核对同一实例的画面码。[查看排查步骤](USAGE.md#按实例追踪刷新)
 
@@ -31,7 +34,7 @@
 
 ## 小号与中号
 
-![小号与中号设计效果图，展示测速组、延迟、下载测速、IP 纯净度与服务地区](./compact-760.png)
+![小号与中号设计效果图，展示测速组、延迟、下载测速、IP 纯净度与服务地区](./compact-791.png)
 
 小号适合快速看延迟和服务地区。中号增加流量、请求和内存统计，也可以在组件参数里填 `ip` 显示精简地图。
 
@@ -39,14 +42,14 @@
 
 **概览与测速**　切换「当前隧道」「今日」「近 24 小时」查看排行。下载可选 4 MiB 轻测或 10 秒深测，两者均会消耗流量。
 
-![概览和测速页设计效果图，展示基础快照、节点流量与下载深测的逐秒结果](./app-760-overview.png)
+![概览和测速页设计效果图，展示基础快照、节点流量与下载深测的逐秒结果](./app-791-overview.png)
 
 <details>
 <summary>查看首次连接、诊断和设置的效果图</summary>
 
 连接时使用本机 Loon MCP Key。诊断页可核对分项读取结果，设置页可选择请求来源、地图样式和显示方式。
 
-![首次连接、诊断和设置设计效果图，展示连接表单、环境检查与地图选项](./app-760-setup.png)
+![首次连接、诊断和设置设计效果图，展示连接表单、环境检查与地图选项](./app-791-setup.png)
 
 </details>
 
@@ -85,7 +88,7 @@
 
 - 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v7.6.0 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v7.6.0) · [导入指定版 v7.6.0](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv7.6.0%2FLoonRadar-Share.scripting%22%5D) · [下载 v7.6.0](https://github.com/zinhan666/LoonRadar/releases/download/v7.6.0/LoonRadar-Share.scripting)
+- [v7.9.1 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v7.9.1) · [导入指定版 v7.9.1](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv7.9.1%2FLoonRadar-Share.scripting%22%5D) · [下载 v7.9.1](https://github.com/zinhan666/LoonRadar/releases/download/v7.9.1/LoonRadar-Share.scripting)
 - 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。平台图标与离线地图均随安装包提供。
 
 <details>

@@ -510,7 +510,7 @@ export function cooperation526(){
 }
 
 export function compareIntervals(previous=false){
- const prior=['7.5.0','7.4.0','7.3.0']
+ const prior=['7.9.0','7.8.0','7.7.0']
  const versions=previous?prior:[radarVersion,...prior.slice(0,2)]
  const fmt=(ms:number)=>(ms/60000).toFixed(1)
  const describe=(ts:number[])=>{

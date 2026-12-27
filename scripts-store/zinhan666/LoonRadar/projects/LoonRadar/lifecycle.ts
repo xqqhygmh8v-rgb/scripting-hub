@@ -211,7 +211,18 @@ export function receipt532(run:Run,base?:any){
      // launch already returned for this slot, the next wake sees only that
      // head. Bind one local replay to its ID without rewriting a live row.
      if((run.size==='大'||run.size==='竖屏')&&!run.trial&&!x.chart?.error){
-       const head=rowV53(x.key)
+       let head=rowV53(x.key)
+       // A wake can end before creating a submission. Only cross contiguous
+       // empty starts. Never skip a posted, failed or pending bridge call.
+       const empty=(row:any)=>row?.key===x.key&&row.id!==x.id&&row.at>=x.at&&row.at<=returned&&
+         !row.post&&!row.bridge&&!row.end&&!row.failed&&!row.fallback&&!row.trial&&!row.chart?.error
+       if(empty(head)){
+         for(const row of journalV53(x.key,head).slice(1)){
+           if(row.seq!==head.seq-1||row.key!==x.key||row.at>head.at)break
+           head=row
+           if(!empty(head))break
+         }
+       }
        if(head?.key===x.key&&head.id!==x.id&&head.at>=x.at&&head.post>=head.at&&
           head.bridge>=head.post&&head.end>=head.bridge&&head.end<returned&&head.end>=x.bridge&&
           head.card&&!head.failed&&!head.fallback&&!head.chart?.error&&!head.trial&&
@@ -501,7 +512,7 @@ export function rescueState610(slot:string,activeOnly=false){
  if(activeOnly&&(!x.first||x.failed||x.confirmed||!recent(Math.max(x.first,x.seen||0,x.retry||0,x.reissued||0),1200000)))return null
  if(x.version===radarVersion)return x
  // Only import a previously rendered, well-formed older card for this slot.
- if(!['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0'].includes(x.version)||x.failed||!Number.isSafeInteger(x.at)||typeof x.id!=='string'||
+ if(!['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0'].includes(x.version)||x.failed||!Number.isSafeInteger(x.at)||typeof x.id!=='string'||
     !x.id.startsWith(x.at+'-')||!/^\d{4}$/.test(x.code)||!(x.first>=x.at&&x.posted>=x.first)||
     !recent(x.posted,172800000))return null
  if(x.seen!=null&&!(x.seen>=x.first&&recent(x.seen,172800000)))return null
@@ -525,7 +536,7 @@ export function confirmStandard630(slot:string,x:any,at:number,manual=false){
  if(r.standard620?.frame>x.at||journalV53(x.key).some(n=>n.key===x.key&&
     standardFrame630(n)&&n.bridge<=at&&(n.at>x.at||
       n.bridge>x.bridge&&n.bridge>=n.post&&n.post>=n.at&&clockOrder730(n,x)===1)))return
- recordCard610(r,{confirmed:at,confirmedFrame650:x.at,confirmedCode630:x.code,manual630:manual})
+ recordCard610(r,{confirmed:at,confirmedCode630:x.code,manual630:manual})
 }
 const routeKey630=(slot:string)=>'manual451.layout630.'+slot
 function noteOld630(slot:string,x:any,at:number){

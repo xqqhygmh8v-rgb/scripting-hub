@@ -1,0 +1,18 @@
+{
+  "name": "Calendario",
+  "color": "rgba(255,59,48,1)",
+  "version": "1.6.6",
+  "description": "Ora, data, meteo e impegni: 5 widget con pulsanti, schermata di blocco, Live Activity e Centro di Controllo",
+  "localizedNames": null,
+  "runInApp": false,
+  "remoteResource": null,
+  "localizedDescriptions": null,
+  "author": {
+    "name": "Filippo Crepaldi",
+    "email": null,
+    "homepage": "https://github.com/FilippoCrepaldi/scripting-widget"
+  },
+  "intentInputTypes": [],
+  "contributors": [],
+  "icon": "calendar"
+}

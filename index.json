@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-27T12:59:00+00:00",
-  "count": 35,
-  "project_count": 125,
+  "updated_at": "2026-12-27T22:03:09+00:00",
+  "count": 36,
+  "project_count": 129,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -413,11 +413,11 @@
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "7.6.0",
+          "version": "7.9.1",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
-          "files": 41,
+          "files": 46,
           "icon": "waveform.path.ecg",
           "source": "tree"
         }
@@ -466,7 +466,7 @@
     {
       "repo": "SylvanRoe/Scripting",
       "url": "https://github.com/SylvanRoe/Scripting",
-      "stars": 38,
+      "stars": 39,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -1244,6 +1244,56 @@
       ]
     },
     {
+      "repo": "FilippoCrepaldi/scripting-widget",
+      "url": "https://github.com/FilippoCrepaldi/scripting-widget",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Acquisti",
+          "version": "3.1.0",
+          "description": "Mini Dashboard acquisti: Home, Ordini (Radar), Container, Arrivi e Analisi",
+          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/Acquisti",
+          "entry": "index.tsx",
+          "files": 5,
+          "icon": "shippingbox",
+          "source": "tree"
+        },
+        {
+          "name": "Calendario",
+          "version": "1.6.6",
+          "description": "Ora, data, meteo e impegni: 5 widget con pulsanti, schermata di blocco, Live Activity e Centro di Controllo",
+          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/Calendario",
+          "entry": "index.tsx",
+          "files": 7,
+          "icon": "calendar",
+          "source": "tree"
+        },
+        {
+          "name": "DaFare",
+          "version": "2.0.0",
+          "description": "Lista delle cose da fare dai riepiloghi acquisti del mattino e della sera, da spuntare dal widget",
+          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/DaFare",
+          "entry": "index.tsx",
+          "files": 5,
+          "icon": "checklist",
+          "source": "tree"
+        },
+        {
+          "name": "Diario",
+          "version": "1.2.3",
+          "description": "Widget del Diario Alimentare, pasti in Salute, Live Activity e Centro di Controllo",
+          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/Diario",
+          "entry": "index.tsx",
+          "files": 7,
+          "icon": "fork.knife",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "Guanqi-Li/scripting-rou-video",
       "url": "https://github.com/Guanqi-Li/scripting-rou-video",
       "stars": 0,
@@ -1493,7 +1543,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.63",
+          "version": "2.64",
           "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity／OpenDesign 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",

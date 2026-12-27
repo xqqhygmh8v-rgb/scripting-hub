@@ -25,13 +25,17 @@ function severity(state:string){
   if(['受限','不可用','拒绝','超时','连接失败','异常','限流','失败','分流差异'].includes(state))return 2
   return 0
 }
-function sectionStatus(results:string[],old:boolean[],start:number,wide=false){
-  const active=results.slice(start,start+6).filter((v,i)=>v&&v!=='未测'&&!old[start+i])
-  const done=active.length,missing=6-done
-  const failed=active.filter(v=>severity(v)===2).length
-  const review=active.filter(v=>severity(v)===1||v==='未知').length
-  const notes=[failed?failed+'异常':'',missing?missing+'待补':'',review?review+'待核':''].filter(Boolean)
-  return [done+'/6',...notes.slice(0,wide?3:1)].join(' · ')
+function sectionStatus(results:string[],old:boolean[]|undefined,start:number){
+  let done=0,failed=0,review=0
+  for(let i=start;i<start+6;i++){
+    const state=results[i]
+    if(!state||state==='未测'||old?.[i])continue
+    done++
+    const level=severity(state)
+    if(level===2)failed++
+    else if(level===1||state==='未知')review++
+  }
+  return {start,done,failed,review,missing:6-done}
 }
 export function cityLabel(city:string) {
   if(!/^[A-Z]{2}( |$)/.test(city))return city
@@ -52,15 +56,6 @@ function shortISP(ip:any) {
 }
 function panel() {
   return <RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={theme500.card}/>
-}
-function title(symbol:string,name:string,color:typeof blue,extra:string) {
-  return <HStack spacing={4} frame={{height:15}}>
-    <Image systemName={symbol} foregroundStyle={color} font={10}/>
-    <Text font={ui542.title} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.78}>{name}</Text>
-    {controlMode()!==3&&(symbol==='sparkles'||symbol==='play.rectangle.fill')?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.78} padding={{horizontal:4,vertical:2}} background={<Capsule fill={symbol==='sparkles'?theme500.lavender:theme500.soft}/>}>↻ 检测</Text>:null}
-    <Spacer minLength={0}/>
-    {extra.includes(' · ')||/点此检测|已测|待核|可用|可达|异常/.test(extra)?<HStack spacing={3}>{extra.split(' · ').map((t,i)=><Text key={i} font={ui542.caption} fontWeight="semibold" foregroundStyle={/异常|超时|受限/.test(t)?red:/待核|部分|验证|待补/.test(t)?amber:t.includes('可用')?green:t.includes('可达')?blue:/已测|点此检测/.test(t)?color:muted} lineLimit={1} minScaleFactor={0.72}>{i?'· '+t:t}</Text>)}</HStack>:<Text font={9.5} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.65}>{extra}</Text>}
-  </HStack>
 }
 function bar(ratio:number,tint:any,width:number,height=2){
   const v=Math.max(0,Math.min(1,ratio))
@@ -123,7 +118,7 @@ function gauge(score:number|null|undefined,old=false,light=false) {
 declare const FileManager:any
 const sheets590='AD3AEgAFgAGkAI8ALjAMjAO6AR9AS8ATfAUaAWeAX4AZ4BA8BB2BDhBE7BFaBG5BH4BIdBJgBLdBMfBNaBO5BRcBSiBTbBWeBYhBZlCA5CD6CFmCGhCHdCI9CK2CLaCMcCN2COeCReCUkCV9CWhCY2CZbDE3DJkDKmDM4DOfDZkECeEEdEGkEH7ERaESfEThFI7FJjFKlFMaFO4FR8GAiGB7GDfGE7GFfGGgGHdGIcGMkGNbGPgGQ5GRkGTgGUeGWhGYhHK8HMmHN4HRfHT9HUjIDdIElILaIM3IN4IOcIQmIR3ISiITcJE6JMmJO7JP1KE8KGeKHgKI4KMdKN7KP5KR6KW6KY1KZjLAgLB3LC3LIiLKcLR9LSdLTmLUbLVlLYlMAlMC6MD6MElMF9MGaMHhMKiML5MMiMN6MObMPdMQcMR4MS5MT7MUfMV7MWaMXgMYhMZmNAaNCeNEiNFgNGjNIjNL9NOlNP4NR6NUbNZjOM4PAbPE8PF8PG3PHmPKkPLePM6PR3PSjPTkPWjPYbQA6REhRO8RSiRUkRWjSAdSBaSClSDeSEiSG9SH9SIiSJ3SK9SLfSMbSN8SO1SR5SS5STgSVmSX2SYfSZ5TClTDmTFcTGcTHmTJhTL9TMfTNlTOiTRiTTkTWeTZcUAgUGcUS0UYmUZ2VA7VC1VEeVGfVIdVNbVUbWFkWS1XKdYE7YTjZAhZMlZW8'
 let atlas590:{page:number,text:string}|undefined
-function atlasEntry550(ip:any,region:boolean,_focused=false){
+function atlasEntry550(ip:any,region:boolean){
  const iso=String(ip?.code||'')
  if(!/^[A-Z]{2}$/.test(iso))return
  const i=sheets590.indexOf(iso)
@@ -156,6 +151,9 @@ function atlasEntry550(ip:any,region:boolean,_focused=false){
   return {key,land:a[0],urban:a[1],lakes:a[2],water:a[3],roads:a[4],rail:a[5],divisions:a[6],relief:a[7]||'',depth:a[8]||'',names,level:key===iso?'地区示意':'城市示意'}
  }
 }
+// Offline world overview. No exit marker, city labels or atlas file when the region is unknown.
+const world780={key:'@world',land:">,`@#XB;SC\\*D4!F<$FCUE+UD[JG+EFK3E[<EC3DCVB[8CSJC;QB+<?CTB*SC\"^E\"JCRHCZ7C*VAJNC:*F:1E*2F\"=FJ.IZ/J!`JB5JI`KR)K9^N1POIVNI`XJ-Y2AW:IWC'VJQW:BTJLT\"ZU+#U#ZS3GT<-T$BRDHS5'RM0QU!RMGOT?N%2L\\DH\\*JTDH5#F,+H-'IM*FNZD'=BE>AE6?E>>,`{6X:5.H3%_3M22U2/LP.L$.\\B.<2.2K+ZL,BE*JW)ZZ+2L*:7,:%2B52Z-4*44B#5236*,3RM53'6:A8Z_8S%73)5[87;,7[95#N3T:3D*1\\+0TC1,Q2DF2]/4U#4U/5%$6=)8->7]Q:]]6X:{V/5S'=SFUW60X6EY&.YV^W7KV/5{;YA:Y??9D>1G>\"'=\"(>\"):RJ:*$7AO;YA{5J#7Z'7ZD6::72/5J#{9)A69U59T7)F5)D9)A{Z6.WEYW5NYEXZ6.{U5;U5IT=YSEFU5;{3J*1Z.12$3!_3J*{H6_H>@I63H6_{H[UHK4H+5H[U{Q-:S%UR]_Q-:{@*NA+&@#*@*N{U;^V3SV3FVSZU;^{)*-*26)B<(R9)*-{=R5?\":=R==R5{1Y^0R&0:#0Q[1Y^{5)O5!D6!K5)O",
+ urban:'',lakes:'',water:'',roads:'',rail:'',divisions:'',relief:'',depth:'',names:'',level:'全球示意'}
 function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h:number,skin:string,focus=false,caption='',history=0,textEnd=0,half=false){
  const ink=(light:string,dark:string):any=>skin==='light'?light:skin==='dark'?dark:{light,dark}
  const land=ink('#D4E9D4','#224140'),town=ink('#F4F1E9','#33475B'),sea=ink('#ABD8F4','#0D263D')
@@ -163,14 +161,15 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
  // All layers, text and status markers share one square projection and one crop.
  // The half-map blends into the left pane. Anchor the marker to the visible half.
  const canvas=half?w*1.13:w
- let dw=focus?Math.max(w,h):Math.max(w*(half?1.29:1.24),h*1.12)
+ const neutral=data===world780
+ let dw=neutral?w*.88:focus?Math.max(w,h):Math.max(w*(half?1.29:1.24),h*1.12)
  // A lone small island can lie outside the short axis of a wide crop.
  // Keep a coastline point in view and let the existing sea fill the sides.
  if(half&&data.land&&data.land.length<=96&&!data.land.includes('{')&&!data.urban&&!data.lakes&&!data.water&&!data.divisions&&!data.rail&&!data.roads){
    const y=((data.land.charCodeAt(1)-33&7)<<6)|(data.land.charCodeAt(2)-33)
    dw=Math.min(dw,Math.max(h*1.12,h*.38/Math.abs(y/511-.5)))
  }
- const dh=dw
+ const dh=neutral?Math.min(h*.83,dw*.6):dw
  const shift=focus?undefined:{x:w*(half?.0765:.105),y:h*.048}
  const offset=shift||{x:0,y:0}
  // A run outside a common clip edge cannot affect the visible polygon or
@@ -193,6 +192,8 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
    }
    return copy?out+run.slice(copy):run
  }
+ let NativePath:any
+ try{if(typeof Runtime!=='undefined')NativePath=(Runtime as any).Path2D}catch{}
  const paths=new Map<string,any>()
  const layer=(path:string,fill:any,stroke:any,lineWidth:number)=>{
   if(!path)return null
@@ -200,7 +201,7 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
    const step=3,band=path===data.depth||path===data.relief
    const curves=typeof p.addQuadCurve==='function'
    for(const raw of path.split('{')){
-    const run=trim(raw)
+    const run=neutral?raw:trim(raw)
     let prev:any=null
     for(let j=0;j<run.length;j+=step){
     const a=run.charCodeAt(j)-33,b=run.charCodeAt(j+1)-33
@@ -221,15 +222,14 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
     }
    }
   }
-  const NativePath=typeof Runtime==='undefined'?null:(Runtime as any).Path2D
   let shape=paths.get(path)
   if(!shape&&typeof NativePath==='function'){
     try{
       const value=new NativePath()
       if(typeof value.addQuadCurve==='function'){
         draw(value);paths.set(path,value);shape=value
-      }
-    }catch{}
+      }else NativePath=undefined
+    }catch{NativePath=undefined}
   }
   return <PathShape frame={{width:dw,height:dh}} offset={shift} fill={fill}
      stroke={{shapeStyle:stroke,strokeStyle:{lineWidth,lineCap:'round',lineJoin:'round'}}}
@@ -245,6 +245,11 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
  const fade=(mode:'light'|'dark')=>({gradient:stops.map(([location,a])=>({location,color:veil(a)[mode]})),
    startPoint:focus?'top':'leading',endPoint:focus?'bottom':'trailing'})
  const gradient:any={light:fade('light'),dark:fade('dark')}
+ if(neutral)return <ZStack frame={{width:canvas,height:h}} clipShape={{type:'rect',cornerRadius:0}}>
+  <RoundedRectangle cornerRadius={0} fill={sea} frame={{width:canvas,height:h}}/>
+  {layer(data.land,land,coast,.55)}
+  <RoundedRectangle cornerRadius={0} fill={gradient} frame={{width:canvas,height:h}}/>
+ </ZStack>
  const size=focus?15:10.5
  const pin=history===2?'#8495AB':history===1?'#E8932D':'#06B682'
  const glow=history?pin:'#16CA94'
@@ -346,8 +351,11 @@ function headerLayout556(small:boolean){
     timer:small?micro?37:tiny?39:42:tiny?39:narrow?42:wide?55:roomy?47:45
   }
 }
+function dateLabel770(){
+  try{return (Runtime as any).DateLabel}catch{return undefined}
+}
 export function TunnelClock(p:{startedAt?:number,seconds?:number,stamp:number,health:number,compact?:boolean,layout?:ReturnType<typeof headerLayout556>}){
-  const Timer=(Runtime as any).DateLabel
+  const Timer=dateLabel770()
   const start=Number(p.startedAt)
   const valid=start>=1000000000000&&start<=p.stamp&&p.stamp<=Date.now()&&Number.isFinite(start)
   const {tone,label}=tunnelBadge(p.seconds??(valid?Math.floor((p.stamp-start)/1000):undefined),p.stamp,p.health)
@@ -371,8 +379,8 @@ export function Fresh491(p:any){
   const mini=s.small,button=p.action!=null,readOnly=p.action===3
   const showTime=opt.clock&&(!button||!mini)
   if(!button&&!opt.dot&&!showTime)return null
-  const moving=showTime&&valid&&(Runtime as any).DateLabel&&relative491()
-  const Relative=(Runtime as any).DateLabel
+  const Relative=showTime&&valid&&dateLabel770()
+  const moving=Relative&&relative491()
   const date=new Date(p.stamp)
   const time=valid?[date.getHours(),date.getMinutes()].map(x=>String(x).padStart(2,'0')).join(':'):'无数据'
   const font=s.tiny?8:s.narrow?9:s.wide?11:s.roomy?10:9.5
@@ -445,55 +453,24 @@ export function Radar(p:any) {
   const tileGap=short?4:5,inset=short?6:8
   const tileY=short?3:tall&&height>=590?6:4
   const edge=short?4:tall?height>=590?9:6:height>=371?7:5
-  const ip=last?.ip
+  const halfMap=p.display550?.style==='map'&&!p.mini550
+  const rawIP=last?.ip
   const ipAt=Number(last?.ipWhen),now=Date.now()
   const validIP=Number.isFinite(ipAt)&&ipAt>0&&ipAt<=now
   const ipAge=validIP?now-ipAt:Infinity
   const expired=!!last?.cached||ipAge>=3600000
+  const uncertain=!!last?.routeUnverified||!!last?.ipError||last?.verification==='待检测'||/冲突|分歧/.test((last?.verification||'')+(rawIP?.kind||''))
+  // History must come from the route-matched cache, never the selected group label.
+  const known=!!last?.matched570&&validIP&&ipAge<7200000
+  const cityCode=/^([A-Z]{2})(?: |$)/.exec(rawIP?.city||'')?.[1]
+  const untrusted=uncertain||!validIP||ipAge>=7200000||last?.matched570===false||
+    (expired&&!known)||!!(cityCode&&rawIP?.code&&cityCode!==rawIP.code)
+  const ip=halfMap&&untrusted?undefined:rawIP
   const verify=!ip?'待检测':ipAge>=7200000?'待重测':expired?'缓存':last?.verification||'待核对'
   const checks:string[] = last?.results ?? []
   const stamp=!ip?'待检测':validIP?new Date(ipAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'待核对'
   const rechecked=ip&&validIP&&last?.ipRechecked>ipAt&&last.ipRechecked<=now&&!last.routeUnverified
   const ipNote=ipAge>=7200000?'待重新检测':expired?'历史采样':rechecked?'复核 '+new Date(last.ipRechecked).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):ip&&last?.ipWhen?'采样 '+stamp:''
-  const iconDir=(Script as any).directoryPath ?? (Script as any).directory
-  const tile = (i:number) => {
-    const [name,,appID]=sites[i], state=checks[i] ?? last?.why?.[i] ?? '待核对'
-    if(tall&&p.stable)return <VStack alignment="leading" spacing={2} frame={flex}>
-      <Text font={10} fontWeight="semibold" lineLimit={1} minScaleFactor={0.7} foregroundStyle={ink}>{name}</Text>
-      <Text font={9} lineLimit={1} minScaleFactor={0.65} foregroundStyle={last?.old?.[i]?muted:severity(state)===2?red:severity(state)===1?amber:success(state)||state==='可达'?green:muted}>{[last?.old?.[i]?'历史':last?.regions?.[i],state].filter(Boolean).join(' ')}</Text>
-    </VStack>
-    const iconSize=ui542.icon
-    const pad=tall&&Number((Runtime as any).Widget?.displaySize?.width)>=350?5:4
-    const area=last?.regions?.[i]
-    const history=last?.old?.[i]&&checks[i]
-    const detail=history?'历史':area&&area!=='—'?area:''
-    return <HStack spacing={pad} padding={{vertical:tileY,horizontal:pad}} frame={{...flex,minWidth:0}}
-      background={<RoundedRectangle cornerRadius={8} fill={theme500.tile}/>}>
-      {p.light?<Text font={10} fontWeight="bold" frame={{width:iconSize,height:iconSize}} foregroundStyle={i<6?blue:purple}>{name.slice(0,2)}</Text>:<Image filePath={Path.join(iconDir,'assets',appID+'.jpg')} resizable frame={{width:iconSize,height:iconSize}} clipShape={{type:'rect',cornerRadius:4}}/>}
-      <VStack alignment="leading" spacing={2} frame={flex}>
-        <Text font={ui542.label} frame={{height:12}} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
-        {p.compactRetry?<Text font={ui542.caption} lineLimit={1} minScaleFactor={.65} frame={{height:10}}
-           foregroundStyle={history?muted:severity(state)===2?red:severity(state)===1?amber:success(state)||state==='可达'?green:muted}>
-           {[detail,!history&&severity(state)===2?'! '+state:state].filter(Boolean).join(' ')}</Text>:
-        <HStack spacing={2} frame={{height:10}}>{detail?<Text font={8.5} foregroundStyle={muted} lineLimit={1} minScaleFactor={0.7}>{detail}</Text>:null}<Text font={ui542.caption} foregroundStyle={history?muted:severity(state)===2?red:severity(state)===1?amber:success(state)||state==='可达'?green:['待测','待更新','待核对','待补测','限时延后','排队中','待重试','待复核','未知'].includes(state)?muted:amber} lineLimit={1} minScaleFactor={0.65}>{!history&&severity(state)===2?'! '+state:state}</Text></HStack>}
-      </VStack>
-    </HStack>
-  }
-  const progress=(i:number)=>checks.slice(i,i+6).filter((v,j)=>v&&v!=='未测'&&!last?.old?.[i+j]).length
-  const coverage=(i:number)=>sectionStatus(checks,last?.old||[],i,tall&&Number((Runtime as any).Widget?.displaySize?.width)>=320)
-  const header=(i:number,wide=false)=>{
-    const label=()=> <VStack spacing={3}>
-      {title(i?'sparkles':'play.rectangle.fill',i?'AI 服务':'流媒体',i?purple:blue,coverage(i))}
-      {progress(6)<6||!wide&&progress(0)<6?bar(progress(i)/6,i?purple:blue,wide?160:96):null}
-    </VStack>
-    return tapControl(i?'ai':'media',()=><Button buttonStyle="plain" intent={i?AIIntent(undefined):MediaIntent(undefined)}>{label()}</Button>,label)
-  }
-  const section=(i:number) => <VStack spacing={tileGap} padding={inset} frame={flex} background={panel()}>
-    {header(i)}
-    <HStack spacing={tileGap}>{tile(i)}{tile(i+1)}</HStack>
-    <HStack spacing={tileGap}>{tile(i+2)}{tile(i+3)}</HStack>
-    <HStack spacing={tileGap}>{tile(i+4)}{tile(i+5)}</HStack>
-  </VStack>
   const dns = (d:any)=>d?.ok?'✓':d?.empty?'无记录':d?.timeout?'超时':d?'异常':'—'
   const speed=p.downTest??speedReading(p.rows)
   const lightTap={family:String((Runtime as any).Widget?.family||'systemLarge'),slot:p.slot||'默认',stamp:Number(p.stamp)||0,frame:Number(p.frame532)||0}
@@ -507,7 +484,7 @@ export function Radar(p:any) {
   const downloadLabel559=controlMode()===3?downStamp559||'暂无记录':lightHint||
     ((speed.time?speed.deep&&speed.ok?downStamp559:speed.time+' · 轻测':'轻测 ≤4 MiB')+' ›')
   const speedInk=speed.old||speed.age>=3?muted:speed.age>=1?{light:'#54758A',dark:'#A0B7C9'}:speed.ok?blue:speed.time?red:blue
-  // The native hit area spans the full column. Only inset the caption.
+  // Inset the value and caption inside the full native hit area.
   const actionNote=(label:string,color:typeof blue,width:number)=>
     <Text font={ui542.caption} fontWeight="medium" monospacedDigit foregroundStyle={color} lineLimit={1}
       minScaleFactor={.6} frame={{width:width-6,height:12}}>{label}</Text>
@@ -521,11 +498,12 @@ export function Radar(p:any) {
     const simple=download?speed.ok&&clock&&(!lightHint||/ · 轻测 ›$| 历史 · 重试 ›$/.test(lightHint)):tested
     const note=brief&&simple?(old?'旧 ':'')+clock.replace(/(:\d\d):\d\d$/,'$1')+(download&&speed.deep?' 深测':''):
       download?downloadLabel559:controlMode()===3?tested||'暂无记录':(tested?tested+' · 重测':'点测延迟')+' ›'
+    const compactValue=brief&&unit&&(value.length>=4||span<70)
     return <VStack spacing={2} frame={span?{width:span,height:hit}:column} background={native&&!span?<RoundedRectangle cornerRadius={6} fill={theme500.card}/>:undefined}>
-      <HStack spacing={2} frame={{height:18}}>
-        <Image systemName={download?'arrow.down.circle.fill':'bolt.fill'} font={brief?11:span?10:11} foregroundStyle={color}/>
-        <Text font={brief&&unit?(narrow&&value.length>=4?12:narrow?14:16):span?(unit?13.5:10.5):15} fontWeight="bold" monospacedDigit foregroundStyle={span&&download&&!speed.ok&&!speed.time&&speed.reason==='线路不符'?ink:color} lineLimit={1} minScaleFactor={0.62}>{value}</Text>
-        {unit?<Text font={span?8.3:9} fontWeight="semibold" foregroundStyle={color} lineLimit={1}>{unit}</Text>:null}
+      <HStack spacing={compactValue?1.5:2} frame={brief?{width:span-8,height:18}:{height:18}}>
+        <Image systemName={download?'arrow.down.circle.fill':'bolt.fill'} font={compactValue?9.5:brief?11:span?10:11} foregroundStyle={color}/>
+        <Text font={brief&&unit?(compactValue?(span<64?12:14):16):span?(unit?13.5:10.5):15} fontWeight="bold" monospacedDigit foregroundStyle={span&&download&&!speed.ok&&!speed.time&&speed.reason==='线路不符'?ink:color} lineLimit={1} minScaleFactor={0.62}>{value}</Text>
+        {unit?<Text font={compactValue?7.5:span?8.3:9} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={.8}>{unit}</Text>:null}
       </HStack>
       {span?actionNote(note,old?amber:brief&&simple?muted:blue,span):<Text font={ui542.caption} monospacedDigit foregroundStyle={old?amber:blue} lineLimit={1} minScaleFactor={.65} frame={{height:12}}>{note}</Text>}
     </VStack>
@@ -535,13 +513,10 @@ export function Radar(p:any) {
   const width=Number((Runtime as any).Widget?.displaySize?.width)||340
   const available=Math.max(184,Math.min(720,width-24-inset*2))
   const narrow=available<291
-  const uncertain=!!last?.routeUnverified||!!last?.ipError||last?.verification==='待检测'||/冲突|分歧/.test((last?.verification||'')+(ip?.kind||''))
-  // History must come from the route-matched cache, never the selected group label.
-  const known=!!last?.matched570&&validIP&&ipAge<7200000
   const confirmed=known&&rechecked&&now-last.ipRechecked<1800000&&last.ipRechecked>(last.failed570||0)
   const history=expired&&!confirmed?(last?.failed570?2:1):0
   const ready=ip&&!uncertain&&(!expired||known)&&!p.light&&!p.stable&&profile.style!=='info'
-  const info=ready?atlasEntry550(ip,profile.region,focused&&!mini):undefined
+  const info=ready?atlasEntry550(ip,profile.region):undefined
   // Never carry maps between widget runs. Only the pure background may
   // survive a same-run rebuild. The detail link and intents always rebind.
   const mapView700=(entry:NonNullable<typeof info>,w:number,h:number,skin:string,focus=false,caption='',state=0,end=0,half=false)=>{
@@ -557,10 +532,12 @@ export function Radar(p:any) {
   const shade=uncertain||expired
   const tint=shade?muted:ip?.risk==='高风险'?red:ip?.risk==='中风险'?amber:ip?.risk==='低风险'?green:muted
   const kind=ip?.kind==='未知'?(ip.networkKind||'未分类'):ip?.kind||'—'
-  const place=cityLabel(ip?.city||last?.ipError||(last?.ipWhen?'未获取':'待检测'))
-  const origin=last?.source||'出口 IP'
-  const mapState=info&&expired?(confirmed?'复核一致':history===2?'历史 · 待复查':'历史采样'):''
-  const status=last?.routeUnverified?'线路待核':uncertain&&ip?'出口待核':mapState||verify
+  const pending=halfMap&&!ip
+  const place=pending?'待定位':cityLabel(ip?.city||(halfMap&&ip?.code)||last?.ipError||(last?.ipWhen?'未获取':'待检测'))
+  const origin=pending?'出口 IP':last?.source||'出口 IP'
+  const mapState=(info||halfMap&&ip)&&expired?(confirmed?'复核一致':history===2?'历史 · 待复查':'历史采样'):''
+  const status=pending?(last?.ipError==='出口变化'?'出口变化':last?.routeUnverified?'线路待核':
+    rawIP||last?.ipError?'待复查':'待检测'):last?.routeUnverified?'线路待核':uncertain&&ip?'出口待核':mapState||verify
   const dnsName=last?.a||last?.aaaa?(last.dnsOld?'旧 ':'')+(['缓存','未知'].includes(last.a?.kind)?'DNS':last.a?.kind||'DNS'):'DNS 未检测'
   const dnsValue=last?.a||last?.aaaa?dnsName+' · A '+dns(last.a)+'  AAAA '+dns(last.aaaa):dnsName
   const left=Math.floor(available*.406)
@@ -568,7 +545,7 @@ export function Radar(p:any) {
   const verificationIcon=uncertain?'exclamationmark.circle':!ip?'questionmark.circle':
     expired&&!confirmed?'clock':status.includes('待')?'questionmark.circle':'checkmark.seal'
   const sampleLabel=controlMode()===3?'IP 采样':last?.cached?'复查 IP':ip?'IP 采样':'测 IP'
-  const sampleTime=!ip&&last?.ipError?(controlMode()===3?'未获取':'重试'):ip&&expired&&validIP?'旧 '+stamp:stamp
+  const sampleTime=pending?(controlMode()===3?'待核':rawIP||last?.ipError?'重试':'检测'):!ip&&last?.ipError?(controlMode()===3?'未获取':'重试'):ip&&expired&&validIP?'旧 '+stamp:stamp
   const sampling=()=> <HStack spacing={3} padding={{horizontal:5}} frame={{height:short?17:19,maxWidth:'infinity'}} background={<Capsule fill={theme500.lavender}/>}>
     {controlMode()===3?null:<Image systemName="arrow.clockwise" font={8} foregroundStyle={purple}/>}
     <Text font={ui542.caption} fontWeight="medium" lineLimit={1} minScaleFactor={.65} foregroundStyle={purple}>{sampleLabel}</Text>
@@ -636,30 +613,16 @@ export function Radar(p:any) {
     const w=available+inset*2
     const h=mini?Math.max(92,Math.min(118,Math.floor(height-30))):short?107:rowGap===7?118:117
     const tight=h<116,smallText=narrow||tight
-    const side=narrow?6:10
-    const body=Math.round(w*(narrow?.684:.657))-side
-    const gap=narrow?4:7
-    const col1=Math.floor((body-gap)*.53),col2=body-gap-col1
-    const leftFrame={width:col1,alignment:'leading' as const},rightFrame={width:col2,alignment:'leading' as const}
     const text=(s:string,sz:number,c:any=ink,bold=false)=><Text font={sz} fontWeight={bold?'semibold':'medium'} foregroundStyle={c} lineLimit={1} minScaleFactor={.64}>{s}</Text>
     const tag=smallText?8.6:9.5
     const route=groupName==='请选组'
     const routeName=groupName.replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*/u,'')||groupName
     const compact=(s:string,n:number)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join('')+'…':s
-    const first=tight?17:20,other=tight?13:14
-    const selector=()=> <HStack spacing={narrow?2:3} frame={{...leftFrame,height:other}}>
-      <Image systemName="point.3.connected.trianglepath.dotted" font={tag+1} foregroundStyle={purple}/>
-      {route?text(p.rows?'选择测速组 ›':'检查连接 ›',tag,blue,true):text(compact(currentGroup()||'测速策略',narrow?5:7),tag+.35,ink,true)}
-      {route?null:<Image systemName="chevron.right" font={7} foregroundStyle={muted}/>}
-      {route?null:text(compact(routeName,narrow?3:4),tag+.25,purple,true)}
-    </HStack>
-    const resultDNS=(q:any)=>text(dns(q),tag-0.45,last?.dnsOld||!q?muted:q.ok?green:amber,true)
-    const hero=hasMini&&h>=105
     const safe=!shade&&ip?.risk==='低风险'
     const badge=safe?{light:'#E0F5ED',dark:'#173E39'}:!shade&&ip?.risk==='高风险'?{light:'#FDE8EB',dark:'#48262E'}:
       !shade&&ip?.risk==='中风险'?{light:'#FFF1E1',dark:'#483226'}:theme500.tile
-    // Keep the full instrument panel for read-only, setup, compact and no-map states.
-    if(hero&&!mini&&!route&&controlMode()!==3){
+    // Layout follows the chosen mode even if the map file or detail URL is unavailable.
+    if(halfMap){
       const mapW=w/2,bleed=mapW*1.13
       const leading=narrow?7:12,inner=mapW-leading-(narrow?4:9)
       const topH=tight?29:32,summaryH=tight?22:24,keyH=tight?40:44
@@ -672,61 +635,75 @@ export function Radar(p:any) {
         const failed=speed.failed||speed.reason==='沿用历史'
         const oldDownload=speed.time&&(speed.old||speed.age>=.5)
         const downloadAt=downStamp559?(failed?'上次失败，旧 ':oldDownload?'旧 ':'')+downStamp559:'—'
-        const data=[place,ip.asn||shortISP(ip),kind,origin,status,ip.risk||'未知',ip.score,
+        const data=[place,ip?.asn||shortISP(ip),kind,origin,status,ip?.risk||'未知',ip?.score,
           compact(field(currentGroup()||'测速策略'),10),routeName,dnsValue,delay,oldLag?'旧 '+tested:tested||'—',
           speed.ok?speed.value+' Mbps':speed.reason||speed.value,downloadAt].map(field)
         const name=(Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504'
-        url=Script.createRunURLScheme(name,{view:'exit690',sample:JSON.stringify([...data,ipAt,rechecked?last.ipRechecked:0,last.dnsWhen||0])})
+        url=Script.createRunURLScheme(name,{view:'exit690',sample:JSON.stringify([...data,ip?ipAt:0,rechecked?last.ipRechecked:0,last?.dnsWhen||0])})
       }catch{}
-      if(url){
-        // Preserve the complete place in the detail even on a narrow device.
-        const areaTitle=place.split(' · ')[0]
-        const city=place.slice(areaTitle.length+3)
-        const title=Array.from(place).length<=(narrow||expired?7:11)?place:areaTitle
-        const ipRow=()=> <HStack spacing={3} frame={{width:inner,height:topH}}>
-          <Text font={narrow?16:19} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={.55}>{title}</Text>
-          <Spacer minLength={0}/>
-          <HStack spacing={3} padding={{horizontal:narrow?4:6,vertical:3}} background={<Capsule fill={expired?theme500.tile:theme500.soft}/>}>
-            <Image systemName="arrow.clockwise" font={9} foregroundStyle={expired?amber:blue}/>
-            {text('IP '+sampleTime,tag,expired?amber:blue,true)}
+      // Preserve the complete place in the detail even on a narrow device.
+      const areaTitle=place.split(' · ')[0]
+      const city=place.slice(areaTitle.length+3)
+      const title=Array.from(place).length<=(narrow||expired?7:11)?place:areaTitle
+      const ipRow=()=> <HStack spacing={3} frame={{width:inner,height:topH}}>
+        <Text font={narrow?16:19} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={.55}>{title}</Text>
+        <Spacer minLength={0}/>
+        <HStack spacing={3} padding={{horizontal:narrow?4:6,vertical:3}} background={<Capsule fill={expired?theme500.tile:theme500.soft}/>}>
+          {controlMode()===3?null:<Image systemName="arrow.clockwise" font={9} foregroundStyle={expired?amber:blue}/>}
+          {text('IP '+sampleTime,tag,expired?amber:blue,true)}
+        </HStack>
+      </HStack>
+      const dnsFault=[last?.a,last?.aaaa].find(q=>q&&!q.ok&&!q.empty)
+      const risk=ip?.risk&&ip.risk!=='未知'?ip.risk:'风险待核'
+      const warning=last?.dnsOld?'DNS 缓存':dnsFault?'DNS '+dns(dnsFault):''
+      const caution=expired&&(ip?.risk==='高风险'||ip?.risk==='中风险')
+      const summary=block('出口',inner,<HStack spacing={3} frame={{width:inner,height:summaryH}}>
+        <HStack spacing={2} padding={{horizontal:5,vertical:2}} background={<Capsule fill={badge}/>}>
+          {safe?<Image systemName="checkmark.shield" font={tag} foregroundStyle={tint}/>:null}
+          {text(pending?status:caution?'旧'+ip?.risk:mapState||risk,tag+.5,caution?amber:expired?confirmTint:tint,true)}
+        </HStack>
+        <Spacer minLength={0}/>
+        {warning?text(warning,tag,amber,true):ip?.score==null?text('未评分',tag,muted):<HStack spacing={4}>
+          {text('纯净度',tag+.5,muted)}
+          <Text font={smallText?12:14} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={.65} foregroundStyle={purityTint558(ip?.score,shade||!safe)}>{String(ip?.score??'—')}</Text>
+        </HStack>}
+      </HStack>)
+      // Draw once behind both halves. Keep the link and all three intents outside static layers.
+      const view=mapView700(info||world780,mapW,h,profile.skin,false,info?city:'',info?history:0,0,true)
+      const map=info?block('地图',bleed,view,h):()=>view
+      const backdrop=()=> <HStack spacing={0} frame={{width:w,height:h}} background={panel()} clipShape={{type:'rect',cornerRadius:ui542.radius}}>
+        <Spacer minLength={0}/>{map()}
+      </HStack>
+      return ()=> <HStack spacing={0} frame={{width:w,height:h}} background={backdrop()}>
+        <RoundedRectangle cornerRadius={0} frame={{width:leading,height:1}} fill="clear"/>
+        <VStack spacing={tight?2:3} alignment="leading" frame={{width:inner}}>
+          {tapControl('ip',()=><Button intent={IPRefreshIntent(lightTap)} buttonStyle="plain">{ipRow()}</Button>,ipRow)}
+          {summary()}
+          <Capsule frame={{width:inner,height:.6}} fill={theme500.line}/>
+          <HStack spacing={0} frame={{width:inner,height:keyH}}>
+            {route&&controlMode()!==3?<Link url={p.setupURL} frame={{width:keyW,height:keyH}}>{selectGroup()}</Link>:testControl(false,keyW,keyH,true)}
+            {divider(29)}
+            {testControl(true,keyW,keyH,true)}
           </HStack>
-        </HStack>
-        const dnsFault=[last.a,last.aaaa].find(q=>q&&!q.ok&&!q.empty)
-        const warning=last.dnsOld?'DNS 缓存':dnsFault?'DNS '+dns(dnsFault):''
-        const caution=expired&&(ip.risk==='高风险'||ip.risk==='中风险')
-        const summary=block('出口',inner,<HStack spacing={3} frame={{width:inner,height:summaryH}}>
-          <HStack spacing={2} padding={{horizontal:5,vertical:2}} background={<Capsule fill={badge}/>}>
-            {safe?<Image systemName="checkmark.shield" font={tag} foregroundStyle={tint}/>:null}
-            {text(caution?'旧'+ip.risk:mapState||ip.risk||'未知',tag+.5,caution?amber:expired?confirmTint:tint,true)}
-          </HStack>
-          <Spacer minLength={0}/>
-          {warning?text(warning,tag,amber,true):<HStack spacing={4}>
-            {text('纯净度',tag+.5,muted)}
-            <Text font={smallText?12:14} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={.65} foregroundStyle={purityTint558(ip.score,shade||!safe)}>{String(ip.score??'—')}</Text>
-          </HStack>}
-        </HStack>)
-        // Draw once behind both halves. Keep the link and all three intents outside static layers.
-        const map=block('地图',bleed,mapView700(info!,mapW,h,profile.skin,false,city,history,0,true),h)
-        const backdrop=()=> <HStack spacing={0} frame={{width:w,height:h}} background={panel()} clipShape={{type:'rect',cornerRadius:ui542.radius}}>
-          <Spacer minLength={0}/>{map()}
-        </HStack>
-        return ()=> <HStack spacing={0} frame={{width:w,height:h}} background={backdrop()}>
-          <RoundedRectangle cornerRadius={0} frame={{width:leading,height:1}} fill="clear"/>
-          <VStack spacing={tight?2:3} alignment="leading" frame={{width:inner}}>
-            {tapControl('ip',()=><Button intent={IPRefreshIntent(lightTap)} buttonStyle="plain">{ipRow()}</Button>,ipRow)}
-            {summary()}
-            <Capsule frame={{width:inner,height:.6}} fill={theme500.line}/>
-            <HStack spacing={0} frame={{width:inner,height:keyH}}>
-              {testControl(false,keyW,keyH,true)}
-              {divider(29)}
-              {testControl(true,keyW,keyH,true)}
-            </HStack>
-          </VStack>
-          <Spacer minLength={0}/>
-          <Link url={url}><RoundedRectangle cornerRadius={ui542.radius} frame={{width:mapW,height:h}} fill={theme500.card} opacity={.012}/></Link>
-        </HStack>
-      }
+        </VStack>
+        <Spacer minLength={0}/>
+        {url&&controlMode()!==3?<Link url={url}><RoundedRectangle cornerRadius={ui542.radius} frame={{width:mapW,height:h}} fill={theme500.card} opacity={.012}/></Link>:null}
+      </HStack>
     }
+    const side=narrow?6:10
+    const body=Math.round(w*(narrow?.684:.657))-side
+    const gap=narrow?4:7
+    const col1=Math.floor((body-gap)*.53),col2=body-gap-col1
+    const leftFrame={width:col1,alignment:'leading' as const},rightFrame={width:col2,alignment:'leading' as const}
+    const first=tight?17:20,other=tight?13:14
+    const selector=()=> <HStack spacing={narrow?2:3} frame={{...leftFrame,height:other}}>
+      <Image systemName="point.3.connected.trianglepath.dotted" font={tag+1} foregroundStyle={purple}/>
+      {route?text(p.rows?'选择测速组 ›':'检查连接 ›',tag,blue,true):text(compact(currentGroup()||'测速策略',narrow?5:7),tag+.35,ink,true)}
+      {route?null:<Image systemName="chevron.right" font={7} foregroundStyle={muted}/>}
+      {route?null:text(compact(routeName,narrow?3:4),tag+.25,purple,true)}
+    </HStack>
+    const resultDNS=(q:any)=>text(dns(q),tag-0.45,last?.dnsOld||!q?muted:q.ok?green:amber,true)
+    const hero=hasMini&&h>=105
     const selectedRoute=route&&controlMode()!==3?<Link url={p.setupURL}>{selector()}</Link>:selector()
     const dnsRow=<HStack spacing={narrow?2:3} frame={{width:col2,height:other,alignment:'leading'}}>
           {text(dnsName,tag-.4,muted)}
@@ -820,7 +797,7 @@ export function Radar(p:any) {
       {hasMini?null:<Spacer minLength={0}/>}
     </HStack>
   }
-  const top=<PanelHeader counterAt680={mini||focusPanel&&info?undefined:p.counterAt680} instanceCode={p.instanceCode} tunnelStamp={p.tunnelStamp} tunnelHealth={p.tunnelHealth} frame532={p.frame532} slot={p.slot} manual={p.manual} mark={p.mark} dashboard startedAt={p.startedAt} uptime={p.uptime} mode={p.mode} setupURL={p.setupURL} health={p.health} stamp={p.stamp}/>
+  const top=<PanelHeader counterAt680={mini||focusPanel&&info?undefined:p.counterAt680} instanceCode={p.instanceCode} tunnelStamp={p.tunnelStamp} tunnelHealth={p.tunnelHealth} frame532={p.frame532} slot={p.slot} mark={p.mark} startedAt={p.startedAt} uptime={p.uptime} mode={p.mode} setupURL={p.setupURL} health={p.health} stamp={p.stamp}/>
   if(mini)return <VStack spacing={height>=153?5:2} padding={{horizontal:12,vertical:2}} frame={{maxWidth:'infinity',maxHeight:'infinity'}}>{top}{networkCard()()}</VStack>
   if(focusPanel){
    const masked=profile.masked&&ip&&!shade&&/^(?:\d{1,3}\.\*\.\*\.\d{1,3}|[a-f0-9]{1,4}:\*:\*:[a-f0-9]{1,4})$/i.test(ip.mask550||'')
@@ -859,15 +836,70 @@ export function Radar(p:any) {
     {speedRow()}
    </VStack>
   }
-  const portraitTiles=tall?<VStack spacing={tileGap}>
-    <HStack spacing={tileGap}>{tile(6)}{tile(7)}{tile(8)}</HStack>
-    <HStack spacing={tileGap}>{tile(9)}{tile(10)}{tile(11)}</HStack>
-  </VStack>:null
-  const tiles=tall?block('AI',(Number((Runtime as any).Widget?.displaySize?.width)||340)-24-2*inset,portraitTiles):null
-  const portraitAI=()=>tall?<VStack spacing={tileGap} padding={inset} frame={flex} background={panel()}>
-    {header(6,true)}
-    {tiles()}
-  </VStack>:null
+  // Only summarize visible groups. Both large headers reserve the same progress row.
+  const first=sectionStatus(checks,last?.old,tall&&!p.mediaPanel?6:0)
+  const second=tall?null:sectionStatus(checks,last?.old,6)
+  const showProgress=first.missing>0||!!second?.missing
+  const wide=tall&&width>=320
+  const roomy=width>=340
+  // A completed group reserves the same title height without showing a second progress bar.
+  const track=Math.floor((tall?width-24:(width-24-rowGap)/2)-2*inset)
+  const secondary={light:muted.light,dark:'#B3C3D8'}
+  const iconDir=(Script as any).directoryPath ?? (Script as any).directory
+  const iconSize=wide?20:ui542.icon
+  const tile=(i:number)=>{
+    const [name,,appID]=sites[i]
+    const reason=last?.why?.[i]
+    const state=checks[i]??(reason==='限时延后'?'稍后补测':reason||'待核对')
+    const history=last?.old?.[i]&&checks[i],area=last?.regions?.[i]
+    const detail=history?'历史':area&&area!=='—'?area:''
+    const level=severity(state)
+    const tint=history?secondary:state==='限流'?amber:level===2?red:level===1?amber:
+      success(state)||state==='可达'?green:secondary
+    if(tall&&p.stable)return <VStack alignment="leading" spacing={2} frame={flex}>
+      <Text font={10} fontWeight="semibold" lineLimit={1} minScaleFactor={0.7} foregroundStyle={ink}>{name}</Text>
+      <Text font={9} lineLimit={1} minScaleFactor={0.65} foregroundStyle={tint}>{detail?detail+' · '+state:state}</Text>
+    </VStack>
+    return <HStack spacing={wide?5:roomy?4:3} padding={{vertical:tileY,horizontal:wide?2:0}} frame={{...flex,minWidth:0}}>
+      {p.light?<Text font={10} fontWeight="bold" frame={{width:iconSize,height:iconSize}} foregroundStyle={i<6?blue:purple}>{name.slice(0,2)}</Text>:<Image filePath={Path.join(iconDir,'assets',appID+'.jpg')} resizable frame={{width:iconSize,height:iconSize}} clipShape={{type:'rect',cornerRadius:4}}/>}
+      <VStack alignment="leading" spacing={2} frame={flex}>
+        <Text font={wide?10:ui542.label} frame={{height:12}} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
+        {p.compactRetry?<Text font={ui542.caption} lineLimit={1} minScaleFactor={.65} frame={{height:10}} foregroundStyle={tint}>{detail?detail+' · '+state:state}</Text>:
+        <HStack spacing={2} frame={{height:10}}>
+          {detail?<Text font={ui542.caption} foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.7}>{detail}</Text>:null}
+          <Text font={ui542.caption} fontWeight="medium" foregroundStyle={tint} lineLimit={1} minScaleFactor={0.65}>{detail?'· '+state:state}</Text>
+        </HStack>}
+      </VStack>
+    </HStack>
+  }
+  const header=({start,done,failed,missing,review}:typeof first)=>{
+    const color=start?purple:blue
+    const label=()=> <VStack spacing={3} frame={showProgress?{height:20,alignment:'top'}:undefined}>
+      <HStack spacing={wide?5:roomy?3:2} frame={{height:15}}>
+        <Image systemName={start?'sparkles':'play.rectangle.fill'} foregroundStyle={color} font={10}/>
+        <Text font={ui542.title} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.78}>{start?'AI 服务':'流媒体'}</Text>
+        <Text font={ui542.caption} monospacedDigit foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.72}>{(wide?'已测 ':'')+done+'/6'}</Text>
+        <Spacer minLength={0}/>
+        {failed?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={red} lineLimit={1} minScaleFactor={0.72}>{'异常 '+failed}</Text>:null}
+        {missing&&(wide||!failed)?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={amber} lineLimit={1} minScaleFactor={0.72}>{'待补 '+missing}</Text>:null}
+        {review&&(wide||!failed&&!missing)?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={amber} lineLimit={1} minScaleFactor={0.72}>{'待核 '+review}</Text>:null}
+        {controlMode()!==3?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.78} padding={{horizontal:4,vertical:2}} background={<Capsule fill={start?theme500.lavender:theme500.soft}/>}>↻ 检测</Text>:null}
+      </HStack>
+      {missing&&track>0?bar(done/6,color,track):null}
+    </VStack>
+    return tapControl(start?'ai':'media',()=><Button buttonStyle="plain" intent={start?AIIntent(undefined):MediaIntent(undefined)}>{label()}</Button>,label)
+  }
+  const serviceRow=(i:number)=><HStack spacing={wide?7:roomy?5:3}>
+    {tile(i)}{divider(19)}{tile(i+1)}{tall?divider(19):null}{tall?tile(i+2):null}
+  </HStack>
+  const section=(info:typeof first)=><VStack spacing={tileGap} padding={inset} frame={flex} background={panel()}>
+    {header(info)}
+    {serviceRow(info.start)}{serviceRow(info.start+2)}{serviceRow(info.start+4)}
+  </VStack>
+  // Only the two passive rows can be composited. Keep the entire header interactive.
+  const tiles=tall?block(first.start?'AI':'流媒体',width-24-2*inset,<VStack spacing={tileGap}>
+    {serviceRow(first.start)}{serviceRow(first.start+3)}
+  </VStack>):null
   const totals=block('统计',width-24,statistics558(p,short?4:6))
   const network=profile.style==='map'?networkCard():overview
   const assemble=()=> <VStack spacing={rowGap} padding={{horizontal:12,vertical:edge}} background={p.canvas640} frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
@@ -876,7 +908,8 @@ export function Radar(p:any) {
     {profile.style==='map'?null:speedRow()}
     {totals()}
     {tall?(typeof p.chart==='function'?p.chart():p.chart):null}
-    {tall?portraitAI():<HStack spacing={rowGap}>{section(0)}{section(6)}</HStack>}
+    {second?<HStack spacing={rowGap}>{section(first)}{section(second)}</HStack>:
+      <VStack spacing={tileGap} padding={inset} frame={flex} background={panel()}>{header(first)}{tiles()}</VStack>}
   </VStack>
   return p.block620?assemble:assemble()
 }

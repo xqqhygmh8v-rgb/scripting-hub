@@ -2,7 +2,7 @@
 
 **[一键导入最新版](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Flatest%2Fdownload%2FLoonRadar-Share.scripting%22%5D)**　·　[下载最新版 .scripting](https://github.com/zinhan666/LoonRadar/releases/latest/download/LoonRadar-Share.scripting)　·　[历史版本](https://github.com/zinhan666/LoonRadar/releases)
 
-**v7.6.0 通用分享版**　脚本名沿用 **Loon Radar Share 504**。首次使用请先[安装并连接 Loon](#1安装)。已有小组件可直接[核对升级结果](#更新后检查桌面)。
+**v7.9.1 通用分享版**　脚本名沿用 **Loon Radar Share 504**。首次使用请先[安装并连接 Loon](#1安装)。已有小组件可直接[核对升级结果](#更新后检查桌面)。
 
 [出口 IP 与地图](#出口-ip-与地图)　·　[顶部时间](#如何看顶部的两个时间)　·　[定时维护](#可选定时维护)　·　[提交后桌面仍旧](#提交返回后桌面仍旧)　·　[版本校验](#6版本与校验)
 
@@ -18,13 +18,13 @@
 
 需要指定版本时，请按标签选择安装包。各版附件同名，请根据发布页和 SHA-256 辨别。回退前请备份当前脚本，旧版可能无法读取新版缓存和新选项。
 
-[v7.6.0 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v7.6.0)　·　[仅导入 v7.6.0](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv7.6.0%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v7.6.0](https://github.com/zinhan666/LoonRadar/releases/download/v7.6.0/LoonRadar-Share.scripting)
+[v7.9.1 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v7.9.1)　·　[仅导入 v7.9.1](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv7.9.1%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v7.9.1](https://github.com/zinhan666/LoonRadar/releases/download/v7.9.1/LoonRadar-Share.scripting)
 
 [v5.4.1 R2 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v5.4.1)　·　[仅导入 v5.4.1](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.4.1%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v5.4.1](https://github.com/zinhan666/LoonRadar/releases/download/v5.4.1/LoonRadar-Share.scripting)
 
 ## 更新后检查桌面
 
-1. 在 Scripting 中打开 **Loon Radar Share 504**，在「诊断 → Loon 环境检查」核对版本 **7.6.0**。确认「概览 → 基础快照」有近期数据。
+1. 在 Scripting 中打开 **Loon Radar Share 504**，在「诊断 → Loon 环境检查」核对版本 **7.9.1**。确认「概览 → 基础快照」有近期数据。
 2. 长按每块组件，选「编辑小组件」，核对脚本名。参数留空即可跟随全局设置。要单独指定地图或排行布局，请看[参数示例](#出口-ip-与地图)。
 3. 在「概览 → 桌面绑定与刷新」点「重读提交记录」。逐个尺寸对照启动版本、提交版本和桌面时间。大号与竖屏超大号各有自己的记录。
 4. 某个尺寸还没有新版启动时，可点一次「请求刷新所有尺寸」。已有新版提交但仍显示旧数据时，请先[核对实例和画面码](#提交返回后桌面仍旧)，避免连续重载干扰下一轮判断。
@@ -95,7 +95,7 @@
 
 ### 出口 IP 与地图
 
-「设置 → 出口 IP 与地图」默认使用**地图增强**，大号和竖屏左侧显示出口、风险、纯净度与测速，右侧为半幅地图。大号另有流媒体和 AI 两区共 12 项，竖屏另有节点流量排行和 6 项 AI 服务。选择「综合信息」可使用仪表布局。「独立地图」隐藏流量和服务区。
+「设置 → 出口 IP 与地图」默认使用**地图增强**，大号和竖屏左侧显示出口、风险、纯净度与测速，右侧为半幅地图。大号另有流媒体和 AI 两区共 12 项，竖屏另有节点流量排行，底部默认显示 6 项 AI 服务。可加参数 media 切换为 6 项流媒体。采样失败时仍保留半幅地图布局。出口变化或线路未核实期间，隐藏旧地区和定位点。已有 IP 信息但缺少评级时显示「风险待核」或「未评分」。选择「综合信息」可使用仪表布局。「独立地图」隐藏流量和服务区。
 
 要让某块组件单独使用一种布局，长按它并选「编辑小组件」，按下表填写参数。每类参数最多填一个，多个参数用空格分开。同尺寸放多块时用 `p1` 至 `p4` 区分实例。编号只区分记录，测速组、统计范围和缓存仍由同一份脚本共享。
 
@@ -106,6 +106,7 @@
 | `p2 info` | 大号或竖屏，实例 p2 使用综合信息 |
 | `ip` | 大号或竖屏显示独立地图，中号显示精简地图 |
 | `p1 map classic` | 竖屏使用地图增强和双行节点排行 |
+| `p2 map media` | 竖屏实例 p2，地图增强、节点排行和流媒体检测。独立地图不显示服务区。 |
 | `p2 info summary` | 竖屏使用综合信息和单行分色排行 |
 
 绿点表示新样本或近期核对一致，橙点表示同线路历史样本，灰点表示查询失败后待复查。样本超过两小时、线路待核或缺图时会隐藏点位。标记只表示出口城市或地区的大致位置。地图默认跟随系统明暗，也可指定浅色、深色或开启「只显示地区示意图」。
@@ -149,7 +150,7 @@
 | 画面码不同或仍能点到旧画面 | 记录旧码后点一次顶部刷新。到「按实例追踪刷新」查看点击时的画面与后续记录。若共享快照仍有效，可按下文步骤手动重提一次。 |
 | 出现图层合成异常 | 查看记录中的图层次数、失败阶段和可重试时间。脚本会保留原生布局。等到下一轮后再核对同一实例，避免反复切换模式。 |
 
-v7.6 在大号与竖屏提交前复核可用的统计和快照。如果同一实例的旧提交晚于新提交返回，脚本可在后续符合条件的唤醒中复用新快照一次。复用前会核对隧道、设置和数据时效。这个过程需要系统再次启动该组件。
+脚本在大号与竖屏提交前复核可用的统计和快照。如果同一实例的旧提交晚于新提交返回，脚本可在后续符合条件的唤醒中复用新快照一次。复用前会核对隧道、设置和数据时效。这个过程需要系统再次启动该组件。
 
 ## 四尺寸协同自维护
 
@@ -243,9 +244,9 @@ C 至 F 的界面对照仅作用于大号和竖屏。E 和 F 不自行采集，�
 
 ## 6　版本与校验
 
-- 通用分享版 **v7.6.0**，脚本名 **Loon Radar Share 504**。
-- 安装包 [LoonRadar-Share.scripting](https://github.com/zinhan666/LoonRadar/releases/download/v7.6.0/LoonRadar-Share.scripting)，共 676,606 字节。
-- SHA-256 为 `88b41c87129cd80fb4e773d87937b46542ca6f8bf026536f60a4f9de6d6c3f91`。
+- 通用分享版 **v7.9.1**，脚本名 **Loon Radar Share 504**。
+- 安装包 [LoonRadar-Share.scripting](https://github.com/zinhan666/LoonRadar/releases/download/v7.9.1/LoonRadar-Share.scripting)，共 681,864 字节。
+- SHA-256 为 `199d5e668ae63cd83424db2b12669fa722b4bb0e1f5a9b7423add4dc8036d50a`。
 - [查看本版说明与验证范围](REVIEW.md)　·　[返回仓库首页](README.md)　·　[回退到 v5.1.9](https://github.com/zinhan666/LoonRadar/releases/tag/v5.1.9)
 
 ## 超大号仍显示旧版本
@@ -271,7 +272,7 @@ C 至 F 的界面对照仅作用于大号和竖屏。E 和 F 不自行采集，�
 
 ## 平台复查与隧道重启
 
-- 分区显示 6/6 表示六项均有记录。部分可用、待登录和需要验证会计入「待核」。超时和连接失败计入异常。「待补」表示暂缺有效结果，进度条反映记录数量。需要复查时点该分区的「检测」。
+- 分区显示 6/6 表示六项均有记录。部分可用、待登录和需要验证会计入「待核」。超时和连接失败计入异常。「待补」表示暂缺有效结果，进度条反映本区记录数量，达到 6/6 后收起。若显示「稍后补测」，说明本轮时间不足，后续获准运行时再按预算检测。需要复查时点该分区的「检测」。
 - 组件待补超过 8 项时一轮最多检测 4 项，否则最多 3 项。独立维护每轮最多 4 项。执行窗口过短时可延后，持续没有进展时会拉长间隔。检测会访问外部服务，并受限流与线路复核影响。
 - DNS 和出口轻查通常约半小时，完整 IP 采样约一小时。轻查一致仅更新复核时间。平台可达、部分可用或受限通常约三小时复查，可用与待登录通常约六小时，失败按原因延后。
 - 读取到启动时间变化、运行时长明显回落或隧道标识变化时，丢弃旧基础快照和旧节点流量。重新连接后如仍显示旧画面，点标题刷新，检查分尺寸记录。

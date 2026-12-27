@@ -86,14 +86,16 @@ export const Base532Intent=AppIntentManager.register({name:'LoonRadar504ShareBas
 }})
 export const RangeIntent=AppIntentManager.register({name:'LoonRadar504shareRange511',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('切换统计范围',()=>boardAction(true))})
 export const Range532Intent=AppIntentManager.register({name:'LoonRadar504shareRange511V532',protocol:AppIntentProtocol.AppIntent,perform:async(p:{family:string,slot?:string,scope?:number,stamp?:number,frame?:number})=>refresh532(p,'切换统计范围')})
-export const BoardIntent=AppIntentManager.register({name:'LoonRadar504shareBoardStable',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
+// Old timeline entries keep their registered action names across upgrades.
+const performBoard=async(_:undefined)=>tap('节点流量',()=>boardAction())
+export const BoardIntent=AppIntentManager.register({name:'LoonRadar504shareBoardStable',protocol:AppIntentProtocol.AppIntent,perform:performBoard})
 export const Board532Intent=AppIntentManager.register({name:'LoonRadar504shareBoardStableV532',protocol:AppIntentProtocol.AppIntent,perform:async(p:{family:string,slot?:string,scope?:number,stamp?:number,frame?:number})=>refresh532(p,'节点流量')})
 
-export const PreviousBoard5224=AppIntentManager.register({name:'LoonRadar504shareBoard5224',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
+export const PreviousBoard5224=AppIntentManager.register({name:'LoonRadar504shareBoard5224',protocol:AppIntentProtocol.AppIntent,perform:performBoard})
 
-export const PreviousBoard5225=AppIntentManager.register({name:'LoonRadar504shareBoard5225',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
+export const PreviousBoard5225=AppIntentManager.register({name:'LoonRadar504shareBoard5225',protocol:AppIntentProtocol.AppIntent,perform:performBoard})
 
-export const PreviousBoard5226=AppIntentManager.register({name:'LoonRadar504shareBoard5226',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('节点流量',()=>boardAction())})
+export const PreviousBoard5226=AppIntentManager.register({name:'LoonRadar504shareBoard5226',protocol:AppIntentProtocol.AppIntent,perform:performBoard})
 
 export const DirectIntent=AppIntentManager.register({
  name:'LoonRadar504ShareDirectActions',protocol:AppIntentProtocol.AppIntent,
@@ -105,7 +107,7 @@ export const DirectIntent=AppIntentManager.register({
     case 'download':return tap('下载轻测',()=>measureDownload())
     case 'ip':return tap('IP 检测',()=>refreshIP(()=>{},true))
     case 'range':return tap('切换统计范围',()=>boardAction(true))
-    case 'board':return tap('节点流量',()=>boardAction())
+    case 'board':return performBoard(undefined)
     case 'ai':return tap('AI 分区',()=>refreshZone('ai'))
     case 'media':return tap('流媒体分区',()=>refreshZone('media'))
    }
