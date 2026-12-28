@@ -61,7 +61,7 @@ import { LanguageDot } from "../components/LanguageBadge"
 import { toastContent } from "../components/Toast"
 import { useToast } from "../hooks/useToast"
 import { relativeTime } from "../utils/format"
-import { CARD_BORDER, SOFT_BG, formatCompactCount } from "../constants/theme"
+import { CARD_BORDER, SOFT_BG, formatCompactCount, groupedNavigation } from "../constants/theme"
 import {
   COLOR_ACCENT,
   COLOR_LABEL,
@@ -143,6 +143,7 @@ export function UserRelationsPage({
     <List
       navigationTitle={`${login} · ${title}`}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={() => loadPage(1, false)}
       toast={
@@ -211,8 +212,8 @@ export function UserRelationsPage({
   )
 }
 
-const HEATMAP_LIGHT = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"] as const
-const HEATMAP_DARK = ["#2c2c2e", "#0e4429", "#006d32", "#26a641", "#39d353"] as const
+const HEATMAP_LIGHT = ["#eeeeee", "#cdcdcd", "#959595", "#585858", "#151515"] as const
+const HEATMAP_DARK = ["#2b2b2b", "#545454", "#858585", "#bababa", "#f6f6f6"] as const
 
 export function buildContributionHeatmapSvg(
   weeks: GitHubContributionDay[][],
@@ -296,7 +297,11 @@ export function UserEventsPage({
       const next = reset ? 1 : page + 1
       const res = await listUserEvents(login, next, 30)
       if (!aliveRef.current) return
-      setEvents((prev) => (reset ? res.events : [...prev, ...res.events]))
+      setEvents((prev) => {
+        if (reset) return res.events
+        const seen = new Set(prev.map((e) => e.id))
+        return prev.concat(res.events.filter((e) => !seen.has(e.id)))
+      })
       setPage(next)
       setHasMore(res.hasMore)
     } catch (e: any) {
@@ -330,6 +335,7 @@ export function UserEventsPage({
     <List
       navigationTitle={`${login} 的动态`}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={() => load(true)}
     >
@@ -400,6 +406,15 @@ export function UserEventsPage({
                 <NavigationLink key={ev.id} destination={renderRepoDestination(repoObj)}>
                   {row}
                 </NavigationLink>
+              ) : ev.repoFullName.includes("/") ? (
+                <Button
+                  key={ev.id}
+                  buttonStyle="plain"
+                  frame={{ maxWidth: "infinity", alignment: "leading" }}
+                  action={() => openExternalUrl(`https://github.com/${ev.repoFullName}`)}
+                >
+                  {row}
+                </Button>
               ) : (
                 <VStack key={ev.id} alignment="leading">{row}</VStack>
               )
@@ -439,11 +454,13 @@ export function MemberProfilePage({
   const [followBusy, setFollowBusy] = useState(false)
   const [showcase, setShowcase] = useState<GitHubUserShowcase | null>(null)
   const aliveRef = useRef(true)
+  const reqSeqRef = useRef(0)
 
   const currentLogin = getVerifiedUser()?.login || ""
   const isSelf = Boolean(hasToken() && currentLogin && currentLogin.toLowerCase() === login.toLowerCase())
 
   async function loadInitial() {
+    const seq = ++reqSeqRef.current
     setLoading(true)
     setError(null)
     try {
@@ -451,7 +468,7 @@ export function MemberProfilePage({
         getGitHubProfile(login),
         !isSelf && hasToken() ? isFollowingUser(login).catch(() => false) : Promise.resolve(false),
       ])
-      if (!aliveRef.current) return
+      if (!aliveRef.current || seq !== reqSeqRef.current) return
       setProfile(prof)
       setFollowing(Boolean(followRes))
       const nextKind: "user" | "org" =
@@ -460,14 +477,16 @@ export function MemberProfilePage({
       if (nextKind === "user" && hasToken()) {
         void getUserProfileShowcase(prof.login || login)
           .then((sc) => {
-            if (aliveRef.current) setShowcase(sc)
+            if (aliveRef.current && seq === reqSeqRef.current) setShowcase(sc)
           })
           .catch(() => {})
+      } else {
+        setShowcase(null)
       }
 
       if (isSelf) {
         const mine = await listAllMyRepos()
-        if (!aliveRef.current) return
+        if (!aliveRef.current || seq !== reqSeqRef.current) return
         const ownRepos = mine.filter(
           (r) => (r.ownerLogin || r.fullName.split("/")[0] || "").toLowerCase() === login.toLowerCase()
         )
@@ -476,15 +495,15 @@ export function MemberProfilePage({
         setHasMore(false)
       } else {
         const res = await listAccountRepos(login, nextKind, 1, 100)
-        if (!aliveRef.current) return
+        if (!aliveRef.current || seq !== reqSeqRef.current) return
         setRepos(res.repos)
         setPage(1)
         setHasMore(res.hasMore)
       }
     } catch (e: any) {
-      if (aliveRef.current) setError(String(e?.message || e))
+      if (aliveRef.current && seq === reqSeqRef.current) setError(String(e?.message || e))
     } finally {
-      if (aliveRef.current) setLoading(false)
+      if (aliveRef.current && seq === reqSeqRef.current) setLoading(false)
     }
   }
 
@@ -508,7 +527,7 @@ export function MemberProfilePage({
   }
 
   async function handleToggleFollow() {
-    if (followBusy || isSelf || isOrg) return
+    if (followBusy || loading || isSelf || isOrg) return
     if (!hasToken()) {
       showToast("请先在设置页配置 GitHub Token", "warning")
       return
@@ -535,8 +554,13 @@ export function MemberProfilePage({
 
   useEffect(() => {
     aliveRef.current = true
+    setShowcase(null)
+    setFollowing(false)
     void loadInitial()
-    return () => { aliveRef.current = false }
+    return () => {
+      aliveRef.current = false
+      reqSeqRef.current++
+    }
   }, [login, kind])
 
   const webUrl = profile?.htmlUrl || `https://github.com/${login}`
@@ -551,6 +575,7 @@ export function MemberProfilePage({
     <List
       navigationTitle={profile?.login || login}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={loadInitial}
       navigationDestination={{
@@ -589,7 +614,7 @@ export function MemberProfilePage({
           </Button>
         ) : undefined,
         topBarTrailing: (
-          <Menu title="更多" systemImage="ellipsis.circle">
+          <Menu title="更多" systemImage="ellipsis">
             <Button
               title="复制 GitHub 链接"
               systemImage="link"
@@ -629,7 +654,7 @@ export function MemberProfilePage({
             {!isOrg && !isSelf && hasToken() ? (
               <Button
                 buttonStyle="plain"
-                disabled={followBusy}
+                disabled={followBusy || loading}
                 action={() => void handleToggleFollow()}
               >
                 <HStack
@@ -648,7 +673,7 @@ export function MemberProfilePage({
                       stroke={{
                         shapeStyle: following
                           ? CARD_BORDER.pillIdle
-                          : { light: "rgba(0, 122, 255, 0.42)", dark: "rgba(10, 132, 255, 0.55)" },
+                          : CARD_BORDER.pillStar,
                         strokeStyle: { lineWidth: 1 },
                       }}
                     />
@@ -854,7 +879,14 @@ export function MemberProfilePage({
                 {pinRow}
               </NavigationLink>
             ) : (
-              <VStack key={pin.fullName} alignment="leading">{pinRow}</VStack>
+              <Button
+                key={pin.fullName}
+                buttonStyle="plain"
+                frame={{ maxWidth: "infinity", alignment: "leading" }}
+                action={() => openExternalUrl(`https://github.com/${pin.fullName}`)}
+              >
+                {pinRow}
+              </Button>
             )
           })}
         </Section>
@@ -994,6 +1026,7 @@ export function RepoContributorsPage({
     <List
       navigationTitle="贡献者"
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={() => loadPage(1, false)}
       toast={
@@ -1116,6 +1149,7 @@ export function RepoWatchersPage({
     <List
       navigationTitle="关注者"
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={() => loadPage(1, false)}
       toast={
@@ -1217,8 +1251,9 @@ export function RepoLicensePage({
     <List
       navigationTitle={initialTitle || "许可"}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
-      refreshable={load}
+      refreshable={() => load()}
       toast={
         toastState
           ? {
@@ -1232,7 +1267,7 @@ export function RepoLicensePage({
       }
       toolbar={{
         topBarTrailing: license ? (
-          <Menu title="更多" systemImage="ellipsis.circle">
+          <Menu title="更多" systemImage="ellipsis">
             {license.content ? (
               <Button
                 title="复制协议全文"
@@ -1359,6 +1394,7 @@ export function RepoStargazersPage({
     <List
       navigationTitle="星标用户"
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={() => loadPage(1, false)}
       toast={
@@ -1448,7 +1484,7 @@ export function TopicSearchReposPage({
     else setLoading(true)
     setError(null)
     try {
-      const res = await searchRepositories(`topic:${topic}`, targetPage, 30)
+      const res = await searchRepositories(`topic:${topic}`, targetPage, 25)
       if (!aliveRef.current) return
       setRepos((prev) =>
         append
@@ -1480,6 +1516,7 @@ export function TopicSearchReposPage({
     <List
       navigationTitle={`#${topic}`}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={() => loadPage(1, false)}
       toolbar={
@@ -1536,7 +1573,7 @@ export function TopicSearchReposPage({
             const row = (
               <HStack alignment="top" spacing={11} padding={{ vertical: 4 }}>
                 <AvatarView url={repo.ownerAvatarUrl} size={34} />
-                <VStack alignment="leading" spacing={4} frame={{ maxWidth: Infinity, alignment: "leading" }}>
+                <VStack alignment="leading" spacing={4} frame={{ maxWidth: "infinity", alignment: "leading" }}>
                   <Text font={15} fontWeight="semibold" foregroundStyle={COLOR_LABEL} lineLimit={1}>
                     {repo.fullName}
                   </Text>

@@ -4,11 +4,6 @@
  * 仅保存：
  * 1. 用户置顶与收藏的仓库 / Gist 列表
  * 2. 最近一次拉取的 GitHub 仓库 / Gist / 消息通知缓存快照
- *
- * 性能优化：
- * - 进程内内存写穿缓存（绑定当前 Storage 实例引用，切换或测试替换自动失效），
- *   高频 read* 零跨桥、零重复 JSON 反序列化；
- * - 写盘前做轻量签名去重，数据未变化时跳过同步 Storage.set 磁盘 IO。
  */
 
 import type { GitHubRepo } from "../types/git"
@@ -29,6 +24,8 @@ const KEYS = {
   cachedNotifications: PREFIX + "cachedNotifications",
   cachedNotificationActivities: PREFIX + "cachedNotificationActivities",
   searchHistory: PREFIX + "searchHistory",
+  widgetUnread: PREFIX + "widgetUnread",
+  widgetLastBgSyncAt: PREFIX + "widgetLastBgSyncAt",
 } as const
 
 export interface RemoteReposCache {
@@ -38,6 +35,7 @@ export interface RemoteReposCache {
 
 // === 进程内写穿缓存（自动感知 Storage 实例替换） ===
 let boundStorageRef: unknown = null
+let lastPersistedReposAt = 0
 const memCache = new Map<string, unknown>()
 const lastWriteSig = new Map<string, string>()
 
@@ -45,16 +43,20 @@ function syncStorageRef(): void {
   const current = typeof Storage !== "undefined" ? Storage : null
   if (current !== boundStorageRef) {
     boundStorageRef = current
+    lastPersistedReposAt = 0
     memCache.clear()
     lastWriteSig.clear()
   }
 }
 
-function getCached<T>(key: string, loader: () => T): T {
+function getCached<T>(key: string, loader: () => T, sigFn?: (val: T) => string): T {
   syncStorageRef()
   if (memCache.has(key)) return memCache.get(key) as T
   const value = loader()
   memCache.set(key, value)
+  if (sigFn) {
+    lastWriteSig.set(key, sigFn(value))
+  }
   return value
 }
 
@@ -64,9 +66,9 @@ function setCached(key: string, value: unknown, sig?: string): boolean {
     memCache.set(key, value)
     return false
   }
+  if (Storage.set(key, value) === false) throw new Error("本地存储写入失败，请检查可用空间后重试")
   memCache.set(key, value)
   if (sig !== undefined) lastWriteSig.set(key, sig)
-  Storage.set(key, value)
   return true
 }
 
@@ -81,7 +83,9 @@ function reposSignature(repos: GitHubRepo[]): string {
   let out = `${repos.length}:`
   for (let i = 0; i < repos.length; i++) {
     const r = repos[i]
-    out += `${r.fullName}|${r.private ? 1 : 0}|${r.stargazersCount}|${r.forksCount ?? 0}|${r.pushedAt || r.updatedAt}|${r.description || ""};`
+    const perm = r.permissions ? `${r.permissions.admin ? 1 : 0}${r.permissions.push ? 1 : 0}` : ""
+    const topicsStr = r.topics?.length ? r.topics.join(",") : ""
+    out += `${r.fullName}|${r.private ? 1 : 0}|${r.archived ? 1 : 0}|${r.defaultBranch || ""}|${r.language || ""}|${r.stargazersCount}|${r.forksCount ?? 0}|${r.openIssuesCount ?? 0}|${r.pushedAt || r.updatedAt}|${r.description || ""}|${r.homepage || ""}|${topicsStr}|${r.license?.spdxId || ""}|${perm};`
   }
   return out
 }
@@ -90,7 +94,8 @@ function gistsSignature(gists: GitHubGist[]): string {
   let out = `${gists.length}:`
   for (let i = 0; i < gists.length; i++) {
     const g = gists[i]
-    out += `${g.id}|${g.public ? 1 : 0}|${g.updatedAt}|${g.description || ""}|${g.files?.length || 0};`
+    const fNames = g.files?.map((f) => f.filename).join(",") || ""
+    out += `${g.id}|${g.public ? 1 : 0}|${g.updatedAt}|${g.comments ?? 0}|${g.description || ""}|${fNames};`
   }
   return out
 }
@@ -99,7 +104,7 @@ function notificationsSignature(items: GitHubNotification[]): string {
   let out = `${items.length}:`
   for (let i = 0; i < items.length; i++) {
     const n = items[i]
-    out += `${n.id}|${n.unread ? 1 : 0}|${n.updatedAt}|${n.subject.title};`
+    out += `${n.id}|${n.unread ? 1 : 0}|${n.reason || ""}|${n.updatedAt}|${n.lastReadAt || ""}|${n.subject.title};`
   }
   return out
 }
@@ -152,16 +157,30 @@ export function renamePinnedAndBookmarkedRepo(oldFullName: string, updated: GitH
   if (!oldFullName || sameFullName(oldFullName, updated.fullName)) return
   const pins = readPinnedRepos()
   if (pins.some((item) => sameFullName(item, oldFullName))) {
-    const nextPins = Array.from(
-      new Set(pins.map((item) => (sameFullName(item, oldFullName) ? updated.fullName : item)))
-    )
+    const seen = new Set<string>()
+    const nextPins: string[] = []
+    for (const item of pins) {
+      const val = sameFullName(item, oldFullName) ? updated.fullName : item
+      const lower = val.toLowerCase()
+      if (!seen.has(lower)) {
+        seen.add(lower)
+        nextPins.push(val)
+      }
+    }
     setCached(KEYS.pinnedRepos, nextPins)
   }
   const books = readBookmarkedRepos()
   if (books.some((item) => sameFullName(item.fullName, oldFullName))) {
-    const nextBooks = books.map((item) =>
-      sameFullName(item.fullName, oldFullName) ? { ...updated } : item
-    )
+    const seen = new Set<string>()
+    const nextBooks: GitHubRepo[] = []
+    for (const item of books) {
+      const val = sameFullName(item.fullName, oldFullName) ? { ...updated } : item
+      const lower = val.fullName.toLowerCase()
+      if (!seen.has(lower)) {
+        seen.add(lower)
+        nextBooks.push(val)
+      }
+    }
     setCached(KEYS.bookmarkedRepos, nextBooks)
   }
 }
@@ -194,13 +213,18 @@ export function removeBookmarkedRepo(fullName: string): GitHubRepo[] {
 // === 仓库列表快照（首屏秒开 + 桌面小组件） ===
 
 export function readCachedRepos(): RemoteReposCache {
-  const repos = getCached<GitHubRepo[]>(KEYS.cachedRepos, () => {
-    const raw = Storage.get<GitHubRepo[]>(KEYS.cachedRepos)
-    return Array.isArray(raw) ? raw : []
-  })
+  const repos = getCached<GitHubRepo[]>(
+    KEYS.cachedRepos,
+    () => {
+      const raw = Storage.get<GitHubRepo[]>(KEYS.cachedRepos)
+      return Array.isArray(raw) ? raw : []
+    }
+  )
   const updatedAt = getCached<number>(KEYS.cachedReposAt, () => {
     const v = Number(Storage.get<number>(KEYS.cachedReposAt) ?? 0)
-    return Number.isFinite(v) ? v : 0
+    const cleanV = Number.isFinite(v) ? v : 0
+    lastPersistedReposAt = cleanV
+    return cleanV
   })
   return {
     repos: repos.slice(),
@@ -208,12 +232,22 @@ export function readCachedRepos(): RemoteReposCache {
   }
 }
 
+// 仅写回时比较签名，不在首屏读取缓存时遍历全部仓库字段。
+function writeRepoList(key: string, repos: GitHubRepo[]): boolean {
+  syncStorageRef()
+  if (!lastWriteSig.has(key)) {
+    const previous = key === KEYS.cachedRepos ? readCachedRepos().repos : readCachedStarredRepos()
+    lastWriteSig.set(key, reposSignature(previous))
+  }
+  return setCached(key, repos.map((r) => ({ ...r })), reposSignature(repos))
+}
+
 export function writeCachedRepos(repos: GitHubRepo[]): boolean {
-  const clean = repos.map((r) => ({ ...r }))
-  const changed = setCached(KEYS.cachedRepos, clean, reposSignature(clean))
+  const changed = writeRepoList(KEYS.cachedRepos, repos)
   const now = Date.now()
-  if (changed) {
+  if (changed || now - lastPersistedReposAt > 5 * 60_000) {
     setCached(KEYS.cachedReposAt, now)
+    lastPersistedReposAt = now
   } else {
     memCache.set(KEYS.cachedReposAt, now)
   }
@@ -223,16 +257,18 @@ export function writeCachedRepos(repos: GitHubRepo[]): boolean {
 // === 星标仓库列表缓存 ===
 
 export function readCachedStarredRepos(): GitHubRepo[] {
-  const repos = getCached<GitHubRepo[]>(KEYS.cachedStarredRepos, () => {
-    const raw = Storage.get<GitHubRepo[]>(KEYS.cachedStarredRepos)
-    return Array.isArray(raw) ? raw : []
-  })
+  const repos = getCached<GitHubRepo[]>(
+    KEYS.cachedStarredRepos,
+    () => {
+      const raw = Storage.get<GitHubRepo[]>(KEYS.cachedStarredRepos)
+      return Array.isArray(raw) ? raw : []
+    }
+  )
   return repos.slice()
 }
 
 export function writeCachedStarredRepos(repos: GitHubRepo[]): boolean {
-  const clean = repos.map((r) => ({ ...r }))
-  return setCached(KEYS.cachedStarredRepos, clean, reposSignature(clean))
+  return writeRepoList(KEYS.cachedStarredRepos, repos)
 }
 
 // === Gist 置顶、外部关注与列表缓存 ===
@@ -293,41 +329,96 @@ export function removeBookmarkedGist(gistId: string): GitHubGist[] {
 }
 
 export function readCachedGists(): GitHubGist[] {
-  const list = getCached<GitHubGist[]>(KEYS.cachedGists, () => {
-    const raw = Storage.get<GitHubGist[]>(KEYS.cachedGists)
-    return Array.isArray(raw) ? raw : []
-  })
+  const list = getCached<GitHubGist[]>(
+    KEYS.cachedGists,
+    () => {
+      const raw = Storage.get<GitHubGist[]>(KEYS.cachedGists)
+      return Array.isArray(raw) ? raw : []
+    },
+    gistsSignature
+  )
   return list.slice()
 }
 
 export function writeCachedGists(gists: GitHubGist[]): boolean {
+  if (!memCache.has(KEYS.cachedGists)) readCachedGists()
   return setCached(KEYS.cachedGists, gists, gistsSignature(gists))
 }
 
 export function readCachedStarredGists(): GitHubGist[] {
-  const list = getCached<GitHubGist[]>(KEYS.cachedStarredGists, () => {
-    const raw = Storage.get<GitHubGist[]>(KEYS.cachedStarredGists)
-    return Array.isArray(raw) ? raw : []
-  })
+  const list = getCached<GitHubGist[]>(
+    KEYS.cachedStarredGists,
+    () => {
+      const raw = Storage.get<GitHubGist[]>(KEYS.cachedStarredGists)
+      return Array.isArray(raw) ? raw : []
+    },
+    gistsSignature
+  )
   return list.slice()
 }
 
 export function writeCachedStarredGists(gists: GitHubGist[]): boolean {
+  if (!memCache.has(KEYS.cachedStarredGists)) readCachedStarredGists()
   return setCached(KEYS.cachedStarredGists, gists, gistsSignature(gists))
 }
 
 // === 消息通知缓存 ===
 
-export function readCachedNotifications(): GitHubNotification[] {
-  const list = getCached<GitHubNotification[]>(KEYS.cachedNotifications, () => {
-    const raw = Storage.get<GitHubNotification[]>(KEYS.cachedNotifications)
-    return Array.isArray(raw) ? raw : []
+const notificationsCacheListeners = new Set<(unreadCount: number) => void>()
+let notificationsNotifyScheduled = false
+
+function scheduleNotificationsUnreadNotify(): void {
+  if (notificationsNotifyScheduled || notificationsCacheListeners.size === 0) return
+  notificationsNotifyScheduled = true
+  void Promise.resolve().then(() => {
+    notificationsNotifyScheduled = false
+    const count = getCachedUnreadNotificationCount()
+    for (const fn of notificationsCacheListeners) {
+      try {
+        fn(count)
+      } catch {
+        // 忽略单个监听异常
+      }
+    }
   })
+}
+
+export function getCachedUnreadNotificationCount(): number {
+  const list = readCachedNotifications()
+  let count = 0
+  for (const item of list) {
+    if (item && item.unread) count++
+  }
+  return count
+}
+
+export function subscribeNotificationsCache(
+  listener: (unreadCount: number) => void
+): () => void {
+  notificationsCacheListeners.add(listener)
+  return () => {
+    notificationsCacheListeners.delete(listener)
+  }
+}
+
+export function readCachedNotifications(): GitHubNotification[] {
+  const list = getCached<GitHubNotification[]>(
+    KEYS.cachedNotifications,
+    () => {
+      const raw = Storage.get<GitHubNotification[]>(KEYS.cachedNotifications)
+      return Array.isArray(raw) ? raw : []
+    },
+    notificationsSignature
+  )
   return list.slice()
 }
 
 export function writeCachedNotifications(items: GitHubNotification[]): boolean {
-  return setCached(KEYS.cachedNotifications, items, notificationsSignature(items))
+  if (!memCache.has(KEYS.cachedNotifications)) readCachedNotifications()
+  const changed = setCached(KEYS.cachedNotifications, items, notificationsSignature(items))
+  if (changed) Storage.remove(KEYS.widgetUnread)
+  scheduleNotificationsUnreadNotify()
+  return changed
 }
 
 export function readCachedNotificationActivities(): Record<string, NotificationActivity> {
@@ -341,11 +432,21 @@ export function readCachedNotificationActivities(): Record<string, NotificationA
 export function writeCachedNotificationActivities(
   map: Record<string, NotificationActivity>
 ): boolean {
-  const keys = Object.keys(map)
+  // 优先保留当前通知缓存中仍存在的线程，再补齐其余最新项（避免纯数字键按数值升序导致活跃旧线程被丢弃）
+  const activeIds = new Set(readCachedNotifications().map((n) => n.id))
+  const allKeys = Object.keys(map)
+  const prioritized = [
+    ...allKeys.filter((k) => activeIds.has(k)),
+    ...allKeys.filter((k) => !activeIds.has(k)).slice(-120),
+  ].slice(0, 120)
   const trimmed: Record<string, NotificationActivity> = {}
-  const slice = keys.length > 120 ? keys.slice(keys.length - 120) : keys
-  for (const k of slice) trimmed[k] = map[k]
-  const sig = slice.map((k) => `${k}:${trimmed[k]?.state || ""}:${trimmed[k]?.summaryText || ""}`).join("|")
+  for (const k of prioritized) trimmed[k] = map[k]
+  const sig = prioritized
+    .map((k) => {
+      const a = trimmed[k]
+      return `${k}:${a?.state || ""}:${a?.commentsCount ?? 0}:${a?.actorAvatarUrl || ""}:${a?.summaryText || ""}`
+    })
+    .join("|")
   return setCached(KEYS.cachedNotificationActivities, trimmed, sig)
 }
 
@@ -359,14 +460,11 @@ export function readSearchHistory(): string[] {
   return [...list]
 }
 
-export function addSearchHistory(term: string): string[] {
-  const clean = term.trim()
+export function addSearchHistory(query: string): string[] {
+  const clean = query.trim()
   if (!clean) return readSearchHistory()
-  const current = readSearchHistory()
-  const next = [
-    clean,
-    ...current.filter((item) => item.toLowerCase() !== clean.toLowerCase()),
-  ].slice(0, 8)
+  const prev = readSearchHistory().filter((x) => x.toLowerCase() !== clean.toLowerCase())
+  const next = [clean, ...prev].slice(0, 15)
   setCached(KEYS.searchHistory, next)
   return [...next]
 }
@@ -375,12 +473,13 @@ export function clearSearchHistory(): void {
   removeCached(KEYS.searchHistory)
 }
 
-export function clearRemoteCaches(): void {
-  removeCached(KEYS.cachedRepos)
-  removeCached(KEYS.cachedReposAt)
-  removeCached(KEYS.cachedStarredRepos)
-  removeCached(KEYS.cachedGists)
-  removeCached(KEYS.cachedStarredGists)
-  removeCached(KEYS.cachedNotifications)
-  removeCached(KEYS.cachedNotificationActivities)
+const preferences = new Set([KEYS.pinnedRepos, KEYS.bookmarkedRepos, KEYS.pinnedGists, KEYS.bookmarkedGists, KEYS.searchHistory])
+
+export function clearRemoteCaches(keepPreferences = false): void {
+  for (const key of Object.values(KEYS)) {
+    if (keepPreferences && preferences.has(key)) continue
+    removeCached(key)
+  }
+  lastPersistedReposAt = 0
+  scheduleNotificationsUnreadNotify()
 }

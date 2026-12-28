@@ -49,6 +49,8 @@ export type PreloadChannel = "repos" | "gists" | "notifications"
 interface ChannelState {
   inFlight: boolean
   completedAt: number
+  pagination?: { page: number; hasMore: boolean; starPage?: number; hasMoreStars?: boolean }
+  pageRequest?: symbol
 }
 
 const channelStates: Record<PreloadChannel, ChannelState> = {
@@ -57,7 +59,8 @@ const channelStates: Record<PreloadChannel, ChannelState> = {
   notifications: { inFlight: false, completedAt: 0 },
 }
 
-const listeners = new Map<PreloadChannel, Set<() => void>>()
+type PreloadEvent = PreloadChannel | "activities"
+const listeners = new Map<PreloadEvent, Set<() => void>>()
 const resetListeners = new Set<() => void>()
 let startedToken: string | null = null
 let runSeq = 0
@@ -66,7 +69,7 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function emit(channel: PreloadChannel): void {
+function emit(channel: PreloadEvent): void {
   const set = listeners.get(channel)
   if (!set) return
   for (const fn of set) {
@@ -78,7 +81,7 @@ function emit(channel: PreloadChannel): void {
   }
 }
 
-export function subscribePreload(channel: PreloadChannel, listener: () => void): () => void {
+export function subscribePreload(channel: PreloadEvent, listener: () => void): () => void {
   let set = listeners.get(channel)
   if (!set) {
     set = new Set()
@@ -99,8 +102,27 @@ export function isPreloadFresh(channel: PreloadChannel, maxAgeMs = 15_000): bool
   return at > 0 && Date.now() - at < maxAgeMs
 }
 
-export function markChannelSynced(channel: PreloadChannel): void {
+export function markChannelSynced(channel: PreloadChannel, pagination?: ChannelState["pagination"]): void {
   channelStates[channel].completedAt = Date.now()
+  channelStates[channel].pagination = pagination
+}
+
+export function cachedPagination(channel: PreloadChannel) {
+  return channelStates[channel].pagination
+}
+
+// 页面先于错峰定时器发出首屏请求时，后台不再重复拉取。
+export function beginPageSync(channel: PreloadChannel): () => void {
+  const state = channelStates[channel]
+  const id = Symbol()
+  state.pageRequest = id
+  return () => {
+    if (state.pageRequest === id) state.pageRequest = undefined
+  }
+}
+
+function shouldSkipPreload(channel: PreloadChannel, force: boolean): boolean {
+  return Boolean(channelStates[channel].pageRequest) || (!force && isPreloadFresh(channel))
 }
 
 export function subscribeCacheReset(listener: () => void): () => void {
@@ -124,6 +146,10 @@ export function resetPreloadState(): void {
       // 忽略单个监听异常
     }
   }
+}
+
+export function warmHomeRepos(mine: GitHubRepo[], starred: GitHubRepo[]): void {
+  if (mine.length) void warmTopRepos(mine, starred, runSeq, true)
 }
 
 async function warmTopRepos(
@@ -179,6 +205,10 @@ async function warmTopRepos(
   }
 }
 
+export function warmHomeGists(mine: GitHubGist[], starred: GitHubGist[]): void {
+  if (mine.length) void warmTopGists(mine, starred, runSeq, true)
+}
+
 async function warmTopGists(
   myGists: GitHubGist[],
   starredGists: GitHubGist[],
@@ -216,7 +246,7 @@ async function warmTopGists(
 }
 
 /** 启动全局错峰预加载（幂等：同一 Token 在同一会话内不重复触发） */
-export async function startAppPreload(force = false, stagger = true): Promise<void> {
+export async function startAppPreload(force = false, stagger = true, options: { homeLoadsRepos?: boolean } = {}) {
   if (!hasToken()) return
   const token = getToken()
   if (!force && startedToken === token) return
@@ -227,7 +257,18 @@ export async function startAppPreload(force = false, stagger = true): Promise<vo
   if (stagger) await delay(80)
   if (seq !== runSeq) return
 
+  const channels = ["仓库", "星标仓库", "Gist", "星标 Gist", "消息"]
+  const completed: string[] = []
+  function persist(channel: string, write: () => boolean) {
+    try {
+      const changed = write()
+      completed.push(channel)
+      return changed
+    } catch { return false }
+  }
+
   const preloadRepos = async () => {
+    if (shouldSkipPreload("repos", force)) return
     channelStates.repos.inFlight = true
     try {
       const [mineRes, starredRes] = await Promise.allSettled([
@@ -237,30 +278,16 @@ export async function startAppPreload(force = false, stagger = true): Promise<vo
       if (seq !== runSeq) return
       const mine = mineRes.status === "fulfilled" ? mineRes.value : []
       const starred = starredRes.status === "fulfilled" ? starredRes.value : []
-      let changed = false
-      if (mineRes.status === "fulfilled") {
-        try {
-          if (writeCachedRepos(mine)) {
-            changed = true
-            if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
-              Widget.reloadAll()
-            }
-          }
-        } catch {
-          // 忽略缓存或小组件异常
-        }
+      const mineChanged = mineRes.status === "fulfilled" && persist("仓库", () => writeCachedRepos(mine))
+      const starsChanged = starredRes.status === "fulfilled" && persist("星标仓库", () => writeCachedStarredRepos(starred))
+      const changed = mineChanged || starsChanged
+      if (mineChanged) {
+        try { Widget.reloadAll() } catch { /* 小组件刷新不影响列表 */ }
       }
-      if (starredRes.status === "fulfilled") {
-        try {
-          if (writeCachedStarredRepos(starred)) changed = true
-        } catch {
-          /* 忽略 */
-        }
-      }
-      if (mineRes.status === "fulfilled" || starredRes.status === "fulfilled") {
+      if (completed.includes("仓库") && completed.includes("星标仓库")) {
         channelStates.repos.completedAt = Date.now()
-        if (changed) emit("repos")
       }
+      if (changed) emit("repos")
       if (mine.length > 0) {
         void warmTopRepos(mine, starred, seq, stagger)
       }
@@ -272,6 +299,7 @@ export async function startAppPreload(force = false, stagger = true): Promise<vo
   const preloadGists = async () => {
     if (stagger) await delay(450)
     if (seq !== runSeq) return
+    if (shouldSkipPreload("gists", force)) return
     channelStates.gists.inFlight = true
     try {
       const [mineRes, starredRes] = await Promise.allSettled([
@@ -283,15 +311,27 @@ export async function startAppPreload(force = false, stagger = true): Promise<vo
       const starred = starredRes.status === "fulfilled" ? starredRes.value.gists : []
       let changed = false
       if (mineRes.status === "fulfilled") {
-        try { if (writeCachedGists(mine)) changed = true } catch { /* 忽略 */ }
+        if (persist("Gist", () => writeCachedGists(mine))) changed = true
       }
       if (starredRes.status === "fulfilled") {
-        try { if (writeCachedStarredGists(starred)) changed = true } catch { /* 忽略 */ }
+        if (persist("星标 Gist", () => writeCachedStarredGists(starred))) changed = true
       }
-      if (mineRes.status === "fulfilled" || starredRes.status === "fulfilled") {
-        channelStates.gists.completedAt = Date.now()
-        if (changed) emit("gists")
+      const prev = cachedPagination("gists")
+      const mineOk = mineRes.status === "fulfilled" && completed.includes("Gist")
+      const starsOk = starredRes.status === "fulfilled" && completed.includes("星标 Gist")
+      if (mineOk || starsOk) {
+        const cursor = {
+          page: mineOk ? 1 : prev?.page ?? 1,
+          hasMore: mineOk ? mineRes.value.hasMore : prev?.hasMore ?? false,
+          starPage: starsOk ? 1 : prev?.starPage ?? 1,
+          hasMoreStars: starsOk ? starredRes.value.hasMore : prev?.hasMoreStars ?? false,
+        }
+        if (JSON.stringify(cursor) !== JSON.stringify(prev)) changed = true
+        channelStates.gists.pagination = cursor
+        if (mineOk && starsOk) markChannelSynced("gists", cursor)
+        else channelStates.gists.completedAt = 0
       }
+      if (changed) emit("gists")
       if (mine.length > 0) {
         void warmTopGists(mine, starred, seq, stagger)
       }
@@ -303,15 +343,17 @@ export async function startAppPreload(force = false, stagger = true): Promise<vo
   const preloadNotifications = async () => {
     if (stagger) await delay(550)
     if (seq !== runSeq) return
+    if (shouldSkipPreload("notifications", force)) return
     channelStates.notifications.inFlight = true
     try {
       const res = await listNotifications({ all: true, participating: false, page: 1, perPage: 50 })
       if (seq !== runSeq) return
-      const listChanged = (() => {
-        try { return writeCachedNotifications(res.notifications) } catch { return true }
-      })()
-      channelStates.notifications.completedAt = Date.now()
-      const acts = await fetchNotificationActivities(res.notifications)
+      const listChanged = persist("消息", () => writeCachedNotifications(res.notifications))
+      if (!completed.includes("消息")) return
+      const prev = cachedPagination("notifications")
+      markChannelSynced("notifications", { page: 1, hasMore: res.hasMore })
+      if (listChanged || prev?.hasMore !== res.hasMore || prev?.page !== 1) emit("notifications")
+      const acts = await fetchNotificationActivities(res.notifications, 50)
       if (seq !== runSeq) return
       let actsChanged = false
       if (Object.keys(acts).length > 0) {
@@ -324,8 +366,10 @@ export async function startAppPreload(force = false, stagger = true): Promise<vo
           // 忽略
         }
       }
-      // 合并通知与 GraphQL 摘要为单次广播，避免消息页连续闪绘两次
-      if (listChanged || actsChanged) emit("notifications")
+      if (actsChanged) emit("activities")
+      if (listChanged && typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+        try { Widget.reloadAll() } catch { /* 忽略 */ }
+      }
     } catch {
       // Token 未开启 notifications 权限时静默跳过，交由消息页提示
     } finally {
@@ -333,5 +377,15 @@ export async function startAppPreload(force = false, stagger = true): Promise<vo
     }
   }
 
-  await Promise.allSettled([preloadRepos(), preloadGists(), preloadNotifications()])
+  await Promise.allSettled([options.homeLoadsRepos ? undefined : preloadRepos(), preloadGists(), preloadNotifications()])
+  // 若启动时因断网导致全部通道均未成功完成，释放 startedToken 允许恢复网络后重试预热
+  if (
+    seq === runSeq &&
+    channelStates.repos.completedAt === 0 &&
+    channelStates.gists.completedAt === 0 &&
+    channelStates.notifications.completedAt === 0
+  ) {
+    startedToken = null
+  }
+  return { completed, missing: channels.filter(name => !completed.includes(name)), cancelled: seq !== runSeq }
 }

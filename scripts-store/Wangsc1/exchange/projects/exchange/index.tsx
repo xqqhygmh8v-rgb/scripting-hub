@@ -24,17 +24,20 @@ async function request(action:string,value:unknown):Promise<unknown>{
    await Host.Widget.preview({family:'systemSmall',parameters:{options:{'当前设置':'{}'},default:'当前设置'}})
    return true
   case 'widgetRefresh':{
-   const data=await Service.widgetData(Service.readWidget(),Service.readSettings().source,true,true,15000)
+   const config=Service.readWidget(),source=Service.readSettings().source
+   const previous=Service.lastDayIssue(config,source)
+   const data=await Service.widgetData(config,source,true,true,15000)
    await Host.Widget.reloadAll()
-   return data.offline?'已请求重载，汇率使用缓存':data.records.length<2?'已请求重载，暂无走势':data.staleTrend?'已请求重载，走势使用缓存':'已获取数据并请求重载'
+   const result=data.offline?'已请求重载，汇率使用缓存':data.records.length<2?'已请求重载，暂无走势':data.staleTrend?'已请求重载，走势使用缓存':'已获取数据并请求重载'
+   return previous?`上次桌面：${previous}。本次${result}`:result
   }
   case 'config':return Service.readConfig()
   case 'save':return Service.saveConfig(value)
   case 'settings':return Service.readSettings()
   case 'saveSettings':{
    const saved=await Service.saveSettings(value)
-   // 系统重载失败不影响已保存的换算设置。
-   try{await Host.Widget.reloadAll()}catch{console.warn('小组件未能立即重载')}
+   // 落盘即确认，不让系统组件重载的耗时或失败影响设置提交顺序。
+   void Promise.resolve().then(()=>Host.Widget.reloadAll()).catch(()=>console.warn('小组件未能立即重载'))
    return saved
   }
   case 'latest':return Service.latest(value as string|undefined)
@@ -116,11 +119,12 @@ async function run(){
    if(!record)return <Text>页面已关闭</Text>
    const title=record.title,childId=record.child
    return <VStack frame={{maxWidth:'infinity',maxHeight:'infinity'}} navigationTitle={title} navigationBarTitleDisplayMode="inline"
-    ignoresSafeArea={id==='root'?{regions:'container',edges:'bottom'}:undefined}
+    // 选币页让键盘覆盖列表，末项由网页预留可滚动空间；其他页面保持系统避让。
+    ignoresSafeArea={{regions:record.page==='selector'?'all':'container',edges:'bottom'}}
     // 根页工具栏持续归属根页，由系统随导航转场切换；不随isPresented提前拆装。
     toolbar={id==='root'?{
      cancellationAction:<Button title="" systemImage="xmark" action={()=>dismiss?.()}/>,
-     primaryAction:<Button title="" systemImage="ellipsis.circle" action={()=>{
+     primaryAction:<Button title="" systemImage="ellipsis" action={()=>{
       if(!session?.isActive(id))return
       const view=record.controller as WebViewController
       loading.get(view)?.then(()=>{if(alive.has(view)&&session?.isActive(id))return usingView(view,()=>view.evaluateJavaScript('window.__exchangeOpenSettings()'))}).catch(fail)

@@ -1,6 +1,6 @@
-import {radarLabel,view550,saveView550} from './storage'
+import {radarLabel,view550,saveView550,versioned,memo} from './storage'
 import { prepareDelivery546 } from './delivery'
-import { health551, audit525, autoCoverage, automaticCount, batchesV53, beforeOpen546, binding470, compareIntervals, confirmV53, cooperation526, delivery532, deliveryStatus546, diagnostics, instanceReportV53, intervalSummary, maintenanceState523, optionsV53, recover518, reshow531, seenOptionsV53, sourceCounts523, tapInfo } from './diagnostics'
+import { health551, noteUpgrade792, audit525, autoCoverage, automaticCount, batchesV53, beforeOpen546, binding470, compareIntervals, confirmV53, cooperation526, delivery532, deliveryStatus546, diagnostics, instanceReportV53, intervalSummary, maintenanceState523, optionsV53, recover518, reshow531, seenOptionsV53, sourceCounts523, tapInfo } from './diagnostics'
 import { deep, diagnose, environment520, sampleDetails, serviceDetails, speedIP, summary520, type DeepMode } from './inspection'
 import { reloadV53 } from './journal'
 import { chooseData620, dataMode620, askCard610, noteForeground562, noteTap, probeText, request527 } from './lifecycle'
@@ -623,7 +623,7 @@ function Setup() {
           if(!setClassic561(!doubleRow)){setReloadError('节点布局未保存');return}
           setDoubleRow(!doubleRow);await requestFrame('节点布局')
         })}
-        {hint(doubleRow?'双行显示相对流量，顶部可另加分布条。':'默认显示一根分色总条，标准单行排行用浅色底条标出各节点占比。按列表顺序核对颜色、占比和上下行。总量待核时按已核对节点小计绘制，无法对平时保留数字。')}
+        {hint(doubleRow?'双行显示相对流量，顶部可另加分布条。':'总条与节点圆点颜色对应。标准单行排行默认无底色，组件参数加 tint 可显示各行占比底色，如 p1 summary tint。总量待核时按已核对节点小计绘制，无法对平时保留数字。')}
         {hint('仅改一个竖屏组件可将参数填为 classic（双行）或 summary（分色）。留空跟随设置。手选稳定模式优先使用简化文字。')}
         {doubleRow?flip('竖屏顶部流量分布条',showBar,async()=>{
           if(!setDistribution529(!showBar)){setReloadError('流量显示设置未保存');return}
@@ -748,12 +748,24 @@ async function main() {
         beforeOpen546()
         let recovered=false,maintained=false
         try{maintained=await maintain518(false,true)}catch{}
+        const checkingSince=Date.now()
         try{recovered=await recover518(maintained,true)}catch{}
-        if(recovered||maintained||(!maintenanceOn()&&noteForeground562())){
+        // Count an upgrade reload as the foreground opening too. Otherwise
+        // immediately reopening Settings would request every timeline again.
+        const opening=!maintenanceOn()&&noteForeground562()
+        if(recovered||maintained||opening){
           const id=maintained?prepareDelivery546('前台维护'):''
           if(id)try{reloadV53(id)}catch{}
-          if(!maintained||id)try{await Widget.reloadAll();if(maintained)maintenanceResult(true,'前台维护',id)}
-          catch{if(maintained)maintenanceResult(false,'前台维护',id)}
+          const recovery=recovered?versioned('upgrade5300'):null
+          if(!maintained||id)try{
+            await Widget.reloadAll()
+            if(maintained)maintenanceResult(true,'前台维护',id)
+            try{noteUpgrade792()}catch{}
+          }catch{
+            if(maintained)maintenanceResult(false,'前台维护',id)
+            else if(recovery?.when>=checkingSince&&versioned('upgrade5300')?.when===recovery.when)
+              memo('upgrade5300',{...recovery,rejected:true})
+          }
         }
       }
     }catch{}

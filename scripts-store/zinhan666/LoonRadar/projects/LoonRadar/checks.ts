@@ -218,7 +218,27 @@ const burst740=(run:Run,p:any)=>!!(p&&(p.returnedAt>=p.at&&p.returnedAt<=run.beg
 // A second family can time out between our full submission and its host
 // echo. Only reuse the exact counter already shown in this slot, together
 // with the newer verified status. Never prolong the original burst.
-function partialEcho750(run:Run,full:any,at:number){
+function partialEcho750(run:Run,full:any,at:number,large:boolean){
+  // A second ordinary wake can land a few seconds after this very slot
+  // submitted a statistics timeout. Reuse only its original partial and
+  // timeline. Never extend the window from the new submission clock.
+  const prior=priorRuns531.get(run),card=prior?.previous,plan=prior?.plan
+  if(run.source==='常规'&&!run.id&&!run.trial&&recent(at,12000)&&card?.state620===at&&
+     card.card&&!card.fallback&&card.basic===0&&card.at>=at&&card.returnedAt>=card.at&&card.returnedAt<=run.begin&&
+     plan?.at===card.at&&plan.why==='统计超时复查'&&plan.failures>0&&plan.date===run.targetAt&&
+     plan.date>run.begin&&plan.date<=run.begin+900000&&!hidden521(at)&&!beforeReset(at)&&!priority527()){
+    const p=peer521(null),stamp=p?.times?.stats||0
+    if(p?.statsOnly&&p.started===at&&p.st?.startedAt&&p.st.startedAt<=at&&Array.isArray(p.rows)&&stamp===card.stat&&
+       (stamp?stamp===full?.started&&stamp<=full.when&&stamp<at&&stamp===p.stats?.at510&&p.stats.epoch525===epoch525()&&
+         p.stats.neId===full.stats?.neId&&p.stats.kind525===full.stats?.kind525&&
+         p.st.startedAt===full.st?.startedAt&&scopeKey(p.st)===scopeKey(full.st)&&
+         Array.isArray(full.rows)&&selection(p.rows)===selection(full.rows):!p.stats)&&
+       (p.st.flowMode!=='rule'||cachedRoutes(p)?.paths?.slice(0,targets.length).some(Boolean))){
+      prior.timeoutEcho792=true
+      return p
+    }
+  }
+  if(!large)return
   if(!full?.stats||!full.mm||!full.st?.startedAt||full.started!==full.stats.at510||
      full.started>full.when||full.st.startedAt>full.started||!recent(full.started,300000)||
      !(at>full.when)||!recent(at,12000)||full.stats.epoch525!==epoch525()||
@@ -261,8 +281,8 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     ...old,complete:true,reused:true,fresh:true,report:data,quick:true,paths:routes?.paths
   })
   const partial=run.handoff546?.partAt
-  const echo750=!partial&&!run.handoff546&&large&&!initial&&!restore620&&!run.tapAt&&partialAt>priorFull?.started?
-    partialEcho750(run,priorFull,partialAt):null
+  const echo750=!partial&&!run.handoff546&&!initial&&!restore620&&!run.tapAt&&partialAt>Number(priorFull?.started||0)?
+    partialEcho750(run,priorFull,partialAt,large):null
   if(echo750||partial&&!hidden521(partial)&&run.handoff546.epoch===epoch525()&&!(priorFull?.started>=partial)){
     const p=echo750||peer521(null)
     if((echo750||p?.started===partial&&p.st?.startedAt===run.handoff546.tunnel)&&
@@ -310,17 +330,17 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
       return full?reuseFrame(routes,info):{...b,report:info,quick:true,reused:true,paths:routes?.paths}
     }
   }
-  if(run.staleTap&&run.source==='基础按钮'&&run.tapAt&&large&&partialAt>=run.tapAt&&
+  if(run.staleTap&&run.source==='基础按钮'&&run.tapAt&&partialAt>=run.tapAt&&
      recent(partialAt,15000)&&get('partial520')?.owner==='手动'){
     const signal=versioned('manual451.visible600.'+run.size+'.'+run.slot)
     const p=peer521(null)
     if(signal?.latest&&(!signal.source||signal.source==='基础按钮')&&signal.at<=run.tapAt&&run.tapAt-signal.at<2000&&p?.stats&&p.started===partialAt&&
        p.times.stats>signal.stamp&&p.times.stats<partialAt&&recent(p.times.stats,300000)&&
        p.stats.at510===p.times.stats&&p.stats.epoch525===epoch525()){
-       const cached=cachedRoutes(p),routes=cached&&readSites548(cached)
+       const cached=cachedRoutes(p),routes=large&&cached?readSites548(cached):cached
        markWidget(run,'点击分项直读',{basic:0,mcp:'部分成功',cache:'分项读取',
          skipFill:true,note:'点击时仍为旧画面，保留较新的同隧道统计，待复查'})
-       return {...p,partAt:p.times.stats,report:routes?report(routes):null,quick:true,paths:routes?.paths}
+       return {...p,partAt:p.times.stats,report:large&&routes?report(routes):null,quick:true,paths:routes?.paths}
     }
   }
   // IPRefreshIntent verified the route both before and after sampling. A
@@ -416,17 +436,23 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   // a path to autonomous sampling and deferred platform checks on the next wake.
   // Use the generation's sample time as a fixed limit. Repeated launches never
   // reset it. A due timeline, explicit action or changed route must still run.
-  const prior600=large?prior555:run.source==='常规'?versioned('post452'+run.size):null
+  const prior600=large?prior555:run.source==='常规'?(context531?context531.previous:versioned('post452'+run.size)):null
   const samePrior=!!(burst740(run,prior600)&&
     prior600.card&&!prior600.fallback&&(!prior600.slot||prior600.slot===run.slot)&&
     prior600.basic===old?.when&&run.source==='常规'&&routine539(run)&&!run.handoff546&&
     (!run.targetAt||run.targetAt>run.begin))
-  const repeat600=!!(samePrior&&recent(old?.started,90000)&&reusable531(old)&&
+  // Two near-identical host callbacks can be followed by another early wake
+  // minutes later. Keep the absolute deadline. No reuse in the final minute,
+  // after a partial update, or past reusable531's five-minute sample limit.
+  const early802=!!(samePrior&&!run.trial&&prior600.burst802&&prior600.returnedAt&&
+    run.targetAt>Date.now()+60000&&run.targetAt<=old.started+360000&&
+    !prior600.direct540&&!expired541(old))
+  const repeat600=!!(samePrior&&(recent(old?.started,90000)||early802)&&reusable531(old)&&
     (old.st.flowMode!=='rule'||!!(matchedRoutes=cachedRoutes(old))?.paths?.slice(0,targets.length).some(Boolean)))
   // An old native callback can finish last. Only the immediate successor
   // of the returned, newer frame may replay its still-current generation.
   // No extra read on ordinary handoffs, rapid echoes, taps or expired data.
-  const late=large&&!run.trial&&!repeat600&&!protected531&&samePrior&&prior600.id&&
+  const late=!run.trial&&!repeat600&&!protected531&&samePrior&&prior600.id&&
     recent(old?.started,300000)?versioned('manual451.overlap760.'+run.size+'.'+run.slot):null
   const overlap760=!!(late&&late.id===prior600.id&&late.at>prior600.returnedAt&&recent(late.at,300000)&&
     late.basic===old?.when&&late.sample===old.started&&late.tunnel===old.st?.startedAt&&
@@ -443,7 +469,12 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
       recent(old?.when,300000)&&maintenanceOn()&&versioned(deliveryKey546)?.id===run.handoff546.id&&
       recoveredPart560(run.handoff546,old))
   const afterPart559=promoted560||recovered730&&!resume730
-  if(overlap760||repeat600||direct540||protected531||afterPart559||sync558||catchup555||run.handoff546&&run.source!=='下载轻测'&&fits546(run.handoff546,old)&&
+  // A foreground version handoff already has a complete, recent sample.
+  // Do not fan out a new collection when multiple families receive the reload.
+  const upgrade792=run.source==='版本升级'&&!run.tapAt&&!run.handoff546&&
+    recent(old?.started,60000)&&reusable531(old)&&
+    (old.st.flowMode!=='rule'||!!(matchedRoutes=cachedRoutes(old))?.paths?.slice(0,targets.length).some(Boolean))
+  if(upgrade792||overlap760||repeat600||direct540||protected531||afterPart559||sync558||catchup555||run.handoff546&&run.source!=='下载轻测'&&fits546(run.handoff546,old)&&
       (run.source!=='基础按钮'||old.started>=run.tapAt)){
     // The intent already collected this generation. No second stats/board/network
     // job on the display path, even without routes or during a family change.
@@ -463,10 +494,10 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
           retryAt=Math.min(retryAt||Infinity,Date.now()+300000)
       }catch{missing=12;retryAt=Date.now()+300000}
     }
-    if(overlap760||direct540||protected531||catchup555||sync558||afterPart559)retryAt=Math.min(retryAt||Infinity,Date.now()+300000)
+    if(upgrade792||overlap760||direct540||protected531||catchup555||sync558||afterPart559)retryAt=Math.min(retryAt||Infinity,Date.now()+300000)
     // After a timeout the first useful card has priority. On a *later* routine
     // portrait wake repair a missing ranking once, never on a tap or handoff.
-    if(repeat600&&!protected531&&!afterPart559&&onStats&&!priority527()&&flowScope()===0&&
+    if(repeat600&&!early802&&!protected531&&!afterPart559&&onStats&&!priority527()&&flowScope()===0&&
        run.size==='竖屏'&&watched527('竖屏')&&!recent(savedBoard(0,true)?.at,600000)&&
        old.stats.nodes&&Number.isSafeInteger(old.stats.neId)&&!old.stats.undated525&&
        Date.now()-run.begin<1300){
@@ -477,8 +508,8 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
           onStats(old.stats,false)
     }
     if(repeat600)retryAt=Math.min(run.targetAt||old.started+300000,retryAt||Infinity)
-    const kind=overlap760?'旧帧较晚返回后直读':repeat600?'同一快照直读':direct540?'新代次直读':protected531?'重复启动直读':afterPart559?'分项后直读':sync558?'协同快照直读':catchup555?'落后尺寸直读':'维护快照直读'
-    const note=afterPart559?'统计已恢复，读取完整新快照':catchup555?'先提交共享快照，排行和平台另行复查':'复用共享快照，分项按期复查'
+    const kind=upgrade792?'升级快照直读':overlap760?'旧帧较晚返回后直读':repeat600?'同一快照直读':direct540?'新代次直读':protected531?'重复启动直读':afterPart559?'分项后直读':sync558?'协同快照直读':catchup555?'落后尺寸直读':'维护快照直读'
+    const note=early802&&repeat600?'连续启动后复用，按原目标复查':afterPart559?'统计已恢复，读取完整新快照':catchup555?'先提交共享快照，排行和平台另行复查':'复用共享快照，分项按期复查'
     markWidget(run,kind,{repeat600,afterPart559,sync558,catchup555,basic:old.when,mcp:'正常',cache:'优先渲染',
       skipFill:true,untested:pending,unresolved:missing>0,pending:pending+missing,retryAt,note})
     log526(run,kind+' · '+note)

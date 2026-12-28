@@ -25,10 +25,12 @@ import {
   Spacer,
   Text,
   VStack,
+  useEffect,
   useMemo,
   useState,
   type ShapeStyle,
 } from "scripting"
+import { groupedNavigation } from "../constants/theme"
 import type { ActionStep } from "../types/github"
 import {
   COLOR_GREEN,
@@ -144,6 +146,13 @@ export function ActionLogViewer({
     return c
   }, [allLines])
 
+  // 切换步骤后若旧筛选级别在新步骤中已无对应行（菜单项被隐藏），自动重置回 "all" 避免筛选悬空
+  useEffect(() => {
+    if (filter !== "all" && counts[filter] === 0) {
+      setFilter("all")
+    }
+  }, [filter, counts])
+
   const visibleLines = filter === "all" ? allLines : allLines.filter((l) => l.level === filter)
 
   const filterLabel = filter === "all" ? "全部" : filter === "error" ? "错误" : filter === "warning" ? "警告" : filter === "success" ? "成功" : "信息"
@@ -159,6 +168,7 @@ export function ActionLogViewer({
     <List
       navigationTitle={jobName}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       toast={
         toastState

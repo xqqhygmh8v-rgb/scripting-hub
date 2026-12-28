@@ -5,7 +5,7 @@
   "version": "1.11.5",
   "entry": "index.tsx",
   "runInApp": false,
-  "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。",
+  "description": "在桌面和锁屏查看中国电信话费、流量和语音。支持多账号独立展示，桌面区分通用与定向流量，可切换剩余或已用，轻点时间即可刷新。",
   "localizedNames": {
     "zh": "中国电信",
     "en": "China Telecom",
@@ -18,8 +18,8 @@
     "ru": ""
   },
   "localizedDescriptions": {
-    "zh": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。",
-    "en": "China Telecom multi-account balance, mobile data and voice widget for Scripting with Keychain storage, a pure white light theme, a deep blue gradient dark theme and quick refresh.",
+    "zh": "在桌面和锁屏查看中国电信话费、流量和语音。支持多账号独立展示，桌面区分通用与定向流量，可切换剩余或已用，轻点时间即可刷新。",
+    "en": "Check your China Telecom balance, data and voice minutes on the Home Screen and Lock Screen. Assign a different account to each widget, switch between remaining and used amounts, and tap the timestamp on the Home Screen to refresh.",
     "ja": "",
     "de": "",
     "fr": "",

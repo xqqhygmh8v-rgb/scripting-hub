@@ -350,15 +350,19 @@ export async function update(c:Context,mode:'auto'|'full'|'ip'|'media'|'ai',widg
     }
     jobs.sort((a,b)=>deferred[a]-deferred[b]||ages[a]-ages[b]||tries[a]-tries[b]||order(a)-order(b))
     if(!zone){
-      // Avoid starting a slow AI page when the remaining window cannot cover a useful attempt.
-      if(cutoff-Date.now()<1620){
-        for(let j=jobs.length-1;j>=0;j--){
-          const i=jobs[j]
-          if(i===6||i===7){skipReason(i,'组件预算不足，等待较长窗口');jobs.splice(j,1)}
-        }
-      }
       const priorSkips=get('skip518.batch')||{}
       const delayed=(i:number)=>priorityAI524(i,priorSkips[i],ages[i],c.tunnel,tries[i])
+      // Allow one previously deferred page in a near-miss window. Keep
+      // the normal route verification reserve, IP priority and batch cap.
+      const room807=cutoff-Date.now()
+      if(room807<1620){
+        const one=room807>=1420&&!plan.ready&&!recent(get('rescue527'),300000)
+          ?jobs.find(i=>(i===6||i===7)&&delayed(i)&&!recent(tries[i],300000)):undefined
+        for(let j=jobs.length-1;j>=0;j--){
+          const i=jobs[j]
+          if((i===6||i===7)&&i!==one){skipReason(i,'组件预算不足，等待较长窗口');jobs.splice(j,1)}
+        }
+      }
       // Prefer the oldest deferred AI entry. Keep the existing media turn and server cooldown.
       const waitingAI=(i:number)=>i>=6&&priorSkips[i]?.at>Math.max(ages[i],c.tunnel||0)&&
         recent(priorSkips[i].at,hour)&&/等待后续批次|未获得完整响应/.test(priorSkips[i].note||'')&&

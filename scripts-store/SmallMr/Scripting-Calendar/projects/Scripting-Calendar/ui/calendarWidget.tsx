@@ -35,7 +35,7 @@ type CalendarWidgetProps = {
   cursor: MonthCursor | null
   selection: DateSelection | null
   colorScheme: 'light' | 'dark'
-  holidays: HolidayYearData
+  holidayYears: Record<number, HolidayYearData>
 }
 
 function Badge({
@@ -169,7 +169,7 @@ function DayCell({
         </VStack>
       )}
 
-      {marker && !isOutside ? (
+      {marker ? (
         <ZStack
           frame={{ width: badgeSize, height: badgeSize }}
           position={{
@@ -193,7 +193,7 @@ export function CalendarWidget({
   cursor,
   selection,
   colorScheme,
-  holidays
+  holidayYears
 }: CalendarWidgetProps) {
   const now = new Date()
   const year = cursor?.year ?? now.getFullYear()
@@ -238,8 +238,14 @@ export function CalendarWidget({
     settings.weekStart,
     settings.showIntlFestivals
   )
-  const restSet = new Set(holidays.rest)
-  const workSet = new Set(holidays.work)
+  const restSet = new Set<string>()
+  const workSet = new Set<string>()
+  Object.keys(holidayYears).forEach((key) => {
+    const data = holidayYears[Number(key)]
+    if (!data) return
+    data.rest.forEach((item) => restSet.add(item))
+    data.work.forEach((item) => workSet.add(item))
+  })
   const footer = getFooterParts(
     selection ? dateFromKey(selection.key) : now
   )
@@ -375,13 +381,11 @@ export function CalendarWidget({
             frame={{ width: innerWidth, height: rowHeight }}
           >
             {cells.slice(row * 7, row * 7 + 7).map((cell) => {
-              const marker = cell.isCurrentMonth
-                ? workSet.has(cell.key)
-                  ? 'work'
-                  : restSet.has(cell.key)
-                    ? 'rest'
-                    : null
-                : null
+              const marker = workSet.has(cell.key)
+                ? 'work'
+                : restSet.has(cell.key)
+                  ? 'rest'
+                  : null
               return (
                 <Button
                   key={cell.key}

@@ -21,7 +21,7 @@ import {
 } from "scripting"
 import type { GitHubTrafficSummary } from "../types/github"
 import { getRepoTrafficSummary } from "../api/githubApi"
-import { SOFT_BG } from "../constants/theme"
+import { SOFT_BG, groupedNavigation } from "../constants/theme"
 import {
   COLOR_ACCENT,
   COLOR_GREEN,
@@ -46,8 +46,8 @@ function MetricCard({
 }: {
   icon: string
   title: string
-  total: number
-  uniques: number
+  total: number | null
+  uniques: number | null
   fgColor: any
   bgColor: { light: string; dark: string }
 }) {
@@ -64,10 +64,10 @@ function MetricCard({
         <Text font={13} fontWeight="semibold" foregroundStyle={fgColor}>{title}</Text>
       </HStack>
       <Text font={22} fontWeight="bold" foregroundStyle={COLOR_LABEL}>
-        {String(total)}
+        {total === null ? "—" : String(total)}
       </Text>
       <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>
-        独立访客 {uniques}
+        {uniques === null ? "读取失败，下拉重试" : `独立访客 ${uniques}`}
       </Text>
     </VStack>
   )
@@ -105,6 +105,7 @@ export function RepoTrafficPage({ fullName }: { fullName: string }) {
     <List
       navigationTitle="流量统计（近 14 天）"
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={load}
     >
@@ -146,7 +147,9 @@ export function RepoTrafficPage({ fullName }: { fullName: string }) {
           </Section>
 
           <Section header={<Text>每日访问趋势</Text>}>
-            {data.viewsDaily.length === 0 ? (
+            {data.viewsTotal === null ? (
+              <Text foregroundStyle={COLOR_SECONDARY_LABEL}>读取失败，请检查权限或下拉重试</Text>
+            ) : data.viewsDaily.length === 0 ? (
               <Text foregroundStyle={COLOR_SECONDARY_LABEL}>近 14 天暂无访问记录</Text>
             ) : (
               data.viewsDaily.slice().reverse().map((day) => {
@@ -172,7 +175,9 @@ export function RepoTrafficPage({ fullName }: { fullName: string }) {
           </Section>
 
           <Section header={<Text>每日克隆趋势</Text>}>
-            {data.clonesDaily.length === 0 ? (
+            {data.clonesTotal === null ? (
+              <Text foregroundStyle={COLOR_SECONDARY_LABEL}>读取失败，请检查权限或下拉重试</Text>
+            ) : data.clonesDaily.length === 0 ? (
               <Text foregroundStyle={COLOR_SECONDARY_LABEL}>近 14 天暂无克隆记录</Text>
             ) : (
               data.clonesDaily.slice().reverse().map((day) => {
@@ -198,7 +203,9 @@ export function RepoTrafficPage({ fullName }: { fullName: string }) {
           </Section>
 
           <Section header={<Text>热门来源网站（Top Referrers）</Text>}>
-            {data.referrers.length === 0 ? (
+            {data.referrersUnavailable ? (
+              <Text foregroundStyle={COLOR_SECONDARY_LABEL}>读取失败，请检查权限或下拉重试</Text>
+            ) : data.referrers.length === 0 ? (
               <Text foregroundStyle={COLOR_SECONDARY_LABEL}>暂无来源数据</Text>
             ) : (
               data.referrers.map((r) => (
@@ -215,7 +222,9 @@ export function RepoTrafficPage({ fullName }: { fullName: string }) {
           </Section>
 
           <Section header={<Text>热门访问内容（Popular Content）</Text>}>
-            {data.paths.length === 0 ? (
+            {data.pathsUnavailable ? (
+              <Text foregroundStyle={COLOR_SECONDARY_LABEL}>读取失败，请检查权限或下拉重试</Text>
+            ) : data.paths.length === 0 ? (
               <Text foregroundStyle={COLOR_SECONDARY_LABEL}>暂无热门路径数据</Text>
             ) : (
               data.paths.map((p) => (

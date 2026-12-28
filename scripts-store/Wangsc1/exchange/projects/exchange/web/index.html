@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>汇率</title><style>/* 样式入口 */</style></head>
 <body>
 <main id="home" class="page">
-  <header><h1>汇率</h1><button id="settings" aria-label="换算设置"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg></button></header>
+  <header><h1>汇率换算</h1><button id="settings" aria-label="换算设置"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg></button></header>
   <section id="rows" aria-label="货币列表"></section>
   <div id="source" role="status">正在加载 ECB 参考汇率…</div>
   <div class="expression"><span id="expression">100 CNY</span><button id="clear">AC</button><button id="equals">=</button></div>
@@ -10,19 +10,29 @@
 </main>
 <section id="detail" class="page hidden">
   <header><span>汇率详情</span></header>
-  <div id="pair" class="pair"></div><div id="bigAmount"></div>
-  <nav id="periods" aria-label="历史周期"></nav>
-  <div id="historyStatus" class="muted" role="status"></div>
-  <svg id="chart" viewBox="0 0 360 210" role="img" aria-label="汇率走势图"></svg>
-  <div id="chartDates" class="muted"></div><div id="stats"></div>
+  <section class="market">
+    <div id="pair" class="pair"></div>
+    <div id="bigAmount"></div>
+    <div class="quoteLine"><span id="unitDetail"></span><span id="changeBadge" hidden></span></div>
+  </section>
+  <div class="graphBox">
+    <nav id="periods" aria-label="历史周期"></nav>
+    <div id="historyStatus" class="muted" role="status"></div>
+    <div id="plot">
+      <svg id="chart" viewBox="0 0 360 210" preserveAspectRatio="none" role="img" aria-label="汇率走势图"></svg>
+      <div id="cursor" hidden><span></span></div>
+    </div>
+    <div id="chartDates" class="muted"></div>
+  </div>
+  <div id="stats"></div>
 </section>
 <section id="selector" class="page hidden">
   <header><h1 id="selectTitle">切换货币</h1></header>
-  <input id="search" type="search" placeholder="货币名称或国家/地区" aria-label="搜索货币" autocomplete="off"><div id="currencyList"></div><div id="letterIndex" class="hidden" aria-label="拼音首字母快速定位"></div><div id="letterBubble" class="hidden"></div>
+  <input id="search" type="search" placeholder="货币名称或国家/地区" aria-label="搜索货币" autocomplete="off"><div id="selectorBody"><div id="currencyList"></div><div id="letterIndex" class="hidden" aria-label="拼音首字母快速定位"></div><div id="letterBubble" class="hidden"></div></div>
 </section>
 <section id="menu" class="page hidden">
 <header><h1>换算设置</h1></header>
-<div class="settingsContent"><p id="lastUpdated" class="muted"></p><div id="settingRows"></div><section id="widgetSettings" aria-label="桌面小组件">
+<div class="settingsContent"><div class="sectTitle"><h2>换算偏好</h2><p id="lastUpdated" class="muted"></p></div><div id="settingRows"></div><section id="widgetSettings" aria-label="桌面小组件">
 <h2>桌面小组件</h2><div id="widgetRows"></div>
 </section><button id="resetCurrencies">恢复默认币种列表</button><p id="version" class="muted"></p></div>
 </section>

@@ -1,5 +1,8 @@
 import { EnvironmentValuesReader, Text, VStack, Widget } from 'scripting'
-import { getEffectiveHolidayYear } from './core/holidays'
+import {
+  getEffectiveHolidayYear,
+  type HolidayYearData
+} from './core/holidays'
 import {
   MONTH_TTL,
   isCurrentMonth,
@@ -74,7 +77,10 @@ try {
   }
 
   const year = cursor?.year ?? now.getFullYear()
-  const holidays = getEffectiveHolidayYear(year)
+  const holidayYears: Record<number, HolidayYearData> = {}
+  for (const holidayYear of [year - 1, year, year + 1]) {
+    holidayYears[holidayYear] = getEffectiveHolidayYear(holidayYear)
+  }
 
   const reloadTimes = [nextMidnight().getTime()]
   if (selection) reloadTimes.push(selection.at + SELECTION_TTL)
@@ -98,7 +104,7 @@ try {
           cursor={cursor}
           selection={selection}
           colorScheme={values.colorScheme === 'dark' ? 'dark' : 'light'}
-          holidays={holidays}
+          holidayYears={holidayYears}
         />
       )}
     </EnvironmentValuesReader>,

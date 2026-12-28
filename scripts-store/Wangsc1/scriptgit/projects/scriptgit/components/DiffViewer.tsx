@@ -17,6 +17,7 @@ import {
   type Color,
   type ShapeStyle,
 } from "scripting"
+import { COMMIT_DIFF } from "../constants/diffColors"
 import type { DiffLine, FileDiff, InlineSegment } from "../utils/patchDiff"
 import { wrapSegments } from "../utils/inlineDiff"
 import { ImageDiffPreview } from "./ImageDiffPreview"
@@ -99,7 +100,7 @@ function DiffSkipLineView({
         spacing={6}
         alignment="center"
         background={colors.skipBg}
-        frame={{ maxWidth: Infinity, minHeight: 28, alignment: "center" }}
+        frame={{ maxWidth: "infinity", minHeight: 28, alignment: "center" }}
         padding={{ leading: 10, trailing: 10, top: 6, bottom: 6 }}
       >
         <Image
@@ -110,7 +111,7 @@ function DiffSkipLineView({
         <Text
           font="caption"
           foregroundStyle={colors.skipFg}
-          frame={{ maxWidth: Infinity, alignment: "center" }}
+          frame={{ maxWidth: "infinity", alignment: "center" }}
         >
           {`展开 ${count} 行`}
         </Text>
@@ -154,7 +155,7 @@ function DiffLineContent({
       <Text
         font={font}
         foregroundStyle={fg}
-        frame={{ maxWidth: Infinity, alignment: "leading" }}
+        frame={{ maxWidth: "infinity", alignment: "leading" }}
         padding={pad}
       >
         {content || " "}
@@ -168,7 +169,7 @@ function DiffLineContent({
     <VStack
       spacing={0}
       alignment="leading"
-      frame={{ maxWidth: Infinity, alignment: "leading" }}
+      frame={{ maxWidth: "infinity", alignment: "leading" }}
       padding={pad}
     >
       {rows.map((row, ri) => (
@@ -196,22 +197,60 @@ function DiffLineView({
   colors,
   onExpandSkip,
   compact = false,
+  branchStyle = false,
 }: {
   line: DiffLine
   colors: DiffColors
   onExpandSkip?: () => void
   compact?: boolean
+  branchStyle?: boolean
 }) {
   if (line.type === "skip") {
-    if (compact) return <Button buttonStyle="plain" action={onExpandSkip ?? (() => {})}>
-      <Text font="caption" foregroundStyle={colors.lineNoFg}
-        frame={{ maxWidth: Infinity, alignment: "leading" }} padding={{ leading: 18, vertical: 6 }}>⋮</Text>
-    </Button>
+    const canExpand = Boolean(onExpandSkip && line.hiddenLines && line.hiddenLines.length > 0)
+    if (compact) {
+      if (!canExpand) {
+        return (
+          <Text
+            font="caption"
+            foregroundStyle={colors.lineNoFg}
+            frame={{ maxWidth: "infinity", alignment: "leading" }}
+            padding={{ leading: 18, vertical: 6 }}
+          >
+            ⋮
+          </Text>
+        )
+      }
+      return (
+        <Button buttonStyle="plain" action={onExpandSkip!}>
+          <Text
+            font="caption"
+            foregroundStyle={colors.lineNoFg}
+            frame={{ maxWidth: "infinity", alignment: "leading" }}
+            padding={{ leading: 18, vertical: 6 }}
+          >
+            ⋮
+          </Text>
+        </Button>
+      )
+    }
+    if (!canExpand) {
+      return (
+        <Text
+          font="caption"
+          foregroundStyle={colors.skipFg}
+          frame={{ maxWidth: "infinity", alignment: "leading" }}
+          padding={{ horizontal: 10, vertical: 5 }}
+          background={colors.skipBg}
+        >
+          {line.content}
+        </Text>
+      )
+    }
     return (
       <DiffSkipLineView
         line={line}
         colors={colors}
-        onExpand={onExpandSkip ?? (() => {})}
+        onExpand={onExpandSkip!}
       />
     )
   }
@@ -220,7 +259,6 @@ function DiffLineView({
   const isDel = line.type === "del"
   const sign = isAdd ? "+" : isDel ? "-" : " "
   const bg = isAdd ? colors.addBg : isDel ? colors.delBg : undefined
-  // 与 GitHub 一致：正文用默认字色，仅 +/- 用绿/红
   const signFg = isAdd ? colors.addFg : isDel ? colors.delFg : colors.codeFg
   const inlineBg = isAdd ? colors.addInlineBg : colors.delInlineBg
 
@@ -229,11 +267,11 @@ function DiffLineView({
       spacing={0}
       alignment="top"
       background={bg}
-      frame={{ maxWidth: Infinity, alignment: "leading" }}
+      frame={{ maxWidth: "infinity", alignment: "leading" }}
     >
       {/* 编辑器内对照采用截图式单行号；其他差异页保持双行号。 */}
       {compact ? <Text font="caption" foregroundStyle={colors.lineNoFg}
-        frame={{ width: 34, alignment: "trailing" }} padding={{ trailing: 10, top: 2, bottom: 2 }}>
+        frame={{ width: 28, alignment: "trailing" }} padding={{ trailing: 3, top: 2, bottom: 2 }}>
         {String(line.type === "del" ? line.oldLineNo ?? "" : line.newLineNo ?? "")}
       </Text> : <>
       <Text
@@ -253,20 +291,15 @@ function DiffLineView({
       >
         {line.newLineNo ? String(line.newLineNo) : " "}
       </Text>
-      {/* +/- 标记 */}
-      <Text
-        font="caption"
-        foregroundStyle={signFg}
-        frame={{ width: 14, alignment: "center" }}
-        padding={{ top: 2, bottom: 2 }}
-      >
+      </>}
+      <Text font="caption" fontDesign="monospaced" foregroundStyle={signFg}
+        frame={{ width: compact ? 12 : 14, alignment: "center" }} padding={{ vertical: 2 }}>
         {sign}
       </Text>
-      </>}
       <DiffLineContent
         content={line.content}
         segments={isAdd || isDel ? line.segments : undefined}
-        fg={colors.codeFg}
+        fg={branchStyle ? signFg : colors.codeFg}
         inlineBg={inlineBg}
         compact={compact}
       />
@@ -281,15 +314,18 @@ export function DiffViewer({
   compact = false,
   appearance,
   nativeAppearance = false,
+  branchStyle = false,
 }: {
   diff: FileDiff
   compact?: boolean
   appearance?: "light" | "dark"
   nativeAppearance?: boolean
+  branchStyle?: boolean
   /** 点击图片时上抛 data URL，由页面全屏展示 */
   onOpenImage?: (dataUrl: string) => void
 }) {
-  const colors = useDiffColors(appearance, nativeAppearance)
+  const palette = useDiffColors(appearance, nativeAppearance || branchStyle)
+  const colors = branchStyle ? { ...palette, ...COMMIT_DIFF } as unknown as DiffColors : palette
   // 用 lines state 实现展开：点击 skip 时将其 hiddenLines 插入并移除 skip；diff 更新时同步重置
   const [lines, setLines] = useState(diff.lines)
   useEffect(() => {
@@ -323,7 +359,7 @@ export function DiffViewer({
   if (lines.length === 0) {
     return (
       <Text font="callout" foregroundStyle={colors.lineNoFg}>
-        无差异
+        {diff.truncated ? "文件改动过大，GitHub 未返回行级差异" : "无差异"}
       </Text>
     )
   }
@@ -331,7 +367,7 @@ export function DiffViewer({
   function handleExpand(skipIndex: number) {
     setLines((prev) => {
       const target = prev[skipIndex]
-      if (target.type !== "skip" || !target.hiddenLines?.length) return prev
+      if (!target || target.type !== "skip" || !target.hiddenLines?.length) return prev
       const next = [...prev]
       next.splice(skipIndex, 1, ...target.hiddenLines)
       return next
@@ -339,18 +375,29 @@ export function DiffViewer({
   }
 
   return (
-    <VStack spacing={0} alignment="leading" frame={{ maxWidth: Infinity }}>
+    <VStack spacing={0} alignment="leading" frame={{ maxWidth: "infinity" }}>
       {lines.map((line, idx) => (
         <DiffLineView
           key={idx}
           line={line}
           colors={colors}
           compact={compact}
+          branchStyle={branchStyle}
           onExpandSkip={
             line.type === "skip" ? () => handleExpand(idx) : undefined
           }
         />
       ))}
+      {diff.truncated ? (
+        <Text
+          font="caption"
+          foregroundStyle={colors.lineNoFg}
+          padding={{ horizontal: compact ? 6 : 10, vertical: 6 }}
+          frame={{ maxWidth: "infinity", alignment: "leading" }}
+        >
+          差异内容较长，已截断部分行
+        </Text>
+      ) : null}
     </VStack>
   )
 }

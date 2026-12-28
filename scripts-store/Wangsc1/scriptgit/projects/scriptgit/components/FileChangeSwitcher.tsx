@@ -9,7 +9,7 @@ import {
   useColorScheme,
   type VirtualNode,
 } from "scripting"
-import { COLOR_ORANGE } from "../constants/colors"
+import { CHANGE } from "../constants/diffColors"
 
 /** 缓存已光栅化的改动统计 UIImage，避免输入过程中重复调用原生 ImageRenderer */
 const renderedTabImageCache = new Map<string, UIImage>()
@@ -78,14 +78,14 @@ export function FileChangeSwitcher({
       <Text
         font={{ name: "Menlo", size: 13 }}
         fontWeight="semibold"
-        foregroundStyle={COLOR_ORANGE}
+        foregroundStyle={CHANGE.modified}
         padding={{ horizontal: 2, vertical: 3 }}
       >
         {label}
       </Text>
     )
       .then((image: UIImage) => {
-        const original = image.withTintColor(COLOR_ORANGE, "alwaysOriginal")
+        const original = image.withTintColor(CHANGE.modified, "alwaysOriginal")
         if (!original) throw new Error("无法生成原色改动数量")
         writeCachedTabImage(stamp, original)
         if (alive) setRendered({ stamp, image: original })
@@ -112,7 +112,7 @@ export function FileChangeSwitcher({
     >
       <VStack
         spacing={0}
-        frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+        frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
         tag={0}
         ignoresSafeArea={{ regions: "all", edges: "bottom" }}
         toolbarBackgroundVisibility={{ visibility: "hidden", bars: ["tabBar"] }}
@@ -127,14 +127,14 @@ export function FileChangeSwitcher({
       </VStack>
       <VStack
         spacing={0}
-        frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+        frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
         tag={1}
         ignoresSafeArea={{ regions: "all", edges: "bottom" }}
         toolbarBackgroundVisibility={{ visibility: "hidden", bars: ["tabBar"] }}
         tabItem={
           <VStack>
             {tabImage ? (
-              <Image image={tabImage} renderingMode="original" foregroundStyle={COLOR_ORANGE} />
+              <Image image={tabImage} renderingMode="original" foregroundStyle={CHANGE.modified} />
             ) : (
               <Image systemName="plus.forwardslash.minus" />
             )}

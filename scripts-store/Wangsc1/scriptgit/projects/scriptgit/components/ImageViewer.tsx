@@ -16,8 +16,8 @@ import {
 // Local-only canvas follows the system appearance: slightly gray off-white by
 // day, dark gray (page background) by night. Native layers use the dynamic pair; the WebView page
 // mirrors it with prefers-color-scheme so no layer shows a different color.
-export const LOCAL_IMAGE_BACKGROUND_LIGHT = "#F7F9FA"
-export const LOCAL_IMAGE_BACKGROUND_DARK = "#1C1C1E"
+export const LOCAL_IMAGE_BACKGROUND_LIGHT = "#F8F8F8"
+export const LOCAL_IMAGE_BACKGROUND_DARK = "#1C1C1C"
 export const LOCAL_IMAGE_BACKGROUND = { light: LOCAL_IMAGE_BACKGROUND_LIGHT, dark: LOCAL_IMAGE_BACKGROUND_DARK }
 
 export function isSafeImageViewerUrl(url: string): boolean {
@@ -57,7 +57,7 @@ export function buildHTML(url: string, compactImage: boolean): string {
     -webkit-user-select: none;
     user-select: none;
   }
-  ${compactImage ? `@media (prefers-color-scheme: dark) { html, body { background: ${LOCAL_IMAGE_BACKGROUND_DARK}; } }` : ""}
+  ${compactImage ? `@media (prefers-color-scheme: dark) { html, body { background: ${LOCAL_IMAGE_BACKGROUND_DARK}; } .spinner { border-color: rgba(255, 255, 255, 0.25); border-top-color: rgba(255, 255, 255, 0.9); } .failed { color: #f2f2f7; } }` : ""}
   .stage {
     display: flex;
     align-items: center;
@@ -85,8 +85,8 @@ export function buildHTML(url: string, compactImage: boolean): string {
     width: 32px;
     height: 32px;
     margin: -16px 0 0 -16px;
-    border: 3px solid rgba(255, 255, 255, 0.25);
-    border-top-color: rgba(255, 255, 255, 0.9);
+    border: 3px solid ${compactImage ? "rgba(0, 0, 0, 0.16)" : "rgba(255, 255, 255, 0.25)"};
+    border-top-color: ${compactImage ? "rgba(0, 0, 0, 0.55)" : "rgba(255, 255, 255, 0.9)"};
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }
@@ -97,7 +97,7 @@ export function buildHTML(url: string, compactImage: boolean): string {
     to { transform: rotate(360deg); }
   }
   .failed {
-    color: #fff;
+    color: ${compactImage ? "#3c3c3c" : "#fff"};
     font: 15px -apple-system;
   }
 </style>
@@ -142,26 +142,34 @@ export function buildHTML(url: string, compactImage: boolean): string {
     stage.innerHTML = '<div class="failed">图片加载失败</div>'
     pageReady()
   }
-  if (photo.complete && photo.naturalWidth > 0) showPhoto()
-  else photo.addEventListener("load", showPhoto)
-  photo.addEventListener("error", showError)
+  if (photo.complete) {
+    if (photo.naturalWidth > 0 || /^data:image\/svg\+xml/i.test(photo.src)) showPhoto()
+    else showError()
+  } else {
+    photo.addEventListener("load", showPhoto)
+    photo.addEventListener("error", showError)
+  }
 }
 ` : `  function showPhoto() {
     hideSpinner()
     photo.classList.add("ready")
   }
-
-  // 缓存命中或 SVG 已就绪时 load 可能已错过，靠 complete 补一次
-  if (photo.complete && (photo.naturalWidth > 0 || /^data:image\/svg\+xml/i.test(photo.src))) {
-    showPhoto()
-  } else {
-    photo.addEventListener("load", showPhoto)
-  }
-
-  photo.addEventListener("error", function () {
+  function showError() {
     hideSpinner()
     stage.innerHTML = '<div class="failed">图片加载失败</div>'
-  })
+  }
+
+  // 缓存命中、SVG 就绪或已同步失败时 load/error 可能已错过，靠 complete 补一次
+  if (photo.complete) {
+    if (photo.naturalWidth > 0 || /^data:image\/svg\+xml/i.test(photo.src)) {
+      showPhoto()
+    } else {
+      showError()
+    }
+  } else {
+    photo.addEventListener("load", showPhoto)
+    photo.addEventListener("error", showError)
+  }
 }
 `}
 
@@ -233,59 +241,82 @@ export function ImageViewer({
   compactImage?: boolean
   sessionId?: number
 }) {
-  // 控制器随图片地址重建，避免复用已 dispose 的实例
   const controller = useMemo(() => new WebViewController(), [url, compactImage, sessionId])
   const [webViewReady, setWebViewReady] = useState(false)
-  const disposedRef = useRef(false)
-  const loadedControllerRef = useRef<WebViewController | null>(null)
+  const activeCtrlRef = useRef<WebViewController>(controller)
+  activeCtrlRef.current = controller
+  const disposedSetRef = useRef(new WeakSet<object>())
+  const loadingSetRef = useRef(new WeakSet<object>())
+  const loadedSetRef = useRef(new WeakSet<object>())
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
-  async function startLoad() {
-    if (disposedRef.current || loadedControllerRef.current === controller) return
-    loadedControllerRef.current = controller
+  async function startLoad(targetCtrl: WebViewController = controller, allowRevealOnError = false) {
+    const isStale = () =>
+      disposedSetRef.current.has(targetCtrl as unknown as object) ||
+      activeCtrlRef.current !== targetCtrl
+    if (
+      isStale() ||
+      loadedSetRef.current.has(targetCtrl as unknown as object) ||
+      loadingSetRef.current.has(targetCtrl as unknown as object)
+    ) {
+      return
+    }
+    loadingSetRef.current.add(targetCtrl as unknown as object)
     let closing = false
     try {
-      ;(controller as any).shouldAllowRequest = async (req: { url?: string }) => {
+      ;(targetCtrl as any).shouldAllowRequest = async (req: { url?: string }) => {
         const target = String(req?.url || "").trim()
         if (!target) return true
         return /^(?:about:(?:blank|srcdoc)(?:[?#]|$)|applewebdata:|https?:|data:image\/)/i.test(target)
       }
-      await controller.addScriptMessageHandler("closeViewer", () => {
-        if (disposedRef.current || closing) return
+      await targetCtrl.addScriptMessageHandler("closeViewer", () => {
+        if (isStale() || closing) return
         closing = true
-        onClose()
+        onCloseRef.current()
       })
-      if (compactImage && !disposedRef.current) {
-        await controller.addScriptMessageHandler("imageReady", () => {
-          if (!disposedRef.current) setWebViewReady(true)
+      if (compactImage && !isStale()) {
+        await targetCtrl.addScriptMessageHandler("imageReady", () => {
+          if (!isStale()) setWebViewReady(true)
         })
       }
-      if (!disposedRef.current) {
-        await controller.loadHTML(buildHTML(url, compactImage), "about:blank")
+      if (!isStale()) {
+        await targetCtrl.loadHTML(buildHTML(url, compactImage), "about:blank")
+        loadedSetRef.current.add(targetCtrl as unknown as object)
       }
-      if (!disposedRef.current && !compactImage) {
+      if (!isStale() && !compactImage) {
         setWebViewReady(true)
       }
     } catch {
-      if (!disposedRef.current) setWebViewReady(true)
+      if (!isStale() && allowRevealOnError) setWebViewReady(true)
+    } finally {
+      loadingSetRef.current.delete(targetCtrl as unknown as object)
     }
   }
 
   useEffect(() => {
-    disposedRef.current = false
-    loadedControllerRef.current = null
+    const currentCtrl = controller
     setWebViewReady(false)
-    // 主路径由 WebView.onAppear 触发（确保原生 WKWebView 已挂入 fullScreenCover）；
-    // 兜底定时器防止同一 WebView 复用且 url 切换时未再次派发 onAppear。
+    // 主路径由 WebView.onAppear 触发；兜底定时器在仍未成功加载时重试并保证不永久转圈
     const fallbackTimer = setTimeout(() => {
-      void startLoad()
-    }, 120)
+      void startLoad(currentCtrl, true)
+    }, 140)
+    // 超时兜底：避免图片长时间无响应或 imageReady 未回调时 compactImage 永久转圈锁死
+    const revealGuardTimer = setTimeout(() => {
+      if (
+        !disposedSetRef.current.has(currentCtrl as unknown as object) &&
+        activeCtrlRef.current === currentCtrl
+      ) {
+        setWebViewReady(true)
+      }
+    }, 4500)
 
     return () => {
       clearTimeout(fallbackTimer)
-      disposedRef.current = true
-      controller.dispose()
+      clearTimeout(revealGuardTimer)
+      disposedSetRef.current.add(currentCtrl as unknown as object)
+      currentCtrl.dispose()
     }
-    // url 变化时必须重新加载，否则多张图片只会显示首次打开的那张
   }, [url, compactImage, sessionId, controller])
 
   return (
@@ -314,14 +345,19 @@ export function ImageViewer({
         <Rectangle
           fill={LOCAL_IMAGE_BACKGROUND}
           frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+          onTapGesture={onClose}
         />
       ) : null}
       {webViewReady ? null : (
-        <ZStack alignment="center" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-          <ProgressView progressViewStyle="circular" tint="white" />
+        <ZStack
+          alignment="center"
+          frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+          onTapGesture={compactImage ? onClose : undefined}
+        >
+          <ProgressView progressViewStyle="circular" tint={compactImage ? undefined : "white"} />
         </ZStack>
       )}
-      {!compactImage ? (
+      {!compactImage || !webViewReady ? (
         <Button buttonStyle="plain" action={onClose} padding={{ top: 56, trailing: 18 }}>
           <ZStack
             alignment="center"

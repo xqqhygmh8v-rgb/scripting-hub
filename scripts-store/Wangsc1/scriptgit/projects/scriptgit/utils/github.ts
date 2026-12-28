@@ -1,3 +1,5 @@
+import { setLruEntry } from "./lru"
+
 const avatarUrlCache = new Map<string, string>()
 
 /**
@@ -26,11 +28,7 @@ export function avatarUrlForGitAuthor(email: string): string {
     )
     result = `https://www.gravatar.com/avatar/${hash}?s=64&d=${fallback}`
   }
-  if (avatarUrlCache.size >= 500) {
-    const oldest = avatarUrlCache.keys().next().value
-    if (oldest !== undefined) avatarUrlCache.delete(oldest)
-  }
-  avatarUrlCache.set(normalized, result)
+  setLruEntry(avatarUrlCache, normalized, result, 500)
   return result
 }
 
@@ -107,27 +105,76 @@ export function resolveGitHubContentUrl(
     }
     return "#"
   }
-  const safeRef = encodeURIComponent(ref || "HEAD")
+  const safeRef = (ref || "HEAD")
+    .split("/")
+    .filter((seg) => seg.length > 0 && seg !== "." && seg !== "..")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/") || "HEAD"
+  const encodeRelPath = (rel: string): string => {
+    const m = rel.match(/^([^?#]*)([?#][\s\S]*)?$/)
+    const p = m ? m[1] : rel
+    const suffix = m?.[2] || ""
+    const normalizedSegs: string[] = []
+    for (const s of p.split("/")) {
+      if (!s || s === ".") continue
+      if (s === "..") {
+        normalizedSegs.pop()
+        continue
+      }
+      normalizedSegs.push(s)
+    }
+    const encoded = normalizedSegs
+      .map((s) => {
+        try {
+          return encodeURIComponent(decodeURIComponent(s))
+        } catch {
+          return encodeURIComponent(s)
+        }
+      })
+      .join("/")
+    return encoded + suffix
+  }
   if (value.startsWith("/")) {
     // 仓库 README 中的 /docs/demo.png 代表仓库根路径图片，映射到 raw；/user-attachments/ 等保留 github.com
     if (image && !/^\/(?:user-attachments|assets|images\/modules)\//i.test(value)) {
       return sanitizeDisplayUrl(
-        `https://raw.githubusercontent.com/${fullName}/${safeRef}/${value.replace(/^\/+/, "")}`
+        `https://raw.githubusercontent.com/${fullName}/${safeRef}/${encodeRelPath(value.replace(/^\/+/, ""))}`
       )
     }
     return sanitizeDisplayUrl(`https://github.com${value}`)
   }
-  const path = value.replace(/^\.\//, "")
+  const path = encodeRelPath(value.replace(/^\.\//, ""))
   const base = image
     ? `https://raw.githubusercontent.com/${fullName}/${safeRef}/`
     : `https://github.com/${fullName}/blob/${safeRef}/`
   return sanitizeDisplayUrl(base + path)
 }
 
+function sanitizeHtmlAttrUrl(rawUrl: string, isImage: boolean): string {
+  const trimmed = decodeHtmlEntities(String(rawUrl || "")).trim()
+  if (!trimmed) return "#"
+  const compact = trimmed.replace(/[\x00-\x20\u00A0]+/g, "")
+  const schemeMatch = compact.match(/^([a-z][a-z0-9+.-]*):/i)
+  if (schemeMatch) {
+    const scheme = schemeMatch[1].toLowerCase()
+    if (scheme === "https" || scheme === "http") return trimmed
+    if (!isImage && scheme === "mailto") return trimmed
+    if (isImage && scheme === "data") {
+      if (/^data:image\/(?:png|jpe?g|gif|webp|bmp|ico|avif);/i.test(compact)) {
+        return trimmed
+      }
+      return "#"
+    }
+    return "#"
+  }
+  return trimmed
+}
+
 function extractImgMarkdown(tag: string, darkSrc?: string): string {
   const srcMatch = tag.match(/\bsrc=["']([^"']+)["']/i)
   if (!srcMatch) return ""
-  const src = srcMatch[1]
+  const src = sanitizeHtmlAttrUrl(srcMatch[1], true)
+  if (src === "#") return ""
   const altMatch = tag.match(/\balt=["']([^"']*)["']/i)
   const alt = altMatch ? altMatch[1] : ""
   // 严格排除百分比宽度（如 width="100%"），仅提取像素定宽（24~280px）作为小图标尺寸提示
@@ -138,7 +185,10 @@ function extractImgMarkdown(tag: string, darkSrc?: string): string {
     hints.push(`w=${widthNum}`)
   }
   if (darkSrc && darkSrc.trim()) {
-    hints.push(`dark=${darkSrc.trim()}`)
+    const safeDark = sanitizeHtmlAttrUrl(darkSrc, true)
+    if (safeDark !== "#") {
+      hints.push(`dark=${safeDark}`)
+    }
   }
   if (hints.length > 0) {
     return `![${alt}](${src} "${hints.join(" ")}")`
@@ -295,10 +345,10 @@ function convertHtmlTables(markdown: string): string {
             if (wrappedImgLink) linkUrl = wrappedImgLink[1]
           }
           if (textLines.length === 1) {
-            title = stripInlineMarkdownMarks(textLines[0])
+            title = decodeHtmlEntities(stripInlineMarkdownMarks(textLines[0]))
           } else if (textLines.length >= 2) {
-            title = stripInlineMarkdownMarks(textLines[0])
-            subtitle = textLines.slice(1).map(stripInlineMarkdownMarks).join(" ")
+            title = decodeHtmlEntities(stripInlineMarkdownMarks(textLines[0]))
+            subtitle = decodeHtmlEntities(textLines.slice(1).map(stripInlineMarkdownMarks).join(" "))
           }
           const item: ParsedGalleryCell = {}
           if (imageUrl) item.imageUrl = imageUrl
@@ -356,6 +406,7 @@ function dedentHtmlLines(markdown: string): string {
 }
 
 function convertGitHubHtml(markdown: string): string {
+  const hasHtmlWrapper = /<(?:div|p|center|section|article|header|footer|figure|details|summary|ul|ol|li)\b/i.test(markdown)
   const converted = markdown
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<picture\b[^>]*>[\s\S]*?<\/picture>/gi, (block) => convertPictureTag(block))
@@ -369,19 +420,19 @@ function convertGitHubHtml(markdown: string): string {
     .replace(/<code(?:\s+[^>]*)?>([\s\S]*?)<\/code>/gi, "`$1`")
     .replace(/<kbd(?:\s+[^>]*)?>([\s\S]*?)<\/kbd>/gi, "`$1`")
     .replace(/<img\b[^>]*\/?>/gi, (tag) => extractImgMarkdown(tag))
-    .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, inner: string) => `[${inner.trim()}](${href})`)
-    .replace(/<summary[^>]*>([\s\S]*?)<\/summary>/gi, "\n\n> **$1**\n>\n")
-    .replace(/<\/?details[^>]*>/gi, "\n")
-    .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_match, body: string) =>
+    .replace(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, inner: string) => `[${inner.trim()}](${sanitizeHtmlAttrUrl(href, false)})`)
+    .replace(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi, "\n\n> **$1**\n>\n")
+    .replace(/<\/?details\b[^>]*>/gi, "\n")
+    .replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_match, body: string) =>
       `\n\n${body.trim().split("\n").map((line) => `> ${line.trimStart()}`).join("\n")}\n\n`
     )
-    .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_match, level: string, body: string) =>
+    .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_match, level: string, body: string) =>
       `\n\n${"#".repeat(Number(level))} ${body.trim()}\n\n`
     )
-    .replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, (_match, body: string) => `\n\n${body.trim()}\n\n`)
-    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_match, body: string) => `\n- ${body.trim()}`)
-    .replace(/<\/?(?:ul|ol|div|span)[^>]*>/gi, "\n")
-  return dedentHtmlLines(decodeHtmlEntities(converted))
+    .replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (_match, body: string) => `\n\n${body.trim()}\n\n`)
+    .replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_match, body: string) => `\n- ${body.trim()}`)
+    .replace(/<\/?(?:ul|ol|div|span)\b[^>]*>/gi, "\n")
+  return hasHtmlWrapper ? dedentHtmlLines(converted) : converted
 }
 
 function normalizeGitHubAlerts(markdown: string): string {
@@ -427,6 +478,14 @@ export function githubMarkdownForDisplay(
         return `${image}[${label}](${resolvedUrl}${resolvedTitle})`
       }
     )
+    // 处理嵌套带链接图片 [![alt](img)](href)，确保外层 href 同样走相对路径重写与危险协议拦截
+    .replace(
+      /\[(!\[[^\[\]]*\]\([^)]*\))\]\(([^)\s]+)(\s+["'][^"']*["'])?\)/g,
+      (_match, innerImg: string, outerHref: string, outerTitle = "") => {
+        const resolvedHref = resolveGitHubContentUrl(outerHref, fullName, false, ref)
+        return `[${innerImg}](${resolvedHref}${outerTitle})`
+      }
+    )
   result = convertHtmlTables(result)
   // 在替换 #123 与 @user 前保护已有 Markdown 图片/链接与画廊标记，防止 alt 中的 "#1" 等被误拆
   const protectedLinks: string[] = []
@@ -439,6 +498,7 @@ export function githubMarkdownForDisplay(
     .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, protectLink)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, protectLink)
     .replace(/\[[^\]]*\]\([^)]*\)/g, protectLink)
+  result = decodeHtmlEntities(result)
     .replace(/(^|[\s(])#(\d+)\b/g, `$1[#$2](https://github.com/${fullName}/issues/$2)`)
     .replace(/(^|[\s(])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)(?![\w/-])/g, "$1[@$2](https://github.com/$2)")
     .replace(/\u0000GITHUB_LINK_(\d+)\u0000/g, (_m, idx: string) => protectedLinks[Number(idx)] || "")
@@ -462,12 +522,23 @@ export function canAdminRepo(
   return Boolean(owner && me && owner === me)
 }
 
-/** 判断当前登录用户对目标仓库是否拥有写入权限（可编辑/提交文件、增删分支、合并 PR、触发 Actions） */
+/** 判断当前登录用户对目标仓库是否拥有写入权限（已归档仓库只读，返回 false） */
 export function canWriteRepo(
-  repo: { ownerLogin?: string; permissions?: { admin: boolean; push: boolean; pull: boolean } } | null | undefined,
+  repo: { ownerLogin?: string; archived?: boolean; permissions?: { admin: boolean; push: boolean; pull: boolean } } | null | undefined,
   fullName: string,
   currentLogin: string
 ): boolean {
+  if (repo?.archived) return false
   if (repo?.permissions) return Boolean(repo.permissions.push || repo.permissions.admin)
   return canAdminRepo(repo, fullName, currentLogin)
+}
+
+export async function confirmVisibilityChange(fullName: string, targetPrivate: boolean): Promise<boolean> {
+  return Dialog.confirm({
+    title: targetPrivate ? "切换为私有仓库？" : "切换为公开仓库？",
+    message: targetPrivate
+      ? `将「${fullName}」设为私有后，未授权用户将无法访问。`
+      : `将「${fullName}」设为公开后，任何人均可查看代码、提交和 Issue。`,
+    confirmLabel: targetPrivate ? "设为私有" : "设为公开",
+  })
 }

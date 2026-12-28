@@ -239,9 +239,18 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
   }else if(deep)await Promise.all(sources.map(s=>query(s)))
   else{
     const ranked=order.filter(i=>i===1||i===0)
+    // If the preferred primary cannot run, do not let the secondary
+    // consume the entire automatic sampling window before trying its peer.
+    // query() still checks the path, cooldown and absolute deadline.
+    if(Number.isFinite(stop780)&&!opts.backup){
+      const eligible=(i:number)=>!cooling(sources[i][1])&&allowed(sources[i][1])
+      if(!eligible(ranked[0])&&eligible(ranked[1]))ranked.reverse()
+    }
     await Promise.all([query(sources[ranked[0]]),query(sources[4])])
     if(!items.some(x=>x.ip.score!=null)||!items.some(x=>x.ip.isp!=='未知'&&x.ip.isp!==x.ip.asn||x.home))await query(sources[ranked[1]])
-    if(!items.some(x=>x.ip.score!=null)||!items.some(x=>x.ip.asn))
+    // With a usable address, skip the final pair if only a few hundred
+    // milliseconds remain. Keep the full fallback path when no address exists.
+    if((!items.length||stop780-Date.now()>=450)&&(!items.some(x=>x.ip.score!=null)||!items.some(x=>x.ip.asn)))
       await Promise.all(order.filter(i=>i===2||i===3).map(i=>query(sources[i])))
   }
   try{opts.save?.(health)}catch{}

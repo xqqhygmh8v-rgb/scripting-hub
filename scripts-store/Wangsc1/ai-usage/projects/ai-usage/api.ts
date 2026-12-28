@@ -1,7 +1,7 @@
 // Parrot 管理接口数据层（Scripting 中 fetch / Keychain / Storage 为全局对象）
 
 
-export const VERSION = "2.64"
+export const VERSION = "2.76"
 export type DataSource = "parrot" | "official" | "sub2api"
 export function getSource(): DataSource { const s = Storage.get<string>("ai_usage_source_v1"); return s === "official" || s === "sub2api" ? s : "parrot" }
 let officialRenewalScope = 0
@@ -163,6 +163,7 @@ function parrotPlan(provider: string, detail: any, summary?: any) {
 // Plan data belongs to the quota snapshot, never to the user's override store.
 export function accountPlan(a?: Account): string {
   if (a?.provider === "openai" || a?.provider === "codex") return codexPlan(a.planName, true) ?? ""
+  if (a?.provider === "opencode") return a.openCode?.monthly ? "Go" : ""
   if (a?.provider === "opendesign") return a.planName ?? ""
   if (a?.provider === "claude") return claudePlan(a.planName) ?? ""
   if (a?.provider === "antigravity") return tierLabel(a.planName) ?? tierLabel(a.antigravity?.tier) ?? ""
@@ -254,6 +255,7 @@ export type Account = {
   resetExpiries?: ResetExpiry[]
   resetUnsupported?: boolean
   openDesignCardError?: string
+  openCode?: { workspace: string; monthly?: QuotaWindow; limited?: boolean }
 }
 
 export type UsageData = {
@@ -271,6 +273,13 @@ export type UsageData = {
 
 type ParrotStats = Pick<UsageData, "today" | "month" | "todayByFamily" | "monthByFamily" | "fetchedAt">
 export type LoadResult = { data: UsageData | null; stale: boolean; error: string | null; statisticsError?: string | null; partialRefresh?: boolean }
+
+const KEY_HOME_PRIVACY = "ai_usage_home_privacy_v1"
+export function getHomePrivacy(): boolean { return Storage.get<boolean>(KEY_HOME_PRIVACY) === true }
+export function saveHomePrivacy(enabled: boolean): boolean {
+  try { return Storage.set(KEY_HOME_PRIVACY, enabled) !== false && getHomePrivacy() === enabled }
+  catch { return false }
+}
 
 const KEY_REFRESH = "ai_usage_refresh_minutes_v1"
 export const REFRESH_OPTIONS = [60, 120, 180]
@@ -524,6 +533,15 @@ export function forecastMoney(n: number | null) {
 }
 export function forecastText(f: QuotaForecast) {
   return `周额度预估 ${forecastTokens(f.tokens)}${f.cost == null ? "" : ` · ${forecastMoney(f.cost)}`}`
+}
+export function unusedWeek(a: Account) {
+  return !a.readError && a.provider !== "opencode" && a.provider !== "opendesign" && a.provider !== "workbuddy" && a.provider !== "deepseek" &&
+    a.sevenDay?.remainingPercent === 100 && (a.sevenDay.usedPercent == null || a.sevenDay.usedPercent === 0)
+}
+export function weeklyForecastLabel(a: Account, showUnused = true) {
+  const forecast = quotaForecast(a)
+  if (forecast) return forecastText(forecast)
+  return showUnused && unusedWeek(a) ? "周额度预估 --" : undefined
 }
 function projection(w: QuotaWindow, facts: Partial<QuotaForecast>, weekly?: any, basis = w.usedPercent): QuotaForecast | undefined {
   // `used` identifies the quota snapshot on screen. Only `basis` belongs to
@@ -835,7 +853,7 @@ async function fetchAll(baseUrl: string, cred: string): Promise<UsageData> {
       catch (e) {
         if (a.provider !== "workbuddy" || e instanceof HttpError && e.status === 401) throw e
         const old = prevById.get(a.accountId)
-        return { ...(old ?? { fiveHour: emptyWindow(), sevenDay: emptyWindow(), resetCredits: null }), id: a.accountId, enabled: !!a.enabled, available: !!a.available, provider: a.provider, name: String(a.displayName ?? a.identity ?? a.accountId), fiveHour: emptyWindow(), sevenDay: emptyWindow(), resetCredits: null, credits: { ...(old?.credits ?? WorkBuddyCN.unknown()), checkin: workBuddyCheckin(null, null, "Parrot详情读取失败"), error: "Parrot WorkBuddy详情读取失败，显示此前快照" }, readError: "Parrot WorkBuddy详情读取失败" }
+        return { ...(old ?? { fiveHour: emptyWindow(), sevenDay: emptyWindow(), resetCredits: null }), id: a.accountId, enabled: !!a.enabled, available: !!a.available, provider: a.provider, name: String(a.displayName ?? a.identity ?? a.accountId), fiveHour: emptyWindow(), sevenDay: emptyWindow(), resetCredits: null, credits: { ...(old?.credits ?? WorkBuddy.unknown()), checkin: workBuddyCheckin(null, null, "Parrot详情读取失败"), error: "Parrot WorkBuddy详情读取失败，显示此前快照" }, readError: "Parrot WorkBuddy详情读取失败" }
       }
       const rc = d?.plan?.resetCreditCount ?? d?.resetCreditCount ?? d?.openai?.resetCreditCount
       const account: Account = {
@@ -847,7 +865,7 @@ async function fetchAll(baseUrl: string, cred: string): Promise<UsageData> {
         available: !!a.available,
         fiveHour: a.provider === "workbuddy" ? emptyWindow() : toWindow(d?.usageWindows, "fiveHour"),
         sevenDay: a.provider === "workbuddy" ? emptyWindow() : toWindow(d?.usageWindows, "sevenDay"),
-        ...(a.provider === "workbuddy" ? { credits: WorkBuddyCN.parrot(d?.workbuddy, prevById.get(a.accountId)?.credits) } : {}),
+        ...(a.provider === "workbuddy" ? { credits: WorkBuddy.parrot(d?.workbuddy, prevById.get(a.accountId)?.credits) } : {}),
       }
       account.forecasts = parrotForecasts(account, d)
       return account
@@ -1082,8 +1100,9 @@ class DetailRefreshError extends Error {}
 function officialDetailCredential(account: Account): unknown {
   return account.provider === "claude" ? ClaudeOAuth.detailCredential(account.id)
     : account.provider === "deepseek" ? dsCredentials().find(a => a.id === account.id)
+    : account.provider === "opencode" ? OpenCode.credentials().find(a => a.id === account.id)
     : account.provider === "opendesign" ? OpenDesign.credentials().find(a => a.id === account.id)
-    : account.provider === "workbuddy" ? WorkBuddyCN.credentials().find(a => a.id === account.id)
+    : account.provider === "workbuddy" ? WorkBuddy.credential(account.id)
     : account.provider === "antigravity" ? Antigravity.credentials().find(a => a.id === account.id)
     : credentials().find(a => a.id === account.id)
 }
@@ -1098,7 +1117,8 @@ export async function refreshAccount(id: string, source: DataSource, scope = acc
   let expectedCredential: string | undefined
   // Renewal may return a normalized record while Keychain preserves unrelated metadata.
   const signature = (value: unknown) => {
-    const fields = old?.provider === "opendesign" ? ["id", "control", "workspace", "member"]
+    const fields = old?.provider === "opencode" ? ["id", "uid", "org", "access", "refresh", "expiresAt"]
+      : old?.provider === "opendesign" ? ["id", "control", "workspace", "member"]
       : old?.provider === "deepseek" ? ["id", "mode", "token"] : old?.provider === "workbuddy" ? ["id", "uid", "domain", "access", "refresh", "expiresAt"]
       : old?.provider === "antigravity" ? ["id", "access", "refresh", "expiresAt"] : old?.provider === "claude" ? ["id", "accountId", "organizationId", "access", "refresh", "expiresAt", "scope"] : ["id", "accountId", "subject", "access", "refresh", "expiresAt"]
     return value ? JSON.stringify(fields.map(field => (value as Record<string, unknown>)[field])) : undefined
@@ -1119,8 +1139,9 @@ export async function refreshAccount(id: string, source: DataSource, scope = acc
       observe(credential)
       if (old.provider === "claude") account = await ClaudeOAuth.readOne(id, observe, current)
       else if (old.provider === "deepseek") account = await dsOfficial(credential as DeepSeekCredential)
+      else if (old.provider === "opencode") account = await OpenCode.read(credential as ReturnType<typeof OpenCode.credentials>[number], observe)
       else if (old.provider === "opendesign") account = await OpenDesign.read(credential as ReturnType<typeof OpenDesign.credentials>[number])
-      else if (old.provider === "workbuddy") account = await WorkBuddyCN.read(credential as ReturnType<typeof WorkBuddyCN.credentials>[number], observe)
+      else if (old.provider === "workbuddy") account = await WorkBuddy.read(credential as ReturnType<typeof WorkBuddy.credentials>[number], observe)
       else if (old.provider === "antigravity") account = await Antigravity.read(credential as ReturnType<typeof Antigravity.credentials>[number], observe, current)
       else if (old.provider === "openai" || old.provider === "codex") account = await fetchAccount(credential as Credential, credentials().findIndex(a => a.id === id), observe)
       else throw new DetailRefreshError("此服务尚无已核实的单账号刷新接口")
@@ -1140,7 +1161,7 @@ export async function refreshAccount(id: string, source: DataSource, scope = acc
       const rc = detail?.plan?.resetCreditCount ?? detail?.resetCreditCount ?? detail?.openai?.resetCreditCount
       account = { ...old, planName: parrotPlan(old.provider, detail), fiveHour: old.provider === "workbuddy" ? emptyWindow() : toWindow(detail?.usageWindows, "fiveHour"),
         sevenDay: old.provider === "workbuddy" ? emptyWindow() : toWindow(detail?.usageWindows, "sevenDay"), resetCredits: old.provider === "workbuddy" ? null : typeof rc === "number" ? rc : null,
-        ...(old.provider === "workbuddy" ? { credits: WorkBuddyCN.parrot(detail?.workbuddy, old.credits) } : {}) }
+        ...(old.provider === "workbuddy" ? { credits: WorkBuddy.parrot(detail?.workbuddy, old.credits) } : {}) }
       delete account.readError
       account.forecasts = parrotForecasts(account, detail)
     } else {
@@ -1249,6 +1270,11 @@ export const iconSvg = (path: string, color: string) =>
 export const CLAUDE_SVG = iconSvg(CLAUDE_PATH, "#D97757")
 export const OPENAI_SVG = { light: iconSvg(OPENAI_PATH, "#1C1C1E"), dark: iconSvg(OPENAI_PATH, "#FFFFFF") }
 
+// opencode.ai/brand/files/opencode-logo-{light,dark}-square.svg
+export function openCodeIcon(muted: boolean) {
+  const mark = (outer: string, inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 300 300"><g transform="translate(30 0)"><path d="M180 240H60V120H180V240Z" fill="${inner}"/><path d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z" fill="${outer}"/></g></svg>`
+  return { light: mark(muted ? tide.secondary.light : "#1F1F1F", "#D2D2D2"), dark: mark(muted ? tide.secondary.dark : "#EEEEEE", "#4B4B4B") }
+}
 const openDesignMark = (color: string) => `<svg width="291" height="291" viewBox="0 0 291 291" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path fill-rule="evenodd" clip-rule="evenodd" d="M145.5 0C225.857 0 291 65.1426 291 145.5C291 225.857 225.857 291 145.5 291H19.3581C8.64385 291 0.000681982 282.358 0.000616442 271.644C0.000417939 239.193 1.50624e-09 174.523 0 145.5C0 65.1426 65.1426 5.2069e-06 145.5 0ZM145.501 29.1004C81.2147 29.1004 29.1004 81.2147 29.1004 145.501C29.1005 209.786 81.2147 261.9 145.501 261.9C209.786 261.9 261.9 209.786 261.9 145.501C261.9 81.2147 209.786 29.1004 145.501 29.1004Z" fill="${color}"/>
 <path d="M137.934 215.04L94.3119 100.247C92.9002 96.5317 96.5286 92.8895 100.219 94.3172L215.067 138.749C219.793 140.578 218.491 147.633 213.427 147.633H146.769V213.4C146.769 218.499 139.744 219.804 137.934 215.04Z" fill="${color}"/>
@@ -1365,16 +1391,18 @@ function persist(items: Credential[]) {
 function officialDisplay(item: Credential, index: number): string {
   return item.email || `账号 ${index + 1}（邮箱未提供）`
 }
-export function officialAccounts(): { id: string; name: string; email: string; provider: "codex" | "claude" | "deepseek" | "workbuddy" | "antigravity" | "opendesign" }[] {
+export function officialAccounts(): { id: string; name: string; email: string; provider: "codex" | "claude" | "deepseek" | "workbuddy" | "antigravity" | "opendesign" | "opencode" }[] {
   function safe<T>(fn: () => T[]): T[] { try { return fn() } catch { return [] } }
   // Legacy Codex records have no provider field; their dedicated credential collection identifies them.
   return [
     ...safe(() => credentials().map((item, i) => ({ id: item.id, name: officialDisplay(item, i), email: item.email || "", provider: "codex" as const }))),
     ...safe(claudeAccounts),
     ...safe(() => dsCredentials().map(a => ({ id: a.id, name: a.name, email: "", provider: "deepseek" as const }))),
-    ...safe(WorkBuddyCN.accounts),
+    ...safe(() => WorkBuddy.accounts("cn")),
+    ...safe(() => WorkBuddy.accounts("global")),
     ...safe(Antigravity.accounts),
     ...safe(OpenDesign.accounts),
+    ...safe(OpenCode.accounts),
   ]
 }
 // Local management includes authorized accounts even before their first usage collection.
@@ -1410,8 +1438,9 @@ export function officialCached(accounts?: ReturnType<typeof officialAccounts>, s
 }
 export function logoutOfficial(id: string) {
   if (id.startsWith("antigravity:")) { Antigravity.logout(id); forgetRenewalCooldown("Antigravity", id); saveAntigravityMode(id, "summary", "official") }
+  else if (id.startsWith("opencode:")) OpenCode.logout(id)
   else if (id.startsWith("opendesign:")) OpenDesign.logout(id)
-  else if (id.startsWith("workbuddy:")) WorkBuddyCN.logout(id)
+  else if (id.startsWith("workbuddy:")) WorkBuddy.logout(id)
   else if (id.startsWith("deepseek:")) { if (!Keychain.set(DS_KEY, JSON.stringify(dsCredentials().filter(x => x.id !== id)))) throw new Error("DeepSeek钥匙串保存失败"); changeDetailIdentity(id) }
   else if (id.startsWith("claude:")) { logoutClaude(id); forgetRenewalCooldown("Claude", id) }
   else { persist(credentials().filter(x => x.id !== id)); forgetCodexRenewal(id); forgetRenewalCooldown("Codex", id) }
@@ -1774,15 +1803,16 @@ export async function loadOfficialUsage(): Promise<LoadResult> {
   const source = getSource(), sourceRevision = officialRenewalScope, identities = new Map(detailIdentityRevisions), version = readVersion(Storage.get<UsageData>(CACHE))
   try {
     const items = credentials()
-    if (!items.length && !claudeAccounts().length && !dsCredentials().length && !WorkBuddyCN.credentials().length && !Antigravity.credentials().length && !OpenDesign.credentials().length) return { data: null, stale: false, error: "请在脚本中添加官方账号" }
+    if (!items.length && !claudeAccounts().length && !dsCredentials().length && !WorkBuddy.credentials("cn").length && !WorkBuddy.credentials("global").length && !Antigravity.credentials().length && !OpenDesign.credentials().length && !OpenCode.credentials().length) return { data: null, stale: false, error: "请在脚本中添加官方账号" }
     // A throttled Claude or offline Codex must not discard other successful reads.
-    const [codex, claude, openDesign] = await Promise.all([
+    const [codex, claude, openDesign, openCode] = await Promise.all([
       Promise.all(items.map((item, i) => fetchAccount(item, i).catch(e => quotaFallback(item.id, officialDisplay(item, i), "openai", e)))),
       loadClaudeAccounts(true),
       Promise.all(OpenDesign.credentials().map(OpenDesign.read)),
+      Promise.all(OpenCode.credentials().map(c => OpenCode.read(c))),
     ])
     const deepseek = (await Promise.all(dsCredentials().map(dsOfficial))).filter((a): a is Account => !!a)
-    const workbuddy = (await Promise.all(WorkBuddyCN.credentials().map(item => WorkBuddyCN.read(item)))).filter((a): a is Account => !!a)
+    const workbuddy = (await Promise.all([...WorkBuddy.credentials("cn"), ...WorkBuddy.credentials("global")].map(item => WorkBuddy.read(item)))).filter((a): a is Account => !!a)
     const antigravityReads = await Promise.all(Antigravity.credentials().map(item => Antigravity.read(item)))
     // Resolve against the latest completed in-process read without persisting diagnostics.
     const antigravity = antigravityReads.map(Antigravity.latestRead)
@@ -1793,7 +1823,7 @@ export async function loadOfficialUsage(): Promise<LoadResult> {
       return { data: null, stale: false, error: "账号来源或登录已改变" }
     const latest = Storage.get<UsageData>(CACHE)
     if (latest && (latest.batchVersion ?? 0) > version) return { data: officialCached(), stale: true, error: null }
-    const rows = [...codex, ...claude, ...deepseek, ...workbuddy, ...antigravity, ...openDesign.filter((a): a is Account => !!a)].filter(a => live.has(a.id))
+    const rows = [...codex, ...claude, ...deepseek, ...workbuddy, ...antigravity, ...[...openDesign, ...openCode].filter((a): a is Account => !!a)].filter(a => live.has(a.id))
     const merged = mergeQuotaRows(rows, latest, version)
     const failures = merged.filter(a => a.quotaStale || a.balance?.stale || a.credits?.error)
     const error = failures.map(a => a.readError || a.balance?.error || a.credits?.error || "额度读取失败").join("；") || null
@@ -2777,10 +2807,182 @@ async function dsSub2(cfg: ReturnType<typeof getSub2APIConfig>, row: any, old?: 
 function quotaFallback(id: string, name: string, provider: string, err?: unknown): Account {
   const old = officialSnapshot()?.accounts.find(a => a.id === id)
   const rawMsg = typeof (err as any)?.message === "string" ? (err as any).message : ""
-  const msg = /^(?:Codex|Claude|Antigravity|OpenDesign|官方|钥匙串)/.test(rawMsg) ? rawMsg : "额度读取失败，保留原账号缓存；可重试"
+  const msg = /^(?:Codex|Claude|Antigravity|OpenDesign|OpenCode|官方|钥匙串)/.test(rawMsg) ? rawMsg : "额度读取失败，保留原账号缓存；可重试"
   return { ...(old ?? { id, name, provider, enabled: true, available: false, fiveHour: { usedPercent: null, remainingPercent: null, resetsAt: null }, sevenDay: { usedPercent: null, remainingPercent: null, resetsAt: null }, resetCredits: null }), quotaStale: true, readError: msg }
 }
 
+
+// OpenCode Console device flow and Go meters, scoped to the authorized workspace.
+namespace OpenCode {
+const KEY = "ai_usage_opencode_v1"
+const CLIENT = "opencode-cli"
+const TOKEN = "[REDACTED_SECRET]"
+const GO = "/zen/go/v1/usage"
+type Credential = { id: string; uid: string; email: string; org: string; workspace: string; access: string; refresh: string; expiresAt: number }
+export type Login = { url: string; code: string; device: string; delay: number; expires: number; started: boolean; cancelled: boolean;
+  timer?: ReturnType<typeof setTimeout>; wake?: () => void; controller?: AbortController }
+class Failure extends Error {}
+function text(v: unknown): v is string { return typeof v === "string" && !!v.trim() && v.length <= 512 && !/[\x00-\x1f\x7f]/.test(v) }
+function idPart(v: unknown): v is string { return text(v) && /^[a-zA-Z0-9_-]+$/.test(v) }
+function secret(v: unknown): v is string { return typeof v === "string" && /^[!-~]{1,16384}$/.test(v) }
+export function credentials(): Credential[] {
+  const raw = Keychain.get(KEY)
+  if (!raw) return []
+  try {
+    const rows = JSON.parse(raw)
+    if (Array.isArray(rows) && rows.every(c => idPart(c?.uid) && idPart(c.org) && c.id === `opencode:${c.uid}:${c.org}` &&
+      text(c.email) && text(c.workspace) && secret(c.access) && secret(c.refresh) && Number.isFinite(c.expiresAt))) return rows
+  } catch {}
+  throw new Failure("OpenCode 登录记录无法读取，请检查钥匙串")
+}
+function persist(rows: Credential[]) {
+  if (!Keychain.set(KEY, JSON.stringify(rows))) throw new Failure("OpenCode 登录保存失败，请检查钥匙串")
+}
+export function accounts() {
+  return credentials().map(c => ({ id: c.id, name: c.email, email: c.email, provider: "opencode" as const }))
+}
+export function logout(id: string) {
+  persist(credentials().filter(c => c.id !== id)); changeDetailIdentity(id); forgetRenewalCooldown("OpenCode", id)
+}
+async function wire(path: string, opts: { body?: object; access?: string; org?: string; flow?: Login } = {}) {
+  const headers: Record<string, string> = { Accept: "application/json", "User-Agent": `ai-usage/${VERSION}` }
+  if (opts.access) headers.Authorization = `Bearer ${opts.access}`
+  if (opts.org) headers["x-opencode-org-id"] = opts.org
+  if (opts.body) headers["Content-Type"] = "application/json"
+  try {
+    return await fetch("https://opencode.ai" + path, { method: opts.body ? "POST" : "GET", headers, timeout: 12,
+      handleRedirect: async () => null, ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
+      ...(opts.flow?.controller ? { signal: opts.flow.controller.signal } : {}) })
+  } catch { throw new Failure("OpenCode 网络请求失败，请重试") }
+}
+async function jsonBody(res: any, polling = false) {
+  if (res.status === 401) throw new Failure("OpenCode 登录已失效，请重新授权")
+  if (res.status === 429) throw new Failure("OpenCode 请求过于频繁，请稍后重试")
+  if (!(res.status >= 200 && res.status < 300) && !(polling && res.status === 400)) throw new Failure(`OpenCode 请求失败（HTTP ${res.status}）`)
+  try { return await res.json() } catch { throw new Failure("OpenCode 响应格式异常") }
+}
+function tokens(t: any) {
+  if (!secret(t?.access_token) || !secret(t.refresh_token) || !Number.isFinite(t.expires_in) || t.expires_in <= 0 ||
+      (t.org_id != null && !idPart(t.org_id))) throw new Failure("OpenCode 未返回有效登录，请重新授权")
+  return { access: t.access_token as string, refresh: t.refresh_token as string, expiresAt: Date.now() + t.expires_in * 1000 }
+}
+export async function begin(valid: () => boolean): Promise<Login> {
+  if (!valid()) throw new Failure("OpenCode 登录已取消")
+  const d = await jsonBody(await wire("/console/auth/device/code", { body: { client_id: CLIENT, supports_org_scope: true } }))
+  if (!valid() || !secret(d?.device_code) || !text(d.user_code) || !text(d.verification_uri_complete) ||
+      !Number.isFinite(d.expires_in) || d.expires_in <= 0 || !Number.isFinite(d.interval) || d.interval <= 0)
+    throw new Failure("OpenCode 未返回有效的设备授权信息")
+  const path = d.verification_uri_complete.replace(/^https:\/\/opencode\.ai(?=\/)/i, "")
+  if (!/^(?:\/(?:console\/)?|\.\/)?device\/?\?[^#\s\\]+$/.test(path) || path.includes(d.device_code))
+    throw new Failure("OpenCode 设备授权地址无效")
+  const url = "https://opencode.ai" + (path.startsWith("/") ? path : "/console/" + path.replace(/^\.\//, ""))
+  return { url, code: d.user_code, device: d.device_code, delay: Math.max(1000, d.interval * 1000),
+    expires: Date.now() + Math.min(d.expires_in, 900) * 1000, started: false, cancelled: false,
+    controller: typeof AbortController === "function" ? new AbortController() : undefined }
+}
+export function cancel(d: Login) {
+  d.cancelled = true; d.device = ""; d.code = ""; d.url = ""; d.controller?.abort()
+  if (d.timer != null) clearTimeout(d.timer)
+  d.wake?.(); d.wake = undefined; d.timer = undefined
+}
+export async function finish(d: Login, valid: () => boolean) {
+  const guard = () => {
+    if (d.cancelled || !valid() || getSource() !== "official" || Date.now() >= d.expires) throw new Failure("OpenCode 授权已取消或过期")
+  }
+  if (d.started) throw new Failure("OpenCode 请重新发起授权")
+  d.started = true
+  try {
+    while (true) {
+      guard()
+      await new Promise<void>(resolve => { d.wake = resolve; d.timer = setTimeout(resolve, Math.min(d.delay, d.expires - Date.now())) })
+      d.timer = undefined; d.wake = undefined; guard()
+      const res = await wire(TOKEN, { flow: d, body: { client_id: CLIENT, grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: d.device } })
+      const t = await jsonBody(res, true)
+      guard()
+      if (t?.error === "authorization_pending") continue
+      if (t?.error === "slow_down") { d.delay += 5000; continue }
+      if (t?.error || res.status !== 200) throw new Failure("OpenCode 设备授权未通过，请重新登录")
+      const session = tokens(t)
+      const profile = async (path: string) => jsonBody(await wire(path, { access: session.access, flow: d }))
+      const [user, orgs] = await Promise.all([profile("/console/api/user"), profile("/console/api/orgs")])
+      guard()
+      if (!idPart(user?.id) || !text(user.email) || !user.email.includes("@") || !Array.isArray(orgs)) throw new Failure("OpenCode 无法核对账号或工作区")
+      const matches = t.org_id == null ? orgs : orgs.filter(o => o?.id === t.org_id)
+      if (matches.length !== 1 || !idPart(matches[0]?.id) || !text(matches[0].name)) throw new Failure("OpenCode 未确认唯一工作区，请重新登录并选择工作区")
+      const org = matches[0], id = `opencode:${user.id}:${org.id}`
+      const entry = { id, uid: user.id, email: user.email, org: org.id, workspace: org.name, ...session }
+      const rows = credentials(), index = rows.findIndex(c => c.id === id)
+      if (index < 0) rows.push(entry); else rows[index] = entry
+      guard(); persist(rows); changeDetailIdentity(id); forgetRenewalCooldown("OpenCode", id)
+      return
+    }
+  } catch (e) { throw e instanceof Failure ? e : new Failure("OpenCode 登录未保存，请重试") }
+  finally { cancel(d) }
+}
+const renewals = new Map<string, { previous: string; job: Promise<Credential> }>()
+function isCurrent(c: Credential) {
+  return credentials().some(row => row.id === c.id && row.refresh === c.refresh && row.access === c.access)
+}
+async function renew(c: Credential) {
+  const active = renewals.get(c.id)
+  if (active && active.previous === c.refresh) return active.job
+  const deadline = renewalDeadline("OpenCode", c.id)
+  if (deadline) throw new Failure(renewalWait("OpenCode", deadline))
+  const job = (async () => {
+    const res = await wire(TOKEN, { body: { client_id: CLIENT, grant_type: "refresh_token", refresh_token: c.refresh } })
+    if (!isCurrent(c)) throw new Failure("OpenCode 登录已改变")
+    if (res.status !== 200) throw new Failure((await renewalFailure("OpenCode", c.id, res)).message)
+    const t = await jsonBody(res)
+    const next = { ...c, ...tokens(t) }
+    if (t.org_id != null && t.org_id !== c.org) throw new Failure("OpenCode 工作区已改变，请重新登录")
+    const rows = credentials(), index = rows.findIndex(row => row.id === c.id && row.refresh === c.refresh && row.access === c.access)
+    if (index < 0) throw new Failure("OpenCode 登录已改变")
+    rows[index] = next; persist(rows); forgetRenewalCooldown("OpenCode", c.id)
+    return next
+  })()
+  renewals.set(c.id, { previous: c.refresh, job })
+  try { return await job } finally { if (renewals.get(c.id)?.job === job) renewals.delete(c.id) }
+}
+function windowFor(m: any): QuotaWindow {
+  if (!["ok", "rate-limited"].includes(m?.status) || !Number.isFinite(m.percent) || m.percent < 0 || m.percent > 100 ||
+      !Number.isFinite(timestamp(m.resetsAt))) throw new Failure("OpenCode Go 额度窗口异常")
+  return { usedPercent: m.percent, remainingPercent: cleanPct(100 - m.percent), resetsAt: m.resetsAt }
+}
+export async function read(c: Credential, observe?: (value: Credential) => void): Promise<Account | null> {
+  let session = c
+  const scope = officialRenewalScope, revision = accountIdentityRevision(c.id)
+  const current = () => scope === officialRenewalScope && revision === accountIdentityRevision(c.id) && isCurrent(session)
+  try {
+    const due = renewalDue(c.expiresAt)
+    if (due) session = await renew(c)
+    if (!current()) return null
+    observe?.(session)
+    const usage = () => wire(GO, { access: session.access, org: session.org })
+    let res = await usage()
+    if (!current()) return null
+    if (res.status === 401 && !due) {
+      session = await renew(session)
+      if (!current()) return null
+      observe?.(session); res = await usage()
+    }
+    const base = { id: c.id, name: c.email, provider: "opencode", enabled: true, available: true, resetCredits: null, resetUnsupported: true }
+    if (res.status === 403) return current() ? { ...base, fiveHour: emptyWindow(), sevenDay: emptyWindow(), openCode: { workspace: c.workspace } } : null
+    const data = await jsonBody(res)
+    if (!current()) return null
+    const meters = data?.usage
+    const fiveHour = windowFor(meters?.rolling), sevenDay = windowFor(meters?.weekly), monthly = windowFor(meters?.monthly)
+    const limited = [meters.rolling, meters.weekly, meters.monthly].some(m => m.status === "rate-limited")
+    return { ...base, fiveHour, sevenDay, openCode: { workspace: c.workspace, monthly, limited } }
+  } catch (e) {
+    if (!current()) return null
+    return quotaFallback(c.id, c.email, "opencode", e instanceof Failure ? e : new Failure("OpenCode 额度读取失败"))
+  }
+}
+}
+export type OpenCodeLogin = OpenCode.Login
+export const beginOpenCodeLogin = OpenCode.begin
+export const finishOpenCodeLogin = OpenCode.finish
+export const cancelOpenCodeLogin = OpenCode.cancel
 
 // OpenDesign Vela device authorization. The device secret is transient; only the
 // control credential is stored for personal quota and read-only card queries.
@@ -2946,7 +3148,7 @@ export const beginOpenDesignLogin = OpenDesign.begin
 export const finishOpenDesignLogin = OpenDesign.finish
 export const cancelOpenDesignLogin = OpenDesign.cancel
 
-// WorkBuddy CN personal CLI profile, from danger-dream/Parrot 25b93d3 oauth/workbuddy.
+// WorkBuddy personal CLI profiles: danger-dream/Parrot 25b93d3 (CN), c1542f6 (international).
 // Private client protocol, not OAuth/PKCE or an API-key balance API. No check-in/trial endpoints.
 export type WorkBuddyCheckin = { checked: boolean | null; observedAt: number | null; active: boolean | null; error?: string }
 // Upstream Parrot business_date uses billing.CN_TIMEZONE = Asia/Shanghai (UTC+8).
@@ -2963,13 +3165,19 @@ export function fmtWorkBuddyCheckin(c: WorkBuddyCheckin | undefined): string {
   if (workBuddyDay(c.observedAt) !== workBuddyDay(Date.now())) return "签到未知（旧缓存）"
   return `${c.checked ? "已签到" : "未签到"}`
 }
+export function isGlobalWorkBuddy(a: Account) {
+  return a.provider === "workbuddy" && (a.id.startsWith("workbuddy:global:cli:") || a.credits?.realm === "global")
+}
+export function workBuddyTitle(a: Account) { return isGlobalWorkBuddy(a) ? "WorkBuddy国际" : "WorkBuddy国内" }
 export type WorkBuddyCredits = {
+  realm?: "cn" | "global"
+  summaryNote?: string
   checkin?: WorkBuddyCheckin
   remaining: number | null; capacity: number | null; used: number | null; reliable: boolean
   status: string; complete: boolean; fetchedAt: number | null; currentStatus?: string; error?: string
   packages: { name: string; remaining: number | null; capacity: number | null; used: number | null; expiresAt: string | null; cycleEnd: string | null }[]
 }
-export type WorkBuddyLogin = WorkBuddyCN.Login
+export type WorkBuddyLogin = WorkBuddy.Login
 export const fmtWorkBuddyNumber = (n: number | null | undefined): string => typeof n === "number" && Number.isFinite(n) ? String(n) : "未提供"
 export function fmtWorkBuddyUsed(used: number | null | undefined, capacity: number | null | undefined): string {
   const valid = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0
@@ -2978,13 +3186,18 @@ export function fmtWorkBuddyUsed(used: number | null | undefined, capacity: numb
   return `已用 ${pct}（${amount(used)} / ${amount(capacity)}）`
 }
 
-namespace WorkBuddyCN {
-const KEY = "ai_usage_workbuddy_cn_cli_v1"
+namespace WorkBuddy {
+type Region = "cn" | "global"
+const KEYS = { cn: "ai_usage_workbuddy_cn_cli_v1", global: "ai_usage_workbuddy_global_cli_v1" }
+const GLOBAL = "https://www.workbuddy.ai"
+const SUMMARY = "/billing/meter/get-user-resource-summary"
+function region(id: string): Region { return id.startsWith("workbuddy:global:cli:") ? "global" : "cn" }
+function accountID(area: Region, uid: string) { return `workbuddy:${area}:cli:${encodeURIComponent(uid)}` }
 const AUTH = "https://copilot.tencent.com"
 const BILLING = "https://www.codebuddy.cn"
 const DOMAINS = new Set(["copilot.tencent.com", "codebuddy.cn", "www.codebuddy.cn", "workbuddy.cn", "www.workbuddy.cn"])
 type Credential = { id: string; uid: string; domain: string; name: string; access: string; refresh: string; expiresAt: number }
-export type Login = { url: string; state: string; expiresAt: number; cancelled: boolean; consumed: boolean; cookies: Record<string, string>; timer?: ReturnType<typeof setTimeout>; wake?: () => void; controller?: AbortController }
+export type Login = { region: Region; url: string; state: string; expiresAt: number; cancelled: boolean; consumed: boolean; cookies: Record<string, string>; timer?: ReturnType<typeof setTimeout>; wake?: () => void; controller?: AbortController }
 const flows = new Set<Login>()
 const refreshing = new Map<string, Promise<Credential>>()
 // Retry saving an in-memory rotated candidate rather than replaying its old refresh token.
@@ -2994,50 +3207,84 @@ function text(v: any, max = 32768): string {
   if (typeof v !== "string" || !v.trim() || v.length > max || /[\x00-\x1f\x7f]/.test(v)) throw new WBError("WorkBuddy响应字段无效")
   return v.trim()
 }
-function domain(v: any): string { const d = text(v, 128).toLowerCase(); if (!DOMAINS.has(d)) throw new WBError("WorkBuddy返回了不支持的国内认证域名"); return d }
+function domain(v: any, area: Region): string {
+  const d = text(v, 128).toLowerCase()
+  if (area === "global" ? !/^(?:[a-z0-9-]+\.)*(?:workbuddy|codebuddy)\.ai$/.test(d) : !DOMAINS.has(d))
+    throw new WBError("WorkBuddy认证域名与所选区域不符")
+  return d
+}
 function number(v: any): number | null {
   if (typeof v !== "number" && typeof v !== "string" || typeof v === "string" && !v.trim()) return null
   if (typeof v === "string" && !/^[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())) return null
   const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null
 }
 function tokenExpiry(v: any): number { const n = number(v); return n != null && n > 0 && n <= 366 * 86400 ? Date.now() + n * 1000 : 0 }
-export function credentials(): Credential[] {
-  const raw = Keychain.get(KEY); if (!raw) return []
+export function credentials(area: Region): Credential[] {
+  const raw = Keychain.get(KEYS[area]); if (!raw) return []
   try {
     const rows = JSON.parse(raw); if (!Array.isArray(rows)) throw 0
-    return rows.map(c => { text(c.id); text(c.uid, 512); domain(c.domain); text(c.access); text(c.refresh); return c })
+    for (const c of rows) {
+      const id = text(c.id), uid = text(c.uid, 512)
+      // Older CN records may have an opaque ID; explicitly region-tagged IDs must match their store and UID.
+      if ((area === "global" || id.startsWith("workbuddy:")) && id !== accountID(area, uid)) throw 0
+      domain(c.domain, area); text(c.access); text(c.refresh)
+    }
+    return rows
   } catch { throw new WBError("WorkBuddy登录记录损坏，请移除后重新添加") }
 }
-function persist(rows: Credential[]) { if (!Keychain.set(KEY, JSON.stringify(rows))) throw new WBError("WorkBuddy钥匙串保存失败") }
-export function accounts() { return credentials().map(c => ({ id: c.id, name: c.name || "WorkBuddy", email: "", provider: "workbuddy" as const })) }
-export function logout(id: string) { for (const d of flows) cancel(d); persist(credentials().filter(c => c.id !== id)); changeDetailIdentity(id); for (const key of pendingRefresh.keys()) if (key.startsWith(id + ":")) pendingRefresh.delete(key) }
-function same(c: Credential): boolean { return credentials().some(x => x.id === c.id && x.access === c.access && x.refresh === c.refresh) }
-function headers(c?: Credential, refresh = false): Record<string, string> {
-  const h: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json", "X-Requested-With": "XMLHttpRequest", Origin: BILLING, Referer: BILLING + "/", "User-Agent": "CLI/2.63.2 CodeBuddy/2.63.2", "X-IDE-Type": "CLI", "X-IDE-Name": "CLI", "X-IDE-Version": "2.63.2" }
-  if (c) { domain(c.domain); if (refresh) { h["X-Refresh-Token"] = text(c.refresh); h["X-Auth-Refresh-Source"] = "workbuddy" } else { h.Authorization = "Bearer " + text(c.access); h["X-User-Id"] = text(c.uid, 512); h["X-Domain"] = c.domain } }
+function persist(area: Region, rows: Credential[]) {
+  if (!Keychain.set(KEYS[area], JSON.stringify(rows))) throw new WBError("WorkBuddy钥匙串保存失败")
+}
+export function accounts(area: Region) { return credentials(area).map(c => ({ id: c.id, name: c.name || "WorkBuddy", email: "", provider: "workbuddy" as const })) }
+export function credential(id: string) { return credentials(region(id)).find(c => c.id === id) }
+export function logout(id: string) {
+  const area = region(id)
+  for (const d of flows) if (d.region === area) cancel(d)
+  persist(area, credentials(area).filter(c => c.id !== id)); changeDetailIdentity(id)
+  for (const key of pendingRefresh.keys()) if (key.startsWith(id + ":")) pendingRefresh.delete(key)
+}
+function same(c: Credential): boolean { const row = credential(c.id); return row?.access === c.access && row?.refresh === c.refresh }
+function headers(area: Region, c?: Credential, refresh = false): Record<string, string> {
+  const international = area === "global", version = international ? "2.168.2" : "2.63.2"
+  const h: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json", "User-Agent": `CLI/${version} CodeBuddy/${version}`, "X-IDE-Type": "CLI", "X-IDE-Name": "CLI", "X-IDE-Version": version }
+  if (international) h["X-Product"] = "SaaS"
+  if (!international || c && !refresh) {
+    const origin = international ? GLOBAL : BILLING
+    h["X-Requested-With"] = "XMLHttpRequest"; h.Origin = origin; h.Referer = origin + "/"
+  }
+  if (c) {
+    if (region(c.id) !== area) throw new WBError("WorkBuddy账号区域不符")
+    const dom = domain(c.domain, area)
+    if (!refresh || international) { h["X-User-Id"] = text(c.uid, 512); h["X-Domain"] = dom }
+    if (refresh) { h["X-Refresh-Token"] = text(c.refresh); h["X-Auth-Refresh-Source"] = international ? "plugin" : "workbuddy" }
+    else h.Authorization = "Bearer " + text(c.access)
+  }
   return h
 }
 function active(d: Login, valid: () => boolean) {
   if (d.cancelled || Date.now() >= d.expiresAt || !valid()) { cancel(d); throw new WBError("WorkBuddy登录已取消或等待超时，请重新登录") }
 }
 // Scripting fetch docs: handleRedirect returns null to prevent redirects; cookies are NOT shared automatically.
-async function wire(base: string, path: string, method: string, h: Record<string, string>, body?: any, d?: Login, pending = false): Promise<any> {
-  if (base !== AUTH && base !== BILLING) throw new WBError("WorkBuddy不支持此请求域名")
+async function wire(area: Region, path: string, method: string, h: Record<string, string>, body?: any, d?: Login, pending = false): Promise<any> {
+  const base = area === "global" ? GLOBAL : path.startsWith("/v2/billing/") ? BILLING : AUTH
+  if (path === SUMMARY && area !== "global") throw new WBError("WorkBuddy积分汇总区域不符")
+  if (d && d.region !== area) throw new WBError("WorkBuddy登录区域不符")
   if (d?.cancelled) throw new WBError("WorkBuddy登录已取消")
   let r: any
   try {
-    r = await fetch(base + path, { method, headers: h, ...(body === undefined ? {} : { body: JSON.stringify(body) }), timeout: 20,
+    r = await fetch(base + path, { method, headers: h, ...(body === undefined ? {} : { body: JSON.stringify(body) }), timeout: path === SUMMARY ? 4 : 20,
       handleRedirect: async () => null, ...(d?.controller ? { signal: d.controller.signal } : {}) })
   } catch { throw new WBError(d?.cancelled ? "WorkBuddy登录已取消" : "WorkBuddy网络请求失败，请重试") }
   if (d?.cancelled) throw new WBError("WorkBuddy登录已取消")
   if (r.status < 200 || r.status >= 300) throw new WBError(`WorkBuddy请求失败（HTTP ${r.status}）`, r.status === 401)
   // Only this state's own cookies, returned by the fixed AUTH host. Never read browser/global cookies.
-  if (d && base === AUTH && Array.isArray(r.cookies)) for (const cookie of r.cookies) {
+  if (d && Array.isArray(r.cookies)) for (const cookie of r.cookies) {
     const name = cookie?.name, value = cookie?.value
     if (typeof name === "string" && /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/.test(name) && typeof value === "string" && /^[\x21-\x7e]*$/.test(value) && !/[;,]/.test(value) && value.length <= 4096) d.cookies[name] = value
   }
   let b: any; try { b = await r.json() } catch { throw new WBError("WorkBuddy响应不是有效JSON") }
   if (!b || !Number.isInteger(b.code)) throw new WBError("WorkBuddy响应结构无效")
+  if (area === "global" && path.startsWith("/v2/plugin/login/account?") && b.code === 12151) return null
   if (pending && b.code === 11217) return null
   if (b.code !== 0) {
     if (pending && typeof b.msg === "string" && b.msg.trim().toLowerCase() === "login ing") return null
@@ -3047,17 +3294,29 @@ async function wire(base: string, path: string, method: string, h: Record<string
   if (!b.data || typeof b.data !== "object" || Array.isArray(b.data)) throw new WBError("WorkBuddy响应数据无效")
   return b.data
 }
-function loginHeaders(d: Login): Record<string, string> { const h = headers(); const cookie = Object.entries(d.cookies).map(([k,v]) => `${k}=${v}`).join("; "); if (cookie) h.Cookie = cookie; return h }
+function loginHeaders(d: Login, identity = false): Record<string, string> {
+  const h = headers(d.region)
+  if (d.region === "global") {
+    if (!identity) h["X-No-Authorization"] = "true"
+    if (!d.state) h["X-Domain"] = "www.workbuddy.ai"
+    h["X-No-User-Id"] = h["X-No-Enterprise-Id"] = h["X-No-Department-Info"] = "true"
+  }
+  const cookie = Object.entries(d.cookies).map(([k,v]) => `${k}=${v}`).join("; ")
+  if (cookie) h.Cookie = cookie
+  return h
+}
 export function cancel(d: Login) { d.cancelled = true; if (d.timer != null) clearTimeout(d.timer); d.timer = undefined; d.wake?.(); d.wake = undefined; d.controller?.abort(); d.cookies = {}; d.state = ""; d.url = ""; flows.delete(d) }
-export async function begin(valid: () => boolean): Promise<Login> {
-  const d: Login = { url: "", state: "", expiresAt: Date.now() + 10 * 60000, cancelled: false, consumed: false, cookies: {}, ...(typeof AbortController === "function" ? { controller: new AbortController() } : {}) }; flows.add(d)
+export async function begin(valid: () => boolean, area: Region = "cn"): Promise<Login> {
+  const d: Login = { region: area, url: "", state: "", expiresAt: Date.now() + 10 * 60000, cancelled: false, consumed: false, cookies: {}, ...(typeof AbortController === "function" ? { controller: new AbortController() } : {}) }; flows.add(d)
   try {
     active(d, valid)
-    const b = await wire(AUTH, "/v2/plugin/auth/state?platform=CLI", "POST", loginHeaders(d), {}, d)
+    const b = await wire(d.region, "/v2/plugin/auth/state?platform=CLI", "POST", loginHeaders(d), {}, d)
     active(d, valid); d.state = text(b.state, 4096)
     const url = text(b.authUrl, 8192)
     // Browser navigation only. Tokens never go to a server supplied host.
-    if (!/^https:\/\/(?:[a-z0-9-]+\.)*(?:tencent\.com|codebuddy\.cn|workbuddy\.cn)(?::443)?(?:[/?#]|$)/i.test(url)) throw new WBError("WorkBuddy授权地址不可信")
+    const allowed = d.region === "global" ? /^https:\/\/(?:[a-z0-9-]+\.)*(?:workbuddy|codebuddy)\.ai(?::443)?(?:[/?#]|$)/i
+      : /^https:\/\/(?:[a-z0-9-]+\.)*(?:tencent\.com|codebuddy\.cn|workbuddy\.cn)(?::443)?(?:[/?#]|$)/i
+    if (!allowed.test(url)) throw new WBError("WorkBuddy授权地址不可信")
     d.url = url; return d
   } catch (e) { cancel(d); throw e }
 }
@@ -3069,37 +3328,42 @@ export async function finish(d: Login, valid: () => boolean): Promise<void> {
     let token: any = null
     while (!token) {
       active(d, valid)
-      token = await wire(AUTH, "/v2/plugin/auth/token?state=" + encodeURIComponent(d.state), "GET", loginHeaders(d), undefined, d, true)
+      token = await wire(d.region, "/v2/plugin/auth/token?state=" + encodeURIComponent(d.state), "GET", loginHeaders(d), undefined, d, true)
       active(d, valid)
       if (!token || !token.accessToken) { token = null; await wait(d) }
     }
-    const access = text(token.accessToken), refresh = text(token.refreshToken), dom = domain(token.domain), expiresAt = tokenExpiry(token.expiresIn)
-    // Access token belongs to the chosen CN profile; identity comes from the same auth flow.
-    const h = loginHeaders(d); h.Authorization = "Bearer " + access; h["X-Domain"] = dom
-    const info = await wire(AUTH, "/v2/plugin/login/account?state=" + encodeURIComponent(d.state), "GET", h, undefined, d)
-    active(d, valid)
-    if (info.enterpriseId || info.enterprise_id) throw new WBError("仅支持WorkBuddy国内个人账号，请使用个人身份登录")
-    const uid = text(info.uid, 512), id = "workbuddy:cn:cli:" + encodeURIComponent(uid)
+    const access = text(token.accessToken), refresh = text(token.refreshToken), expiresAt = tokenExpiry(token.expiresIn)
+    const dom = domain(d.region === "global" && !token.domain ? "www.workbuddy.ai" : token.domain, d.region)
+    let info: any
+    do {
+      active(d, valid)
+      const h = loginHeaders(d, true); h.Authorization = "Bearer " + access; h["X-Domain"] = dom
+      info = await wire(d.region, "/v2/plugin/login/account?state=" + encodeURIComponent(d.state), "GET", h, undefined, d)
+      active(d, valid)
+      if (!info) await wait(d)
+    } while (!info)
+    if (info.enterpriseId || info.enterprise_id) throw new WBError("仅支持WorkBuddy个人账号，请使用个人身份登录")
+    const uid = text(info.uid, 512), id = accountID(d.region, uid)
     const name = typeof info.nickname === "string" && info.nickname.trim() ? info.nickname.trim().slice(0, 512) : "WorkBuddy"
-    const rows = credentials(), previous = rows.find(c => c.id === id)
+    const rows = credentials(d.region), previous = rows.find(c => c.id === id)
     const credential = { id, uid, domain: dom, name: previous?.name || name, access, refresh, expiresAt }
-    active(d, valid); persist([...rows.filter(c => c.id !== id), credential]); changeDetailIdentity(id)
+    active(d, valid); persist(d.region, [...rows.filter(c => c.id !== id), credential]); changeDetailIdentity(id)
   } finally { cancel(d) }
 }
 async function refresh(c: Credential): Promise<Credential> {
-  const key = c.id + ":" + c.refresh
+  const area = region(c.id), key = c.id + ":" + c.refresh
   const existing = refreshing.get(key); if (existing) return existing
   const task = (async () => {
     if (!same(c)) throw new WBError("WorkBuddy账号已退出或登录已更新")
     let candidate = pendingRefresh.get(key)
     if (candidate && candidate.until <= Date.now()) throw new WBError("WorkBuddy轮换令牌未能保存且已过期，请重新登录", true)
     if (!candidate) {
-      const b = await wire(AUTH, "/v2/plugin/auth/token/refresh", "POST", headers(c, true))
-      const next: Credential = { ...c, access: text(b.accessToken), refresh: b.refreshToken == null ? c.refresh : text(b.refreshToken), expiresAt: tokenExpiry(b.expiresIn), domain: b.domain == null ? c.domain : domain(b.domain) }
+      const b = await wire(area, "/v2/plugin/auth/token/refresh", "POST", headers(area, c, true), area === "global" ? {} : undefined)
+      const next: Credential = { ...c, access: text(b.accessToken), refresh: b.refreshToken == null ? c.refresh : text(b.refreshToken), expiresAt: tokenExpiry(b.expiresIn), domain: b.domain == null ? c.domain : domain(b.domain, area) }
       candidate = { credential: next, until: next.expiresAt || Date.now() + 300000 }; pendingRefresh.set(key, candidate)
     }
-    const rows = credentials(); if (!same(c)) { pendingRefresh.delete(key); throw new WBError("WorkBuddy账号已退出或登录已更新") }
-    persist(rows.map(x => x.id === c.id ? candidate!.credential : x)); pendingRefresh.delete(key); return candidate.credential
+    const rows = credentials(area); if (!same(c)) { pendingRefresh.delete(key); throw new WBError("WorkBuddy账号已退出或登录已更新") }
+    persist(area, rows.map(x => x.id === c.id ? candidate!.credential : x)); pendingRefresh.delete(key); return candidate.credential
   })()
   refreshing.set(key, task); try { return await task } finally { refreshing.delete(key) }
 }
@@ -3114,7 +3378,7 @@ export function parrot(s: any, old?: WorkBuddyCredits): WorkBuddyCredits {
   const current = snapshot(s)
   if (!current.reliable) {
     const error = !s ? "Parrot未提供WorkBuddy个人积分快照" : `Parrot WorkBuddy积分${current.status}，未可靠提供`
-    return old?.reliable ? { ...old, checkin: current.checkin, currentStatus: current.status, error: error + "，显示此前快照" } : { ...current, error }
+    return old?.reliable && (!s || (current.realm ?? "cn") === (old.realm ?? "cn")) ? { ...old, checkin: current.checkin, currentStatus: current.status, error: error + "，显示此前快照" } : { ...current, error }
   }
   return current
 }
@@ -3124,27 +3388,82 @@ export function snapshot(s: any): WorkBuddyCredits {
   if (c.scope === "enterprise" || c.unit && c.unit !== "credits") return unknown("WorkBuddy个人积分未提供")
   const remaining = number(c.remaining), capacity = number(c.capacity), used = number(c.used)
   const reliable = complete && s.status === "known" && c.reliable === true && remaining != null && (capacity == null || remaining <= capacity) && (used == null || capacity == null || Math.abs(capacity - remaining - used) <= 0.000001)
-  const packages = Array.isArray(s.packages) ? s.packages.map((p: any) => ({ name: typeof p?.name === "string" ? p.name : "资源包", remaining: number(p?.remaining), capacity: number(p?.capacity), used: number(p?.used), expiresAt: cnTime(p?.expiresAt), cycleEnd: cnTime(p?.cycleEnd) })) : []
-  return { checkin: workBuddyCheckin(s.checkin, s.checkin?.observedAt ?? s.checkin?.observed_at, s.errors?.checkin ? "Parrot签到查询失败" : undefined), remaining, capacity, used, reliable, complete, status: typeof s.status === "string" ? s.status : "unknown", fetchedAt: typeof s.fetchedAt === "number" && s.fetchedAt > 0 && s.fetchedAt <= 8640000000000000 ? s.fetchedAt : null, packages }
+  const parseTime = s.realm === "global" ? globalTime : cnTime
+  const packages = Array.isArray(s.packages) ? s.packages.map((p: any) => ({ name: typeof p?.name === "string" ? p.name : "资源包", remaining: number(p?.remaining), capacity: number(p?.capacity), used: number(p?.used), expiresAt: parseTime(p?.expiresAt), cycleEnd: parseTime(p?.cycleEnd) })) : []
+  return { ...(s.realm === "global" ? { realm: "global" as const } : {}), checkin: s.realm === "global" ? undefined : workBuddyCheckin(s.checkin, s.checkin?.observedAt ?? s.checkin?.observed_at, s.errors?.checkin ? "Parrot签到查询失败" : undefined), remaining, capacity, used, reliable, complete, status: typeof s.status === "string" ? s.status : "unknown", fetchedAt: typeof s.fetchedAt === "number" && s.fetchedAt > 0 && s.fetchedAt <= 8640000000000000 ? s.fetchedAt : null, packages }
 }
-function normalize(p: any) {
-  const prefix = ["Size", "Remain", "Used"].some(k => p["CycleCapacity" + k] !== undefined || p["CycleCapacity" + k + "Precise"] !== undefined) ? "CycleCapacity" : "Capacity"
-  const val = (suffix: string) => number(Object.prototype.hasOwnProperty.call(p, prefix + suffix + "Precise") ? p[prefix + suffix + "Precise"] : p[prefix + suffix])
+function globalTime(v: any): string | null {
+  if (typeof v === "number" || typeof v === "string" && /^\d+$/.test(v)) return epoch(v)
+  return typeof v === "string" && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(v.trim()) ? cnTime(v) : null
+}
+// CreditGroups and Packages describe the same balance at different levels. Never add them together.
+function cycleTotals(rows: unknown, balance: number, grouped: boolean) {
+  if (!Array.isArray(rows) || !rows.length) return
+  const kinds = new Set<string>()
+  let capacity = 0, remaining = 0
+  for (const row of rows) {
+    if (!row || typeof row !== "object") return
+    if (grouped) {
+      if (!["plan_base", "plan_bonus", "addon", "benefit"].includes(row.Kind) || kinds.has(row.Kind)) return
+      kinds.add(row.Kind)
+    }
+    const left = number(row.CycleRemainCapacity), spent = number(row.CycleUsedCapacity), total = number(row.CycleTotalCapacity)
+    if (left == null || (row.CycleUsedCapacity != null && spent == null) || (row.CycleTotalCapacity != null && total == null)) return
+    if (total == null && spent == null) return
+    const size = total ?? left + spent!
+    if (left > size || (spent != null && Math.abs(size - left - spent) > 0.000001)) return
+    capacity += size; remaining += left
+  }
+  if (capacity > 0 && capacity <= Number.MAX_SAFE_INTEGER && balance <= capacity && Math.abs(remaining - balance) <= 0.000001)
+    return { capacity, used: capacity - balance }
+}
+// International Plans & Usage treats TotalCredits as the balance, not the package capacity.
+async function globalSummary(c: Credential): Promise<{ remaining: number | null; totals?: { capacity: number; used: number }; note?: string }> {
+  try {
+    const result = await wire("global", SUMMARY, "POST", headers("global", c), {})
+    const remaining = number(result.TotalCredits)
+    if (remaining != null) {
+      const totals = cycleTotals(result.CreditGroups, remaining, true) ?? cycleTotals(result.Packages, remaining, false)
+      return { remaining, totals }
+    }
+    return { remaining: null, note: "官网汇总未返回有效剩余积分" }
+  } catch (e) {
+    const status = e instanceof WBError ? e.message.match(/(?:HTTP|code) \d+/)?.[0] : undefined
+    return { remaining: null, note: status ? `官网汇总查询失败（${status}）` : "官网汇总暂时不可用" }
+  }
+}
+function normalize(p: any, area: Region) {
+  const international = area === "global", date = international ? globalTime : cnTime
+  const expiresAt = date(p.PackageEndTime) ?? date(p.EndTime) ?? epoch(p.DeductionEndTime) ?? (international ? globalTime(p.ExpiredTime) : null)
+  const cycleEnd = date(p.CycleEndTime)
+  const cycle = ["Size", "Remain", "Used"].some(k => p["CycleCapacity" + k] !== undefined || p["CycleCapacity" + k + "Precise"] !== undefined)
+  let prefix = cycle ? "CycleCapacity" : "Capacity", source = p, precise = false
+  if (international && number(p.CapacityType) === 4) {
+    const slices = p.SlicePeriodUsageDetails, start = globalTime(p.CycleStartTime)
+    precise = true
+    if (!((slices == null || Array.isArray(slices) && !slices.length) && start && cycleEnd && Date.parse(start) <= Date.now() &&
+        Date.now() <= Date.parse(cycleEnd) && (!expiresAt || Date.now() <= Date.parse(expiresAt)) && ![1, 2].includes(Number(p.Status)) &&
+        number(p.CycleCapacitySizePrecise) != null && number(p.CycleCapacityRemainPrecise) != null)) {
+      prefix = "SlicePeriodCapacity"; source = Array.isArray(slices) ? slices[0] ?? {} : {}
+    }
+  } else if (international && "CapacitySizePrecise" in p && number(p.CapacitySizePrecise) !== 0) prefix = "Capacity"
+  const val = (suffix: string) => number(precise || Object.prototype.hasOwnProperty.call(source, prefix + suffix + "Precise") ? source[prefix + suffix + "Precise"] : source[prefix + suffix])
   const capacity = val("Size"), remaining = val("Remain"); let used = val("Used")
-  const invalidPrecise = ["Size", "Remain", "Used"].some(k => Object.prototype.hasOwnProperty.call(p, prefix + k + "Precise") && val(k) == null)
+  const invalidPrecise = ["Size", "Remain", "Used"].some(k => Object.prototype.hasOwnProperty.call(source, prefix + k + "Precise") && val(k) == null)
   let reliable = remaining != null && !invalidPrecise && (capacity == null || remaining <= capacity)
   if (used == null && reliable && capacity != null) used = capacity - remaining!
   if (capacity != null && used != null && remaining != null && Math.abs(capacity - used - remaining) > 0.000001) reliable = false
   if (capacity != null && used != null && used > capacity) reliable = false
-  return { name: typeof p.PackageName === "string" ? p.PackageName : "资源包", capacity, remaining, used, reliable, expiresAt: cnTime(p.PackageEndTime) ?? cnTime(p.EndTime) ?? epoch(p.DeductionEndTime), cycleEnd: cnTime(p.CycleEndTime) }
+  return { name: typeof p.PackageName === "string" ? p.PackageName : "资源包", capacity, remaining, used, reliable, expiresAt, cycleEnd }
 }
 export async function read(c: Credential, observed?: (value: unknown) => void): Promise<Account | null> {
+  const area = region(c.id)
   const make = (credits: WorkBuddyCredits, readError?: string): Account => ({ id: c.id, name: c.name, provider: "workbuddy", enabled: true, available: true, fiveHour: emptyWindow(), sevenDay: emptyWindow(), resetCredits: null, credits, ...(readError ? { readError } : {}) })
   try {
     let token = c, refreshed = false
     if (!c.expiresAt || c.expiresAt - Date.now() <= 300000) { token = await refresh(c); refreshed = true }
     observed?.(token)
-    const date = (ms: number) => new Date(ms + 8 * 3600000).toISOString().slice(0,19).replace("T", " ")
+    const date = (ms: number) => new Date(ms + (area === "cn" ? 8 * 3600000 : 0)).toISOString().slice(0,19).replace("T", " ")
     const begin = date(Date.now()), end = date(Date.now() + 365 * 101 * 86400000)
     const packages: ReturnType<typeof normalize>[] = [], pages = new Set<string>(), accountIds = new Set<string>(), deadline = Date.now() + 60000
     let count: number | null = null, complete = false
@@ -3153,8 +3472,8 @@ export async function read(c: Credential, observed?: (value: unknown) => void): 
       if (!same(token)) throw new WBError("WorkBuddy账号已退出或登录已更新")
       const body = { PageSize: 100, PageNumber: page, ProductCode: "p_tcaca", Status: [0,3], PackageEndTimeRangeBegin: begin, PackageEndTimeRangeEnd: end }
       let b: any
-      try { b = await wire(BILLING, "/v2/billing/meter/get-user-resource", "POST", headers(token), body) }
-      catch (e) { if (!(e instanceof WBError) || !e.invalid || refreshed) throw e; token = await refresh(token); observed?.(token); refreshed = true; b = await wire(BILLING, "/v2/billing/meter/get-user-resource", "POST", headers(token), body) }
+      try { b = await wire(area, "/v2/billing/meter/get-user-resource", "POST", headers(area, token), body) }
+      catch (e) { if (!(e instanceof WBError) || !e.invalid || refreshed) throw e; token = await refresh(token); observed?.(token); refreshed = true; b = await wire(area, "/v2/billing/meter/get-user-resource", "POST", headers(area, token), body) }
       if (!same(token)) throw new WBError("WorkBuddy账号已退出或登录已更新")
       if (Date.now() >= deadline) throw new WBError("WorkBuddy积分分页读取超时，保留此前快照")
       const response = b.Response
@@ -3166,7 +3485,7 @@ export async function read(c: Credential, observed?: (value: unknown) => void): 
       if (!Array.isArray(rows) || rows.length > 100 || rows.some(p => !p || typeof p !== "object" || Array.isArray(p))) throw new WBError("WorkBuddy积分资源列表无效")
       const signature = JSON.stringify(rows); if (rows.length && pages.has(signature)) throw new WBError("WorkBuddy积分分页重复"); pages.add(signature)
       for (const p of rows) if (p.AccountId != null) { const id = String(p.AccountId); if (accountIds.has(id)) throw new WBError("WorkBuddy积分资源重复"); accountIds.add(id) }
-      packages.push(...rows.map(normalize))
+      packages.push(...rows.map((p: any) => normalize(p, area)))
       if (packages.length >= count) { complete = packages.length === count; break }
       if (!rows.length || rows.length < 100) break
     }
@@ -3174,36 +3493,54 @@ export async function read(c: Credential, observed?: (value: unknown) => void): 
     const sum = (k: "remaining" | "capacity" | "used") => packages.length && packages.every(p => p[k] != null) ? packages.reduce((n,p) => n + p[k]!, 0) : null
     const reliable = packages.length > 0 && packages.every(p => p.reliable) && number(sum("remaining")) != null
     const credits: WorkBuddyCredits = { remaining: sum("remaining"), capacity: sum("capacity"), used: sum("used"), reliable, status: packages.length ? reliable ? "known" : "partial" : "empty", complete, fetchedAt: Date.now(), packages: packages.map(({ reliable, ...p }) => p) }
-    // Read-only upstream queries. Never call checkin, claim_trial, payment or refresh-status actions.
-    const started = Date.now()
-    try {
-      let status: any
-      try { status = await wire(BILLING, "/v2/billing/meter/checkin-activity-status", "POST", headers(token), {}) }
-      catch (e) {
-        if (!(e instanceof WBError) || !e.message.includes("HTTP 404")) throw e
-        status = await wire(BILLING, "/v2/billing/meter/checkin-status", "POST", headers(token), {})
+    if (area === "global") {
+      if (!same(token)) return null
+      const summary = await globalSummary(token)
+      if (!same(token)) return null
+      if (summary.remaining != null) {
+        const matched = reliable && credits.remaining != null && Math.abs(credits.remaining - summary.remaining) <= 0.000001
+        const totals = summary.totals ?? (matched ? { capacity: credits.capacity, used: credits.used } : { capacity: null, used: null })
+        return make({ ...credits, ...totals, remaining: summary.remaining, reliable: true, status: "known", fetchedAt: Date.now(),
+          ...(matched ? {} : { complete: false,
+            summaryNote: packages.length ? "剩余积分来自官网汇总，资源包明细与汇总未完全匹配" : "剩余积分来自官网汇总，未返回资源包明细" }) })
       }
-      const observed = Date.now()
-      credits.checkin = workBuddyCheckin(status, observed, workBuddyDay(started) !== workBuddyDay(observed) ? "查询跨越北京时间日期边界" : undefined)
-    } catch { credits.checkin = workBuddyCheckin(null, null, "WorkBuddy签到查询失败") }
+      if (!reliable) credits.summaryNote = summary.note
+    } else {
+      // Read-only upstream queries. Never call checkin, claim_trial, payment or refresh-status actions.
+      const started = Date.now()
+      try {
+        let status: any
+        try { status = await wire(area, "/v2/billing/meter/checkin-activity-status", "POST", headers(area, token), {}) }
+        catch (e) {
+          if (!(e instanceof WBError) || !e.message.includes("HTTP 404")) throw e
+          status = await wire(area, "/v2/billing/meter/checkin-status", "POST", headers(area, token), {})
+        }
+        const observed = Date.now()
+        credits.checkin = workBuddyCheckin(status, observed, workBuddyDay(started) !== workBuddyDay(observed) ? "查询跨越北京时间日期边界" : undefined)
+      } catch { credits.checkin = workBuddyCheckin(null, null, "WorkBuddy签到查询失败") }
+    }
     if (!same(token)) return null
     const previous = officialCached()?.accounts.find(a => a.id === c.id)?.credits
-    if (!reliable && previous?.reliable) return make({ ...previous, checkin: credits.checkin, currentStatus: credits.status, error: `本次${credits.status}，显示此前快照` }, "WorkBuddy本次积分未可靠提供")
+    if (!reliable && previous?.reliable) {
+      const message = area === "global" ? `${credits.summaryNote}，显示此前快照` : `本次${credits.status}，显示此前快照`
+      return make({ ...previous, checkin: credits.checkin, currentStatus: credits.status, error: message }, message)
+    }
     return make(credits)
   } catch (e) {
-    if (!credentials().some(x => x.id === c.id)) return null
+    if (!credential(c.id)) return null
     const error = e instanceof WBError ? e.invalid && !e.message.includes("重新登录") ? `WorkBuddy凭据失效，请重新登录（${e.message}）` : e.message : "WorkBuddy积分读取失败，请重试"
     const previous = officialCached()?.accounts.find(a => a.id === c.id)?.credits
-    const a = make(previous ? { ...previous, checkin: workBuddyCheckin(null, null, "本次读取失败"), error } : { ...unknown(error), checkin: workBuddyCheckin(null, null, "本次读取失败") }, error)
+    const checkin = area === "cn" ? workBuddyCheckin(null, null, "本次读取失败") : undefined
+    const a = make({ ...(previous ?? unknown(error)), checkin, error }, error)
     if (e instanceof WBError && e.invalid) a.available = false
     return a
   }
 }
 }
-export const beginWorkBuddyLogin = WorkBuddyCN.begin
-export const finishWorkBuddyLogin = WorkBuddyCN.finish
-export const cancelWorkBuddyLogin = WorkBuddyCN.cancel
-export const mapWorkBuddySnapshot = WorkBuddyCN.snapshot
+export const beginWorkBuddyLogin = WorkBuddy.begin
+export const finishWorkBuddyLogin = WorkBuddy.finish
+export const cancelWorkBuddyLogin = WorkBuddy.cancel
+export const mapWorkBuddySnapshot = WorkBuddy.snapshot
 
 // Original WorkBuddy favicon source: assets/workbuddy-original.svg (not loaded at runtime).
 // https://assets.workbuddy.cn/web/workbuddy/f4728a12fe9cfe5a34da6b2fa827614041c84386/assets/logo.svg

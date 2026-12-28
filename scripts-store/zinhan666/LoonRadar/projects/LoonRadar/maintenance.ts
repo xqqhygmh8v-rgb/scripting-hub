@@ -3,7 +3,7 @@ import { lightLatency, measurement } from './client'
 import { armDelivery562, fits546, recoveredPart560, type Origin546 } from './delivery'
 import { batchV53, deliveryKey546, rowV53, slotsV53, triggerV53 } from './journal'
 import { autoRefresh, backlog, cachedRoutes, due, ipPlan580 } from './platforms'
-import { hold536, inactive528, overdue535, peerPaused } from './schedule'
+import { upgradeHeld801, canRequestUpgrade792, hold536, inactive528, overdue535, peerPaused } from './schedule'
 import { peer521, sharedBase562 } from './snapshots'
 import { claim526, selection, priority527, radarVersion, beforeReset, epoch525, get, hidden521, latencyAuto, maintenanceOn, memo, period523, recent, scopeKey, sizes501, versioned, watched527, within } from './storage'
 import { flowScope, previousBase, savedBoard, subtotal570, widgetBoard526 } from './traffic'
@@ -189,7 +189,8 @@ export async function maintain518(manual=false,foreground=false){
       const d=get('diag452'+size)
       if(d?.version===radarVersion&&d.stage!=='已提交'&&recent(d.begin,15000))return false
       const plan=versioned('next454'+size)
-      if(hold536(size,p,now,plan)||inactive528(size,p,d)||peerPaused(size,p,d)||!recent(p?.at,86400000)&&!recent(d?.begin,86400000))return false
+      if(hold536(size,p,now,plan)||peerPaused(size,p,d)||!recent(p?.at,86400000)&&!recent(d?.begin,86400000))return false
+      if(inactive528(size,p,d))return foreground&&!upgradeHeld801()&&canRequestUpgrade792(size,p,d)
       return !p?.card||p.version!==radarVersion||d?.stage!=='已提交'&&d?.begin>=p.begin||(overdue535(size,p,now,plan)||!recent(p.basic,1200000))&&prev.when>Number(p.basic||0)
     })
     const last=versioned(deliveryKey546)

@@ -3,13 +3,15 @@ import { fits546 } from './delivery'
 import { deliveryKey546, ownDiagV53, priorRuns531 } from './journal'
 import type { Run } from './lifecycle'
 import { newerResult } from './platforms'
-import { radarVersion, beforeReset, epoch525, get, helpers526, hidden521, hour, maintenanceOn, memo, recent, scopeKey, sizes501, versioned, watched527 } from './storage'
+import { radarVersion, beforeReset, epoch525, get, helpers526, hidden521, hour, maintenanceOn, memo, priority527, recent, scopeKey, sizes501, versioned, watched527 } from './storage'
 import { previousBase, savedBoard } from './traffic'
 
 export function schedule(run:Run){
   const d=ownDiagV53.get(run)||get('diag452'+run.size),priorTarget=versioned('next454'+run.size)
   const context=priorRuns531.get(run)
-  const last=priorTarget?.version===run.version&&(!priorTarget.slot||priorTarget.slot===run.slot)?
+  const discarded=context?.discarded801
+  const last=priorTarget?.version===run.version&&(!discarded||priorTarget.at!==discarded)&&
+    (priorTarget.slot||'默认')===(run.slot||'默认')?
     priorTarget:context?.plan||null
   const now=Date.now()
   const auth=/授权|配置|先运行设置/.test(d?.mcp||'')
@@ -17,7 +19,7 @@ export function schedule(run:Run){
   // A new display-only wake can arrive milliseconds before the old target.
   // Coalesce that tail once into the normal five-minute check. Keep useful
   // absolute targets (including true module checks) through subsequent echoes.
-  const background=!run.tapAt&&d?.tag===run.tag&&(run.size==='大'||run.size==='竖屏')
+  const background=!run.tapAt&&d?.tag===run.tag&&sizes501.includes(run.size)
   const complete=background&&!auth&&!failed&&d.basic>0
   const imminent=(at:number)=>at>now&&at<now+60000
   const inherit=(at:number)=>complete&&imminent(at)?now+300000:at
@@ -28,6 +30,11 @@ export function schedule(run:Run){
   // A verified partial handoff is a cache read, not another failed network attempt.
   if(!auth&&d?.tag===run.tag&&(d.echo750||d.part553&&d.part553===run.handoff546?.partAt)&&
      d.stage!=='执行异常'&&d.cache!=='写入失败'&&d.mcp==='部分成功'&&!d.fallback){
+    if(d.echo750&&context?.timeoutEcho792){
+      const plan=context.plan
+      return {date:Math.max(now+60000,plan.date),rounds:plan.rounds||0,delays:plan.delays||0,
+        failures:plan.failures,why:'统计超时复查',preserved:true}
+    }
     const date=Math.min(now+300000,previous>now?Math.max(background?now+60000:now,previous):Infinity)
     return {date,delays:0,rounds:0,failures:0,why:'分项复查'}
   }
@@ -121,20 +128,51 @@ export function nextRefresh(run:Run){
 }
 
 // A foreground recovery can replace the very record the user came to inspect.
+// The size-wide plan and receipt are separate writes. An interrupted write
+// can leave a different slot's plan even when the last receipt is missing.
+export function samePlan803(plan:any,slot?:string){
+ return !!plan&&(plan.slot||'默认')===(slot||'默认')
+}
+
 export function overdue535(size:string,p:any,now=Date.now(),plan?:any){
  if(!p?.card||p.version!==radarVersion||!p.basic||p.basic>now-300000)return false
  if(plan===undefined)plan=versioned('next454'+size)
- if(!Number.isFinite(plan?.at)||!Number.isFinite(plan?.date)||plan.date<=0||plan.date<p.basic||plan.at<p.begin)return false
+ if(!samePlan803(plan,p.slot)||!Number.isFinite(plan?.at)||!Number.isFinite(plan?.date)||plan.date<=0||plan.date<p.basic||plan.at<p.begin)return false
  return plan.date<=now
 }
 
 export function hold536(size:string,p:any,now:number,n=versioned('next454'+size)){
- return p?.version===radarVersion&&n?.at>=p.begin&&n.date>now&&n.date<=now+1800000&&
+ return p?.version===radarVersion&&samePlan803(n,p.slot)&&n?.at>=p.begin&&n.date>now&&n.date<=now+1800000&&
    (n.why==='等待授权'||n.why==='基础异常退避'||n.failures>0)
 }
 
 export function inactive528(k:string,p=get('post452'+k),d=get('diag452'+k)){
  return (k==='小'||k==='中')&&!!p?.version&&p.version!==radarVersion&&!recent(Math.max(d?.begin||0,p.at||0),3600000)
+}
+
+// A quiet compact family could have been removed. Give it one opportunity
+// per installed version in the foreground only. Never turn the old receipt
+// into a live background peer or a fresh sample.
+export const upgradeKey792=(size:string)=>'manual451.compactUpgrade.'+size
+export function quietUpgrade792(k:string,p:any,d:any){
+  if(!p?.card||p.fallback||!recent(p.at,24*hour)||!inactive528(k,p,d)||
+     !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(p.version)||beforeReset(p.at)||hidden521(p.at)||
+     versioned(upgradeKey792(k)))return false
+  const order=(v:string)=>v.split('.').reduce((n,s)=>n*1000+Number(s),0)
+  return order(p.version)<order(radarVersion)
+}
+
+// Old installs stored only a timestamp. Keep a short overlap guard for
+// those writes and rejected reloads, not an entire five-minute cooldown.
+export function upgradeHeld801(){
+  const p=get('upgrade5300')
+  return recent(p?.when,p?.version===radarVersion&&!p.rejected?300000:15000)
+}
+
+export function canRequestUpgrade792(k:string,p:any,d:any){
+  return quietUpgrade792(k,p,d)&&!priority527()&&
+      !recent(versioned('quick451')?.when,15000)&&!recent(versioned('manual451.reload534')?.when,15000)&&
+      !recent(versioned(deliveryKey546)?.at,15000)&&!recent(versioned('manual451.sync535')?.when,15000)
 }
 
 export function peerWait536(size:string,state=get('peer5300'+size),post=get('post452'+size),diag=get('diag452'+size)){

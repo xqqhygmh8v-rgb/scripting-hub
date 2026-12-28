@@ -13,6 +13,7 @@ import {
   Image,
   List,
   Menu,
+  NavigationLink,
   Picker,
   ProgressView,
   Section,
@@ -25,15 +26,18 @@ import {
   useRef,
   useState,
 } from "scripting"
+import { CHANGE } from "../constants/diffColors"
 import type {
   GitHubActor,
   GitHubComment,
   GitHubCommitFile,
+  GitHubCommitSummary,
   GitHubIssueItem,
   GitHubLabel,
   GitHubMilestone,
   GitHubPullCheckItem,
   GitHubPullReview,
+  GitHubPullReviewComment,
   GitHubPullReviewEvent,
   GitHubReaction,
   GitHubReactionContent,
@@ -44,15 +48,20 @@ import {
   addIssueReaction,
   createRepoLabel,
   deleteCommentReaction,
+  deleteIssueComment,
   deleteIssueReaction,
+  deleteRepoBranch,
   deleteRepoLabel,
   getIssueOrPull,
+  verifyMergedBranch,
   getRepo,
   listCommentReactions,
   listCommitCheckRuns,
   listIssueComments,
   listIssueReactions,
+  listPullCommits,
   listPullFiles,
+  listPullReviewComments,
   listPullReviews,
   listRepoAssignees,
   listRepoLabels,
@@ -60,17 +69,21 @@ import {
   lockIssue,
   markPullReadyForReview,
   mergePullRequest,
+  requestPullReviewers,
   submitPullReview,
   unlockIssue,
   updateIssueAssignees,
+  updateIssueComment,
   updateIssueItem,
   updateIssueMilestone,
   updateIssueState,
+  updatePullRequestBranch,
 } from "../api/githubApi"
 import { FilledSegmentedControl } from "../components/FilledSegmentedControl"
 import { DiffViewer } from "../components/DiffViewer"
 import { FormRow } from "../components/FormRow"
 import { FormSheet } from "../components/FormSheet"
+import { useObservableField } from "../hooks/useObservableField"
 import { GitHubMarkdown } from "../components/GitHubMarkdown"
 import { ImageViewer } from "../components/ImageViewer"
 import { AvatarView } from "../components/AvatarView"
@@ -79,11 +92,12 @@ import { GitHubLabelPills } from "../components/LanguageBadge"
 import { toastContent } from "../components/Toast"
 import { useToast } from "../hooks/useToast"
 import { getVerifiedUser, hasToken } from "../services/authStore"
-import { getRepoSnapshot } from "../services/detailCache"
+import { deleteRepoSnapshot, getRepoSnapshot } from "../services/detailCache"
 import { canWriteRepo } from "../utils/github"
+import { CommitDetailPage } from "./CommitDetailPage"
 import { parseUnifiedPatchToFileDiff } from "../utils/patchDiff"
-import { relativeTime } from "../utils/format"
-import { CARD_BORDER, SOFT_BG } from "../constants/theme"
+import { commitTitle, relativeTime, shortOid } from "../utils/format"
+import { CARD_BORDER, SOFT_BG, groupedNavigation } from "../constants/theme"
 import {
   COLOR_ACCENT,
   COLOR_GREEN,
@@ -149,7 +163,7 @@ function ReactionBar({
               <Capsule
                 stroke={{
                   shapeStyle: info.mine
-                    ? { light: "rgba(0, 122, 255, 0.45)", dark: "rgba(10, 132, 255, 0.58)" }
+                    ? CARD_BORDER.pillStar
                     : CARD_BORDER.subtle,
                   strokeStyle: { lineWidth: 0.9 },
                 }}
@@ -199,15 +213,142 @@ function ReactionBar({
   )
 }
 
+function EditItemSheet({
+  kind,
+  initialTitle,
+  initialBody,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  kind: string
+  initialTitle: string
+  initialBody: string
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: (title: string, body: string) => void
+}) {
+  const titleField = useObservableField(initialTitle)
+  const bodyField = useObservableField(initialBody)
+  return (
+    <FormSheet
+      navigationTitle={`编辑 ${kind}`}
+      confirmTitle={busy ? "保存中…" : "保存"}
+      confirmDisabled={busy || !titleField.hasValidText}
+      interactiveDismissDisabled={busy}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={() => onConfirm(titleField.getValue().trim(), bodyField.getValue())}
+    >
+      <Section>
+        <FormRow label="标题" observable={titleField.obs} prompt="输入标题" />
+        <FormRow label="正文" observable={bodyField.obs} prompt="支持 Markdown" multiline />
+      </Section>
+    </FormSheet>
+  )
+}
+
+function CreateRepoLabelSection({
+  busy,
+  inlineHint,
+  onCreate,
+}: {
+  busy: boolean
+  inlineHint: string | null
+  onCreate: (name: string, color: string, resetName: () => void) => void
+}) {
+  const nameField = useObservableField("")
+  const colorField = useObservableField("0969da")
+  return (
+    <Section
+      header={<Text>新建仓库标签</Text>}
+      footer={
+        inlineHint ? (
+          <Text foregroundStyle={inlineHint.startsWith("✓") ? COLOR_GREEN : COLOR_RED}>
+            {inlineHint}
+          </Text>
+        ) : undefined
+      }
+    >
+      <FormRow label="名称" observable={nameField.obs} prompt="如 enhancement" />
+      <FormRow label="颜色" observable={colorField.obs} prompt="6 位 HEX，如 0969da" />
+      <Button
+        title="添加到仓库标签"
+        action={() =>
+          onCreate(nameField.getValue().trim(), colorField.getValue().trim() || "0969da", () =>
+            nameField.setValue("")
+          )
+        }
+        disabled={busy || !nameField.hasValidText}
+      />
+    </Section>
+  )
+}
+
+function SubmitReviewSheet({
+  isSelfPr,
+  initialEvent,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  isSelfPr: boolean
+  initialEvent: GitHubPullReviewEvent
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: (event: GitHubPullReviewEvent, body: string) => void
+}) {
+  const [event, setEvent] = useState<GitHubPullReviewEvent>(initialEvent)
+  const bodyField = useObservableField("")
+  const needsBody = event === "REQUEST_CHANGES" || event === "COMMENT"
+  return (
+    <FormSheet
+      navigationTitle="提交代码审查"
+      confirmTitle={busy ? "提交中…" : "提交审查"}
+      confirmDisabled={busy || (needsBody && !bodyField.hasValidText)}
+      interactiveDismissDisabled={busy}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={() => onConfirm(event, bodyField.getValue())}
+    >
+      <Section header={<Text>审查决定</Text>}>
+        {isSelfPr ? (
+          <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>
+            GitHub 不支持批准或请求修改本人发起的 PR，可发表审查评论（Comment）。
+          </Text>
+        ) : (
+          <Picker title="操作" value={event} onChanged={(v: string) => setEvent(v as GitHubPullReviewEvent)}>
+            <Text tag="APPROVE">批准（Approve）</Text>
+            <Text tag="REQUEST_CHANGES">请求修改（Request changes）</Text>
+            <Text tag="COMMENT">仅发表审查评论（Comment）</Text>
+          </Picker>
+        )}
+        <FormRow
+          label="意见"
+          observable={bodyField.obs}
+          prompt={event === "APPROVE" ? "可选：补充审查评语" : "必填：说明具体意见或修改建议"}
+          multiline
+        />
+      </Section>
+    </FormSheet>
+  )
+}
+
 export function GitHubItemDetailPage({
   fullName,
   number,
   canWrite,
+  onItemChanged,
   onClose,
 }: {
   fullName: string
   number: number
   canWrite?: boolean
+  onItemChanged?: (updated: GitHubIssueItem) => void
   onClose?: () => void
 }) {
   const { toastState, showToast, handleToastChanged, toastPresented } = useToast()
@@ -215,7 +356,10 @@ export function GitHubItemDetailPage({
   const [comments, setComments] = useState<GitHubComment[]>([])
   const [prFiles, setPrFiles] = useState<GitHubCommitFile[]>([])
   const [prFilesLoaded, setPrFilesLoaded] = useState(false)
-  const [prTab, setPrTab] = useState<"discussion" | "files">("discussion")
+  const [prReviewComments, setPrReviewComments] = useState<GitHubPullReviewComment[]>([])
+  const [prCommits, setPrCommits] = useState<GitHubCommitSummary[]>([])
+  const [prCommitsLoaded, setPrCommitsLoaded] = useState(false)
+  const [prTab, setPrTab] = useState<"discussion" | "commits" | "files">("discussion")
   const [error, setError] = useState<string | null>(null)
   const [busyMessage, setBusyMessage] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -230,17 +374,16 @@ export function GitHubItemDetailPage({
   const [editBody, setEditBody] = useState("")
   const [repoLabels, setRepoLabels] = useState<GitHubLabel[]>([])
   const [selectedLabels, setSelectedLabels] = useState<string[]>([])
-  const [newLabelName, setNewLabelName] = useState("")
-  const [newLabelColor, setNewLabelColor] = useState("0969da")
   const [repoAssignees, setRepoAssignees] = useState<GitHubActor[]>([])
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([])
   const [repoMilestones, setRepoMilestones] = useState<GitHubMilestone[]>([])
   const [selectedMilestone, setSelectedMilestone] = useState<number | null>(null)
   const [reviewEvent, setReviewEvent] = useState<GitHubPullReviewEvent>("APPROVE")
-  const [reviewBody, setReviewBody] = useState("")
   const [sheetLoading, setSheetLoading] = useState(false)
   const [sheetSaving, setSheetSaving] = useState(false)
   const [sheetError, setSheetError] = useState<string | null>(null)
+  const [labelInlineHint, setLabelInlineHint] = useState<string | null>(null)
+  const [sheetSeq, setSheetSeq] = useState(0)
 
   const [resolvedCanWrite, setResolvedCanWrite] = useState<boolean | undefined>(() => {
     if (canWrite !== undefined) return canWrite
@@ -248,10 +391,20 @@ export function GitHubItemDetailPage({
     if (snap) return canWriteRepo(snap.repo, fullName, getVerifiedUser()?.login || "")
     return undefined
   })
+  const [isRepoArchived, setIsRepoArchived] = useState<boolean>(
+    () => Boolean(getRepoSnapshot(fullName)?.repo?.archived)
+  )
   const aliveRef = useRef(true)
+  const loadSeqRef = useRef(0)
+  const tabRef = useRef(prTab)
+  const reviewHead = useRef<string | undefined>(undefined)
+  const [filesError, setFilesError] = useState<string | null>(null)
+  const [commitsError, setCommitsError] = useState<string | null>(null)
+  const tabRequest = useRef({ files: 0, commits: 0 })
   const pendingReactionsRef = useRef<Set<string>>(new Set())
 
-  async function load() {
+  async function load(): Promise<GitHubIssueItem | null> {
+    const seq = ++loadSeqRef.current
     setError(null)
     try {
       const [nextItem, nextComments, nextIssueReactions] = await Promise.all([
@@ -259,7 +412,17 @@ export function GitHubItemDetailPage({
         listIssueComments(fullName, number),
         listIssueReactions(fullName, number).catch(() => [] as GitHubReaction[]),
       ])
-      if (!aliveRef.current) return
+      if (!aliveRef.current || seq !== loadSeqRef.current) return null
+      if (nextItem.isPullRequest && (!nextItem.headSha || nextItem.headSha !== item?.headSha || nextItem.number !== item?.number)) {
+        setPrFiles([])
+        setPrCommits([])
+        setPrFilesLoaded(false)
+        setPrCommitsLoaded(false)
+        setPrReviewComments([])
+        setPrChecks([])
+        setFilesError(null)
+        setCommitsError(null)
+      }
       setItem(nextItem)
       setComments(nextComments)
       setIssueReactions(nextIssueReactions)
@@ -269,7 +432,7 @@ export function GitHubItemDetailPage({
         void Promise.allSettled(
           targets.map(async (c) => [c.id, await listCommentReactions(fullName, c.id)] as const)
         ).then((settled) => {
-          if (!aliveRef.current) return
+          if (!aliveRef.current || seq !== loadSeqRef.current) return
           const map: Record<number, GitHubReaction[]> = {}
           for (const res of settled) {
             if (res.status === "fulfilled") map[res.value[0]] = res.value[1]
@@ -278,11 +441,14 @@ export function GitHubItemDetailPage({
         })
       }
 
-      if (canWrite === undefined && resolvedCanWrite === undefined && hasToken()) {
+      if (hasToken() && (resolvedCanWrite === undefined || !getRepoSnapshot(fullName))) {
         void getRepo(fullName)
           .then((repo) => {
-            if (aliveRef.current) {
-              setResolvedCanWrite(canWriteRepo(repo, fullName, getVerifiedUser()?.login || ""))
+            if (aliveRef.current && seq === loadSeqRef.current) {
+              setIsRepoArchived(Boolean(repo.archived))
+              if (canWrite === undefined) {
+                setResolvedCanWrite(canWriteRepo(repo, fullName, getVerifiedUser()?.login || ""))
+              }
             }
           })
           .catch(() => {})
@@ -294,48 +460,83 @@ export function GitHubItemDetailPage({
             ? listCommitCheckRuns(fullName, nextItem.headSha).catch(() => [] as GitHubPullCheckItem[])
             : Promise.resolve([] as GitHubPullCheckItem[]),
         ]).then(([reviews, checks]) => {
-          if (!aliveRef.current) return
+          if (!aliveRef.current || seq !== loadSeqRef.current) return
           setPrReviews(reviews)
           setPrChecks(checks)
         })
       }
 
-      if (nextItem.isPullRequest && prTab === "files") {
-        const files = await listPullFiles(fullName, number)
-        if (aliveRef.current) {
-          setPrFiles(files)
-          setPrFilesLoaded(true)
-        }
+      if (nextItem.isPullRequest && tabRef.current !== "discussion") {
+        await fetchPrTab(tabRef.current, seq, nextItem.headSha)
       }
+      return nextItem
     } catch (e: any) {
-      if (aliveRef.current) setError(String(e?.message || e))
+      if (aliveRef.current && seq === loadSeqRef.current) setError(String(e?.message || e))
+      return null
     }
   }
 
   useEffect(() => {
     aliveRef.current = true
     void load()
-    return () => { aliveRef.current = false }
+    return () => {
+      aliveRef.current = false
+      loadSeqRef.current++
+    }
   }, [fullName, number])
 
-  async function handlePrTabChange(next: "discussion" | "files") {
-    setPrTab(next)
-    if (next === "files" && !prFilesLoaded) {
-      try {
-        const files = await listPullFiles(fullName, number)
-        if (aliveRef.current) {
-          setPrFiles(files)
-          setPrFilesLoaded(true)
-        }
-      } catch (e: any) {
-        if (aliveRef.current) showToast("加载 PR 文件改动失败：" + String(e?.message || e), "error")
+  async function fetchPrTab(tab: "commits" | "files", seq: number, head?: string) {
+    const request = ++tabRequest.current[tab]
+    const current = () => aliveRef.current && seq === loadSeqRef.current && request === tabRequest.current[tab]
+    const setFailure = tab === "files" ? setFilesError : setCommitsError
+    setFailure(null)
+    try {
+      const [files, comments, commits] = await Promise.all([
+        tab === "files" ? listPullFiles(fullName, number) : [],
+        tab === "files" ? listPullReviewComments(fullName, number) : [],
+        tab === "commits" ? listPullCommits(fullName, number) : [],
+      ])
+      if (!current()) return
+      if (head && (await getIssueOrPull(fullName, number)).headSha !== head) {
+        throw new Error("PR 已更新，请下拉刷新后重新核对")
       }
+      if (!current()) return
+      if (tab === "files") {
+        setPrFiles(files)
+        setPrReviewComments(comments)
+        setPrFilesLoaded(true)
+      } else {
+        setPrCommits(commits)
+        setPrCommitsLoaded(true)
+      }
+    } catch (e: any) {
+      if (!current()) return
+      if (tab === "files") setPrFilesLoaded(false)
+      else setPrCommitsLoaded(false)
+      setFailure(String(e?.message || e))
     }
   }
 
-  async function handleComment() {
+  function handlePrTabChange(next: typeof prTab) {
+    tabRef.current = next
+    setPrTab(next)
+    if (next !== "discussion" && !(next === "files" ? prFilesLoaded : prCommitsLoaded)) {
+      void fetchPrTab(next, loadSeqRef.current, item?.headSha)
+    }
+  }
+
+  async function verifyHead(expected?: string): Promise<string> {
+    if (!expected || expected !== item?.headSha || (await getIssueOrPull(fullName, number)).headSha !== expected) {
+      throw new Error("PR 版本已变化或无法核对，请刷新并重新审阅")
+    }
+    if (!aliveRef.current) throw new Error("页面已关闭")
+    return expected
+  }
+
+  async function handleComment(initialDraft = "") {
     const body = await Dialog.prompt({
       title: `评论 #${number}`,
+      defaultValue: initialDraft,
       placeholder: "输入 Markdown 评论内容",
       confirmLabel: "发送",
       cancelLabel: "取消",
@@ -354,6 +555,123 @@ export function GitHubItemDetailPage({
     }
   }
 
+  async function handleEditComment(comment: GitHubComment) {
+    const nextBody = await Dialog.prompt({
+      title: "编辑评论",
+      defaultValue: comment.body,
+      placeholder: "输入新的评论内容",
+      confirmLabel: "保存",
+      cancelLabel: "取消",
+    })
+    if (!nextBody?.trim() || nextBody.trim() === comment.body.trim()) return
+    setBusyMessage("正在保存评论…")
+    try {
+      const updated = await updateIssueComment(fullName, comment.id, nextBody)
+      if (!aliveRef.current) return
+      setComments((prev) => prev.map((c) => (c.id === comment.id ? updated : c)))
+      showToast("评论已更新", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("编辑失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleDeleteComment(comment: GitHubComment) {
+    const ok = await Dialog.confirm({
+      title: "删除这条评论？",
+      message: "删除后将无法恢复。",
+      confirmLabel: "删除",
+    })
+    if (ok !== true) return
+    setBusyMessage("正在删除评论…")
+    try {
+      await deleteIssueComment(fullName, comment.id)
+      if (!aliveRef.current) return
+      setComments((prev) => prev.filter((c) => c.id !== comment.id))
+      showToast("评论已删除", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("删除失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleRequestReviewers() {
+    if (!item || !item.isPullRequest) return
+    const input = await Dialog.prompt({
+      title: "指定审查人（Reviewers）",
+      message: "输入 GitHub 用户名（多人用英文逗号分隔）",
+      defaultValue: (item.requestedReviewers || []).map((r) => r.login).join(", "),
+      placeholder: "例如 alice, bob",
+      confirmLabel: "提交",
+      cancelLabel: "取消",
+    })
+    if (!input?.trim()) return
+    const logins = input.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean)
+    if (logins.length === 0) return
+    setBusyMessage("正在指定审查人…")
+    try {
+      const updated = await requestPullReviewers(fullName, number, logins)
+      if (!aliveRef.current) return
+      setItem((prev) => (prev ? { ...prev, requestedReviewers: updated.requestedReviewers ?? prev.requestedReviewers } : prev))
+      showToast("已发送审查请求", "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("指定失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleUpdatePrBranch() {
+    if (!item || !item.isPullRequest) return
+    setBusyMessage("正在更新 PR 分支…")
+    try {
+      const msg = await updatePullRequestBranch(fullName, number, item.headSha)
+      if (!aliveRef.current) return
+      showToast(msg || "已合并最新基线提交到 PR 分支", "success")
+      await load()
+    } catch (e: any) {
+      if (aliveRef.current) showToast("更新分支失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleDeleteMergedHeadBranch(branchToDelete?: string) {
+    if (
+      !item?.headRepoFullName ||
+      item.headRepoFullName.toLowerCase() !== fullName.toLowerCase()
+    ) {
+      showToast("跨仓库（Fork）PR 无法从主仓库直接删除源分支", "warning")
+      return
+    }
+    const targetBranch = (branchToDelete || item?.headRef || "").trim()
+    if (!targetBranch || !item.merged || item.headRef !== targetBranch || targetBranch === item.baseRef) return
+    const sha = item.headSha
+    if (!sha) return showToast("缺少已合并提交版本，不能删除", "warning")
+    setBusyMessage("正在核对源分支…")
+    try {
+      await verifyMergedBranch(fullName, targetBranch, sha)
+      if (!aliveRef.current || !await Dialog.confirm({
+        title: `删除源分支「${targetBranch}」？`,
+        message: `${fullName} · ${sha}\n删除会移除远端分支。若有他人同时推送，请取消。`,
+        confirmLabel: "删除分支",
+      })) return
+      // GitHub 删除 ref 不提供条件写入，确认后再核对一次。
+      await verifyMergedBranch(fullName, targetBranch, sha)
+      if (!aliveRef.current) return
+      await deleteRepoBranch(fullName, targetBranch)
+      if (!aliveRef.current) return
+      deleteRepoSnapshot(fullName)
+      showToast(`已删除分支 ${targetBranch}`, "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("删除分支失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
   async function handleToggleState() {
     if (!item) return
     const target: "open" | "closed" = item.state === "open" ? "closed" : "open"
@@ -361,7 +679,21 @@ export function GitHubItemDetailPage({
     try {
       const updated = await updateIssueState(fullName, number, target)
       if (!aliveRef.current) return
-      setItem(updated)
+      deleteRepoSnapshot(fullName)
+      const mergedItem: GitHubIssueItem = {
+        ...item,
+        ...updated,
+        isPullRequest: item.isPullRequest,
+        merged: item.merged,
+        draft: item.draft,
+        headRef: item.headRef,
+        headSha: item.headSha,
+        headRepoFullName: item.headRepoFullName,
+        baseRef: item.baseRef,
+        requestedReviewers: item.requestedReviewers,
+      }
+      setItem(mergedItem)
+      onItemChanged?.(mergedItem)
       showToast(target === "closed" ? "已关闭" : "已重新打开", "success")
     } catch (e: any) {
       if (aliveRef.current) showToast("操作失败：" + String(e?.message || e), "error")
@@ -381,10 +713,18 @@ export function GitHubItemDetailPage({
     if (ok !== true) return
     setBusyMessage("正在合并 Pull Request…")
     try {
-      await mergePullRequest(fullName, number, method)
+      const expected = await verifyHead(item.headSha)
+      const result = await mergePullRequest(fullName, number, method, expected)
+      if (!result.merged) throw new Error(result.message || "GitHub 未确认合并")
       if (!aliveRef.current) return
+      deleteRepoSnapshot(fullName)
       showToast("PR 已合并", "success")
-      await load()
+      const refreshed = await load()
+      if (refreshed) {
+        onItemChanged?.(refreshed)
+      } else {
+        onItemChanged?.({ ...item, state: "closed", merged: true })
+      }
     } catch (e: any) {
       if (aliveRef.current) showToast("合并失败：" + String(e?.message || e), "error")
     } finally {
@@ -467,15 +807,16 @@ export function GitHubItemDetailPage({
     setEditTitle(item.title)
     setEditBody(item.body)
     setSheetError(null)
+    setSheetSeq((s) => s + 1)
     setSheetMode("edit")
   }
 
   async function openLabelsSheet() {
     if (!item) return
     setSelectedLabels(item.labels.map((l) => l.name))
-    setNewLabelName("")
-    setNewLabelColor("0969da")
+    setLabelInlineHint(null)
     setSheetError(null)
+    setSheetSeq((s) => s + 1)
     setSheetMode("labels")
     setSheetLoading(true)
     try {
@@ -538,24 +879,25 @@ export function GitHubItemDetailPage({
   function openReviewSheet() {
     const me = (getVerifiedUser()?.login || "").toLowerCase()
     const isSelfPr = Boolean(me && item && item.author.login.toLowerCase() === me)
+    reviewHead.current = item?.headSha
     setReviewEvent(isSelfPr ? "COMMENT" : "APPROVE")
-    setReviewBody("")
     setSheetError(null)
+    setSheetSeq((s) => s + 1)
     setSheetMode("review")
   }
 
-  async function handleCreateRepoLabel() {
-    const clean = newLabelName.trim()
-    if (!clean || sheetSaving) return
+  async function handleCreateRepoLabel(cleanName: string, colorHex: string, resetName: () => void) {
+    if (!cleanName || sheetSaving) return
     setSheetSaving(true)
     setSheetError(null)
+    setLabelInlineHint(null)
     try {
-      const created = await createRepoLabel(fullName, { name: clean, color: newLabelColor })
+      const created = await createRepoLabel(fullName, { name: cleanName, color: colorHex })
       if (!aliveRef.current) return
       setRepoLabels((prev) => [created, ...prev.filter((l) => l.name !== created.name)])
       setSelectedLabels((prev) => (prev.includes(created.name) ? prev : [...prev, created.name]))
-      setNewLabelName("")
-      showToast(`已创建标签「${created.name}」`, "success")
+      resetName()
+      setLabelInlineHint(`✓ 已创建并选中标签「${created.name}」`)
     } catch (e: any) {
       if (aliveRef.current) setSheetError("新建标签失败：" + String(e?.message || e))
     } finally {
@@ -575,7 +917,7 @@ export function GitHubItemDetailPage({
       if (!aliveRef.current) return
       setRepoLabels((prev) => prev.filter((l) => l.name !== labelName))
       setSelectedLabels((prev) => prev.filter((n) => n !== labelName))
-      showToast(`已删除标签「${labelName}」`, "success")
+      setLabelInlineHint(`✓ 已删除标签「${labelName}」`)
     } catch (e: any) {
       if (aliveRef.current) setSheetError("删除标签失败：" + String(e?.message || e))
     }
@@ -589,7 +931,9 @@ export function GitHubItemDetailPage({
       if (nextLocked) await lockIssue(fullName, number)
       else await unlockIssue(fullName, number)
       if (!aliveRef.current) return
-      setItem((prev) => (prev ? { ...prev, locked: nextLocked } : prev))
+      const nextItem = { ...item, locked: nextLocked }
+      setItem(nextItem)
+      onItemChanged?.(nextItem)
       showToast(nextLocked ? "已锁定讨论" : "已解锁讨论", "success")
     } catch (e: any) {
       if (aliveRef.current) showToast("操作失败：" + String(e?.message || e), "error")
@@ -608,7 +952,9 @@ export function GitHubItemDetailPage({
     try {
       await markPullReadyForReview(item.nodeId)
       if (!aliveRef.current) return
-      setItem((prev) => (prev ? { ...prev, draft: false } : prev))
+      const nextItem = { ...item, draft: false }
+      setItem(nextItem)
+      onItemChanged?.(nextItem)
       showToast("已标记为正式 PR（Ready for review）", "success")
     } catch (e: any) {
       if (aliveRef.current) showToast("转换失败：" + String(e?.message || e), "error")
@@ -617,15 +963,22 @@ export function GitHubItemDetailPage({
     }
   }
 
-  async function handleSaveSheet() {
+  async function handleSaveSheet(overridePayload?: {
+    editTitle?: string
+    editBody?: string
+    reviewEvent?: GitHubPullReviewEvent
+    reviewBody?: string
+  }) {
     if (!item || sheetSaving) return
     setSheetSaving(true)
     setSheetError(null)
     try {
       if (sheetMode === "review") {
+        const expected = await verifyHead(reviewHead.current)
         const created = await submitPullReview(fullName, number, {
-          event: reviewEvent,
-          body: reviewBody,
+          commitId: expected,
+          event: overridePayload?.reviewEvent ?? reviewEvent,
+          body: overridePayload?.reviewBody ?? "",
         })
         if (!aliveRef.current) return
         setPrReviews((prev) => [...prev, created])
@@ -635,26 +988,30 @@ export function GitHubItemDetailPage({
       }
       const updated =
         sheetMode === "edit"
-          ? await updateIssueItem(fullName, number, { title: editTitle, body: editBody })
+          ? await updateIssueItem(fullName, number, {
+              title: overridePayload?.editTitle ?? editTitle,
+              body: overridePayload?.editBody ?? editBody,
+            })
           : sheetMode === "labels"
             ? await updateIssueItem(fullName, number, { labels: selectedLabels })
             : sheetMode === "assignees"
               ? await updateIssueAssignees(fullName, number, selectedAssignees)
               : await updateIssueMilestone(fullName, number, selectedMilestone)
       if (!aliveRef.current) return
-      setItem((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...updated,
-              isPullRequest: prev.isPullRequest,
-              merged: prev.merged,
-              headRef: prev.headRef,
-              headSha: prev.headSha,
-              baseRef: prev.baseRef,
-            }
-          : updated
-      )
+      const mergedItem: GitHubIssueItem = {
+        ...item,
+        ...updated,
+        isPullRequest: item.isPullRequest,
+        merged: item.merged,
+        draft: item.draft,
+        headRef: item.headRef,
+        headSha: item.headSha,
+        headRepoFullName: item.headRepoFullName,
+        baseRef: item.baseRef,
+        requestedReviewers: item.requestedReviewers,
+      }
+      setItem(mergedItem)
+      onItemChanged?.(mergedItem)
       setSheetMode(null)
       const msgMap = {
         edit: "已更新内容",
@@ -711,6 +1068,7 @@ export function GitHubItemDetailPage({
     <List
       navigationTitle={item ? `#${item.number} ${kind}` : "加载中…"}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={load}
       overlay={busyMessage ? { alignment: "center", content: <BusyOverlay title={busyMessage} /> } : undefined}
@@ -741,26 +1099,24 @@ export function GitHubItemDetailPage({
           }
         },
         content: sheetMode === "edit" ? (
-          <FormSheet
-            navigationTitle={`编辑 ${kind}`}
-            confirmTitle={sheetSaving ? "保存中…" : "保存"}
-            confirmDisabled={sheetSaving || !editTitle.trim()}
+          <EditItemSheet
+            key={`edit-sheet-${sheetSeq}-${item?.number ?? 0}`}
+            kind={kind}
+            initialTitle={editTitle}
+            initialBody={editBody}
+            busy={sheetSaving}
             error={sheetError}
             onCancel={() => { setSheetMode(null); setSheetError(null) }}
-            onConfirm={() => void handleSaveSheet()}
-          >
-            <Section>
-              <FormRow label="标题" value={editTitle} onChanged={setEditTitle} prompt="输入标题" />
-              <FormRow label="正文" value={editBody} onChanged={setEditBody} prompt="支持 Markdown" multiline />
-            </Section>
-          </FormSheet>
+            onConfirm={(title, body) => void handleSaveSheet({ editTitle: title, editBody: body })}
+          />
         ) : sheetMode === "labels" ? (
           <FormSheet
             navigationTitle="管理标签"
             confirmTitle={sheetSaving ? "保存中…" : "保存"}
             confirmDisabled={sheetSaving || sheetLoading}
+            interactiveDismissDisabled={sheetSaving}
             error={sheetError}
-            onCancel={() => { setSheetMode(null); setSheetError(null) }}
+            onCancel={() => { setSheetMode(null); setSheetError(null); setLabelInlineHint(null) }}
             onConfirm={() => void handleSaveSheet()}
           >
             <Section header={<Text>点击选择或取消标签（已选 {selectedLabels.length} 个）</Text>}>
@@ -810,21 +1166,18 @@ export function GitHubItemDetailPage({
                 })
               )}
             </Section>
-            <Section header={<Text>新建仓库标签</Text>}>
-              <FormRow label="名称" value={newLabelName} onChanged={setNewLabelName} prompt="如 enhancement" />
-              <FormRow label="颜色" value={newLabelColor} onChanged={setNewLabelColor} prompt="6 位 HEX，如 0969da" />
-              <Button
-                title="添加到仓库标签"
-                action={() => void handleCreateRepoLabel()}
-                disabled={sheetSaving || !newLabelName.trim()}
-              />
-            </Section>
+            <CreateRepoLabelSection
+              busy={sheetSaving}
+              inlineHint={labelInlineHint}
+              onCreate={(name, color, resetName) => void handleCreateRepoLabel(name, color, resetName)}
+            />
           </FormSheet>
         ) : sheetMode === "assignees" ? (
           <FormSheet
             navigationTitle="管理指派人"
             confirmTitle={sheetSaving ? "保存中…" : "保存"}
             confirmDisabled={sheetSaving || sheetLoading}
+            interactiveDismissDisabled={sheetSaving}
             error={sheetError}
             onCancel={() => { setSheetMode(null); setSheetError(null) }}
             onConfirm={() => void handleSaveSheet()}
@@ -873,6 +1226,7 @@ export function GitHubItemDetailPage({
             navigationTitle="设置里程碑"
             confirmTitle={sheetSaving ? "保存中…" : "保存"}
             confirmDisabled={sheetSaving || sheetLoading}
+            interactiveDismissDisabled={sheetSaving}
             error={sheetError}
             onCancel={() => { setSheetMode(null); setSheetError(null) }}
             onConfirm={() => void handleSaveSheet()}
@@ -922,42 +1276,19 @@ export function GitHubItemDetailPage({
             </Section>
           </FormSheet>
         ) : sheetMode === "review" ? (
-          <FormSheet
-            navigationTitle="提交代码审查"
-            confirmTitle={sheetSaving ? "提交中…" : "提交审查"}
-            confirmDisabled={
-              sheetSaving ||
-              ((reviewEvent === "REQUEST_CHANGES" || reviewEvent === "COMMENT") && !reviewBody.trim())
-            }
+          <SubmitReviewSheet
+            key={`rev-sheet-${sheetSeq}-${item?.number ?? 0}`}
+            isSelfPr={Boolean(
+              getVerifiedUser()?.login &&
+              item &&
+              item.author.login.toLowerCase() === getVerifiedUser()!.login.toLowerCase()
+            )}
+            initialEvent={reviewEvent}
+            busy={sheetSaving}
             error={sheetError}
             onCancel={() => { setSheetMode(null); setSheetError(null) }}
-            onConfirm={() => void handleSaveSheet()}
-          >
-            <Section header={<Text>审查决定</Text>}>
-              {(() => {
-                const me = (getVerifiedUser()?.login || "").toLowerCase()
-                const isSelfPr = Boolean(me && item && item.author.login.toLowerCase() === me)
-                return isSelfPr ? (
-                  <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>
-                    GitHub 不支持批准或请求修改本人发起的 PR，可发表审查评论（Comment）。
-                  </Text>
-                ) : (
-                  <Picker title="操作" value={reviewEvent} onChanged={(v: string) => setReviewEvent(v as GitHubPullReviewEvent)}>
-                    <Text tag="APPROVE">批准（Approve）</Text>
-                    <Text tag="REQUEST_CHANGES">请求修改（Request changes）</Text>
-                    <Text tag="COMMENT">仅发表审查评论（Comment）</Text>
-                  </Picker>
-                )
-              })()}
-              <FormRow
-                label="意见"
-                value={reviewBody}
-                onChanged={setReviewBody}
-                prompt={reviewEvent === "APPROVE" ? "可选：补充审查评语" : "必填：说明具体意见或修改建议"}
-                multiline
-              />
-            </Section>
-          </FormSheet>
+            onConfirm={(ev, body) => void handleSaveSheet({ reviewEvent: ev, reviewBody: body })}
+          />
         ) : <Text />,
       }}
       toolbar={{
@@ -967,12 +1298,9 @@ export function GitHubItemDetailPage({
           </Button>
         ) : undefined,
         topBarTrailing: item ? (
-          <Menu title="操作" systemImage="ellipsis.circle">
-            {hasToken() ? (
-              <Button title="发表评论" systemImage="bubble.left" action={() => void handleComment()} />
-            ) : null}
+          <Menu title="操作" systemImage="ellipsis">
             {(() => {
-              if (!hasToken()) return null
+              if (!hasToken() || isRepoArchived) return null
               const me = (getVerifiedUser()?.login || "").toLowerCase()
               const owner = (fullName.split("/")[0] || "").toLowerCase()
               const allowRepoWrite =
@@ -982,12 +1310,36 @@ export function GitHubItemDetailPage({
                     ? resolvedCanWrite
                     : Boolean(me && me === owner)
               const isAuthor = Boolean(me && item.author.login.toLowerCase() === me)
+              const canComment = !item.locked || allowRepoWrite
+              const isSameRepoHead = Boolean(
+                item.headRepoFullName &&
+                  item.headRepoFullName.toLowerCase() === fullName.toLowerCase()
+              )
               return (
                 <>
-                  {item.isPullRequest && item.state === "open" && !item.merged ? (
-                    <Button title="提交代码审查（Review）" systemImage="checkmark.shield" action={openReviewSheet} />
+                  {canComment ? (
+                    <Button title="发表评论" systemImage="bubble.left" action={() => void handleComment()} />
                   ) : null}
-                  {item.isPullRequest && item.draft && item.state === "open" && (allowRepoWrite || isAuthor) ? (
+                  {item.isPullRequest && item.state === "open" && !item.merged && canComment ? (
+                    <>
+                      <Button title="提交代码审查（Review）" systemImage="checkmark.shield" action={openReviewSheet} />
+                      {allowRepoWrite ? (
+                        <>
+                          <Button title="指定审查人（Reviewers）" systemImage="person.2" action={() => void handleRequestReviewers()} />
+                          <Button title="更新 PR 分支（Update branch）" systemImage="arrow.triangle.2.circlepath" action={() => void handleUpdatePrBranch()} />
+                        </>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {allowRepoWrite && item.isPullRequest && item.merged && isSameRepoHead && item.headRef && item.headRef !== item.baseRef ? (
+                    <Button
+                      title={`删除已合并分支（${item.headRef}）`}
+                      systemImage="trash"
+                      role="destructive"
+                      action={() => void handleDeleteMergedHeadBranch(item.headRef)}
+                    />
+                  ) : null}
+                  {item.isPullRequest && item.draft && item.state === "open" && (allowRepoWrite || (isAuthor && !item.locked)) ? (
                     <Button
                       title="标记为正式 PR"
                       systemImage="paperplane"
@@ -1006,17 +1358,17 @@ export function GitHubItemDetailPage({
                       />
                     </>
                   ) : null}
-                  {allowRepoWrite || isAuthor ? (
+                  {allowRepoWrite || (isAuthor && !item.locked) ? (
                     <Button title="编辑标题与正文" systemImage="pencil" action={openEditSheet} />
                   ) : null}
-                  {allowRepoWrite && item.isPullRequest && item.state === "open" && !item.merged ? (
+                  {allowRepoWrite && item.isPullRequest && item.state === "open" && !item.merged && !item.draft ? (
                     <>
                       <Button title="合并 PR（Merge）" systemImage="arrow.triangle.merge" action={() => void handleMergePr("merge")} />
                       <Button title="压缩合并（Squash）" systemImage="arrow.triangle.merge" action={() => void handleMergePr("squash")} />
                       <Button title="变基合并（Rebase）" systemImage="arrow.triangle.merge" action={() => void handleMergePr("rebase")} />
                     </>
                   ) : null}
-                  {!item.merged && (allowRepoWrite || isAuthor) ? (
+                  {!item.merged && (allowRepoWrite || (isAuthor && !item.locked)) ? (
                     <Button
                       title={item.state === "open" ? `关闭 ${kind}` : `重新打开 ${kind}`}
                       systemImage={item.state === "open" ? "xmark.circle" : "arrow.uturn.left.circle"}
@@ -1187,15 +1539,71 @@ export function GitHubItemDetailPage({
                 value={prTab}
                 options={[
                   { value: "discussion" as const, title: `讨论（${comments.length}）` },
-                  { value: "files" as const, title: "文件改动" },
+                  { value: "commits" as const, title: prCommitsLoaded ? `提交（${prCommits.length}）` : "提交" },
+                  { value: "files" as const, title: prFilesLoaded ? `改动（${prFiles.length}）` : "改动" },
                 ]}
                 onChanged={(v) => void handlePrTabChange(v)}
               />
             </Section>
           ) : null}
 
-          {item.isPullRequest && prTab === "files" ? (
-            !prFilesLoaded ? (
+          {item.isPullRequest && ((prTab === "commits" && prCommits.length >= 250) ||
+            (prTab === "files" && prFiles.length >= 3000)) ? (
+            <Section>
+              <Button title={`已达 API 上限（${prTab === "commits" ? "250 个提交" : "3000 个文件"}），在 GitHub 核对`}
+                action={() => void Safari.openURL(`https://github.com/${fullName}/pull/${number}/${prTab}`)} />
+            </Section>
+          ) : null}
+          {item.isPullRequest && prTab === "commits" ? (
+            commitsError ? (
+              <Section>
+                <Text foregroundStyle={COLOR_RED}>{commitsError}</Text>
+                <Button title="重新加载" action={() => void load()} />
+              </Section>
+            ) : !prCommitsLoaded ? (
+              <Section>
+                <HStack spacing={8}>
+                  <ProgressView />
+                  <Text foregroundStyle={COLOR_SECONDARY_LABEL}>正在加载 PR 提交…</Text>
+                </HStack>
+              </Section>
+            ) : prCommits.length === 0 ? (
+              <Section>
+                <Text foregroundStyle={COLOR_SECONDARY_LABEL}>暂无提交记录</Text>
+              </Section>
+            ) : (
+              <Section header={<Text>PR 提交（{prCommits.length}）</Text>}>
+                {prCommits.map((c) => (
+                  <NavigationLink
+                    key={c.sha}
+                    destination={<CommitDetailPage fullName={fullName} sha={c.sha} />}
+                  >
+                    <VStack alignment="leading" spacing={3} padding={{ vertical: 3 }}>
+                      <Text font={14} fontWeight="medium" foregroundStyle={COLOR_LABEL} lineLimit={2}>
+                        {commitTitle(c.message)}
+                      </Text>
+                      <HStack alignment="center" spacing={6}>
+                        <AvatarView url={c.authorAvatarUrl} size={15} />
+                        <Text font={11.5} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                          {c.authorLogin || c.authorName} · {relativeTime(c.date)}
+                        </Text>
+                        <Spacer />
+                        <Text font={{ name: "Menlo", size: 10.5 }} foregroundStyle={COLOR_ACCENT}>
+                          {shortOid(c.sha)}
+                        </Text>
+                      </HStack>
+                    </VStack>
+                  </NavigationLink>
+                ))}
+              </Section>
+            )
+          ) : item.isPullRequest && prTab === "files" ? (
+            filesError ? (
+              <Section>
+                <Text foregroundStyle={COLOR_RED}>{filesError}</Text>
+                <Button title="重新加载" action={() => void load()} />
+              </Section>
+            ) : !prFilesLoaded ? (
               <Section>
                 <HStack spacing={8}>
                   <ProgressView />
@@ -1207,27 +1615,50 @@ export function GitHubItemDetailPage({
                 <Text foregroundStyle={COLOR_SECONDARY_LABEL}>没有文件改动</Text>
               </Section>
             ) : (
-              parsedPrFiles.map(({ file, diff }) => (
-                <Section
-                  key={file.filename}
-                  header={
-                    <HStack alignment="center" spacing={6}>
-                      <Text font="caption" foregroundStyle={COLOR_LABEL} lineLimit={1}>{file.filename}</Text>
-                      <Spacer />
-                      {file.additions > 0 ? <Text font="caption" foregroundStyle={COLOR_GREEN}>+{file.additions}</Text> : null}
-                      {file.deletions > 0 ? <Text font="caption" foregroundStyle={COLOR_RED}>-{file.deletions}</Text> : null}
-                    </HStack>
-                  }
-                >
-                  {diff.binary ? (
-                    <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>二进制文件变更</Text>
-                  ) : diff.lines.length === 0 ? (
-                    <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>改动过大或无文本行差异</Text>
-                  ) : (
-                    <DiffViewer diff={diff} compact />
-                  )}
-                </Section>
-              ))
+              parsedPrFiles.map(({ file, diff }) => {
+                const fileRevComments = prReviewComments.filter((rc) => rc.path === file.filename)
+                return (
+                  <Section
+                    key={file.filename}
+                    header={
+                      <HStack alignment="center" spacing={6}>
+                        <Text font="caption" foregroundStyle={COLOR_LABEL} lineLimit={1}>{file.filename}</Text>
+                        <Spacer />
+                        {file.additions > 0 ? <Text font="caption" foregroundStyle={CHANGE.added}>+{file.additions}</Text> : null}
+                        {file.deletions > 0 ? <Text font="caption" foregroundStyle={CHANGE.removed}>-{file.deletions}</Text> : null}
+                      </HStack>
+                    }
+                  >
+                    {diff.binary ? (
+                      <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>二进制文件变更</Text>
+                    ) : diff.lines.length === 0 ? (
+                      <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>改动过大或无文本行差异</Text>
+                    ) : (
+                      <DiffViewer diff={diff} compact />
+                    )}
+                    {fileRevComments.map((rc) => (
+                      <VStack key={rc.id} alignment="leading" spacing={4} padding={{ vertical: 4 }}>
+                        <HStack alignment="center" spacing={6}>
+                          <AvatarView url={rc.author.avatarUrl} size={16} />
+                          <Text font={12} fontWeight="semibold" foregroundStyle={COLOR_LABEL}>
+                            {rc.author.login}
+                          </Text>
+                          {rc.line != null ? (
+                            <Text font={{ name: "Menlo", size: 10 }} foregroundStyle={COLOR_ACCENT}>
+                              L{rc.line}
+                            </Text>
+                          ) : null}
+                          <Spacer />
+                          <Text font={11} foregroundStyle={COLOR_SECONDARY_LABEL}>
+                            {relativeTime(rc.createdAt)}
+                          </Text>
+                        </HStack>
+                        <GitHubMarkdown content={rc.body} fullName={fullName} onImageTap={setPreviewUrl} />
+                      </VStack>
+                    ))}
+                  </Section>
+                )
+              })
             )
           ) : (
             <>
@@ -1241,7 +1672,7 @@ export function GitHubItemDetailPage({
                   <ReactionBar
                     reactions={issueReactions}
                     currentLogin={getVerifiedUser()?.login || ""}
-                    canReact={hasToken()}
+                    canReact={hasToken() && !isRepoArchived && (!item.locked || Boolean(canWrite ?? resolvedCanWrite))}
                     onToggle={(c) => void handleToggleIssueReaction(c)}
                   />
                 </VStack>
@@ -1252,34 +1683,84 @@ export function GitHubItemDetailPage({
                   <HStack alignment="center">
                     <Text>评论（{comments.length}）</Text>
                     <Spacer />
-                    {hasToken() ? <Button title="回复" action={() => void handleComment()} /> : null}
+                    {hasToken() && !isRepoArchived && (!item.locked || Boolean(canWrite ?? resolvedCanWrite)) ? (
+                      <Button title="回复" action={() => void handleComment()} />
+                    ) : null}
                   </HStack>
                 }
               >
                 {comments.length === 0 ? (
                   <Text foregroundStyle={COLOR_SECONDARY_LABEL}>暂无评论</Text>
                 ) : (
-                  comments.map((comment) => (
-                    <VStack key={comment.id} alignment="leading" spacing={6} padding={{ vertical: 4 }}>
-                      <HStack alignment="center" spacing={6}>
-                        <AvatarView url={comment.author.avatarUrl} size={18} />
-                        <Text font="caption" fontWeight="semibold" foregroundStyle={COLOR_LABEL}>
-                          {comment.author.login}
-                        </Text>
-                        <Spacer />
-                        <Text font="caption2" foregroundStyle={COLOR_SECONDARY_LABEL}>
-                          {relativeTime(comment.createdAt)}
-                        </Text>
-                      </HStack>
-                      <GitHubMarkdown content={comment.body} fullName={fullName} onImageTap={setPreviewUrl} />
-                      <ReactionBar
-                        reactions={commentReactions[comment.id] || []}
-                        currentLogin={getVerifiedUser()?.login || ""}
-                        canReact={hasToken()}
-                        onToggle={(c) => void handleToggleCommentReaction(comment.id, c)}
-                      />
-                    </VStack>
-                  ))
+                  comments.map((comment) => {
+                    const me = (getVerifiedUser()?.login || "").toLowerCase()
+                    const isMine = Boolean(me && comment.author.login.toLowerCase() === me)
+                    const allowWriteHere = Boolean(canWrite ?? resolvedCanWrite) && !isRepoArchived
+                    const canPostReply = hasToken() && !isRepoArchived && (!item.locked || allowWriteHere)
+                    const canManageComment = !isRepoArchived && (allowWriteHere || (isMine && !item.locked))
+                    return (
+                      <VStack key={comment.id} alignment="leading" spacing={6} padding={{ vertical: 4 }}>
+                        <HStack alignment="center" spacing={6}>
+                          <AvatarView url={comment.author.avatarUrl} size={18} />
+                          <Text font="caption" fontWeight="semibold" foregroundStyle={COLOR_LABEL}>
+                            {comment.author.login}
+                          </Text>
+                          <Spacer />
+                          <Text font="caption2" foregroundStyle={COLOR_SECONDARY_LABEL}>
+                            {relativeTime(comment.createdAt)}
+                          </Text>
+                          {hasToken() ? (
+                            <Menu label={<Image systemName="ellipsis" font={13} foregroundStyle={COLOR_SECONDARY_LABEL} padding={{ horizontal: 4 }} />}>
+                              {canPostReply ? (
+                                <Button
+                                  title="引用回复"
+                                  systemImage="text.quote"
+                                  action={() => {
+                                    const quoted = comment.body
+                                      .split("\n")
+                                      .slice(0, 6)
+                                      .map((line) => `> ${line}`)
+                                      .join("\n")
+                                    void handleComment(`${quoted}\n\n`)
+                                  }}
+                                />
+                              ) : null}
+                              <Button
+                                title="复制评论"
+                                systemImage="doc.on.doc"
+                                action={async () => {
+                                  await Pasteboard.setString(comment.body)
+                                  showToast("已复制评论", "success")
+                                }}
+                              />
+                              {canManageComment ? (
+                                <>
+                                  <Button
+                                    title="编辑评论"
+                                    systemImage="pencil"
+                                    action={() => void handleEditComment(comment)}
+                                  />
+                                  <Button
+                                    title="删除评论"
+                                    systemImage="trash"
+                                    role="destructive"
+                                    action={() => void handleDeleteComment(comment)}
+                                  />
+                                </>
+                              ) : null}
+                            </Menu>
+                          ) : null}
+                        </HStack>
+                        <GitHubMarkdown content={comment.body} fullName={fullName} onImageTap={setPreviewUrl} />
+                        <ReactionBar
+                          reactions={commentReactions[comment.id] || []}
+                          currentLogin={getVerifiedUser()?.login || ""}
+                          canReact={canPostReply}
+                          onToggle={(c) => void handleToggleCommentReaction(comment.id, c)}
+                        />
+                      </VStack>
+                    )
+                  })
                 )}
               </Section>
             </>

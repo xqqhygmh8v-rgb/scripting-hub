@@ -26,13 +26,16 @@ import {
   VStack,
   ZStack,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type VirtualNode,
 } from "scripting"
+import { ListBackdrop } from "../components/ListBackdrop"
 import type { GitHubRepo } from "../types/git"
 import {
   compareForkWithUpstream,
+  createIssue,
   deleteRepo,
   forkRepo,
   getBranchCommitStats,
@@ -44,6 +47,8 @@ import {
   isRepoStarred,
   listRepoBranchDetails,
   loadRepoImageDataUrl,
+  loadRepoIssueTemplate,
+  loadRepoTextFile,
   replaceRepoTopics,
   setRepoSubscription,
   starRepo,
@@ -73,17 +78,32 @@ import {
   getRepoSnapshot,
   saveRepoSnapshot,
 } from "../services/detailCache"
-import { canAdminRepo, canWriteRepo } from "../utils/github"
+import { canAdminRepo, canWriteRepo, confirmVisibilityChange } from "../utils/github"
 import { formatCompactCount, packTopicRows } from "../utils/format"
-import { parseGitHubShareInput } from "../utils/githubUrlRouter"
+import { parseGitHubShareInput, type GitHubRouteTarget } from "../utils/githubUrlRouter"
+import {
+  downloadAndPresentFile,
+  extractDownloadFilename,
+  isDirectDownloadUrl,
+} from "../services/fileDownloader"
 import { AvatarView } from "../components/AvatarView"
 import { BusyOverlay } from "../components/BusyOverlay"
+import { CreateIssueSheet } from "../components/CreateIssueSheet"
 import { ForkIcon } from "../components/ForkIcon"
 import { FormSheet } from "../components/FormSheet"
-import { GitHubReadmeWebView } from "../components/GitHubReadmeWebView"
+import {
+  GitHubReadmeWebView,
+  extractReadmeHeadings,
+  parseGitHubBlobOrTreeUrl,
+  parseRawGitHubRepoUrl,
+} from "../components/GitHubReadmeWebView"
+import type { RemoteTextFile } from "../services/githubFileSession"
+import { GitHubFileEditor } from "./GitHubFileEditor"
+import { RepoMarkdownDocPage } from "./RepoMarkdownDocPage"
 import { ImageViewer } from "../components/ImageViewer"
 import { LanguageDot } from "../components/LanguageBadge"
 import { toastContent } from "../components/Toast"
+import { useObservableField } from "../hooks/useObservableField"
 import { useToast } from "../hooks/useToast"
 import { GitHubFilesPage } from "./GitHubFilesPage"
 import { RemoteCommitsPage } from "./RemoteCommitsPage"
@@ -96,6 +116,8 @@ import { CommitDetailPage } from "./CommitDetailPage"
 import { GistDetailPage } from "./GistDetailPage"
 import { ActionsPage } from "./ActionsPage"
 import { ReleasesPage } from "./ReleasesPage"
+import { RepoForksPage } from "./RepoForksPage"
+import { RepoAdvancedSettingsPage } from "./RepoAdvancedSettingsPage"
 import {
   MemberProfilePage,
   RepoContributorsPage,
@@ -105,7 +127,8 @@ import {
   TopicSearchReposPage,
 } from "./RepoMorePages"
 import { relativeTime } from "../utils/format"
-import { CARD_BORDER, SOFT_BG, languageColor } from "../constants/theme"
+import { StackArt } from "../components/BranchOverview"
+import { BRANCH, CARD_BORDER, SOFT_BG, languageColor, paperNavigation } from "../constants/theme"
 import {
   COLOR_ACCENT,
   COLOR_GREEN,
@@ -114,7 +137,6 @@ import {
   COLOR_PURPLE,
   COLOR_RED,
   COLOR_SECONDARY_LABEL,
-  COLOR_TERTIARY_LABEL,
 } from "../constants/colors"
 
 const BADGE_BG = {
@@ -136,6 +158,7 @@ function actionRunBrief(run: ActionRun): { icon: string; color: any; label: stri
 
 function NavItemRow({
   icon,
+  iconNode,
   title,
   subtitle,
   trailing,
@@ -144,6 +167,7 @@ function NavItemRow({
   bgColor,
 }: {
   icon: string
+  iconNode?: VirtualNode
   title: string
   subtitle?: string
   trailing?: string
@@ -155,11 +179,13 @@ function NavItemRow({
     <HStack alignment="center" spacing={11} padding={{ vertical: 2 }}>
       <ZStack
         alignment="center"
-        frame={{ width: 30, height: 30 }}
-        background={<RoundedRectangle cornerRadius={8} fill={bgColor} />}
+        frame={{ width: 32, height: 32 }}
+        background={<RoundedRectangle cornerRadius={8.5} fill={bgColor} />}
         fixedSize
       >
-        <Image systemName={icon} font={14} fontWeight="semibold" foregroundStyle={fgColor as any} />
+        {iconNode ?? (
+          <Image systemName={icon} font={14} fontWeight="semibold" foregroundStyle={fgColor as any} />
+        )}
       </ZStack>
       <VStack alignment="leading" spacing={2}>
         <Text font={15} fontWeight="medium" foregroundStyle={COLOR_LABEL} lineLimit={1}>
@@ -215,6 +241,47 @@ function MetaPill({
         </Text>
       )}
     </ZStack>
+  )
+}
+
+function EditRepoDescriptionSheet({
+  repoTitle,
+  initialDescription,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  repoTitle: string
+  initialDescription: string
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: (nextDescription: string) => void
+}) {
+  const descField = useObservableField(initialDescription)
+  return (
+    <FormSheet
+      navigationTitle="修改仓库简介"
+      confirmTitle={busy ? "保存中…" : "保存"}
+      confirmDisabled={busy}
+      interactiveDismissDisabled={busy}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={() => onConfirm(descField.getValue().trim())}
+    >
+      <Section
+        header={<Text textCase={null}>{repoTitle}</Text>}
+        footer={<Text>留空保存可清空仓库简介。</Text>}
+      >
+        <TextField
+          title="输入仓库简介"
+          value={descField.obs}
+          axis="vertical"
+          lineLimit={{ min: 4, max: 14 }}
+        />
+      </Section>
+    </FormSheet>
   )
 }
 
@@ -312,11 +379,21 @@ export function RepoDetailPage({
   const [busyMessage, setBusyMessage] = useState<string | null>(null)
   const [previewImage, setPreviewImage] = useState<{ id: number; url: string } | null>(null)
   const previewSeqRef = useRef(0)
+  const issuePushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [showDeleteAlert, setShowDeleteAlert] = useState(false)
   const [showEditDesc, setShowEditDesc] = useState(false)
-  const [descDraft, setDescDraft] = useState("")
+  const [descSheetSession, setDescSheetSession] = useState<{ id: number; initial: string }>({ id: 0, initial: "" })
   const [descSaving, setDescSaving] = useState(false)
   const [descError, setDescError] = useState<string | null>(null)
+  const [issueDraft, setIssueDraft] = useState<{
+    fullName: string
+    navTitle: string
+    title: string
+    body: string
+    guideText?: string
+  } | null>(null)
+  const [issueSaving, setIssueSaving] = useState(false)
+  const [issueError, setIssueError] = useState<string | null>(null)
   const [navTarget, setNavTarget] = useState<
     | { kind: "repo"; fullName: string }
     | { kind: "owner"; login: string; avatarUrl?: string }
@@ -328,8 +405,14 @@ export function RepoDetailPage({
     | { kind: "discussions"; fullName: string; number?: number }
     | { kind: "branches_tags"; fullName: string; tab?: "branches" | "tags" }
     | { kind: "gist"; gistId: string }
+    | { kind: "markdown_doc"; navId: number; fullName: string; branch: string; path: string; preloadedHtml?: string; anchor?: string; isPrivate: boolean; canWrite: boolean }
+    | { kind: "editor"; navId: number; fullName: string; branch: string; file: RemoteTextFile; readOnly: boolean; isReadme: boolean }
+    | { kind: "tree_dir"; fullName: string; branch: string; dirPath: string; canWrite: boolean }
+    | { kind: "work_list"; fullName: string; initialKind: 0 | 1 }
+    | { kind: "advanced_settings"; fullName: string; canAdmin: boolean }
     | null
   >(null)
+  const navSeqRef = useRef(0)
   const [moreExpanded, setMoreExpanded] = useState(false)
   const [contributorsCount, setContributorsCount] = useState<number | null>(null)
   const contributorsLoadedRef = useRef(false)
@@ -342,6 +425,7 @@ export function RepoDetailPage({
 
   const aliveRef = useRef(true)
   const loadSeqRef = useRef(0)
+  const branchSeqRef = useRef(0)
   const inFlightRef = useRef(false)
   const branchRef = useRef(branch)
   branchRef.current = branch
@@ -387,12 +471,15 @@ export function RepoDetailPage({
     return () => {
       aliveRef.current = false
       loadSeqRef.current++
+      branchSeqRef.current++
+      if (issuePushTimerRef.current) clearTimeout(issuePushTimerRef.current)
     }
   }, [fullName])
 
   async function loadAll(preferredBranch?: string, silent = false, forceReadme = false) {
     if (inFlightRef.current && silent) return
     const seq = ++loadSeqRef.current
+    branchSeqRef.current++
     inFlightRef.current = true
     const initialRef = (preferredBranch || branchRef.current || repo?.defaultBranch || "").trim() || undefined
     if (!silent) {
@@ -573,11 +660,19 @@ export function RepoDetailPage({
   }
 
   async function handleRetryReadme() {
+    const reqLoadSeq = loadSeqRef.current
+    const reqBranchSeq = branchSeqRef.current
     const targetBranch = (branchRef.current || repo?.defaultBranch || "").trim() || undefined
     patchView({ readmeLoading: true, readmeError: null })
     try {
       const rm = await getOrFetchRepoReadmeHtml(fullName, targetBranch, true)
-      if (!aliveRef.current) return
+      if (
+        !aliveRef.current ||
+        reqLoadSeq !== loadSeqRef.current ||
+        reqBranchSeq !== branchSeqRef.current
+      ) {
+        return
+      }
       const nextReadmeHtml = rm ? { path: rm.path, html: rm.html } : null
       patchView({
         readmeHtml: nextReadmeHtml,
@@ -587,7 +682,13 @@ export function RepoDetailPage({
       })
       persistSnapshot({ readmeHtml: nextReadmeHtml, readmeLoaded: true })
     } catch (e: any) {
-      if (!aliveRef.current) return
+      if (
+        !aliveRef.current ||
+        reqLoadSeq !== loadSeqRef.current ||
+        reqBranchSeq !== branchSeqRef.current
+      ) {
+        return
+      }
       patchView({
         readmeLoading: false,
         readmeError: String(e?.message || e || "README 读取失败"),
@@ -624,13 +725,28 @@ export function RepoDetailPage({
 
   async function handleBranchChange(nextBranch: string) {
     if (!nextBranch || nextBranch === branch) return
-    patchView({ branch: nextBranch, readmeLoading: true, readmeError: null })
-    const [commitRes, readmeRes] = await Promise.allSettled([
+    loadSeqRef.current++
+    inFlightRef.current = false
+    const seq = ++branchSeqRef.current
+    branchRef.current = nextBranch
+    patchView({ branch: nextBranch, refreshing: false, loading: false, readmeHtml: null,
+      readmeLoaded: false, readmeLoading: true, readmeError: null, forkStatus: null,
+      summary: summary ? { ...summary, commitsCount: null, latestCommit: null } : null })
+    const shouldCompareFork = Boolean(repo?.fork && repo.parent?.fullName)
+    const [commitRes, readmeRes, forkRes] = await Promise.allSettled([
       getBranchCommitStats(fullName, nextBranch),
       getOrFetchRepoReadmeHtml(fullName, nextBranch, true),
+      shouldCompareFork
+        ? compareForkWithUpstream(
+            fullName,
+            nextBranch,
+            repo!.parent!.fullName,
+            repo!.parent!.defaultBranch || "main"
+          )
+        : Promise.resolve(null),
     ])
-    if (!aliveRef.current) return
-    let nextSummary = summary
+    if (!aliveRef.current || seq !== branchSeqRef.current) return
+    let nextSummary = summary ? { ...summary, commitsCount: null, latestCommit: null } as RepoHomeSummary : null
     if (commitRes.status === "fulfilled" && summary) {
       nextSummary = {
         ...summary,
@@ -648,11 +764,14 @@ export function RepoDetailPage({
     } else {
       nextReadmeError = String(readmeRes.reason?.message || readmeRes.reason || "README 读取失败")
     }
+    const nextForkStatus =
+      shouldCompareFork && forkRes.status === "fulfilled" ? forkRes.value : null
     patchView({
       summary: nextSummary,
       readmeHtml: nextReadmeHtml,
       readmeLoaded: nextReadmeLoaded,
       readmeError: nextReadmeError,
+      forkStatus: nextForkStatus,
       readmeLoading: false,
     })
     persistSnapshot({
@@ -660,7 +779,15 @@ export function RepoDetailPage({
       summary: nextSummary,
       readmeHtml: nextReadmeHtml,
       readmeLoaded: nextReadmeLoaded,
+      forkStatus: nextForkStatus,
     })
+    if (!summary) {
+      const fresh = await getRepoHomeSummary(fullName, nextBranch, repo?.openIssuesCount).catch(() => null)
+      if (!fresh || !aliveRef.current || seq !== branchSeqRef.current) return
+      patchView({ summary: fresh })
+      const snap = getRepoSnapshot(fullName)
+      if (snap?.branch === nextBranch) saveRepoSnapshot(fullName, { ...snap, summary: fresh })
+    }
   }
 
   function handleAppear() {
@@ -747,17 +874,17 @@ export function RepoDetailPage({
 
   function handleEditDescription() {
     if (!repo) return
-    setDescDraft(repo.description || "")
+    setDescSheetSession((prev) => ({ id: prev.id + 1, initial: repo.description || "" }))
     setDescError(null)
     setShowEditDesc(true)
   }
 
-  async function handleSaveDescription() {
+  async function handleSaveDescription(nextDescription: string) {
     if (!repo || descSaving) return
     setDescSaving(true)
     setDescError(null)
     try {
-      const updated = await updateRepoSettings(repo.fullName, { description: descDraft.trim() })
+      const updated = await updateRepoSettings(repo.fullName, { description: nextDescription.trim() })
       if (!aliveRef.current) return
       patchView({ repo: updated })
       persistSnapshot({ repo: updated })
@@ -774,14 +901,7 @@ export function RepoDetailPage({
   async function handleToggleVisibility() {
     if (!repo) return
     const targetPrivate = !repo.private
-    const ok = await Dialog.confirm({
-      title: targetPrivate ? "切换为私有仓库？" : "切换为公开仓库？",
-      message: targetPrivate
-        ? `将「${repo.fullName}」设为私有后，未授权用户将无法访问。`
-        : `将「${repo.fullName}」设为公开后，任何人均可查看代码、提交和 Issue。`,
-      confirmLabel: targetPrivate ? "设为私有" : "设为公开",
-    })
-    if (ok !== true) return
+    if (!await confirmVisibilityChange(repo.fullName, targetPrivate) || !aliveRef.current) return
     setBusyMessage("正在修改可见性…")
     try {
       const updated = await updateRepoSettings(repo.fullName, { private: targetPrivate })
@@ -945,13 +1065,15 @@ export function RepoDetailPage({
       const updated = await updateRepoSettings(prevFullName, { name: clean })
       if (!aliveRef.current) return
       deleteRepoSnapshot(prevFullName)
-      renamePinnedAndBookmarkedRepo(prevFullName, updated)
+      let localFailed = false
+      try { renamePinnedAndBookmarkedRepo(prevFullName, updated) } catch { localFailed = true }
       setFullName(updated.fullName)
       setPinned(isRepoPinned(updated.fullName))
       patchView({ repo: updated })
       persistSnapshot({ repo: updated })
       onRepoUpdated?.(updated, prevFullName)
-      showToast(`已重命名为 ${updated.name}`, "success")
+      if (localFailed) showToast("仓库已改名，本地收藏未同步", "warning")
+      else showToast(`已重命名为 ${updated.name}`, "success")
     } catch (e: any) {
       if (aliveRef.current) showToast("重命名失败：" + String(e?.message || e), "error")
     } finally {
@@ -1021,17 +1143,13 @@ export function RepoDetailPage({
   async function handleTapReadmeImage(url: string) {
     const clean = String(url || "").trim()
     if (!clean) return
-    // 私有仓库中的 raw.githubusercontent.com 仓内图片在 WebView 无鉴权会 404，自动改走 API 读取 data URL
-    const rawPrefix = `https://raw.githubusercontent.com/${fullName}/`
-    if (repo?.private && clean.toLowerCase().startsWith(rawPrefix.toLowerCase())) {
-      const rest = clean.slice(rawPrefix.length).split(/[?#]/)[0]
-      const slashIdx = rest.indexOf("/")
-      if (slashIdx > 0) {
-        const refPart = decodeURIComponent(rest.slice(0, slashIdx))
-        const pathPart = rest.slice(slashIdx + 1)
+    // 私有仓库中的 raw.githubusercontent.com 仓内图片在 WebView 无鉴权会 404，自动改走 API 读取 data URL（兼容含斜杠分支名）
+    if (repo?.private) {
+      const parsedRaw = parseRawGitHubRepoUrl(clean, fullName, readmeBranch)
+      if (parsedRaw) {
         setBusyMessage("正在加载图片…")
         try {
-          const dataUrl = await loadRepoImageDataUrl(fullName, refPart || readmeBranch, pathPart)
+          const dataUrl = await loadRepoImageDataUrl(fullName, parsedRaw.ref || readmeBranch, parsedRaw.path)
           if (aliveRef.current) {
             setBusyMessage(null)
             setPreviewImage({ id: ++previewSeqRef.current, url: dataUrl })
@@ -1045,10 +1163,15 @@ export function RepoDetailPage({
     setPreviewImage({ id: ++previewSeqRef.current, url: clean })
   }
   function handleTogglePin() {
-    togglePinnedRepo(fullName)
-    const nowPinned = isRepoPinned(fullName)
-    setPinned(nowPinned)
-    showToast(nowPinned ? "已置顶到首页" : "已取消置顶", "success")
+    try {
+      togglePinnedRepo(fullName)
+      const nowPinned = isRepoPinned(fullName)
+      setPinned(nowPinned)
+      if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+        try { Widget.reloadAll() } catch { /* 忽略小组件刷新异常 */ }
+      }
+      showToast(nowPinned ? "已置顶到首页" : "已取消置顶", "success")
+    } catch { showToast("置顶状态保存失败，请重试", "error") }
   }
 
   const displayTitle = repo?.name || fullName.split("/")[1] || fullName
@@ -1098,7 +1221,106 @@ export function RepoDetailPage({
   const renderMemberRepoDestination = (target: GitHubRepo) => (
     <RepoDetailPage key={target.fullName} fullName={target.fullName} initialRepo={target} />
   )
-  function handleTapReadmeLink(url: string) {
+  async function handleOpenReadmeSource(readOnlyOverride?: boolean) {
+    const targetPath = readmeHtml?.path || "README.md"
+    const targetBranch = readmeBranch === "HEAD" ? (repo?.defaultBranch || "main") : readmeBranch
+    setBusyMessage(`正在读取 ${targetPath}…`)
+    try {
+      const loaded = await loadRepoTextFile(fullName, targetBranch, targetPath)
+      if (!aliveRef.current) return
+      setNavTarget({
+        kind: "editor",
+        navId: ++navSeqRef.current,
+        fullName,
+        branch: targetBranch,
+        file: loaded,
+        readOnly: readOnlyOverride ?? !(canWrite && hasToken()),
+        isReadme: true,
+      })
+    } catch (e: any) {
+      if (aliveRef.current) showToast("读取 README 失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleOpenIssueTemplate(target: {
+    fullName: string
+    template?: string
+    title?: string
+    body?: string
+  }) {
+    if (!hasToken()) {
+      showToast("请先在设置页配置 GitHub Token 后新建 Issue", "warning")
+      return
+    }
+    let navTitle = "新建 Issue"
+    let title = target.title || ""
+    let body = target.body || ""
+    let guideText: string | undefined
+    if (target.template) {
+      setBusyMessage("正在加载 Issue 模板…")
+      try {
+        const ref = target.fullName.toLowerCase() === fullName.toLowerCase() ? (branch || repo?.defaultBranch || undefined) : undefined
+        const parsedTpl = await loadRepoIssueTemplate(target.fullName, target.template, ref)
+        if (!aliveRef.current) return
+        if (parsedTpl) {
+          navTitle = parsedTpl.name || navTitle
+          if (!title && parsedTpl.title) title = parsedTpl.title
+          if (!body && parsedTpl.body) body = parsedTpl.body
+          guideText = parsedTpl.guideText
+        }
+      } catch {
+        // 模板不存在或读取失败时照常打开普通新建 Issue 表单
+      } finally {
+        if (aliveRef.current) setBusyMessage(null)
+      }
+    }
+    if (!aliveRef.current) return
+    setIssueError(null)
+    setIssueDraft({ fullName: target.fullName, navTitle, title, body, guideText })
+  }
+
+  async function handleCreateIssueFromLink(title: string, body: string) {
+    if (!issueDraft || issueSaving) return
+    setIssueSaving(true)
+    setIssueError(null)
+    try {
+      const created = await createIssue(issueDraft.fullName, { title, body })
+      if (!aliveRef.current) return
+      const repoName = issueDraft.fullName
+      setIssueDraft(null)
+      showToast(`已创建 Issue #${created.number}`, "success")
+      if (issuePushTimerRef.current) clearTimeout(issuePushTimerRef.current)
+      issuePushTimerRef.current = setTimeout(() => {
+        if (aliveRef.current) {
+          setNavTarget({ kind: "issue_or_pr", fullName: repoName, number: created.number })
+        }
+      }, 320)
+    } catch (e: any) {
+      if (aliveRef.current) setIssueError(String(e?.message || e))
+    } finally {
+      if (aliveRef.current) setIssueSaving(false)
+    }
+  }
+
+  function handleJumpToReadmeAnchor(anchor: string) {
+    if (!readmeHtml) return
+    const resolvedBranch = readmeBranch === "HEAD" ? (repo?.defaultBranch || "") : readmeBranch
+    setNavTarget({
+      kind: "markdown_doc",
+      navId: ++navSeqRef.current,
+      fullName,
+      branch: resolvedBranch || "HEAD",
+      path: readmeHtml.path || "README.md",
+      preloadedHtml: readmeHtml.html,
+      anchor,
+      isPrivate: Boolean(repo?.private),
+      canWrite: Boolean(canWrite && resolvedBranch),
+    })
+  }
+
+  async function handleTapReadmeLink(url: string) {
     const clean = String(url || "").trim()
     if (!clean || clean === "#") return
     // mailto: 等非网页协议不交给 SafariViewController，避免异常
@@ -1110,10 +1332,101 @@ export function RepoDetailPage({
     }
     if (!/^https?:\/\//i.test(clean)) return
 
-    // GitHub 各类页面链接优先在应用内原生推入，/blob/、/tree/、/wiki/ 等文件网页仍用 Safari 打开
+    // 直链文件下载（如 .apk / .zip / .ipa / .pdf / Releases 资产）：在 App 内带进度下载并调起系统保存面板，不跳转 Safari
+    if (isDirectDownloadUrl(clean)) {
+      const fileName = extractDownloadFilename(clean)
+      setBusyMessage(`正在下载 ${fileName}…`)
+      try {
+        await downloadAndPresentFile(clean, {
+          filename: fileName,
+          onProgress: (p) => {
+            if (!aliveRef.current) return
+            const pct = Math.round(p * 100)
+            setBusyMessage(pct > 0 && pct < 100 ? `正在下载 ${fileName} (${pct}%)…` : `正在下载 ${fileName}…`)
+          },
+        })
+      } catch (e: any) {
+        if (aliveRef.current) showToast("下载失败：" + String(e?.message || e), "error")
+      } finally {
+        if (aliveRef.current) setBusyMessage(null)
+      }
+      return
+    }
+
+    // 优先识别 GitHub 仓内 /blob/ 文件与 /tree/ 目录链接（Markdown 文档原生阅读，代码文件原生打开）
+    const blobOrTree = parseGitHubBlobOrTreeUrl(clean, fullName, readmeBranch)
+    if (blobOrTree) {
+      const sameRepo = blobOrTree.fullName.toLowerCase() === fullName.toLowerCase()
+      if (blobOrTree.kind === "tree") {
+        setNavTarget({
+          kind: "tree_dir",
+          fullName: blobOrTree.fullName,
+          branch: blobOrTree.ref,
+          dirPath: blobOrTree.path,
+          canWrite: sameRepo ? canWrite : false,
+        })
+        return
+      }
+      if (/\.(md|markdown|mdown|mkd)$/i.test(blobOrTree.path)) {
+        setNavTarget({
+          kind: "markdown_doc",
+          navId: ++navSeqRef.current,
+          fullName: blobOrTree.fullName,
+          branch: blobOrTree.ref,
+          path: blobOrTree.path,
+          anchor: blobOrTree.anchor,
+          isPrivate: sameRepo ? Boolean(repo?.private) : false,
+          canWrite: sameRepo ? canWrite : false,
+        })
+        return
+      }
+      if (/\.(png|jpe?g|gif|webp|bmp|ico|svg|hei[cf]|tiff?|avif)$/i.test(blobOrTree.path)) {
+        setBusyMessage(`正在加载图片 ${blobOrTree.path.split("/").pop() || ""}…`)
+        try {
+          const dataUrl = await loadRepoImageDataUrl(blobOrTree.fullName, blobOrTree.ref, blobOrTree.path)
+          if (aliveRef.current) {
+            setBusyMessage(null)
+            setPreviewImage({ id: ++previewSeqRef.current, url: dataUrl })
+          }
+          return
+        } catch {
+          if (aliveRef.current) setBusyMessage(null)
+        }
+      }
+      setBusyMessage(`正在读取 ${blobOrTree.path.split("/").pop() || blobOrTree.path}…`)
+      try {
+        const loaded = await loadRepoTextFile(blobOrTree.fullName, blobOrTree.ref, blobOrTree.path)
+        if (!aliveRef.current) return
+        setNavTarget({
+          kind: "editor",
+          navId: ++navSeqRef.current,
+          fullName: blobOrTree.fullName,
+          branch: blobOrTree.ref,
+          file: loaded,
+          readOnly: !(sameRepo && canWrite && hasToken()),
+          isReadme: false,
+        })
+        return
+      } catch (e: any) {
+        if (aliveRef.current) showToast("读取文件失败：" + String(e?.message || e), "error")
+      } finally {
+        if (aliveRef.current) setBusyMessage(null)
+      }
+    }
+
+    // GitHub 各类页面链接优先在应用内原生推入
     const parsed = parseGitHubShareInput(clean)
     if (parsed) {
       switch (parsed.kind) {
+        case "issues_new":
+          await handleOpenIssueTemplate(parsed)
+          return
+        case "issues_list":
+          setNavTarget({ kind: "work_list", fullName: parsed.fullName, initialKind: 0 })
+          return
+        case "pulls_list":
+          setNavTarget({ kind: "work_list", fullName: parsed.fullName, initialKind: 1 })
+          return
         case "issue_or_pr":
           setNavTarget({ kind: "issue_or_pr", fullName: parsed.fullName, number: parsed.number })
           return
@@ -1158,11 +1471,19 @@ export function RepoDetailPage({
   }
 
   const readmeBranch = branch || repo?.defaultBranch || "HEAD"
+  const readmeHeadings = useMemo(
+    () => (readmeHtml?.html ? extractReadmeHeadings(readmeHtml.html) : []),
+    [readmeHtml?.html]
+  )
 
   return (
     <List
+      scrollContentBackground="hidden"
+      background={<ListBackdrop />}
+      tint={BRANCH.accent}
       navigationTitle={displayTitle}
       navigationBarTitleDisplayMode="inline"
+      {...paperNavigation}
       tabBarVisibility="hidden"
       onAppear={handleAppear}
       refreshable={() => loadAll(branch, false, true)}
@@ -1205,6 +1526,7 @@ export function RepoDetailPage({
             key={`${navTarget.fullName}-${navTarget.number}`}
             fullName={navTarget.fullName}
             number={navTarget.number}
+            canWrite={navTarget.fullName.toLowerCase() === fullName.toLowerCase() ? canWrite : undefined}
           />
         ) : navTarget?.kind === "commit" ? (
           <CommitDetailPage
@@ -1213,9 +1535,17 @@ export function RepoDetailPage({
             sha={navTarget.sha}
           />
         ) : navTarget?.kind === "releases" ? (
-          <ReleasesPage key={`${navTarget.fullName}-rel`} fullName={navTarget.fullName} />
+          <ReleasesPage
+            key={`${navTarget.fullName}-rel`}
+            fullName={navTarget.fullName}
+            canWrite={navTarget.fullName.toLowerCase() === fullName.toLowerCase() ? canWrite : undefined}
+          />
         ) : navTarget?.kind === "actions" ? (
-          <ActionsPage key={`${navTarget.fullName}-act`} fullName={navTarget.fullName} />
+          <ActionsPage
+            key={`${navTarget.fullName}-act`}
+            fullName={navTarget.fullName}
+            canWrite={navTarget.fullName.toLowerCase() === fullName.toLowerCase() ? canWrite : undefined}
+          />
         ) : navTarget?.kind === "discussions" ? (
           <DiscussionsPage
             key={`${navTarget.fullName}-disc-${navTarget.number ?? 0}`}
@@ -1226,15 +1556,125 @@ export function RepoDetailPage({
           <BranchesTagsPage
             key={`${navTarget.fullName}-bt-${navTarget.tab ?? "branches"}`}
             fullName={navTarget.fullName}
+            defaultBranch={
+              navTarget.fullName.toLowerCase() === fullName.toLowerCase()
+                ? repo?.defaultBranch || branch || undefined
+                : undefined
+            }
             initialTab={navTarget.tab}
+            canWrite={navTarget.fullName.toLowerCase() === fullName.toLowerCase() ? canWrite : undefined}
+            canAdmin={navTarget.fullName.toLowerCase() === fullName.toLowerCase() ? canAdmin : undefined}
+            onDefaultBranchChanged={
+              navTarget.fullName.toLowerCase() === fullName.toLowerCase()
+                ? (nextDef) => {
+                    deleteRepoSnapshot(fullName)
+                    if (repo) {
+                      const updated = { ...repo, defaultBranch: nextDef }
+                      branchRef.current = nextDef
+                      patchView({ repo: updated, branch: nextDef })
+                      onRepoUpdated?.(updated)
+                    }
+                    void loadAll(nextDef, false, true)
+                  }
+                : undefined
+            }
           />
         ) : navTarget?.kind === "gist" ? (
           <GistDetailPage key={navTarget.gistId} gistId={navTarget.gistId} />
+        ) : navTarget?.kind === "markdown_doc" ? (
+          <RepoMarkdownDocPage
+            key={`md-${navTarget.navId}-${navTarget.fullName}-${navTarget.path}-${navTarget.anchor || ""}`}
+            fullName={navTarget.fullName}
+            branch={navTarget.branch}
+            filePath={navTarget.path}
+            preloadedHtml={navTarget.preloadedHtml}
+            initialAnchor={navTarget.anchor}
+            isPrivate={navTarget.isPrivate}
+            canWrite={navTarget.canWrite}
+            renderGitHubRoute={(target: GitHubRouteTarget) => {
+              switch (target.kind) {
+                case "repo":
+                  return <RepoDetailPage key={target.fullName} fullName={target.fullName} />
+                case "profile":
+                  return (
+                    <MemberProfilePage
+                      key={target.login}
+                      login={target.login}
+                      renderRepoDestination={renderMemberRepoDestination}
+                    />
+                  )
+                case "topic":
+                  return (
+                    <TopicSearchReposPage
+                      key={target.topic}
+                      topic={target.topic}
+                      renderRepoDestination={renderMemberRepoDestination}
+                    />
+                  )
+                case "commit":
+                  return <CommitDetailPage key={`${target.fullName}-${target.sha}`} fullName={target.fullName} sha={target.sha} />
+                case "releases":
+                  return <ReleasesPage key={`${target.fullName}-rel`} fullName={target.fullName} />
+                case "actions":
+                  return <ActionsPage key={`${target.fullName}-act`} fullName={target.fullName} />
+                case "discussions":
+                  return <DiscussionsPage key={`${target.fullName}-disc-${target.number ?? 0}`} fullName={target.fullName} initialNumber={target.number} />
+                case "branches_tags":
+                  return <BranchesTagsPage key={`${target.fullName}-bt-${target.tab ?? "branches"}`} fullName={target.fullName} initialTab={target.tab} />
+                case "gist":
+                  return <GistDetailPage key={target.gistId} gistId={target.gistId} />
+                default:
+                  return null
+              }
+            }}
+          />
+        ) : navTarget?.kind === "editor" ? (
+          <GitHubFileEditor
+            key={`editor-${navTarget.navId}-${navTarget.fullName}-${navTarget.file.path}-${navTarget.file.sha}`}
+            fullName={navTarget.fullName}
+            branch={navTarget.branch}
+            file={navTarget.file}
+            readOnly={navTarget.readOnly}
+            onClose={() => setNavTarget(null)}
+            onSaved={() => {
+              const shouldRefreshReadme = navTarget.isReadme
+              if (shouldRefreshReadme) {
+                void handleRetryReadme()
+              }
+              showToast("文件已更新", "success")
+            }}
+          />
+        ) : navTarget?.kind === "tree_dir" ? (
+          <GitHubFilesPage
+            key={`${navTarget.fullName}-${navTarget.branch}-${navTarget.dirPath}`}
+            fullName={navTarget.fullName}
+            initialBranch={navTarget.branch}
+            dirPath={navTarget.dirPath}
+            canWrite={navTarget.canWrite}
+          />
+        ) : navTarget?.kind === "work_list" ? (
+          <GitHubWorkPage
+            key={`${navTarget.fullName}-work-${navTarget.initialKind}`}
+            fullName={navTarget.fullName}
+            initialKind={navTarget.initialKind}
+            canWrite={navTarget.fullName.toLowerCase() === fullName.toLowerCase() ? canWrite : false}
+          />
+        ) : navTarget?.kind === "advanced_settings" ? (
+          <RepoAdvancedSettingsPage
+            key={`${navTarget.fullName}-adv-settings`}
+            fullName={navTarget.fullName}
+            canAdmin={navTarget.canAdmin}
+            isArchived={Boolean(repo?.archived)}
+          />
         ) : <Text />,
       }}
       fullScreenCover={{
         isPresented: previewImage !== null,
-        onChanged: (presented: boolean) => { if (!presented) setPreviewImage(null) },
+        onChanged: (presented: boolean) => {
+          if (!presented) {
+            setPreviewImage(null)
+          }
+        },
         content: previewImage ? (
           <ImageViewer
             key={previewImage.id}
@@ -1245,36 +1685,42 @@ export function RepoDetailPage({
         ) : <></>,
       }}
       sheet={{
-        isPresented: showEditDesc,
+        isPresented: showEditDesc || issueDraft !== null,
         onChanged: (presented: boolean) => {
-          if (!presented && !descSaving) {
-            setShowEditDesc(false)
-            setDescError(null)
+          if (!presented) {
+            if (!descSaving) {
+              setShowEditDesc(false)
+              setDescError(null)
+            }
+            if (!issueSaving) {
+              setIssueDraft(null)
+              setIssueError(null)
+            }
           }
         },
-        content: (
-          <FormSheet
-            navigationTitle="修改仓库简介"
-            confirmTitle={descSaving ? "保存中…" : "保存"}
-            confirmDisabled={descSaving}
+        content: issueDraft ? (
+          <CreateIssueSheet
+            key={`${issueDraft.fullName}-${issueDraft.navTitle}-${issueDraft.title}`}
+            navigationTitle={issueDraft.navTitle}
+            initialTitle={issueDraft.title}
+            initialBody={issueDraft.body}
+            guideText={issueDraft.guideText}
+            busy={issueSaving}
+            error={issueError}
+            onCancel={() => { setIssueDraft(null); setIssueError(null) }}
+            onConfirm={(t, b) => void handleCreateIssueFromLink(t, b)}
+          />
+        ) : showEditDesc ? (
+          <EditRepoDescriptionSheet
+            key={`edit-desc-${descSheetSession.id}`}
+            repoTitle={repo?.fullName || fullName}
+            initialDescription={descSheetSession.initial}
+            busy={descSaving}
             error={descError}
             onCancel={() => { setShowEditDesc(false); setDescError(null) }}
-            onConfirm={() => void handleSaveDescription()}
-          >
-            <Section
-              header={<Text textCase={null}>{repo?.fullName || fullName}</Text>}
-              footer={<Text>留空保存可清空仓库简介。</Text>}
-            >
-              <TextField
-                title="输入仓库简介"
-                value={descDraft}
-                onChanged={setDescDraft}
-                axis="vertical"
-                lineLimit={{ min: 4, max: 14 }}
-              />
-            </Section>
-          </FormSheet>
-        ),
+            onConfirm={(nextDesc) => void handleSaveDescription(nextDesc)}
+          />
+        ) : <Text />,
       }}
       alert={{
         title: "永久删除 GitHub 仓库？",
@@ -1295,7 +1741,7 @@ export function RepoDetailPage({
           </Button>
         ) : undefined,
         topBarTrailing: (
-          <Menu title="更多" systemImage="ellipsis.circle">
+          <Menu title="更多" systemImage="ellipsis">
             <Button
               title={starred ? "取消星标" : "点星标"}
               systemImage={starred ? "star.slash" : "star"}
@@ -1315,36 +1761,40 @@ export function RepoDetailPage({
             />
             {canAdmin ? (
               <>
-                <Button
-                  title="修改仓库简介"
-                  systemImage="pencil"
-                  action={() => handleEditDescription()}
-                  disabled={!repo}
-                />
-                <Button
-                  title="编辑官网链接"
-                  systemImage="safari"
-                  action={() => void handleEditHomepage()}
-                  disabled={!repo}
-                />
-                <Button
-                  title="编辑 Topics 标签"
-                  systemImage="number"
-                  action={() => void handleEditTopics()}
-                  disabled={!repo}
-                />
-                <Button
-                  title="重命名仓库"
-                  systemImage="character.cursor.ibeam"
-                  action={() => void handleRenameRepo()}
-                  disabled={!repo}
-                />
-                <Button
-                  title={repo?.private ? "设为公开仓库" : "设为私有仓库"}
-                  systemImage={repo?.private ? "globe" : "lock"}
-                  action={() => void handleToggleVisibility()}
-                  disabled={!repo}
-                />
+                {!repo?.archived ? (
+                  <>
+                    <Button
+                      title="修改仓库简介"
+                      systemImage="pencil"
+                      action={() => handleEditDescription()}
+                      disabled={!repo}
+                    />
+                    <Button
+                      title="编辑官网链接"
+                      systemImage="safari"
+                      action={() => void handleEditHomepage()}
+                      disabled={!repo}
+                    />
+                    <Button
+                      title="编辑 Topics 标签"
+                      systemImage="number"
+                      action={() => void handleEditTopics()}
+                      disabled={!repo}
+                    />
+                    <Button
+                      title="重命名仓库"
+                      systemImage="character.cursor.ibeam"
+                      action={() => void handleRenameRepo()}
+                      disabled={!repo}
+                    />
+                    <Button
+                      title={repo?.private ? "设为公开仓库" : "设为私有仓库"}
+                      systemImage={repo?.private ? "globe" : "lock"}
+                      action={() => void handleToggleVisibility()}
+                      disabled={!repo}
+                    />
+                  </>
+                ) : null}
                 <Button
                   title={repo?.archived ? "取消归档仓库" : "归档仓库（只读）"}
                   systemImage={repo?.archived ? "archivebox.fill" : "archivebox"}
@@ -1361,6 +1811,13 @@ export function RepoDetailPage({
                 showToast("已复制链接", "success")
               }}
             />
+            {canAdmin && hasToken() ? (
+              <Button
+                title="高级设置与安全中心"
+                systemImage="gearshape.2"
+                action={() => setNavTarget({ kind: "advanced_settings", fullName, canAdmin })}
+              />
+            ) : null}
             <Button
               title="在浏览器中打开"
               systemImage="safari"
@@ -1389,7 +1846,9 @@ export function RepoDetailPage({
       ) : null}
 
       <Section>
-        <VStack alignment="leading" spacing={11} padding={{ vertical: 5 }}>
+        <VStack alignment="leading" spacing={9} padding={{ vertical: 6 }}
+          listRowBackground={<RoundedRectangle cornerRadius={25} fill={BRANCH.hero} />}
+        >
           <HStack alignment="center" spacing={11}>
             <Button
               buttonStyle="plain"
@@ -1409,30 +1868,23 @@ export function RepoDetailPage({
                 }}
               >
                 <HStack alignment="center" spacing={3}>
-                  <Text font={12} fontWeight="medium" foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                  <Text font={12} fontWeight="medium" foregroundStyle={BRANCH.heroMuted} lineLimit={1}>
                     {repo?.ownerLogin || fullName.split("/")[0]}
                   </Text>
                   <Image
                     systemName="chevron.right"
                     font={9}
                     fontWeight="semibold"
-                    foregroundStyle={COLOR_TERTIARY_LABEL}
+                    foregroundStyle={BRANCH.heroMuted}
                   />
                 </HStack>
               </Button>
-              <Text font={20} fontWeight="bold" foregroundStyle={COLOR_LABEL} lineLimit={1}>
+              <Text font={22} fontWeight="bold" foregroundStyle={BRANCH.heroInk} lineLimit={2} minimumScaleFactor={0.75}>
                 {displayTitle}
               </Text>
             </VStack>
-            <Spacer />
-            {repo ? (
-              <MetaPill
-                text={repo.private ? "私有" : "公开"}
-                icon={repo.private ? "lock.fill" : "globe"}
-                fgColor={repo.private ? COLOR_PURPLE : COLOR_GREEN}
-                bgColor={repo.private ? BADGE_BG.purple : BADGE_BG.green}
-              />
-            ) : null}
+            <Spacer minLength={0} />
+            <StackArt width={104} />
           </HStack>
 
           {repo?.fork && repo.parent?.fullName ? (
@@ -1443,10 +1895,10 @@ export function RepoDetailPage({
               >
                 <HStack alignment="center" spacing={4}>
                   <ForkIcon size={11} />
-                  <Text font={13} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+                  <Text font={13} foregroundStyle={BRANCH.heroMuted} lineLimit={1}>
                     复刻自
                   </Text>
-                  <Text font={13} fontWeight="medium" foregroundStyle={COLOR_LABEL} lineLimit={1}>
+                  <Text font={13} fontWeight="medium" foregroundStyle={BRANCH.heroInk} lineLimit={1}>
                     {repo.parent.fullName}
                   </Text>
                 </HStack>
@@ -1485,7 +1937,7 @@ export function RepoDetailPage({
           ) : null}
 
           {repo?.description ? (
-            <Text font={14} foregroundStyle={COLOR_LABEL}>
+            <Text font={14} foregroundStyle={BRANCH.heroInk}>
               {repo.description}
             </Text>
           ) : null}
@@ -1554,13 +2006,13 @@ export function RepoDetailPage({
                 frame={{ maxWidth: "infinity", height: 36, alignment: "center" }}
                 background={
                   <RoundedRectangle
-                    cornerRadius={11}
-                    fill={starred ? BADGE_BG.orange : BADGE_BG.pillIdle}
+                    cornerRadius={18}
+                    fill={starred ? BADGE_BG.orange : BRANCH.glass}
                   />
                 }
                 overlay={
                   <RoundedRectangle
-                    cornerRadius={11}
+                    cornerRadius={18}
                     stroke={{
                       shapeStyle: starred ? BADGE_BG.pillBorderStar : BADGE_BG.pillBorderIdle,
                       strokeStyle: { lineWidth: 1 },
@@ -1574,12 +2026,12 @@ export function RepoDetailPage({
                     systemName={starred ? "star.fill" : "star"}
                     font={13}
                     fontWeight="semibold"
-                    foregroundStyle={starred ? COLOR_ORANGE : COLOR_LABEL}
+                    foregroundStyle={starred ? BRANCH.gold : BRANCH.heroInk}
                   />
                   <Text
                     font={13}
                     fontWeight="semibold"
-                    foregroundStyle={starred ? COLOR_ORANGE : COLOR_LABEL}
+                    foregroundStyle={starred ? BRANCH.gold : BRANCH.heroInk}
                     lineLimit={1}
                     minimumScaleFactor={0.78}
                   >
@@ -1600,10 +2052,10 @@ export function RepoDetailPage({
                 spacing={0}
                 padding={{ horizontal: 6 }}
                 frame={{ maxWidth: "infinity", height: 36, alignment: "center" }}
-                background={<RoundedRectangle cornerRadius={11} fill={BADGE_BG.pillIdle} />}
+                background={<RoundedRectangle cornerRadius={18} fill={BRANCH.glass} />}
                 overlay={
                   <RoundedRectangle
-                    cornerRadius={11}
+                    cornerRadius={18}
                     stroke={{
                       shapeStyle: BADGE_BG.pillBorderIdle,
                       strokeStyle: { lineWidth: 1 },
@@ -1613,11 +2065,11 @@ export function RepoDetailPage({
               >
                 <Spacer minLength={0} />
                 <HStack alignment="center" spacing={5}>
-                  <ForkIcon size={13} lightColor="#1c1c1e" darkColor="#f2f2f7" />
+                  <ForkIcon size={13} lightColor={BRANCH.ink.light} darkColor={BRANCH.ink.dark} />
                   <Text
                     font={13}
                     fontWeight="semibold"
-                    foregroundStyle={COLOR_LABEL}
+                    foregroundStyle={BRANCH.heroInk}
                     lineLimit={1}
                     minimumScaleFactor={0.78}
                   >
@@ -1636,17 +2088,17 @@ export function RepoDetailPage({
                     frame={{ width: 36, height: 36 }}
                     background={
                       <RoundedRectangle
-                        cornerRadius={11}
-                        fill={subscription === "all" ? BADGE_BG.blue : BADGE_BG.pillIdle}
+                        cornerRadius={18}
+                        fill={subscription === "all" ? BADGE_BG.blue : BRANCH.glass}
                       />
                     }
                     overlay={
                       <RoundedRectangle
-                        cornerRadius={11}
+                        cornerRadius={18}
                         stroke={{
                           shapeStyle:
                             subscription === "all"
-                              ? { light: "rgba(0, 122, 255, 0.45)", dark: "rgba(10, 132, 255, 0.58)" }
+                              ? CARD_BORDER.pillStar
                               : BADGE_BG.pillBorderIdle,
                           strokeStyle: { lineWidth: 1 },
                         }}
@@ -1691,15 +2143,23 @@ export function RepoDetailPage({
             ) : null}
           </HStack>
 
-          <HStack alignment="center" spacing={10}>
+          <HStack alignment="center" spacing={8}>
+            {repo ? (
+              <MetaPill
+                text={repo.private ? "私有" : "公开"}
+                icon={repo.private ? "lock.fill" : "globe"}
+                fgColor={repo.private ? COLOR_PURPLE : COLOR_GREEN}
+                bgColor={repo.private ? BADGE_BG.purple : BADGE_BG.green}
+              />
+            ) : null}
             {repo?.language ? (
               <LanguageDot language={repo.language} fontSize={12} dotSize={8} />
             ) : null}
             <Spacer />
             {refreshing ? (
-              <Text font={11} foregroundStyle={COLOR_TERTIARY_LABEL}>刷新中…</Text>
+              <Text font={11} foregroundStyle={BRANCH.heroMuted}>刷新中…</Text>
             ) : repo?.pushedAt || repo?.updatedAt ? (
-              <Text font={11} foregroundStyle={COLOR_TERTIARY_LABEL}>
+              <Text font={11} foregroundStyle={BRANCH.heroMuted}>
                 更新于 {relativeTime(repo.pushedAt || repo.updatedAt)}
               </Text>
             ) : null}
@@ -1707,7 +2167,100 @@ export function RepoDetailPage({
         </VStack>
       </Section>
 
-      <Section>
+      <Section header={<Text font={16} fontWeight="bold" foregroundStyle={BRANCH.ink}>代码</Text>}>
+        <HStack alignment="center" spacing={10} padding={{ vertical: 2 }}>
+          <ZStack
+            alignment="center"
+            frame={{ width: 32, height: 32 }}
+            background={<RoundedRectangle cornerRadius={8} fill={BADGE_BG.blue} />}
+            fixedSize
+          >
+            <Image systemName="arrow.triangle.branch" font={14} fontWeight="semibold" foregroundStyle={COLOR_ACCENT} />
+          </ZStack>
+          {branches.length > 0 ? (
+            <Picker
+              title="当前分支"
+              value={branch}
+              onChanged={(next: string) => void handleBranchChange(next)}
+            >
+              {branches.map((b) => (
+                <Text key={b.name} tag={b.name}>
+                  {b.name === repo?.defaultBranch ? `${b.name}（默认）` : b.name}
+                </Text>
+              ))}
+            </Picker>
+          ) : (
+            <HStack alignment="center" frame={{ maxWidth: "infinity" }}>
+              <Text font={15} fontWeight="medium" foregroundStyle={COLOR_LABEL}>当前分支</Text>
+              <Spacer />
+              <Text font={14} foregroundStyle={COLOR_SECONDARY_LABEL}>
+                {branch || repo?.defaultBranch || (loading ? "加载中…" : "—")}
+              </Text>
+            </HStack>
+          )}
+        </HStack>
+
+        <NavigationLink
+          destination={
+            <GitHubFilesPage
+              fullName={fullName}
+              initialBranch={branch || repo?.defaultBranch || ""}
+              canWrite={canWrite}
+            />
+          }
+        >
+          <NavItemRow
+            icon="folder"
+            title="代码与文件"
+            trailing={branch || repo?.defaultBranch || ""}
+            fgColor={COLOR_ACCENT}
+            bgColor={BADGE_BG.blue}
+          />
+        </NavigationLink>
+
+        <NavigationLink
+          destination={
+            <BranchesTagsPage
+              fullName={fullName}
+              defaultBranch={repo?.defaultBranch || branch || "main"}
+              canWrite={canWrite}
+              canAdmin={canAdmin}
+              onDefaultBranchChanged={(nextDef) => {
+                deleteRepoSnapshot(fullName)
+                if (repo) {
+                  const updated = { ...repo, defaultBranch: nextDef }
+                  branchRef.current = nextDef
+                  patchView({ repo: updated, branch: nextDef })
+                  onRepoUpdated?.(updated)
+                }
+                void loadAll(nextDef, false, true)
+              }}
+            />
+          }
+        >
+          <NavItemRow
+            icon="arrow.triangle.branch"
+            title="分支与标签"
+            trailing={branches.length > 0 ? `${branches.length} 个分支` : undefined}
+            fgColor={COLOR_PURPLE}
+            bgColor={BADGE_BG.purple}
+          />
+        </NavigationLink>
+
+        <NavigationLink
+          destination={<RemoteCommitsPage fullName={fullName} branch={branch || repo?.defaultBranch || ""} />}
+        >
+          <NavItemRow
+            icon="clock.arrow.circlepath"
+            title="提交历史"
+            trailing={commitsTrailing}
+            fgColor={BRANCH.accent}
+            bgColor={BADGE_BG.green}
+          />
+        </NavigationLink>
+      </Section>
+
+      <Section header={<Text font={16} fontWeight="bold" foregroundStyle={BRANCH.ink}>项目动态</Text>}>
         <NavigationLink destination={<GitHubWorkPage fullName={fullName} initialKind={0} canWrite={canWrite} />}>
           <NavItemRow
             icon="smallcircle.filled.circle"
@@ -1723,8 +2276,8 @@ export function RepoDetailPage({
             icon="arrow.triangle.merge"
             title="Pull Requests"
             trailing={pullsTrailing}
-            fgColor={COLOR_ACCENT}
-            bgColor={BADGE_BG.blue}
+            fgColor={BRANCH.purple}
+            bgColor={BADGE_BG.purple}
           />
         </NavigationLink>
 
@@ -1845,8 +2398,47 @@ export function RepoDetailPage({
               icon="eye.fill"
               title="关注者"
               trailing={repo?.subscribersCount != null ? String(repo.subscribersCount) : undefined}
-              fgColor={{ light: "#b58100", dark: "#ffd60a" }}
+              fgColor={BRANCH.gold}
               bgColor={BADGE_BG.amber}
+            />
+          </NavigationLink>
+        ) : null}
+
+        {moreExpanded ? (
+          <NavigationLink
+            destination={
+              <RepoForksPage
+                fullName={fullName}
+                renderRepoDestination={renderMemberRepoDestination}
+              />
+            }
+          >
+            <NavItemRow
+              icon="arrow.triangle.branch"
+              iconNode={<ForkIcon size={15} lightColor={BRANCH.accent.light} darkColor={BRANCH.accent.dark} />}
+              title="Fork 列表"
+              trailing={repo?.forksCount != null ? String(repo.forksCount) : undefined}
+              fgColor={COLOR_GREEN}
+              bgColor={BADGE_BG.green}
+            />
+          </NavigationLink>
+        ) : null}
+
+        {moreExpanded && (canAdmin || canWrite) && hasToken() ? (
+          <NavigationLink
+            destination={
+              <RepoAdvancedSettingsPage
+                fullName={fullName}
+                canAdmin={canAdmin}
+                isArchived={Boolean(repo?.archived)}
+              />
+            }
+          >
+            <NavItemRow
+              icon="shield.lefthalf.filled"
+              title="高级设置与安全"
+              fgColor={COLOR_PURPLE}
+              bgColor={BADGE_BG.purple}
             />
           </NavigationLink>
         ) : null}
@@ -1929,97 +2521,6 @@ export function RepoDetailPage({
         ) : null}
       </Section>
 
-      <Section>
-        <HStack alignment="center" spacing={10} padding={{ vertical: 2 }}>
-          <ZStack
-            alignment="center"
-            frame={{ width: 30, height: 30 }}
-            background={<RoundedRectangle cornerRadius={8} fill={BADGE_BG.blue} />}
-            fixedSize
-          >
-            <Image systemName="arrow.triangle.branch" font={14} fontWeight="semibold" foregroundStyle={COLOR_ACCENT} />
-          </ZStack>
-          {branches.length > 0 ? (
-            <Picker
-              title="当前分支"
-              value={branch}
-              onChanged={(next: string) => void handleBranchChange(next)}
-            >
-              {branches.map((b) => (
-                <Text key={b.name} tag={b.name}>
-                  {b.name === repo?.defaultBranch ? `${b.name}（默认）` : b.name}
-                </Text>
-              ))}
-            </Picker>
-          ) : (
-            <HStack alignment="center" frame={{ maxWidth: Infinity }}>
-              <Text font={15} fontWeight="medium" foregroundStyle={COLOR_LABEL}>当前分支</Text>
-              <Spacer />
-              <Text font={14} foregroundStyle={COLOR_SECONDARY_LABEL}>
-                {branch || repo?.defaultBranch || (loading ? "加载中…" : "—")}
-              </Text>
-            </HStack>
-          )}
-        </HStack>
-
-        <NavigationLink
-          destination={
-            <GitHubFilesPage
-              fullName={fullName}
-              initialBranch={branch || repo?.defaultBranch || ""}
-              canWrite={canWrite}
-            />
-          }
-        >
-          <NavItemRow
-            icon="chevron.left.forwardslash.chevron.right"
-            title="代码与文件"
-            trailing={branch || repo?.defaultBranch || ""}
-            fgColor={COLOR_ACCENT}
-            bgColor={BADGE_BG.blue}
-          />
-        </NavigationLink>
-
-        <NavigationLink
-          destination={
-            <BranchesTagsPage
-              fullName={fullName}
-              defaultBranch={repo?.defaultBranch || branch || "main"}
-              canWrite={canWrite}
-              canAdmin={canAdmin}
-              onDefaultBranchChanged={(nextDef) => {
-                if (repo) {
-                  const updated = { ...repo, defaultBranch: nextDef }
-                  patchView({ repo: updated, branch: nextDef })
-                  persistSnapshot({ repo: updated, branch: nextDef })
-                  onRepoUpdated?.(updated)
-                }
-              }}
-            />
-          }
-        >
-          <NavItemRow
-            icon="arrow.triangle.branch"
-            title="分支与标签"
-            trailing={branches.length > 0 ? `${branches.length} 个分支` : undefined}
-            fgColor={COLOR_PURPLE}
-            bgColor={BADGE_BG.purple}
-          />
-        </NavigationLink>
-
-        <NavigationLink
-          destination={<RemoteCommitsPage fullName={fullName} branch={branch || repo?.defaultBranch || ""} />}
-        >
-          <NavItemRow
-            icon="clock.arrow.circlepath"
-            title="提交历史"
-            trailing={commitsTrailing}
-            fgColor={COLOR_GREEN}
-            bgColor={BADGE_BG.green}
-          />
-        </NavigationLink>
-      </Section>
-
       <Section
         header={
           <HStack alignment="center" spacing={6}>
@@ -2027,6 +2528,42 @@ export function RepoDetailPage({
             <Text font={13} fontWeight="medium" foregroundStyle={COLOR_SECONDARY_LABEL} textCase={null}>
               {readmeHtml?.path || "README.md"}
             </Text>
+            <Spacer />
+            {readmeHtml && readmeHeadings.length > 0 ? (
+              <Menu
+                label={
+                  <Image
+                    systemName="list.bullet"
+                    font={13}
+                    fontWeight="medium"
+                    foregroundStyle={COLOR_SECONDARY_LABEL}
+                    padding={{ horizontal: 4, vertical: 2 }}
+                  />
+                }
+              >
+                {readmeHeadings.map((h, idx) => (
+                  <Button
+                    key={`${h.id}-${idx}`}
+                    title={`${h.level === 2 ? "  " : h.level === 3 ? "    " : ""}${h.text}`}
+                    action={() => handleJumpToReadmeAnchor(h.id)}
+                  />
+                ))}
+              </Menu>
+            ) : null}
+            {readmeHtml ? (
+              <Button
+                buttonStyle="plain"
+                action={() => void handleOpenReadmeSource(canWrite && hasToken() ? false : true)}
+              >
+                <Image
+                  systemName={canWrite && hasToken() ? "pencil" : "doc.plaintext"}
+                  font={13}
+                  fontWeight="medium"
+                  foregroundStyle={COLOR_SECONDARY_LABEL}
+                  padding={{ horizontal: 4, vertical: 2 }}
+                />
+              </Button>
+            ) : null}
           </HStack>
         }
       >
@@ -2040,9 +2577,13 @@ export function RepoDetailPage({
             html={readmeHtml.html}
             fullName={fullName}
             branch={readmeBranch}
+            readmePath={readmeHtml.path}
             isPrivate={Boolean(repo?.private)}
             onImageTap={(url) => void handleTapReadmeImage(url)}
-            onLinkTap={handleTapReadmeLink}
+            onLinkTap={(url) => void handleTapReadmeLink(url)}
+            onCodeCopy={() => showToast("已复制代码", "success")}
+            onAnchorCopy={() => showToast("已复制章节链接", "success")}
+            onAnchorTap={handleJumpToReadmeAnchor}
           />
         ) : readmeError ? (
           <VStack alignment="leading" spacing={8} padding={{ vertical: 4 }}>

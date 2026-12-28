@@ -40,6 +40,9 @@ const MAX_PATCH_LINES = 2500
 const MAX_LCS_CELLS = 1_000_000
 const MAX_CONTEXT_LINES = 3
 
+const BINARY_FILE_EXT_RE =
+  /\.(?:png|jpe?g|gif|webp|bmp|ico|heic|heif|tiff?|avif|jp2|pdf|zip|tar|gz|xz|bz2|7z|rar|apk|aab|ipa|dmg|pkg|exe|msi|deb|rpm|so|dylib|dll|wasm|bin|dat|mp3|m4a|flac|wav|mp4|mov|mkv|woff2?|ttf|otf)$/i
+
 /**
  * 解析单个 GitHub 文件的 unified diff patch 为带行号与行内词级高亮的 FileDiff。
  * 若文件无 patch（如二进制文件或 GitHub 省略的超大变更），返回对应标记而不抛错。
@@ -53,7 +56,9 @@ export function parseUnifiedPatchToFileDiff(input: {
   const isNewFile = input.status === "added"
   const isDeletedFile = input.status === "removed" || input.status === "deleted"
   if (!input.patch) {
-    const likelyBinary = (input.changes ?? 0) === 0 && !isNewFile && !isDeletedFile
+    const isBinaryExt = BINARY_FILE_EXT_RE.test(input.filename || "")
+    const likelyBinary =
+      isBinaryExt || ((input.changes ?? 0) === 0 && !isNewFile && !isDeletedFile)
     return {
       filepath: input.filename,
       lines: [],
@@ -66,7 +71,8 @@ export function parseUnifiedPatchToFileDiff(input: {
     }
   }
 
-  const rawLines = input.patch.split("\n")
+  const normalizedPatch = input.patch.endsWith("\n") ? input.patch.slice(0, -1) : input.patch
+  const rawLines = normalizedPatch.split("\n")
   const lines: DiffLine[] = []
   let oldLine = 0
   let newLine = 0
@@ -88,6 +94,7 @@ export function parseUnifiedPatchToFileDiff(input: {
       continue
     }
     if (raw === "\\ No newline at end of file") {
+      lines.push({ type: "hunk", content: "\\ 文件末尾无换行" })
       continue
     }
     const prefix = raw[0]
@@ -324,6 +331,18 @@ export function diffTextsToFileDiff(
 ): FileDiff {
   const oldLines = splitTextLines(originalText)
   const newLines = splitTextLines(draftText)
+  // 分行会抹掉最后的换行，单独记录，不能把它当作额外的源码行。
+  const eofChanged = !!originalText && !!draftText && originalText.endsWith("\n") !== draftText.endsWith("\n")
+  if (eofChanged && oldLines.length === newLines.length && oldLines.every((line, i) => line === newLines[i])) {
+    const n = newLines.length
+    const lines: DiffLine[] = oldLines.slice(0, -1).map((content, i) => ({
+      type: "context", content, oldLine: i + 1, newLine: i + 1, oldLineNo: i + 1, newLineNo: i + 1,
+    }))
+    lines.push({ type: "del", content: oldLines[n - 1], oldLine: n, oldLineNo: n },
+      { type: "add", content: newLines[n - 1], newLine: n, newLineNo: n })
+    lines.push({ type: "hunk", content: draftText.endsWith("\n") ? "已添加末尾换行" : "已移除末尾换行" })
+    return { filepath, lines: trimContext(lines), binary: false, isNewFile }
+  }
 
   let prefixLength = 0
   while (
@@ -366,6 +385,7 @@ export function diffTextsToFileDiff(
       newLineNo: newLines.length - suffixLength + index + 1,
     }))
 
+  if (eofChanged) suffix.push({ type: "hunk", content: draftText.endsWith("\n") ? "已添加末尾换行" : "已移除末尾换行" })
   return {
     filepath,
     added: isNewFile,

@@ -54,9 +54,9 @@ const partsV53=rawV53.split(/[\s,，+]+/)
 function layout550(parts:string[]){
  const one=(r:RegExp)=>parts.filter(x=>r.test(x))
  const id=one(/^p[1-4]$/),flow=one(/^(summary|classic)$/),mode=one(/^(map|info|ip)$/)
- const media=portrait&&parts.includes('media')
- if(parts.length!==id.length+flow.length+mode.length+Number(media)||Math.max(id.length,flow.length,mode.length)>1)return
- return {id:id[0],flow:flow[0],mode:mode[0],media}
+ const media=portrait&&parts.includes('media'),tint=portrait&&parts.includes('tint')
+ if(parts.length!==id.length+flow.length+mode.length+Number(media)+Number(tint)||Math.max(id.length,flow.length,mode.length)>1)return
+ return {id:id[0],flow:flow[0],mode:mode[0],media,tint}
 }
 const param550=layout550(partsV53)
 const slot=param550?.id?slot527(param550.id):'默认'
@@ -150,7 +150,7 @@ const nativePass660=3
 let rejectedInRun=false
 // Persist only timing/route information in the existing per-instance journal.
 // Never cache images, surface data or arbitrary host exception messages.
-type Draw760={until?:number,stage?:string,attempts:number,used?:string,large?:boolean}
+type Draw760={repeat807?:string,reject806?:string,tried804?:boolean,until?:number,stage?:string,attempts:number,used?:string,large?:boolean}
 let draw760:Draw760|undefined
 function cooling760(until:any,now:number){
   return Number.isSafeInteger(until)&&until>now&&until<=now+900000
@@ -216,21 +216,26 @@ function canvas640(){
 function surface640(content:any) {
   return <ZStack frame={{maxWidth:'infinity',maxHeight:'infinity'}} background={canvas640()}>{content}</ZStack>
 }
-async function present(view:any,card=false,base?:any,current?:()=>boolean,native?:()=>any):Promise<boolean>{ 
+async function present(view:any,card=false,base?:any,current?:()=>boolean,native?:()=>any,rootCanvas=false,repeat804=false):Promise<boolean>{ 
   const ready555=Date.now()
   const timing555=assembly528?{prepare:Math.max(0,assembly528-run.begin),build:Math.max(0,ready555-assembly528),mode:mode555}:undefined
   // Normal scheduling is slot-aware. Also cover an overriding first-paint
   // deadline or a deadline expiring while the view was being constructed.
-  const earliest=ready555+(card&&heavy&&!run.tapAt?60000:1000)
+  const earliest=ready555+(card&&!run.tapAt?60000:1000)
   markWidget(run,'调用界面提交',{fallback:['大','竖屏'].includes(run.size)&&!card})
-  const date=Math.max(earliest,Math.min(nextRefresh(run),firstDeadline))
+  // A duplicate cannot move the owner's next sampling opportunity later.
+  const owner805=(run as any).priorView760
+  const repeatedTap805=owner805?.sameTap805&&owner805.basic>0&&base?.complete&&base.reused&&owner805.basic===base.when
+  const deadline805=run.handoff546||repeatedTap805?owner805?.deadline805:run.targetAt
+  const keep804=card&&(repeat804||repeatedTap805)&&deadline805>earliest
+  const date=Math.max(earliest,Math.min(nextRefresh(run),firstDeadline,keep804?deadline805:Infinity))
   const trigger=date===Math.max(earliest,firstDeadline)?(lightRetry551?'轻测缓存复查':'首屏复查'):undefined
   // Scripting may tear down this context at present(). Persist the attempt first.
   try{if(card&&run.cold&&hasKey())boot481(run)}catch{}
   if(current&&!current())return false
   // A routine native wake between two attempts keeps the original expiry.
   const until=(run as any).priorView760?.render?.until
-  const render760=draw760||(trial==='B'&&cooling760(until,ready555)?{until,attempts:0}:undefined)
+  const render760=draw760||(trial==='B'&&cooling760(until,ready555)?{until,attempts:0,tried804:(run as any).priorView760?.render?.tried804}:undefined)
   try{markWidget(run,'已提交',{preparedOnly:true,card,date,render760,...partialClocks551,timing555,chart:chartInfo,readyAt:ready555,displayCode:code528,tapBasic:submittedBasic533,part558,boardAt,boardPending:pending534,coverage,coverageAt:Math.max(0,...coverage),trigger,speed:sync491,latencyAt:latencyAt492,ipSample560,ipHistory580})}catch{}
   // Persistent bookkeeping can span a reset or a filter change in a sibling.
   if(card&&base&&current&&!localTest&&(newerBase660(base)||heavy&&base.report?.bound780&&alignIP780(base)!==base)&&!current())return false
@@ -239,28 +244,29 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   try{markWidget(run,'桥接调用',{at:Date.now()})}catch{}
   // Native return is not evidence that the Home Screen has adopted this view.
   try{
-    await Widget.present((data620||standard620)&&card?view:surface640(view),{policy:'after',date:new Date(date)})
+    await Widget.present((data620||standard620||rootCanvas)&&card?view:surface640(view),{policy:'after',date:new Date(date)})
   }catch(e){
     if(rejectedInRun||!native||!draw760?.used)throw e
     rejectedInRun=true
-    draw760.stage='图层提交拒绝';draw760.until=Date.now()+900000;draw760.used=undefined
+    draw760.stage='图层提交拒绝';if(!draw760.tried804)draw760.until=Date.now()+900000;draw760.used=undefined
     if(current&&!current())return false
     const plan=chartInfo
     const fallback=native()
     if(chartInfo&&plan)Object.assign(chartInfo,{layers620:'原生重试',route630:'原生',pass630:plan.pass630,
       request630:plan.request630,rescue630:plan.rescue630})
-    return present(fallback,card,base,current)
+    return present(fallback,card,base,current,undefined,rootCanvas)
   }
   let newer=false
   try{newer=!!receipt532(run,base)}catch{}
-  if(data620&&card)noteData620(slot,data620,run.begin,code528,base,submittedBasic533||part558,assembly528)
+  // A diagnostic write after a native return must never replace that view.
+  try{if(data620&&card)noteData620(slot,data620,run.begin,code528,base,submittedBasic533||part558,assembly528)
   if(restoring610&&card&&!chartInfo?.error){
     const at=Date.now(),stamp=submittedBasic533||part558
     const kind=base?.complete?'完整':base?.times?.st||base?.times?.stats?'分项':'无数据'
     const restore={at,stamp,kind,code:code528,frame:run.begin,version:run.version}
     recordCard610(pending610,{standard620:restore,...(pending610.restored>(pending610.seen||pending610.first)||pending610.retry?{}:
         {restored:at,full:stamp,fullFrame:run.begin,fullCode:code528,kind})})
-  }
+  }}catch{}
   if(trial==='A'&&card&&!newer&&(!run.handoff546||Date.now()-run.handoff546.at>=90000))try{
     if(requestPeers(run)){
       try{await within(Promise.resolve(Widget.reloadAll()).then(()=>peerResult(run,true),()=>peerResult(run,false)),Date.now()+250)}
@@ -614,13 +620,28 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       if(!data620&&light&&preset!==1)markWidget(run,'轻量渲染',{note:'保留流量及平台数据，简化图标'})
       boardAt=board?.at||0
       pending534=!!(board?.partial||board?.retryMissing)
-      const props={...headerState,mapFrame700,mediaPanel:param550?.media,canvas640:standard620?canvas640():undefined,display550,mini550:mediumMap550,instanceCode:!chart550&&code528?slot+' '+code528:undefined,frame532:run.begin,light,compactRetry,stable,slot,uptime,startedAt,portrait,rows,delay,setupURL,stamp,health:healthLevel(stamp,old),report,result,downTest,...totals()}
+      // A full-size dashboard already has one expanding root. Attach the
+      // host background there like portrait, including a native retry.
+      const rootCanvas=family471==='systemLarge'&&display550.style==='map'&&trial==='B'&&!compact484
+      const props={...headerState,mapFrame700,mediaPanel:param550?.media,canvas640:standard620||rootCanvas?canvas640():undefined,display550,mini550:mediumMap550,instanceCode:!chart550&&code528?slot+' '+code528:undefined,frame532:run.begin,light,compactRetry,stable,slot,uptime,startedAt,portrait,rows,delay,setupURL,stamp,health:healthLevel(stamp,old),report,result,downTest,...totals()}
       const sample=stats?.at510||stamp
       const plan:LayerPlan700={}
-      const native=nativeAfterChange||rejectedInRun||pass===nativePass660
+      const prior=(run as any).priorView760
+      // A rapid duplicate must still present a complete interactive view.
+      // Rebuild it natively instead of allocating the same passive layers.
+      // A second delivery in the same slot still needs its own receipt.
+      // Keep new batches, changed samples and direct interactions independent.
+      const batch805=run.source==='维护同步'&&run.id&&run.id===run.handoff546?.id&&
+        !run.handoff546?.partAt&&prior?.batch805===run.id&&prior.deadline805>run.begin
+      const regular805=!run.id&&!run.handoff546&&run.source==='常规'&&prior?.latest803&&run.targetAt>run.begin
+      const echo803=(standard620||run.size==='大'&&!compact484)&&!pass&&!transition630&&!restoring610&&trial==='B'&&
+        !run.tapAt&&!run.cold&&!run.interrupted&&(regular805||batch805)&&
+        original?.complete&&original.reused&&prior.basic===original.when&&
+        prior.stat===sample&&prior.bridge>=prior.at&&prior.end>=prior.bridge&&
+        prior.end<=run.begin&&run.begin-prior.end<=2000
+      const native=echo803||nativeAfterChange||rejectedInRun||pass===nativePass660
       // A stale-screen tap or a material jump after a long gap is worth one
       // bounded map draw on large. Keep routine wakes and diagnostic modes native.
-      const prior=(run as any).priorView760
       const catching=prior?.stat>0&&prior.stat<=run.begin&&sample-prior.stat>=900000&&
         prior.end>=prior.bridge&&prior.bridge>=prior.at&&prior.end<=run.begin&&original?.complete
       const largeMap=!portrait&&!native&&trial==='B'&&!light&&!compact484&&
@@ -632,7 +653,10 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       if(data620)view=dataView620(props,board,original)
       else if(largeMap)view=await standardView620(props,board,sample,single,pass,alignedBase,plan,true)
       else if(!chart550)view=heavy?Radar(props):<Radar {...props}/>
-      else if(native&&standard620)view=nativeStandard660(props,board,sample,single,pass)
+      else if(native&&standard620){
+        view=nativeStandard660(props,board,sample,single,pass)
+        if(echo803&&chartInfo)chartInfo.note630=batch805?'同批维护复用 · 保留原生':'连续启动 · 保留原生'
+      }
       else view=await standardView620(props,board,sample,single,pass,alignedBase,plan)
       // A canceled pass cannot publish stale data or consume the final attempt.
       if(view==null){board=undefined;continue}
@@ -673,7 +697,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
            arrived.at===stats.at510&&arrived.at<=Date.now()&&Date.now()-arrived.at<7200000&&
            !arrived.drift&&!arrived.partial&&!arrived.retryMissing){board=arrived;return false}
         return true
-      },plan.native))return
+      },plan.native,rootCanvas,echo803))return
       continue
     }
     mode555=small?'小号':'中号'
@@ -739,13 +763,13 @@ void main().catch(async(error)=>{
   if(rescue610){recordCard610(rescue610,{failed:Date.now()});return}
   if(!supported||testing)return
   const changed=error?.message==='数据范围已变化'
-  markWidget(run,'执行异常',changed?{note:'数据范围已变化，等待刷新',basic:0,mcp:'部分成功'}:{note:'渲染异常，已尝试简化界面'})
+  try{markWidget(run,'执行异常',changed?{note:'数据范围已变化，等待刷新',basic:0,mcp:'部分成功'}:{note:'渲染异常，已尝试简化界面'})}catch{}
   try{
     const date=Date.now()+(changed?60000:300000)
-    markWidget(run,'已提交',{preparedOnly:true,date,fallback:true})
+    try{markWidget(run,'已提交',{preparedOnly:true,date,fallback:true})}catch{}
     await Widget.present(surface640(<VStack padding={12} spacing={6}><Text font={13} fontWeight="bold">{'Radar '+radarLabel}</Text><Text font={12} foregroundStyle="#CE5246">{changed?'数据范围已变化 · 等待刷新':'界面提交异常 · 简化视图'}</Text><Text font={10}>请打开 Loon Radar Share 504 查看刷新记录</Text></VStack>),{policy:'after',date:new Date(date)})
     try{receipt532(run)}catch{}
-  }catch{markWidget(run,'简化提交失败',{note:'未确认提交'})}
+  }catch{try{markWidget(run,'简化提交失败',{note:'未确认提交'})}catch{}}
 }).finally(() => {releaseReads740?.();Script.exit()})
 // The portrait branch constructs the node chart separately. Keep the shared metrics
 // and platform sections even if one traffic record cannot be displayed.
@@ -790,20 +814,37 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
  // from the failed attempt, not from the last skip. Do not extend on echoes.
  if(!state.attempts&&cooling760(prior?.until,now)){
    state.until=prior.until
+   state.tried804=prior.tried804
    state.stage='暂用原生'
  }
+ // Only an actual stale header tap can challenge a native portrait receipt.
+ // A 5-minute timeout is never bypassed. Try a single small, passive table
+ // only in the middle of a 15-minute cooldown and retain the old expiry.
+ const last804=(run as any).priorView760
+ const left804=(state.until||0)-now
+ const probe804=!largeMap&&standard620&&trial==='B'&&!pass&&!restoring610&&!transition630&&
+   run.source==='基础按钮'&&run.tapAt>0&&run.tapAt<=run.begin&&run.begin-run.tapAt<=300000&&run.staleTap&&last804?.native804&&
+   last804.end>=last804.bridge&&last804.end<=run.tapAt-3000&&
+   !state.tried804&&!state.attempts&&left804>300000&&left804<=780000&&
+   chart.rows>0&&inputs.has('排行')
  chart.request630=transition630||undefined
  if(restoring610)chart.rescue630=pending610.id
  chart.pass630=pass||undefined
  chart.route630='原生'
  if(!renderEnd630)renderEnd630=Math.min(run.begin+4650,now+(largeMap?180:560))
  if(history.native710)chart.note630=history.native710
- else if(cooling760(state.until,now))chart.note630='合成退避 · 保留原生'
+ else if(!probe804&&cooling760(state.until,now))chart.note630='合成退避 · 保留原生'
  else if(w528>460||h528>760)chart.note630='尺寸保护'
  else if(rendererTimedOut630||renderEnd630-Date.now()<40)chart.note630='剩余时间不足'
  else{
    // Some host versions expose a lazy bridge. Resolving that member may
    // throw before toUIImage is invoked. The native tree is ready either way.
+   if(probe804){
+     state.tried804=true
+     state.stage='旧页复查'
+     chart.note630='旧页点击 · 单次排行复查'
+     renderEnd630=Math.min(renderEnd630,now+180)
+   }
    let renderer:any
    try{
      renderer=(Runtime620 as any).ImageRenderer
@@ -812,7 +853,7 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
        return compose()
      }
    }catch{
-     state.stage='合成接口不可用';state.until=Date.now()+900000
+     state.stage='合成接口不可用';if(!probe804)state.until=Date.now()+900000
      chart.note630='合成接口不可用 · 保留原生'
      return compose()
    }
@@ -821,7 +862,7 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
    // A repeated old-view tap after a layered submission selects a smaller
    // image footprint for this slot. All content and all controls remain.
    const services=props.mediaPanel?'流媒体':'AI'
-   const order=largeMap?['地图']:mixed?['排行',services]:['地图','排行',services,'统计','出口']
+   const order=largeMap?['地图']:probe804?['排行']:mixed?['排行',services]:['地图','排行',services,'统计','出口']
    for(const key of order){
      const input=inputs.get(key)
      if(!input)continue
@@ -848,43 +889,73 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
        // an explicit empty result and never start a second outstanding draw.
        state.attempts++
        stage='宿主调用'
-       const job=Promise.resolve(renderer.toUIImage(content,{scale:2,opaque:false})).then(image=>({image}))
+       // Handle a rejected renderer promise separately from a timer or an
+       // exception in the surrounding bridge. Never persist the exception.
+       const job=Promise.resolve(renderer.toUIImage(content,{scale:2,opaque:false})).then(
+         image=>({image,rejected:false}),()=>({image:undefined,rejected:true}))
        stage='异步返回'
        const rendered=await within(job,renderEnd630)
        stage='图片校验'
        if(!rendered||Date.now()>=renderEnd630){
          rendererTimedOut630=true
-         state.stage='合成超时';state.until=Date.now()+300000
+         state.stage='合成超时';if(!probe804)state.until=Date.now()+300000
          failed.push(key+'超时');break
        }
-       const image=rendered.image
-       const iw=image?.width,ih=image?.height
-       if(!image)reason='空结果'
-       else if(!(iw>0&&ih>0&&Number.isFinite(iw)&&Number.isFinite(ih)))reason='尺寸无效'
-       else{
-         const measured=Math.round(width*ih/iw*2)/2
-         const height=fixed||measured
-         if(Math.abs(width*2-iw)>2&&Math.abs(width-iw)>1)reason='宽度不符'
-         else if(!(measured>=10&&measured<=h528*.6)||fixed&&Math.abs(measured-fixed)>1)reason='高度受限'
-         // A rejected image was still allocated. Charge its reported size
-         // before building the Image or considering another draw.
-         const pixels=reason?iw*ih:Math.max(4*width*height,iw*ih)
-         if(pixels>remaining660&&!reason)reason='像素不足'
-         // A malformed result taking most of the remaining allowance is
-         // enough to stop. A second unbounded probe could exceed the budget.
-         oversize=!!reason&&pixels>remaining660/2
-         remaining660=Math.max(0,remaining660-pixels)
-         if(!reason){
-           stage='构建图片'
-           input.bitmap=<Image image={image} resizable frame={{width,height}}/>
-           if(map&&map.view===view){map.bitmap=input.bitmap;map.width=width}
-           drawn660[key]=pixels;used.push(key)
+       if(rendered.rejected){
+         state.stage='异步返回'
+         state.reject806=state.reject806?state.reject806+'、'+key:key
+         // One failed layer may leave four usable ones. Stop on the first
+         // rejection only when the same slot recently entered a cooldown
+         // after multiple rejections and the same leading layer fails again.
+         const last=last804?.trace805?.cause
+         if(!probe804&&!largeMap&&!used.length&&state.attempts===1&&
+            last?.stage==='异步返回'&&last.until<=now&&now-last.until<900000&&
+            (last.reject806?.startsWith(key+'、')||last.repeat807===key)){
+           state.repeat807=key;failed.push(key+'再次异步拒绝')
+           state.until=Date.now()+900000
+           history.native710='保留原生 '+failed.join('、')+' · 本轮停止合成'
+           break
+         }
+         reason='合成异常'
+       }else{
+         const image=rendered.image
+         const iw=image?.width,ih=image?.height
+         if(!image)reason='空结果'
+         else if(!(iw>0&&ih>0&&Number.isFinite(iw)&&Number.isFinite(ih)))reason='尺寸无效'
+         else{
+           const measured=Math.round(width*ih/iw*2)/2
+           const height=fixed||measured
+           if(Math.abs(width*2-iw)>2&&Math.abs(width-iw)>1)reason='宽度不符'
+           else if(!(measured>=10&&measured<=h528*.6)||fixed&&Math.abs(measured-fixed)>1)reason='高度受限'
+           // A rejected image was still allocated. Charge its reported size
+           // before building the Image or considering another draw.
+           // Some hosts report point dimensions even at scale 2. Count the
+           // actual reported height on rejection, not an expected crop.
+           const points=Math.abs(width-iw)<=1
+           const allocated=iw*ih*(points?4:1)
+           const pixels=reason?allocated:Math.max(4*width*height,allocated)
+           if(pixels>remaining660&&!reason)reason='像素不足'
+           // A malformed result taking most of the remaining allowance is
+           // enough to stop. A second unbounded probe could exceed the budget.
+           oversize=!!reason&&pixels>remaining660/2
+           remaining660=Math.max(0,remaining660-pixels)
+           if(!reason){
+             stage='构建图片'
+             input.bitmap=<Image image={image} resizable frame={{width,height}}/>
+             if(map&&map.view===view){map.bitmap=input.bitmap;map.width=width}
+             drawn660[key]=pixels;used.push(key)
+           }
          }
        }
      }catch{reason='合成异常';state.stage=stage}
      if(reason){
        failed.push(key+reason)
-       if(largeMap){state.stage=state.stage||reason;state.until=Date.now()+900000}
+       if(probe804){state.stage=reason==='合成异常'?stage:reason;break}
+       if(largeMap){
+         state.stage=state.stage||reason;state.until=Date.now()+900000
+         // An aligned retry in this execution must keep the native view.
+         history.native710='保留原生 '+failed.join('、')
+       }
        const misses=history.miss710??(history.miss710={})
        misses[key]=reason
        // A working map does not guarantee support for subsequent subtrees.
@@ -958,7 +1029,7 @@ function NodePanel({board,stamp,stable,available,layout,block}:{block?:Block620,
       <Text font={8} lineLimit={1} minScaleFactor={0.65} monospacedDigit foregroundStyle={muted}>{board?time+((compact||tagged||!!run.tapAt)&&state?'':' · '+flowBytes(board.total)):'暂无'}</Text>}
    {controlMode()===3?null:tapControl('board',()=><Button buttonStyle="plain" intent={Board532Intent({family:family471,slot,scope:board?.scope??flowScope(),stamp:board?.at||0,frame:run.begin})}><Text font={ui542.caption} fontWeight="semibold" foregroundStyle={blue} lineLimit={1} frame={pill} padding={{horizontal:6}} background={<Capsule fill={theme500.soft}/>}>↻ 刷新</Text></Button>,()=><Text font={9} foregroundStyle={blue}>↗ 刷新</Text>)}
   </HStack>
- if(simple)return summaryPanel(layout,available,board,header,state,time,!stable&&trial!=='C',block)
+ if(simple)return summaryPanel(layout,available,board,header,state,time,!!param550?.tint&&!stable&&trial!=='C',block)
  const shades=['#145BA1','#2881CC','#59A4DB','#82BFE7','#A5D4EF','#C7E4F7']
  const darkShades=['#A2D9FF','#6AB6F0','#458CCB','#346C9F','#305680','#263F62']
  const sw=available
@@ -1027,7 +1098,11 @@ function nodePalette(rows:ReturnType<typeof flowLayout>['shown']){
 function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,board:any,header:any,state:string,time:string,tintRows:boolean,block?:Block620){
  const {down,up,muted,ink,card,line,amber}=theme500
  const {shown,pct,distribution,compact,columns}=layout
- const {amount,share,gutter,dot,leading,space,barHeight}=columns
+ const {amount,share,gutter,dot,space}=columns
+ // Keep the existing selection and wrap budget. Only redistribute space in the rendered rows.
+ const leading=columns.leading+(!compact&&h528>=590?Math.min(1.5,10/Math.max(1,shown.length)):0)
+ const barHeight=compact?5:6.5
+ const received={light:'#395D83',dark:'#ADCAE9'},sent={light:'#625684',dark:'#CAC0E6'}
  const colors=nodePalette(shown)
  const parts=distribution.map((v,i)=>({i,v})).filter(x=>x.v>0)
  const gap=0.8
@@ -1065,8 +1140,8 @@ function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,boar
       <Capsule frame={{width:dot,height:dot}} fill={colors[i]}/>
       <Text font={x.font} fontWeight={x.kind?'medium':'semibold'} foregroundStyle={warn?amber:x.kind?muted:ink} frame={{minWidth:0,maxWidth:'infinity',alignment:'leading'}}>{x.name}</Text>
       <Text font={fs} monospacedDigit lineLimit={1} minScaleFactor={0.7} fontWeight="medium" foregroundStyle={x.kind?muted:ink} frame={{width:share,alignment:'trailing'}}>{pct[i]}</Text>
-      <Text font={fs} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.7} foregroundStyle={x.kind?muted:down} frame={{width:amount,alignment:'trailing'}}>{flowBytes(x.down)}</Text>
-      <Text font={fs} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.7} foregroundStyle={x.kind?muted:up} frame={{width:amount,alignment:'trailing'}}>{flowBytes(x.up)}</Text>
+      <Text font={fs} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.7} foregroundStyle={x.kind?muted:received} frame={{width:amount,alignment:'trailing'}}>{flowBytes(x.down)}</Text>
+      <Text font={fs} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.7} foregroundStyle={x.kind?muted:sent} frame={{width:amount,alignment:'trailing'}}>{flowBytes(x.up)}</Text>
     </HStack>
   }).flatMap((row,i)=>i===first&&i>0?[<Capsule key="subtotal" fill={line} frame={{height:0.5}}/>,row]:[row])}
   </VStack>)

@@ -27,9 +27,11 @@ import {
 } from "scripting"
 import {
   getCommitCheckStatuses,
+  getRepoCommitsCount,
   listRepoBranches,
   listRepoCommits,
 } from "../api/githubApi"
+import { getRepoSnapshot } from "../services/detailCache"
 import type {
   CommitCheckState,
   CommitCheckStatusMap,
@@ -39,7 +41,7 @@ import { AvatarView } from "../components/AvatarView"
 import { CommitDetailPage } from "./CommitDetailPage"
 import { commitBody, commitTitle, relativeTime, shortOid } from "../utils/format"
 import { resolvedGitAuthorAvatarUrl } from "../utils/github"
-import { SOFT_BG } from "../constants/theme"
+import { SOFT_BG, groupedNavigation } from "../constants/theme"
 import {
   COLOR_GREEN,
   COLOR_LABEL,
@@ -69,16 +71,27 @@ export function RemoteCommitsPage({
   const [branches, setBranches] = useState<string[]>([])
   const [branch, setBranch] = useState(initialBranch)
   const [commits, setCommits] = useState<GitHubCommitSummary[]>([])
+  const [totalCount, setTotalCount] = useState<number | null>(() => {
+    if (filePath) return null
+    const snap = getRepoSnapshot(fullName)
+    if (snap && snap.summary?.commitsCount != null && (!initialBranch || snap.branch === initialBranch)) {
+      return snap.summary.commitsCount
+    }
+    return null
+  })
   const [checks, setChecks] = useState<CommitCheckStatusMap>({})
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [query, setQuery] = useState("")
+  const [authorFilter, setAuthorFilter] = useState("")
+  const [appliedAuthor, setAppliedAuthor] = useState("")
   const [error, setError] = useState<string | null>(null)
 
   const aliveRef = useRef(true)
   const reqRef = useRef(0)
+  const commitsRef = useRef<GitHubCommitSummary[]>([])
 
   useEffect(() => {
     aliveRef.current = true
@@ -87,7 +100,7 @@ export function RemoteCommitsPage({
       aliveRef.current = false
       reqRef.current++
     }
-  }, [fullName])
+  }, [fullName, initialBranch, filePath])
 
   async function initLoad() {
     const seq = ++reqRef.current
@@ -96,10 +109,19 @@ export function RemoteCommitsPage({
     try {
       const names = await listRepoBranches(fullName).catch(() => [] as string[])
       if (!aliveRef.current || seq !== reqRef.current) return
-      setBranches(names)
-      const target = initialBranch && (!names.length || names.includes(initialBranch))
-        ? initialBranch
-        : names[0] || initialBranch
+      if (names.length === 0 && !initialBranch) {
+        setBranches([])
+        commitsRef.current = []
+        setCommits([])
+        setTotalCount(0)
+        setHasMore(false)
+        setLoading(false)
+        return
+      }
+      const target = initialBranch || names[0] || ""
+      const nextBranches =
+        target && !names.includes(target) ? [target, ...names] : names
+      setBranches(nextBranches)
       setBranch(target)
       await fetchPage(target, 1, true, seq)
     } catch (e: any) {
@@ -110,29 +132,60 @@ export function RemoteCommitsPage({
     }
   }
 
-  async function fetchPage(targetBranch: string, nextPage: number, reset: boolean, seqOverride?: number) {
-    const seq = seqOverride ?? ++reqRef.current
+  async function fetchPage(
+    targetBranch: string,
+    nextPage: number,
+    reset: boolean,
+    seqOverride?: number,
+    authorOverride?: string
+  ) {
+    if (!reset && (loading || loadingMore)) return
+    const seq = seqOverride ?? (reset ? ++reqRef.current : reqRef.current)
+    const effectiveAuthor = (authorOverride !== undefined ? authorOverride : appliedAuthor).trim()
     if (reset) {
       setLoading(true)
+      setLoadingMore(false)
       setError(null)
     } else {
       setLoadingMore(true)
     }
     try {
-      const res = await listRepoCommits(fullName, {
+      const listPromise = listRepoCommits(fullName, {
         sha: targetBranch || undefined,
         path: filePath || undefined,
+        author: effectiveAuthor || undefined,
         page: nextPage,
         perPage: 25,
       })
+      const countPromise = reset
+        ? getRepoCommitsCount(fullName, {
+            sha: targetBranch || undefined,
+            path: filePath || undefined,
+            author: effectiveAuthor || undefined,
+          })
+        : Promise.resolve(undefined)
+      const [res, exactCount] = await Promise.all([listPromise, countPromise])
       if (!aliveRef.current || seq !== reqRef.current) return
       setPage(nextPage)
       setHasMore(res.hasMore)
-      setCommits((prev) => {
-        if (reset) return res.commits
-        const seen = new Set(prev.map((c) => c.sha))
-        return prev.concat(res.commits.filter((c) => !seen.has(c.sha)))
-      })
+      const prevCommits = reset ? [] : commitsRef.current
+      const seen = new Set(prevCommits.map((c) => c.sha))
+      const nextList = reset
+        ? res.commits
+        : prevCommits.concat(res.commits.filter((c) => !seen.has(c.sha)))
+      commitsRef.current = nextList
+      setCommits(nextList)
+      if (reset) {
+        if (!res.hasMore) {
+          setTotalCount(nextList.length)
+        } else if (typeof exactCount === "number") {
+          setTotalCount(exactCount)
+        } else {
+          setTotalCount(null)
+        }
+      } else if (!res.hasMore) {
+        setTotalCount(nextList.length)
+      }
       const shas = res.commits.map((c) => c.sha)
       if (shas.length > 0) {
         void getCommitCheckStatuses(fullName, shas)
@@ -144,10 +197,20 @@ export function RemoteCommitsPage({
           .catch(() => {})
       }
     } catch (e: any) {
-      if (aliveRef.current && seq === reqRef.current) setError(String(e?.message || e))
+      if (aliveRef.current && seq === reqRef.current) {
+        if (e?.status === 409 || /Git Repository is empty/i.test(String(e?.message || ""))) {
+          commitsRef.current = []
+          setCommits([])
+          setTotalCount(0)
+          setHasMore(false)
+          setError(null)
+        } else {
+          setError(String(e?.message || e))
+        }
+      }
     } finally {
       if (aliveRef.current && seq === reqRef.current) {
-        setLoading(false)
+        if (reset) setLoading(false)
         setLoadingMore(false)
       }
     }
@@ -173,6 +236,7 @@ export function RemoteCommitsPage({
     <List
       navigationTitle={pageTitle}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={() => fetchPage(branch, 1, true)}
     >
@@ -209,7 +273,11 @@ export function RemoteCommitsPage({
       <Section
         header={
           <HStack alignment="center">
-            <Text>提交（{visibleCommits.length}{hasMore ? "+" : ""}）</Text>
+            <Text>
+              {query.trim()
+                ? `提交（匹配 ${visibleCommits.length}${totalCount != null ? ` / 共 ${totalCount}` : ""}）`
+                : `提交（${totalCount != null ? totalCount : `${commits.length}${hasMore ? "+" : ""}`}）`}
+            </Text>
             <Spacer />
             <Text font="caption" foregroundStyle={COLOR_SECONDARY_LABEL}>
               {branch || "默认分支"}
@@ -218,7 +286,7 @@ export function RemoteCommitsPage({
         }
         footer={
           hasMore ? (
-            <HStack frame={{ maxWidth: Infinity }}>
+            <HStack frame={{ maxWidth: "infinity" }}>
               <Spacer />
               <Button
                 title={loadingMore ? "加载中…" : "加载更多提交"}
@@ -232,9 +300,38 @@ export function RemoteCommitsPage({
       >
         <HStack alignment="center" spacing={8}>
           <Image systemName="magnifyingglass" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
-          <TextField title="筛选提交信息、作者或 SHA" value={query} onChanged={setQuery} />
+          <TextField title="本地筛选提交信息 / SHA" value={query} onChanged={setQuery} />
           {query ? (
             <Button buttonStyle="plain" action={() => setQuery("")}>
+              <Image systemName="xmark.circle.fill" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
+            </Button>
+          ) : null}
+        </HStack>
+        <HStack alignment="center" spacing={8}>
+          <Image systemName="person.crop.circle" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
+          <TextField
+            title="按作者远端检索（用户名或邮箱）"
+            value={authorFilter}
+            onChanged={setAuthorFilter}
+          />
+          {authorFilter.trim() !== appliedAuthor ? (
+            <Button
+              title="查询"
+              action={() => {
+                const next = authorFilter.trim()
+                setAppliedAuthor(next)
+                void fetchPage(branch, 1, true, undefined, next)
+              }}
+            />
+          ) : appliedAuthor ? (
+            <Button
+              buttonStyle="plain"
+              action={() => {
+                setAuthorFilter("")
+                setAppliedAuthor("")
+                void fetchPage(branch, 1, true, undefined, "")
+              }}
+            >
               <Image systemName="xmark.circle.fill" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
             </Button>
           ) : null}

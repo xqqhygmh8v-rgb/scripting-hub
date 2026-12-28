@@ -1,10 +1,10 @@
 import {
   Button, EditButton, ForEach, Form, HStack, Spacer, Navigation, NavigationLink, NavigationStack, Picker, Script, Section,
-  SecureField, SVG, Image, Text, TextField, Widget, WebView, VStack, ZStack, useState, useEffect,
+  SecureField, SVG, Image, Text, TextField, Toggle, Widget, WebView, VStack, ZStack, useState, useEffect,
   ScrollView, LazyVGrid, ReorderableForEach, Rectangle, RoundedRectangle, modifiers, useObservable,
 } from "scripting"
-import { VERSION, formatBeijingDeadline, acknowledgeReset, staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, Account, QuotaForecast, quotaForecast, forecastTokens, forecastMoney, forecastText, refreshAppForecasts, accountPlan, isWeeklyOnly, inspectResetCards, ResetExpiry, ResetNotice, Metric, DataSource, StatisticsSource, REFRESH_OPTIONS, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, openDesignIcon, DEEPSEEK_SVG, antigravityBrandImage, workBuddyBrandImage, getSource, saveSource, getStatisticsSource, saveStatisticsSource, getRefreshMinutes, saveRefreshMinutes, getConfig, validateParrotConfig, saveConfig, getSub2APIConfig, saveSub2APIConfig, clearSub2APIConfig, loadUsage, refreshAccount, requestLocalWidgetProjection, accountScope, accountIdentityRevision, cachedAccounts, cachedDashboardOverview, managementAccounts, sortAccounts, saveAccountOrder, saveVisibleAccountOrder, hiddenAccountIds, hideAccount, restoreHiddenAccounts, getWidgetName, getWidgetNames, saveWidgetName, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens } from "./api"
-import { officialAccounts, logoutOfficial, addDeepSeekAccount, ANTIGRAVITY_MODES, AntigravityMode, getAntigravityMode, saveAntigravityMode, projectAntigravityAccount, antigravityModeHint, requestAntigravityWidgetProjection, AntigravityLogin, beginAntigravityLogin, finishAntigravityLogin, cancelAntigravityLogin, CodexBrowserLogin, beginCodexBrowserLogin, finishCodexBrowserLogin, cancelCodexBrowserLogin, OpenDesignLogin, beginOpenDesignLogin, finishOpenDesignLogin, cancelOpenDesignLogin, WorkBuddyLogin, beginWorkBuddyLogin, finishWorkBuddyLogin, cancelWorkBuddyLogin, ClaudeLogin, beginClaudeLogin, finishClaudeLogin, cancelClaudeLogin, claudeCooldownUntil, claudeCooldownMessage, fmtDeepSeekMoney, fmtWorkBuddyUsed, fmtWorkBuddyCheckin } from "./api"
+import { VERSION, formatBeijingDeadline, acknowledgeReset, staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, Account, QuotaForecast, quotaForecast, weeklyForecastLabel, forecastTokens, forecastMoney, forecastText, refreshAppForecasts, accountPlan, isWeeklyOnly, inspectResetCards, ResetExpiry, ResetNotice, Metric, DataSource, StatisticsSource, REFRESH_OPTIONS, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, openCodeIcon, openDesignIcon, DEEPSEEK_SVG, antigravityBrandImage, workBuddyBrandImage, getSource, saveSource, getStatisticsSource, saveStatisticsSource, getHomePrivacy, saveHomePrivacy, getRefreshMinutes, saveRefreshMinutes, getConfig, validateParrotConfig, saveConfig, getSub2APIConfig, saveSub2APIConfig, clearSub2APIConfig, loadUsage, refreshAccount, requestLocalWidgetProjection, accountScope, accountIdentityRevision, cachedAccounts, cachedDashboardOverview, managementAccounts, sortAccounts, saveAccountOrder, saveVisibleAccountOrder, hiddenAccountIds, hideAccount, restoreHiddenAccounts, getWidgetName, getWidgetNames, saveWidgetName, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens } from "./api"
+import { officialAccounts, logoutOfficial, isGlobalWorkBuddy, workBuddyTitle, addDeepSeekAccount, ANTIGRAVITY_MODES, AntigravityMode, getAntigravityMode, saveAntigravityMode, projectAntigravityAccount, antigravityModeHint, requestAntigravityWidgetProjection, AntigravityLogin, beginAntigravityLogin, finishAntigravityLogin, cancelAntigravityLogin, CodexBrowserLogin, beginCodexBrowserLogin, finishCodexBrowserLogin, cancelCodexBrowserLogin, OpenCodeLogin, beginOpenCodeLogin, finishOpenCodeLogin, cancelOpenCodeLogin, OpenDesignLogin, beginOpenDesignLogin, finishOpenDesignLogin, cancelOpenDesignLogin, WorkBuddyLogin, beginWorkBuddyLogin, finishWorkBuddyLogin, cancelWorkBuddyLogin, ClaudeLogin, beginClaudeLogin, finishClaudeLogin, cancelClaudeLogin, claudeCooldownUntil, claudeCooldownMessage, fmtDeepSeekMoney, fmtWorkBuddyUsed, fmtWorkBuddyCheckin } from "./api"
 
 // Modern ForEach uses Observable data + builder + editActions="move" (views/for_each).
 // Guard their presence so a runtime without these exports keeps the long-press sub-page instead of failing to render.
@@ -90,6 +90,7 @@ const separatedCard = () => <VStack padding={{ vertical: ACCOUNT_CARD_INSET }}><
 
 function isAccountExhausted(acc?: Account): boolean {
   if (!acc) return false
+  if (acc.provider === "opencode" && (acc.openCode?.limited || acc.openCode?.monthly?.remainingPercent === 0)) return true
   if (acc.provider === "workbuddy") return acc.credits?.reliable === true && acc.credits?.remaining === 0
   return [acc.fiveHour?.remainingPercent, acc.sevenDay?.remainingPercent].some(v => typeof v === "number" && Number.isFinite(v) && v === 0)
 }
@@ -213,7 +214,7 @@ function MiniQuotaBlock({ provider, label, remaining, resetsAt, fmt, muted = fal
       <Text font={11} fontWeight="semibold" monospaced foregroundStyle={SUB} lineLimit={1}>{label}</Text>
       {showReset ? <Text font={10} monospacedDigit foregroundStyle={SUB} minScaleFactor={0.72} lineLimit={1}>{`· ${countdown}`}</Text> : null}
       <Spacer minLength={1} />
-      <Text font={17} fontWeight="bold" monospacedDigit minScaleFactor={0.75} foregroundStyle={quotaTone(remaining, muted)} lineLimit={1}>{fmtPct(remaining, provider)}</Text>
+      <Text font={15} fontWeight="bold" monospacedDigit minScaleFactor={0.75} foregroundStyle={quotaTone(remaining, muted)} lineLimit={1}>{fmtPct(remaining, provider)}</Text>
     </HStack>
     <MiniQuotaBar remaining={remaining} count={14} height={6} muted={muted} />
   </VStack>
@@ -222,6 +223,14 @@ function fmtDashboardCredits(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "未提供"
   if (value > 0 && value < 0.01) return "<0.01"
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+function workBuddyStatus(acc: Account) {
+  if (!isGlobalWorkBuddy(acc)) return "积分未可靠提供"
+  const c = acc.credits
+  if (c?.error || acc.readError) return "积分查询失败"
+  if (c?.status === "empty") return "未返回积分资源包"
+  if (c?.status === "partial") return "积分明细不完整"
+  return "暂未读取积分"
 }
 function AccountDashboardMeta({ acc }: { acc?: Account }) {
   const exhausted = isAccountExhausted(acc)
@@ -234,10 +243,10 @@ function AccountDashboardMeta({ acc }: { acc?: Account }) {
     return c ? <VStack alignment="leading" spacing={5}>
       <HStack spacing={6}>
         <Text font={13} fontWeight="semibold" monospacedDigit foregroundStyle={exhausted ? SUB : FG} lineLimit={1}>
-          {`剩余积分 ${c.reliable ? fmtDashboardCredits(c.remaining) : "未提供"}`}
+          {!c.reliable && isGlobalWorkBuddy(acc) ? workBuddyStatus(acc) : `剩余积分 ${c.reliable ? fmtDashboardCredits(c.remaining) : "未提供"}`}
         </Text>
         <Spacer />
-        <Pill text={checkin} color={checkedIn ? GREEN : SUB} bg={checkedIn ? GREEN_PILL_BG : MUTED_PILL_BG} />
+        {!isGlobalWorkBuddy(acc) ? <Pill text={checkin} color={checkedIn ? GREEN : SUB} bg={checkedIn ? GREEN_PILL_BG : MUTED_PILL_BG} /> : null}
       </HStack>
       {pct != null ? <MiniQuotaBar remaining={pct} muted={exhausted} /> : null}
       {c.error || acc.readError ? <Text font={11} foregroundStyle={ORANGE} lineLimit={1}>{c.error || acc.readError}</Text> : null}
@@ -260,14 +269,14 @@ function AccountDashboardMeta({ acc }: { acc?: Account }) {
     </VStack> : <Text font={11} foregroundStyle={b?.error || acc.readError ? ORANGE : SUB} lineLimit={1}>{b?.error || acc.readError || "点此查看详情或设置小组件名"}</Text>
   }
   if (acc && (acc.fiveHour?.remainingPercent != null || acc.sevenDay?.remainingPercent != null)) {
-    const prediction = quotaForecast(acc)
+    const prediction = weeklyForecastLabel(acc)
     return <VStack alignment="leading" spacing={HOME_QUOTA_GAP}>
       <HStack alignment="bottom" spacing={14}>
         {!isWeeklyOnly(acc) ? <MiniQuotaBlock provider={acc.provider} label="5h" remaining={acc.fiveHour?.remainingPercent ?? null} resetsAt={acc.fiveHour?.resetsAt ?? null} fmt={fmtReset} muted={exhausted} /> : null}
         <MiniQuotaBlock provider={acc.provider} label="7d" remaining={acc.sevenDay?.remainingPercent ?? null} resetsAt={acc.sevenDay?.resetsAt ?? null} fmt={fmtResetDays} muted={exhausted} />
       </HStack>
       {prediction ? <Text font={11} foregroundStyle={SUB} monospacedDigit lineLimit={1} minScaleFactor={0.7}
-        fixedSize={{ horizontal: false, vertical: true }}>{forecastText(prediction)}</Text> : null}
+        fixedSize={{ horizontal: false, vertical: true }}>{prediction}</Text> : null}
       {acc.readError ? <Text font={11} foregroundStyle={ORANGE} lineLimit={1}>{acc.quotaStale && acc.quotaAt ? `${staleQuotaLabel(acc)} · ${acc.readError}` : acc.readError}</Text> : null}
     </VStack>
   }
@@ -283,12 +292,37 @@ function AccountDashboardMeta({ acc }: { acc?: Account }) {
       {acc.readError ? <Text font={11} foregroundStyle={ORANGE} lineLimit={1}>{acc.readError}</Text> : null}
     </VStack>
   }
+  if (acc?.provider === "opencode" && acc.openCode && !acc.readError) return <Text font={11} foregroundStyle={SUB}>当前工作区未提供 Go 额度</Text>
   if (acc?.provider === "opendesign" && acc.quotaAt && !acc.readError) return <Text font={11} foregroundStyle={SUB}>未提供 Coding Plan 额度窗口</Text>
   if (acc?.readError) return <Text font={11} foregroundStyle={ORANGE} lineLimit={1}>{acc.readError}</Text>
   return <Text font={11} foregroundStyle={SUB} lineLimit={1}>暂未读取缓存 · 点此查看详情或设置名称</Text>
 }
-function AccountHeaderLine({ provider, name, fixed = false, alias = "", acc }: { provider: string; name: string; fixed?: boolean; alias?: string; acc?: Account }) {
-  const label = alias || accountPlan(acc)
+function maskedHomeName(value: string) {
+  if (!value || value === "邮箱未提供" || /^账号 \d+（邮箱未提供）$/.test(value)) return value
+  const at = value.lastIndexOf("@")
+  const chars = Array.from(at > 0 ? value.slice(0, at) : value)
+  const keep = chars.length >= 6 ? 2 : 1
+  const first = chars.length > 1 ? chars.slice(0, keep).join("") : ""
+  const last = chars.length > 2 ? chars.slice(-keep).join("") : ""
+  const masked = first + "****" + last
+  if (at <= 0) return masked
+  const domain = value.slice(at + 1).trim()
+  const dot = domain.lastIndexOf(".")
+  const suffix = dot > 0 && /^\.[^\s.@/]+$/.test(domain.slice(dot)) ? domain.slice(dot) : ""
+  return masked + "@****" + suffix
+}
+function maskedHomeAlias(alias: string, name: string) {
+  if (!alias || alias.includes("@")) return maskedHomeName(alias)
+  const prefix = name.split("@")[0].trim()
+  if (!prefix) return alias
+  const key = alias.trim().toLowerCase(), identity = prefix.toLowerCase()
+  return key === identity || (identity.length >= 3 && key.includes(identity)) ? maskedHomeName(alias) : alias
+}
+function AccountHeaderLine({ provider, name, fixed = false, alias = "", acc, privacy = false }: { provider: string; name: string; fixed?: boolean; alias?: string; acc?: Account; privacy?: boolean }) {
+  const region = provider === "workbuddy" ? (acc && isGlobalWorkBuddy(acc) ? "INTL" : "CN") : ""
+  const custom = privacy ? maskedHomeAlias(alias, name) : alias
+  const label = region || custom || accountPlan(acc)
+  const extra = region && custom && !/^(?:cn|intl)$/i.test(custom.trim()) ? custom : ""
   const count = acc?.resetCredits
   const showReset = typeof count === "number" && Number.isFinite(count) && count > 0
   const unavailable = !!acc && acc.enabled && !acc.available
@@ -299,11 +333,12 @@ function AccountHeaderLine({ provider, name, fixed = false, alias = "", acc }: {
     </ZStack>
     <VStack alignment="leading" spacing={3}>
       <HStack spacing={6}>
-        <Text font={15} fontWeight="semibold" foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.72}>{providerWord(provider)}</Text>
+        <Text font={15} fontWeight="semibold" foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={1} layoutPriority={1}>{region ? "WorkBuddy" : providerWord(provider, acc)}</Text>
         {label ? <Text font={11} fontWeight="medium" foregroundStyle={ACCENT} lineLimit={1} minScaleFactor={0.75}
           padding={{ horizontal: 6, vertical: 2 }} background={<RoundedRectangle cornerRadius={6} fill={PILL_BG} />}>{label}</Text> : null}
+        {extra ? <Text font={11} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.75}>{extra}</Text> : null}
       </HStack>
-      <Text font={12} foregroundStyle={muted ? SUB : FG} fixedSize={fixed ? { horizontal: false, vertical: true } : undefined} lineLimit={fixed ? undefined : 2} minScaleFactor={0.78}>{name}</Text>
+      <Text font={12} foregroundStyle={muted ? SUB : FG} fixedSize={fixed ? { horizontal: false, vertical: true } : undefined} lineLimit={fixed ? undefined : 2} minScaleFactor={0.78}>{privacy ? maskedHomeName(name) : name}</Text>
     </VStack>
     <Spacer minLength={1} />
     {showReset ? <HStack spacing={3} padding={{ horizontal: 6, vertical: 3 }} background={<RoundedRectangle cornerRadius={7} fill={tide.tint} />}>
@@ -362,6 +397,7 @@ function DashboardHeroCard({ source, statisticsSource, accountCount, hiddenCount
   </VStack>
 }
 function providerIconCode(provider: string, muted = false) {
+  if (provider === "opencode") return openCodeIcon(muted)
   if (provider === "opendesign") return openDesignIcon(muted)
   if (muted && (provider === "claude" || provider === "codex" || provider === "openai")) {
     const path = provider === "claude" ? CLAUDE_PATH : OPENAI_PATH
@@ -369,7 +405,7 @@ function providerIconCode(provider: string, muted = false) {
   }
   return provider === "claude" ? CLAUDE_SVG : provider === "deepseek" ? DEEPSEEK_SVG : provider === "codex" || provider === "openai" ? OPENAI_SVG : null
 }
-function providerWord(provider: string) { return provider === "opendesign" ? "OpenDesign" : provider === "antigravity" ? "Antigravity" : provider === "workbuddy" ? "WorkBuddy" : provider === "deepseek" ? "DeepSeek" : provider === "claude" ? "Claude" : provider === "codex" || provider === "openai" ? "Codex" : provider }
+function providerWord(provider: string, acc?: Account) { return provider === "opencode" ? "OpenCode" : provider === "opendesign" ? "OpenDesign" : provider === "antigravity" ? "Antigravity" : provider === "workbuddy" ? (acc ? workBuddyTitle(acc) : "WorkBuddy国内") : provider === "deepseek" ? "DeepSeek" : provider === "claude" ? "Claude" : provider === "codex" || provider === "openai" ? "Codex" : provider }
 // Compact row in the fallback reorder page.
 function AccountLine({ provider, name, fixed = false, muted = false }: { provider: string; name: string; fixed?: boolean; muted?: boolean }) {
   const code = providerIconCode(provider, muted)
@@ -422,7 +458,7 @@ function AccountOrderPage({ source, onSaved, expectedScope }: { source: DataSour
                 fill={active.value?.id === a.id ? "tertiarySystemFill" : "secondarySystemGroupedBackground"} />)
               .contentShape({ kind: "dragPreview", shape: { type: "rect", cornerRadius: 12 } })}
           >
-            <AccountLine provider={a.provider} name={a.name} />
+            <AccountLine provider={a.provider} name={a.provider === "workbuddy" ? `WorkBuddy ${isGlobalWorkBuddy(a) ? "INTL" : "CN"} · ${a.name}` : a.name} />
             <Spacer />
             <Image systemName="line.3.horizontal" antialiased interpolation="high" font={13} foregroundStyle={SUB} />
           </HStack>}
@@ -546,7 +582,7 @@ function WidgetNamePage({ account, source, onSaved, expectedScope }: { account: 
         </ZStack>
         <VStack alignment="leading" spacing={4}>
           <HStack spacing={6}>
-            <Text font={17} fontWeight="semibold" foregroundStyle={FG} lineLimit={1} minScaleFactor={0.75}>{providerWord(detailAccount.provider)}</Text>
+            <Text font={17} fontWeight="semibold" foregroundStyle={FG} lineLimit={1} minScaleFactor={0.75}>{providerWord(detailAccount.provider, detailAccount)}</Text>
             {plan ? <Text font={11} lineLimit={1} minScaleFactor={0.7} foregroundStyle={SUB} padding={{ horizontal: 6, vertical: 3 }} background={<RoundedRectangle cornerRadius={6} fill={TILE_BG} />}>{plan}</Text> : null}
           </HStack>
           <Text font={12} foregroundStyle={SUB} fixedSize={{ horizontal: false, vertical: true }}>{detailAccount.name}</Text>
@@ -612,23 +648,24 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
       ? (c.remaining / c.capacity) * 100 : null
     const err = refreshError || c?.error || account.readError
     return <>
-      <Section listRowBackground={rowPaper()} header={<Text>WorkBuddy个人积分</Text>}>
+      <Section listRowBackground={rowPaper()} header={<Text>{`${workBuddyTitle(account)} · 个人积分`}</Text>}>
         <VStack alignment="leading" spacing={7} padding={{ vertical: 2 }}>
           <HStack spacing={8}>
             <Text font={13} foregroundStyle={SUB}>{c?.reliable ? "剩余积分" : "积分状态"}</Text>
             <Spacer />
             <Text font={c?.reliable ? 20 : 14} fontWeight={c?.reliable ? "bold" : "medium"} monospacedDigit foregroundStyle={c?.reliable ? (exhausted ? SUB : FG) : SUB}>
-              {c?.reliable ? fmtDashboardCredits(c.remaining) : "积分未可靠提供"}
+              {c?.reliable ? fmtDashboardCredits(c.remaining) : workBuddyStatus(account)}
             </Text>
           </HStack>
           {totalPct != null ? <MiniQuotaBar remaining={totalPct} count={20} height={5} muted={exhausted} /> : null}
         </VStack>
-        <DetailKV label="积分消耗" value={fmtWorkBuddyUsed(c?.used, c?.capacity)} mono />
-        <HStack spacing={8}>
+        {!isGlobalWorkBuddy(account) || c?.capacity != null ? <DetailKV label="积分消耗" value={fmtWorkBuddyUsed(c?.used, c?.capacity)} mono /> : null}
+        {c?.summaryNote && !err ? <Text font={12} foregroundStyle={SUB}>{c.summaryNote}</Text> : null}
+        {!isGlobalWorkBuddy(account) ? <HStack spacing={8}>
           <Text font={13} foregroundStyle={SUB}>签到状态</Text>
           <Spacer />
           <Pill text={checkinText} color={checkedIn ? GREEN : SUB} bg={checkedIn ? GREEN_PILL_BG : MUTED_PILL_BG} />
-        </HStack>
+        </HStack> : null}
         {err ? warningRow(err) : null}
       </Section>
       {(c?.packages ?? []).map((p, i) => {
@@ -683,8 +720,9 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
       </Section>)}
     </>
   }
+  const openCode = source === "official" && account.provider === "opencode"
   const openDesign = source === "official" && account.provider === "opendesign"
-  const percent = (v: number | null | undefined) => typeof v === "number" && Number.isFinite(v) ? (account.provider === "antigravity" || account.provider === "opendesign" ? fmtPct(v, account.provider) : `${Number(v.toPrecision(12))}%`) : "未提供"
+  const percent = (v: number | null | undefined) => typeof v === "number" && Number.isFinite(v) ? (account.provider === "antigravity" || openCode || account.provider === "opendesign" ? fmtPct(v, account.provider) : `${Number(v.toPrecision(12))}%`) : "未提供"
   const err = refreshError || (account.quotaStale && account.quotaAt ? `${staleQuotaLabel(account)} · ${account.readError}` : account.readError)
   const diagnostic = source === "official" && (account.provider === "openai" || account.provider === "codex") &&
     account.fiveHour?.remainingPercent == null && account.sevenDay?.remainingPercent == null ? account.codexDiagnostic : undefined
@@ -696,7 +734,9 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
   const forecast = quotaForecast(account)
   const weeklyUsage = forecast && forecastDetails(forecast)
   const missing = cardCount - details.reduce((sum, item) => sum + item.count, 0)
-  const quotaRows = ([["5 h", account.fiveHour, fmtReset], ["7 d", account.sevenDay, fmtResetDays]] as const).slice(isWeeklyOnly(account) ? 1 : 0).map(([label, w, fmtCountdown]) => {
+  const windows: [string, Account["sevenDay"], typeof fmtReset][] = [["5 h", account.fiveHour, fmtReset], ["7 d", account.sevenDay, fmtResetDays]]
+  if (openCode && account.openCode?.monthly) windows.push(["月", account.openCode.monthly, fmtResetDays])
+  const quotaRows = windows.slice(isWeeklyOnly(account) ? 1 : 0).map(([label, w, fmtCountdown]) => {
     const remaining = typeof w?.remainingPercent === "number" && Number.isFinite(w.remainingPercent) ? w.remainingPercent : null
     const countdown = fmtCountdown(w?.resetsAt ?? null)
     const showCountdown = countdown !== "--"
@@ -731,7 +771,8 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
       </VStack>)}
     </Section> : null}
     <Section listRowBackground={rowPaper()} header={<Text>额度窗口</Text>}>
-      {openDesign && account.sevenDay.remainingPercent == null ? <Text foregroundStyle={SUB}>未提供 Coding Plan 额度窗口</Text> : quotaRows}
+      {openCode && !account.openCode?.monthly ? <Text foregroundStyle={SUB}>{account.openCode ? "当前工作区未提供 Go 额度" : "暂未读取 Go 额度"}</Text>
+        : openDesign && account.sevenDay.remainingPercent == null ? <Text foregroundStyle={SUB}>未提供 Coding Plan 额度窗口</Text> : quotaRows}
     </Section>
     {account.provider === "antigravity" ? <>
       <Section listRowBackground={rowPaper()} header={<Text>Antigravity AI Credits</Text>}>
@@ -755,7 +796,11 @@ function AccountCacheSections({ account, source = getSource(), refreshError = ""
           </VStack>
         })}
       </Section>)}
-    </> : openDesign ? <Section listRowBackground={rowPaper()} header={<Text>重置卡</Text>}>
+    </> : openCode ? <Section listRowBackground={rowPaper()} header={<Text>OpenCode Console</Text>}>
+      <DetailKV label="工作区" value={account.openCode?.workspace ?? "未提供"} />
+      {account.openCode?.monthly ? <DetailKV label="月额度重置（北京时间）" value={iso(Date.parse(account.openCode.monthly.resetsAt ?? ""))} mono /> : null}
+      {account.openCode?.limited ? <Text font={12} foregroundStyle={ORANGE}>当前 Go 额度已受限</Text> : null}
+    </Section> : openDesign ? <Section listRowBackground={rowPaper()} header={<Text>重置卡</Text>}>
       <DetailKV label={account.quotaStale && hasCards ? "可用重置卡（缓存）" : "可用重置卡"}
         value={hasCards ? `${cardCount} 张` : "未知"} mono />
       {details.map((card, i) => <DetailKV key={String(i)} label={`重置卡 ${i + 1}`}
@@ -853,9 +898,10 @@ function maskedKey(value: string): string {
   const chars = Array.from(value)
   return chars.length > 4 ? chars.slice(0, 4).join("") + "*".repeat(chars.length - 4) : "*".repeat(chars.length)
 }
-type PollingLogin = { provider: "opendesign"; flow: OpenDesignLogin } | { provider: "workbuddy"; flow: WorkBuddyLogin }
+type PollingLogin = { provider: "opencode"; flow: OpenCodeLogin } | { provider: "opendesign"; flow: OpenDesignLogin } | { provider: "workbuddy" | "workbuddy-global"; flow: WorkBuddyLogin }
 function cancelPollingLogin(d: PollingLogin) {
-  if (d.provider === "opendesign") cancelOpenDesignLogin(d.flow)
+  if (d.provider === "opencode") cancelOpenCodeLogin(d.flow)
+  else if (d.provider === "opendesign") cancelOpenDesignLogin(d.flow)
   else cancelWorkBuddyLogin(d.flow)
 }
 function SettingsView() {
@@ -921,6 +967,8 @@ function SettingsView() {
   const hiddenCount = hiddenAccountIds(source).length
   const widgetNames = getWidgetNames(source) ?? {}
   const [agBrowser, setAGBrowser] = useState<AntigravityLogin | null>(null)
+  const [privacy, setPrivacy] = useState(getHomePrivacy())
+  const [privacySaveFailed, setPrivacySaveFailed] = useState(false)
 
   function ensureSourceConfig(nextSource: DataSource, nextStats: StatisticsSource) {
     if (nextSource === "official" && !init.logins) {
@@ -962,7 +1010,7 @@ function SettingsView() {
       if (!auth.alive || auth.running || busy || auth.claude || getSource() !== "official") return
       setBrowserError(""); setDSToken(""); setDSAdding(true); return
     }
-    if (loginProvider === "workbuddy" || loginProvider === "opendesign") { await startPollingLogin(loginProvider); return }
+    if (loginProvider === "workbuddy" || loginProvider === "workbuddy-global" || loginProvider === "opendesign" || loginProvider === "opencode") { await startPollingLogin(loginProvider); return }
     if (loginProvider === "claude") { startClaude(); return }
     if (loginProvider === "antigravity") { startLoopback("antigravity"); return }
     startLoopback("codex")
@@ -975,9 +1023,9 @@ function SettingsView() {
     const valid = () => auth.alive && auth.epoch === epoch && getSource() === "official"
     auth.running = true; setBusy(true); setDevicePreparing(true)
     try {
-      const d: PollingLogin = provider === "opendesign"
-        ? { provider, flow: await beginOpenDesignLogin(valid) }
-        : { provider, flow: await beginWorkBuddyLogin(valid) }
+      const d: PollingLogin = provider === "opencode" ? { provider, flow: await beginOpenCodeLogin(valid) }
+        : provider === "opendesign" ? { provider, flow: await beginOpenDesignLogin(valid) }
+        : { provider, flow: await beginWorkBuddyLogin(valid, provider === "workbuddy-global" ? "global" : "cn") }
       if (!valid()) { cancelPollingLogin(d); return }
       auth.pollingLogin = d; setPollingLogin(d)
     } catch (e: any) { if (valid()) setBrowserError(e.message || "设备登录准备失败") }
@@ -994,7 +1042,9 @@ function SettingsView() {
     try {
       // Presentation starts before polling; its own ephemeral cookies are never copied into fetch.
       const shown = presentIsolatedAuthorization(release => { if (valid()) auth.releaseBrowser = release }, d.flow.url, pushAuthorization)
-      const completed = (d.provider === "opendesign" ? finishOpenDesignLogin(d.flow, valid) : finishWorkBuddyLogin(d.flow, valid)).then(() => {
+      const login = d.provider === "opencode" ? finishOpenCodeLogin(d.flow, valid)
+        : d.provider === "opendesign" ? finishOpenDesignLogin(d.flow, valid) : finishWorkBuddyLogin(d.flow, valid)
+      const completed = login.then(() => {
         if (!valid()) return
         saved = true; setLogins(officialAccounts()); auth.releaseBrowser?.(); auth.releaseBrowser = null
       })
@@ -1178,7 +1228,7 @@ function SettingsView() {
   ] }}>
     <NavigationLink destination={<WidgetNamePage account={a} source={source} expectedScope={listScope} onSaved={() => { if (getSource() === source && accountScope(source) === listScope) setAccounts(cachedAccounts()) }} />}>
       <VStack alignment="leading" spacing={10} padding={{ vertical: 8 }}>
-        <AccountHeaderLine provider={a.provider} name={a.name} alias={widgetNames[a.id] || ""} acc={a} />
+        <AccountHeaderLine provider={a.provider} name={a.name} alias={widgetNames[a.id] || ""} acc={a} privacy={privacy} />
         <AccountDashboardMeta acc={a} />
       </VStack>
     </NavigationLink>
@@ -1219,7 +1269,8 @@ function SettingsView() {
             setOfficialRemovalActive(true)
             setLogins(officialAccounts())
             setAccounts(cachedAccounts())
-            if (!await test()) await Widget.reloadAll()
+            requestLocalWidgetProjection("official")
+            await Widget.reloadAll()
           } catch { /* local removal failure leaves the row in place */ }
           finally {
             officialRemoval.pending = false
@@ -1229,7 +1280,7 @@ function SettingsView() {
         ] }}>
           <NavigationLink destination={<WidgetNamePage account={detailAcc} source="official" onSaved={() => setAccounts(cachedAccounts())} />}>
             <VStack alignment="leading" spacing={10} padding={{ vertical: 8 }}>
-              <AccountHeaderLine provider={a.provider} name={a.provider === "claude" ? a.email || "邮箱未提供" : a.name} fixed alias={widgetNames[a.id] || ""} acc={detailAcc} />
+              <AccountHeaderLine provider={a.provider} name={a.provider === "claude" ? a.email || "邮箱未提供" : a.name} fixed alias={widgetNames[a.id] || ""} acc={detailAcc} privacy={privacy} />
               <AccountDashboardMeta acc={detailAcc} />
             </VStack>
           </NavigationLink>
@@ -1298,6 +1349,16 @@ function SettingsView() {
           <SettingIconRow icon="trash.fill" title="清除Sub2API配置" subtitle="移除本机地址、密钥与本地缓存" titleColor={RED} fgColor={RED} bgColor={SOFT_BG.red} disabled={busy} />
         </Button> : null}
       </Section> : null}
+
+      <Section listRowBackground={rowPaper()} header={<Text>首页显示</Text>}>
+        <Toggle toggleStyle="switch" value={privacy} onChanged={(enabled: boolean) => {
+          setPrivacy(enabled)
+          setPrivacySaveFailed(!saveHomePrivacy(enabled))
+        }}>
+          <SettingControlLabel icon="eye.slash.fill" title="隐私模式" subtitle="隐藏邮箱域名及账号名中间字符" fgColor={ACCENT} bgColor={SOFT_BG.blue} />
+        </Toggle>
+        {privacySaveFailed ? <Text font={12} foregroundStyle={ORANGE}>设置未保存，仅本次生效</Text> : null}
+      </Section>
 
       <Section listRowBackground={rowPaper()} header={<Text>桌面小组件</Text>}>
         <Button buttonStyle="plain" contentShape={{ kind: "interaction", shape: "rect" }} disabled={busy || (!!claude && !claude.manual) || !!codexBrowser || !!pollingLogin || !!devicePreparing || !!agBrowser} action={() => Widget.preview({ family: "systemSmall" })}>
@@ -1392,7 +1453,7 @@ function SettingsView() {
             : <Text foregroundStyle="secondaryLabel">{loginProvider === "deepseek" ? "API Key" : "授权进行中"}</Text>}
           <Spacer />
           <Picker title="" pickerStyle="menu" tint="secondaryLabel" value={loginProvider} onChanged={(value: string) => { stopAuth(); setLoginProvider(value); setBusy(false); setBrowserError("") }} disabled={busy}>
-            <Text tag="antigravity">Antigravity</Text><Text tag="codex">Codex</Text><Text tag="claude">Claude</Text><Text tag="deepseek">DeepSeek</Text><Text tag="workbuddy">WorkBuddy</Text><Text tag="opendesign">OpenDesign</Text>
+            <Text tag="antigravity">Antigravity</Text><Text tag="codex">Codex</Text><Text tag="claude">Claude</Text><Text tag="deepseek">DeepSeek</Text><Text tag="workbuddy">WorkBuddy国内</Text><Text tag="workbuddy-global">WorkBuddy国际</Text><Text tag="opendesign">OpenDesign</Text><Text tag="opencode">OpenCode</Text>
           </Picker>
         </HStack>
         {loginProvider === "deepseek" && dsAdding ? <>
@@ -1407,6 +1468,7 @@ function SettingsView() {
         {loginProvider === "claude" && claudeProgress && claudeProgress !== "等待Claude回调（尚未收到）" ? <StatusNotice text={claudeProgress} icon="info.circle" color={SUB} /> : null}
         {devicePreparing ? <Button title="取消登录" role="destructive" action={() => { stopAuth(); setBusy(false) }} /> : null}
         {pollingLogin ? <>
+          {pollingLogin.provider === "opencode" ? <Text font={13} foregroundStyle={SUB}>{`OpenCode 设备码：${pollingLogin.flow.code}，请在官网核对后授权`}</Text> : null}
           <Button title="点击登录" systemImage="safari" action={openPollingLogin} disabled={busy} />
           <Button title="取消登录" role="destructive" action={() => { stopAuth(); auth.running = false; setBusy(false) }} />
         </> : null}
@@ -1433,7 +1495,7 @@ function SettingsView() {
         {!claude && !codexBrowser && !pollingLogin && !agBrowser && browserError ? <StatusNotice text={browserError} icon="exclamationmark.circle.fill" color="systemRed" /> : null}
         {/* While deletion refreshes, keep the current rows visible without a native swipe/reorder host.
             The new key prevents the previous host from carrying its open swipe state into the new list. */}
-        {loginRows && !officialRemovalActive ? <ForEach key={`official:${officialSwipeRevision}`} data={loginRows} editActions="move" builder={loginRow} />
+        {loginRows && !officialRemovalActive ? <ForEach key={`official:${officialSwipeRevision}${privacy ? ":private" : ""}`} data={loginRows} editActions="move" builder={loginRow} />
           : sortedLogins.map(loginRow)}
         {!loginRows && !officialRemovalActive && logins.length > 1 ? <NavigationLink destination={<AccountOrderPage key="official" source="official" onSaved={() => { setAccounts(cachedAccounts()); setLogins(sortAccounts(officialAccounts(), "official")) }} />}>
           <Text>账号排序</Text>
@@ -1441,7 +1503,7 @@ function SettingsView() {
       </Section> : null}
 
       {source !== "official" ? <Section header={<HStack frame={{ maxWidth: "infinity" }}><Text>目前账号</Text><Spacer />{remoteRows && visible.length > 1 ? <EditButton /> : null}</HStack>}>
-        {remoteRows ? <ForEach key={`${source}:${listScope}`} data={remoteRows} editActions="move" builder={remoteRow} /> : visible.map(remoteRow)}
+        {remoteRows ? <ForEach key={`${source}:${listScope}${privacy ? ":private" : ""}`} data={remoteRows} editActions="move" builder={remoteRow} /> : visible.map(remoteRow)}
         {!remoteRows && visible.length > 1 ? <NavigationLink destination={<AccountOrderPage key={source} source={source} expectedScope={listScope} onSaved={() => { if (getSource() === source && accountScope(source) === listScope) setAccounts(cachedAccounts()) }} />}>
           <Text>账号排序</Text>
         </NavigationLink> : null}

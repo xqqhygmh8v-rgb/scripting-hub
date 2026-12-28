@@ -20,8 +20,10 @@ import {
   useState,
   type ShapeStyle,
 } from "scripting"
+import { groupedNavigation } from "../constants/theme"
 import type { ActionAnnotation, ActionArtifact, ActionJob, ActionRun, ActionStep } from "../types/github"
 import {
+  cancelWorkflowRun,
   getWorkflowRun,
   listWorkflowJobs,
   getJobLog,
@@ -33,6 +35,9 @@ import {
 } from "../api/githubApi"
 import { AvatarView } from "../components/AvatarView"
 import { ActionLogViewer } from "../components/ActionLogViewer"
+import { getVerifiedUser, hasToken } from "../services/authStore"
+import { getRepoSnapshot } from "../services/detailCache"
+import { canWriteRepo } from "../utils/github"
 import { toastContent } from "../components/Toast"
 import { useToast } from "../hooks/useToast"
 import { formatByteSize, relativeTime } from "../utils/format"
@@ -93,12 +98,27 @@ function stepIcon(
 export function ActionRunDetailPage({
   fullName,
   runId,
-  canWrite = true,
+  canWrite,
+  onRunMutated,
 }: {
   fullName: string
   runId: number
   canWrite?: boolean
+  onRunMutated?: () => void
 }) {
+  const allowWrite = Boolean(
+    hasToken() &&
+      !getRepoSnapshot(fullName)?.repo?.archived &&
+      (canWrite !== undefined
+        ? canWrite
+        : (() => {
+            const snap = getRepoSnapshot(fullName)
+            const me = getVerifiedUser()?.login || ""
+            if (snap) return canWriteRepo(snap.repo, fullName, me)
+            const owner = (fullName.split("/")[0] || "").toLowerCase()
+            return Boolean(me && me.toLowerCase() === owner)
+          })())
+  )
   const [run, setRun] = useState<ActionRun | null>(null)
   const [jobs, setJobs] = useState<ActionJob[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -117,11 +137,13 @@ export function ActionRunDetailPage({
     initialStepNumber?: number
   } | null>(null)
   const aliveRef = useRef(true)
+  const loadReqRef = useRef(0)
   const logRequestRef = useRef(0)
   const rerunTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => () => {
     aliveRef.current = false
+    loadReqRef.current++
     logRequestRef.current++
     if (rerunTimerRef.current !== null) clearTimeout(rerunTimerRef.current)
   }, [])
@@ -142,6 +164,7 @@ export function ActionRunDetailPage({
   const [rerunning, setRerunning] = useState(false)
 
   async function load() {
+    const req = ++loadReqRef.current
     setError(null)
     try {
       const [runData, jobsData, artifactsData] = await Promise.all([
@@ -149,36 +172,51 @@ export function ActionRunDetailPage({
         listWorkflowJobs(fullName, runId),
         listArtifacts(fullName, runId),
       ])
+      if (!aliveRef.current || req !== loadReqRef.current) return
       setRun(runData)
       setJobs(jobsData)
       setArtifacts(artifactsData)
       // 后台获取注解（不阻塞首屏渲染）
-      loadAnnotations(jobsData)
+      void loadAnnotations(jobsData, req)
     } catch (e: any) {
-      setError(String(e?.message || e))
+      if (aliveRef.current && req === loadReqRef.current) {
+        setError(String(e?.message || e))
+      }
     }
   }
 
   /** 获取所有 Job 的注解并合并 */
-  async function loadAnnotations(jobsData: ActionJob[]) {
+  async function loadAnnotations(jobsData: ActionJob[], expectedReq: number) {
     const checkRunIds = jobsData
       .map((j) => j.checkRunId)
       .filter((id): id is number => id != null)
-    if (checkRunIds.length === 0) return
+    if (checkRunIds.length === 0) {
+      if (aliveRef.current && expectedReq === loadReqRef.current) {
+        setAnnotations([])
+      }
+      return
+    }
     try {
       const results = await Promise.all(
         checkRunIds.map((id) => getJobAnnotations(fullName, id))
       )
+      if (!aliveRef.current || expectedReq !== loadReqRef.current) return
       const merged = results.flat()
       setAnnotations(merged)
     } catch {
       // 注解加载失败不阻塞页面
-      setAnnotations([])
+      if (aliveRef.current && expectedReq === loadReqRef.current) {
+        setAnnotations([])
+      }
     }
   }
 
   useEffect(() => {
-    load()
+    aliveRef.current = true
+    void load()
+    return () => {
+      loadReqRef.current++
+    }
   }, [fullName, runId])
 
   /**
@@ -201,9 +239,12 @@ export function ActionRunDetailPage({
     try {
       if (mode === "all") await rerunWorkflowRun(fullName, run.id)
       else await rerunFailedJobs(fullName, run.id)
+      if (!aliveRef.current) return
+      onRunMutated?.()
       showToast("已发起" + label, "success")
       if (rerunTimerRef.current !== null) clearTimeout(rerunTimerRef.current)
       rerunTimerRef.current = setTimeout(() => {
+        rerunTimerRef.current = null
         if (aliveRef.current) void load()
       }, 2000)
     } catch (e: any) {
@@ -299,6 +340,7 @@ export function ActionRunDetailPage({
         headers,
       })
       task.onProgress = (details: { totalBytesExpectedToWrite: number; totalBytesWritten: number; progress: number }) => {
+        if (!aliveRef.current) return
         if (details.totalBytesExpectedToWrite > 0) {
           setDownloadProgress(details.totalBytesWritten / details.totalBytesExpectedToWrite)
         } else {
@@ -306,21 +348,34 @@ export function ActionRunDetailPage({
         }
       }
       await new Promise<void>((resolve, reject) => {
-        task.onFinishDownload = (error: unknown, _details: unknown) => {
-          if (error) reject(error)
-          else resolve()
+        task.onFinishDownload = (error: unknown, details?: any) => {
+          if (error) {
+            reject(error)
+            return
+          }
+          const statusCode = Number(details?.response?.statusCode ?? details?.statusCode ?? 0)
+          if (statusCode >= 400) {
+            reject(new Error(`HTTP ${statusCode}`))
+            return
+          }
+          resolve()
         }
         task.resume()
       })
+      if (!aliveRef.current) return
       // 弹出分享面板供用户保存
       await ShareSheet.present([filepath])
-      setDownloadResult({ id: artifact.id, message: "已下载", ok: true })
+      if (aliveRef.current) {
+        setDownloadResult({ id: artifact.id, message: "已下载", ok: true })
+      }
     } catch (e: any) {
-      setDownloadResult({
-        id: artifact.id,
-        message: "下载失败：" + String(e?.message || e),
-        ok: false,
-      })
+      if (aliveRef.current) {
+        setDownloadResult({
+          id: artifact.id,
+          message: "下载失败：" + String(e?.message || e),
+          ok: false,
+        })
+      }
     } finally {
       // 无论成功、失败或取消，都清理临时文件
       try {
@@ -330,8 +385,10 @@ export function ActionRunDetailPage({
       } catch (_e) {
         // 清理失败不影响主流程
       }
-      setDownloadingId(null)
-      setDownloadProgress(0)
+      if (aliveRef.current) {
+        setDownloadingId(null)
+        setDownloadProgress(0)
+      }
     }
   }
 
@@ -340,12 +397,49 @@ export function ActionRunDetailPage({
     ? statusVisual(run.status, run.conclusion)
     : null
 
-  /** 右上角菜单：有写权限时提供重新运行（未结束时置灰）+ 在 GitHub 打开 */
+  async function handleCancelCurrentRun() {
+    if (rerunning || !run) return
+    const confirmed = await Dialog.confirm({
+      title: `取消运行 #${run.id}？`,
+      message: `将中止「${run.displayTitle || run.name}」的当前执行。`,
+      confirmLabel: "取消运行",
+    })
+    if (confirmed !== true) return
+    setRerunning(true)
+    try {
+      await cancelWorkflowRun(fullName, run.id)
+      if (!aliveRef.current) return
+      setRun((prev) => (prev ? { ...prev, status: "completed", conclusion: "cancelled" } : prev))
+      onRunMutated?.()
+      showToast("已请求取消运行", "success")
+      if (rerunTimerRef.current !== null) clearTimeout(rerunTimerRef.current)
+      rerunTimerRef.current = setTimeout(() => {
+        rerunTimerRef.current = null
+        if (aliveRef.current) void load()
+      }, 2000)
+    } catch (e: any) {
+      if (aliveRef.current) showToast("取消失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setRerunning(false)
+    }
+  }
+
+  /** 右上角菜单：有写权限时提供取消运行 / 重新运行 + 在 GitHub 打开 */
   function renderMenu(current: ActionRun) {
     const rerun = rerunAvailability(current)
+    const isActive = current.status === "queued" || current.status === "in_progress"
     return (
-      <Menu title="更多" systemImage={rerunning ? "hourglass" : "ellipsis.circle"}>
-        {canWrite ? (
+      <Menu title="更多" systemImage={rerunning ? "hourglass" : "ellipsis"}>
+        {allowWrite && isActive ? (
+          <Button
+            title="取消运行"
+            systemImage="stop.circle"
+            role="destructive"
+            action={() => void handleCancelCurrentRun()}
+            disabled={rerunning}
+          />
+        ) : null}
+        {allowWrite && !isActive ? (
           rerun.canRerunAll ? (
             <Button
               title={rerunModeLabel("all")}
@@ -362,7 +456,7 @@ export function ActionRunDetailPage({
             />
           )
         ) : null}
-        {canWrite && rerun.canRerunFailed ? (
+        {allowWrite && rerun.canRerunFailed ? (
           <Button
             title={rerunModeLabel("failed")}
             systemImage="arrow.clockwise.circle"
@@ -375,7 +469,13 @@ export function ActionRunDetailPage({
           systemImage="safari"
           disabled={!/^https?:\/\//i.test(current.htmlUrl)}
           action={() => {
-            if (/^https?:\/\//i.test(current.htmlUrl)) Safari.present(current.htmlUrl)
+            if (/^https?:\/\//i.test(current.htmlUrl)) {
+              if (typeof Safari !== "undefined" && typeof Safari.openURL === "function") {
+                void Safari.openURL(current.htmlUrl)
+              } else if (typeof Safari !== "undefined" && typeof Safari.present === "function") {
+                Safari.present(current.htmlUrl)
+              }
+            }
           }}
         />
       </Menu>
@@ -386,6 +486,7 @@ export function ActionRunDetailPage({
     <List
       navigationTitle={run ? `#${run.id}` : "加载中…"}
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       refreshable={load}
       navigationDestination={{
@@ -605,7 +706,9 @@ export function ActionRunDetailPage({
                       </Text>
                     </VStack>
                     {!artifact.expired ? (
-                      downloadingId === artifact.id ? (
+                      !hasToken() ? (
+                        <Text font={12} foregroundStyle={COLOR_SECONDARY_LABEL}>需 Token</Text>
+                      ) : downloadingId === artifact.id ? (
                         <Text font={14} foregroundStyle={COLOR_SECONDARY_LABEL}>
                           {Math.round(downloadProgress * 100)}%
                         </Text>

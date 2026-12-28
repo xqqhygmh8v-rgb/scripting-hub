@@ -41,7 +41,7 @@ import { toastContent } from "../components/Toast"
 import { useToast } from "../hooks/useToast"
 import { GitHubFileEditor } from "./GitHubFileEditor"
 import { formatBytes } from "../utils/format"
-import { SOFT_BG } from "../constants/theme"
+import { SOFT_BG, groupedNavigation } from "../constants/theme"
 import {
   COLOR_ACCENT,
   COLOR_LABEL,
@@ -83,7 +83,10 @@ export function RepoCodeSearchPage({
 
   const [busyMessage, setBusyMessage] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ file: RemoteTextFile; branch: string } | null>(null)
-  const [previewImage, setPreviewImage] = useState<{ id: string; url: string } | null>(null)
+  const [previewImage, setPreviewImage] = useState<{ id: number; url: string } | null>(null)
+  const previewSeqRef = useRef(0)
+  const codeSearchSeqRef = useRef(0)
+  const openingFileRef = useRef(false)
   const aliveRef = useRef(true)
   const defaultBranch = getRepoSnapshot(fullName)?.repo.defaultBranch || branch
 
@@ -103,7 +106,10 @@ export function RepoCodeSearchPage({
       .finally(() => {
         if (aliveRef.current) setTreeLoading(false)
       })
-    return () => { aliveRef.current = false }
+    return () => {
+      aliveRef.current = false
+      codeSearchSeqRef.current++
+    }
   }, [fullName, branch])
 
   const filteredFiles = useMemo(() => {
@@ -119,6 +125,7 @@ export function RepoCodeSearchPage({
   }, [treeItems, query])
 
   async function runCodeSearch(targetPage: number, append: boolean) {
+    if (append && (codeLoading || codeLoadingMore)) return
     const q = (append ? codeSearchedQuery : query).trim()
     if (!q) {
       showToast("请输入要搜索的代码关键词", "warning")
@@ -128,15 +135,17 @@ export function RepoCodeSearchPage({
       setCodeError("GitHub 代码搜索接口需要配置 GitHub Token，请先在设置页配置。")
       return
     }
+    const seq = append ? codeSearchSeqRef.current : ++codeSearchSeqRef.current
     if (append) setCodeLoadingMore(true)
     else {
       setCodeLoading(true)
+      setCodeLoadingMore(false)
       setCodeSearchedQuery(q)
     }
     setCodeError(null)
     try {
-      const res = await searchRepoCode(fullName, q, targetPage, 30)
-      if (!aliveRef.current) return
+      const res = await searchRepoCode(fullName, q, targetPage, 25)
+      if (!aliveRef.current || seq !== codeSearchSeqRef.current) return
       setCodeHits((prev) =>
         append
           ? prev.concat(res.items.filter((h) => !prev.some((p) => p.path === h.path)))
@@ -146,63 +155,69 @@ export function RepoCodeSearchPage({
       setCodePage(targetPage)
       setCodeHasMore(res.hasMore)
     } catch (e: any) {
-      if (aliveRef.current) setCodeError(String(e?.message || e))
+      if (aliveRef.current && seq === codeSearchSeqRef.current) setCodeError(String(e?.message || e))
     } finally {
-      if (aliveRef.current) {
-        setCodeLoading(false)
+      if (aliveRef.current && seq === codeSearchSeqRef.current) {
+        if (!append) setCodeLoading(false)
         setCodeLoadingMore(false)
       }
     }
   }
 
   async function openRepoFile(filePath: string, preferredBranch = branch) {
+    if (openingFileRef.current) return
+    openingFileRef.current = true
     const name = filePath.split("/").pop() || filePath
     const tryBranches =
       preferredBranch && preferredBranch !== branch
         ? [preferredBranch, branch]
         : [branch]
-    if (IMAGE_EXT_RE.test(filePath)) {
-      setBusyMessage(`正在加载 ${name}…`)
+    try {
+      if (IMAGE_EXT_RE.test(filePath)) {
+        setBusyMessage(`正在加载 ${name}…`)
+        try {
+          let url = ""
+          let lastErr: any = null
+          for (const b of tryBranches) {
+            try {
+              url = await loadRepoImageDataUrl(fullName, b, filePath)
+              break
+            } catch (e) {
+              lastErr = e
+            }
+          }
+          if (!url) throw lastErr
+          if (aliveRef.current) setPreviewImage({ id: ++previewSeqRef.current, url })
+        } catch (e: any) {
+          if (aliveRef.current) showToast("加载图片失败：" + String(e?.message || e), "error")
+        } finally {
+          if (aliveRef.current) setBusyMessage(null)
+        }
+        return
+      }
+      setBusyMessage(`正在读取 ${name}…`)
       try {
-        let url = ""
+        let loaded: RemoteTextFile | null = null
+        let targetBranch = branch
         let lastErr: any = null
         for (const b of tryBranches) {
           try {
-            url = await loadRepoImageDataUrl(fullName, b, filePath)
+            loaded = await loadRepoTextFile(fullName, b, filePath)
+            targetBranch = b
             break
           } catch (e) {
             lastErr = e
           }
         }
-        if (!url) throw lastErr
-        if (aliveRef.current) setPreviewImage({ id: `${filePath}-${Date.now()}`, url })
+        if (!loaded) throw lastErr
+        if (aliveRef.current) setEditing({ file: loaded, branch: targetBranch })
       } catch (e: any) {
-        if (aliveRef.current) showToast("加载图片失败：" + String(e?.message || e), "error")
+        if (aliveRef.current) showToast("读取失败：" + String(e?.message || e), "error")
       } finally {
         if (aliveRef.current) setBusyMessage(null)
       }
-      return
-    }
-    setBusyMessage(`正在读取 ${name}…`)
-    try {
-      let loaded: RemoteTextFile | null = null
-      let targetBranch = branch
-      let lastErr: any = null
-      for (const b of tryBranches) {
-        try {
-          loaded = await loadRepoTextFile(fullName, b, filePath)
-          targetBranch = b
-          break
-        } catch (e) {
-          lastErr = e
-        }
-      }
-      if (!loaded) throw lastErr
-      if (aliveRef.current) setEditing({ file: loaded, branch: targetBranch })
-    } catch (e: any) {
-      if (aliveRef.current) showToast("读取失败：" + String(e?.message || e), "error")
     } finally {
-      if (aliveRef.current) setBusyMessage(null)
+      openingFileRef.current = false
     }
   }
 
@@ -210,6 +225,7 @@ export function RepoCodeSearchPage({
     <List
       navigationTitle="仓内搜索"
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
       overlay={
         busyMessage
@@ -332,14 +348,14 @@ export function RepoCodeSearchPage({
                 <Button
                   key={item.path}
                   buttonStyle="plain"
-                  frame={{ maxWidth: Infinity, alignment: "leading" }}
+                  frame={{ maxWidth: "infinity", alignment: "leading" }}
                   action={() => void openRepoFile(item.path)}
                 >
                   <HStack
                     alignment="center"
                     spacing={10}
                     padding={{ vertical: 3 }}
-                    frame={{ maxWidth: Infinity, alignment: "leading" }}
+                    frame={{ maxWidth: "infinity", alignment: "leading" }}
                     contentShape={{ kind: "interaction", shape: "rect" }}
                   >
                     <FileTypeIcon name={name} isDir={false} />
@@ -390,14 +406,14 @@ export function RepoCodeSearchPage({
               <Button
                 key={hit.path}
                 buttonStyle="plain"
-                frame={{ maxWidth: Infinity, alignment: "leading" }}
+                frame={{ maxWidth: "infinity", alignment: "leading" }}
                 action={() => void openRepoFile(hit.path, defaultBranch)}
               >
                 <VStack
                   alignment="leading"
                   spacing={6}
                   padding={{ vertical: 4 }}
-                  frame={{ maxWidth: Infinity, alignment: "leading" }}
+                  frame={{ maxWidth: "infinity", alignment: "leading" }}
                   contentShape={{ kind: "interaction", shape: "rect" }}
                 >
                   <HStack alignment="center" spacing={8}>
@@ -419,7 +435,7 @@ export function RepoCodeSearchPage({
                       foregroundStyle={COLOR_SECONDARY_LABEL}
                       lineLimit={4}
                       padding={{ horizontal: 8, vertical: 6 }}
-                      frame={{ maxWidth: Infinity, alignment: "leading" }}
+                      frame={{ maxWidth: "infinity", alignment: "leading" }}
                       background={<RoundedRectangle cornerRadius={7} fill={SOFT_BG.codeChip} />}
                     >
                       {hit.textMatches[0]}

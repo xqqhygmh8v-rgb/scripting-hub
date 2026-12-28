@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-27T22:03:09+00:00",
-  "count": 36,
-  "project_count": 129,
+  "updated_at": "2026-12-28T05:53:48+00:00",
+  "count": 34,
+  "project_count": 122,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -406,18 +406,18 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 48,
+      "stars": 50,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "7.9.1",
+          "version": "8.0.7",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
-          "files": 46,
+          "files": 51,
           "icon": "waveform.path.ecg",
           "source": "tree"
         }
@@ -749,26 +749,6 @@
           "entry": "index.tsx",
           "files": 7,
           "icon": "chart.line.uptrend.xyaxis",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "chaoscard/Scripting",
-      "url": "https://github.com/chaoscard/Scripting",
-      "stars": 4,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "其他",
-      "projects": [
-        {
-          "name": "Pix-Scripting",
-          "version": "1.9.4",
-          "description": "液态玻璃风格 Pixiv 客户端",
-          "dir": "scripts-store/chaoscard/Scripting/projects/Pix-Scripting",
-          "entry": "index.tsx",
-          "files": 174,
-          "icon": "paintpalette",
           "source": "tree"
         }
       ]
@@ -1134,7 +1114,7 @@
         {
           "name": "日历",
           "version": "1.9.18",
-          "description": "纯色农历与倒班日历：节气倒计时、七天班次预览、假日自动刷新，支持浅深色及日、周、月与锁屏小组件",
+          "description": "农历与倒班日历：滑动翻月，查看节气倒计时和法定休班。拖动排序循环排班，实时预览七天班次，支持桌面与锁屏小组件。",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
           "files": 30,
@@ -1199,116 +1179,6 @@
           "entry": "index.tsx",
           "files": 28,
           "icon": "calendar",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "emilylakewa/scripting-car-widgets",
-      "url": "https://github.com/emilylakewa/scripting-car-widgets",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "小组件奥捷智行",
-          "version": "3.0.2",
-          "description": "小组件奥捷智行 · 每个按钮独立二次确认、按钮图标与文字独立配色",
-          "dir": "scripts-store/emilylakewa/scripting-car-widgets/projects/小组件奥捷智行",
-          "entry": "index.tsx",
-          "files": 13,
-          "icon": "car.fill",
-          "source": "tree"
-        },
-        {
-          "name": "小组件奥智联",
-          "version": "3.0.2",
-          "description": "小组件奥智联 · 每个按钮独立二次确认、按钮图标与文字独立配色",
-          "dir": "scripts-store/emilylakewa/scripting-car-widgets/projects/小组件奥智联",
-          "entry": "index.tsx",
-          "files": 13,
-          "icon": "car.fill",
-          "source": "tree"
-        },
-        {
-          "name": "小组件车联",
-          "version": "3.10.10",
-          "description": "自动识别奥智联与奥捷智行 Token，统一车辆小组件与控车功能",
-          "dir": "scripts-store/emilylakewa/scripting-car-widgets/projects/小组件车联",
-          "entry": "index.tsx",
-          "files": 23,
-          "icon": "car.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "FilippoCrepaldi/scripting-widget",
-      "url": "https://github.com/FilippoCrepaldi/scripting-widget",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Acquisti",
-          "version": "3.1.0",
-          "description": "Mini Dashboard acquisti: Home, Ordini (Radar), Container, Arrivi e Analisi",
-          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/Acquisti",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "shippingbox",
-          "source": "tree"
-        },
-        {
-          "name": "Calendario",
-          "version": "1.6.6",
-          "description": "Ora, data, meteo e impegni: 5 widget con pulsanti, schermata di blocco, Live Activity e Centro di Controllo",
-          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/Calendario",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "calendar",
-          "source": "tree"
-        },
-        {
-          "name": "DaFare",
-          "version": "2.0.0",
-          "description": "Lista delle cose da fare dai riepiloghi acquisti del mattino e della sera, da spuntare dal widget",
-          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/DaFare",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "checklist",
-          "source": "tree"
-        },
-        {
-          "name": "Diario",
-          "version": "1.2.3",
-          "description": "Widget del Diario Alimentare, pasti in Salute, Live Activity e Centro di Controllo",
-          "dir": "scripts-store/FilippoCrepaldi/scripting-widget/projects/Diario",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "fork.knife",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "Guanqi-Li/scripting-rou-video",
-      "url": "https://github.com/Guanqi-Li/scripting-rou-video",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "媒体与下载",
-      "projects": [
-        {
-          "name": "肉视频",
-          "version": "2.5.1",
-          "description": "底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。",
-          "dir": "scripts-store/Guanqi-Li/scripting-rou-video/projects/scripting-rou-video",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "play.rectangle.fill",
           "source": "tree"
         }
       ]
@@ -1423,7 +1293,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.2.4",
+          "version": "1.2.5",
           "description": "桌面日历小组件：农历、节气、休息与补班。",
           "dir": "scripts-store/SmallMr/Scripting-Calendar/projects/Scripting-Calendar",
           "entry": "index.tsx",
@@ -1543,8 +1413,8 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.64",
-          "description": "基于 Scripting 的 iPhone AI 用量小组件：查看 Codex／Claude／Antigravity／OpenDesign 额度、DeepSeek 余额与 WorkBuddy 国内个人积分及只读签到状态。支持官方直连、Parrot、Sub2API、独立用量统计、Antigravity 分组切换、账号详情单刷、原地拖动排序、超时缓存回退与自定义名称，适用于主屏和锁屏。",
+          "version": "2.76",
+          "description": "在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
           "files": 14,
@@ -1564,11 +1434,51 @@
         {
           "name": "中国电信",
           "version": "1.11.5",
-          "description": "基于 Scripting 的中国电信话费、通用流量、定向流量与语音余量桌面小组件，支持多电信账号（小组件参数选号）、Keychain 安全凭证、浅色纯白与深色墨水蓝渐变背景、透明背景适配与一键刷新。",
+          "description": "在桌面和锁屏查看中国电信话费、流量和语音。支持多账号独立展示，桌面区分通用与定向流量，可切换剩余或已用，轻点时间即可刷新。",
           "dir": "scripts-store/Wangsc1/chinatelecom/projects/chinatelecom",
           "entry": "index.tsx",
           "files": 17,
           "icon": "antenna.radiowaves.left.and.right.circle.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Wangsc1/exchange",
+      "url": "https://github.com/Wangsc1/exchange",
+      "stars": 0,
+      "language": "JavaScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "汇率",
+          "version": "1.5.79",
+          "description": "一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。",
+          "dir": "scripts-store/Wangsc1/exchange/projects/exchange",
+          "entry": "index.tsx",
+          "files": 19,
+          "icon": "arrow.left.arrow.right.circle.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Wangsc1/scriptgit",
+      "url": "https://github.com/Wangsc1/scriptgit",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "scriptgit",
+          "version": "2.93",
+          "description": "在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。",
+          "dir": "scripts-store/Wangsc1/scriptgit/projects/scriptgit",
+          "entry": "index.tsx",
+          "files": 102,
+          "icon": "arrow.branch",
           "source": "tree"
         }
       ]

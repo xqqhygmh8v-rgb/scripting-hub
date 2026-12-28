@@ -1,5 +1,5 @@
 import { Button, Gauge, HStack, VStack, ZStack, Text, Spacer, Image, SVG, RoundedRectangle, Rectangle, GeometryReader, Widget, VirtualNode, modifiers } from "scripting"
-import { staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, accountPlan, isWeeklyOnly, quotaForecast, forecastText, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, getSource, refreshWidgetForecasts, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, openDesignIcon, DEEPSEEK_SVG } from "./api"
+import { isGlobalWorkBuddy, workBuddyTitle, staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, accountPlan, isWeeklyOnly, quotaForecast, unusedWeek, weeklyForecastLabel, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, getSource, refreshWidgetForecasts, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, openCodeIcon, openDesignIcon, DEEPSEEK_SVG } from "./api"
 
 import { RefreshUsageIntent } from "./app_intents"
 
@@ -61,6 +61,7 @@ function ProviderIcon({ provider, size, muted = false }: { provider: string; siz
   // SVG paths have explicit fills; changing only the parent's foregroundStyle cannot gray them.
   const graySvg = (path: string) => ({ light: iconSvg(path, SUB.light), dark: iconSvg(path, SUB.dark) })
   if (provider === "antigravity") return <Image image={antigravityBrandImage(muted)} renderingMode="original" resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
+  if (provider === "opencode") return <SVG code={openCodeIcon(muted)} resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
   if (provider === "opendesign") return <SVG code={openDesignIcon(muted)} resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
   if (provider === "workbuddy") return <Image image={workBuddyBrandImage(muted)} renderingMode="original" resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
   if (provider === "deepseek") return <SVG code={DEEPSEEK_SVG} resizable antialiased interpolation="high" frame={{ width: size, height: size }} />
@@ -73,11 +74,13 @@ function shortName(acc: Account) {
   return getWidgetName(acc.id) || accountPlan(acc) || acc.name.replace(/@.*$/, "")
 }
 
-function providerName(p: string) {
-  return p === "opendesign" ? "OpenDesign" : p === "antigravity" ? "Antigravity" : p === "workbuddy" ? "WorkBuddy" : p === "claude" ? "Claude" : p === "openai" || p === "codex" ? "Codex" : p === "deepseek" ? "DeepSeek" : p
+function providerName(acc: Account) {
+  const p = acc.provider
+  return p === "opencode" ? "OpenCode" : p === "opendesign" ? "OpenDesign" : p === "antigravity" ? "Antigravity" : p === "workbuddy" ? workBuddyTitle(acc) : p === "claude" ? "Claude" : p === "openai" || p === "codex" ? "Codex" : p === "deepseek" ? "DeepSeek" : p
 }
 
 export function isQuotaExhausted(acc: Account): boolean {
+  if (acc.provider === "opencode" && (acc.openCode?.limited || acc.openCode?.monthly?.remainingPercent === 0)) return true
   if (acc.provider === "workbuddy") return acc.credits?.reliable === true && acc.credits?.remaining === 0
   return [acc.fiveHour.remainingPercent, acc.sevenDay.remainingPercent].some(v => typeof v === "number" && Number.isFinite(v) && v === 0)
 }
@@ -109,9 +112,9 @@ function CreditsRows({ acc, font = 8, compact = false, fullWidth = false, alignE
   const expiryAmount = expiry && typeof expiry.remaining === "number" && Number.isFinite(expiry.remaining) && expiry.remaining >= 0 ? expiry.remaining.toFixed(2) : "未提供"
   return <VStack alignment="leading" spacing={compact ? 3 : 6}
     frame={fullWidth ? { maxWidth: "infinity", alignment: "leading" as any } : undefined}>
-    <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.65}>{`账户: 个人 · 中国区 | ${checkin}`}</Text>
+    <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.65}>{isGlobalWorkBuddy(acc) ? "账户: 个人 · 国际区" : `账户: 个人 · 中国区 | ${checkin}`}</Text>
     <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.65}
-      offset={alignExpiryBottom ? { x: 0, y: 1 } : undefined}>{`积分：已用 ${usedPct}（${capacity}/${remaining}）`}</Text>
+      offset={alignExpiryBottom ? { x: 0, y: 1 } : undefined}>{isGlobalWorkBuddy(acc) && c?.capacity == null ? `剩余积分 ${remaining}` : `积分：已用 ${usedPct}（${capacity}/${remaining}）`}</Text>
     <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}
       offset={alignExpiryBottom ? { x: 0, y: 2 } : undefined}>{expiry ? `${expiryAmount}积分 到期 ${stamp(expiry.expiresAt!)}${packages.length > 1 ? ` 等${packages.length}包` : ""}` : "有效期未提供"}</Text>
     {status ? <Text font={font - 1} foregroundStyle={c?.error ? RED : SUB} lineLimit={1} minScaleFactor={0.6}>{status}</Text> : null}
@@ -126,7 +129,7 @@ function AccountTitle({ acc, font }: { acc: Account; font: number }) {
     frame={showReset ? { maxWidth: "infinity" } : undefined}>
     <ProviderIcon provider={acc.provider} size={font + 1} muted={isQuotaExhausted(acc)} />
     <HStack alignment="firstTextBaseline" spacing={5}>
-      <Text font={font} fontWeight="semibold" foregroundStyle={isQuotaExhausted(acc) ? SUB : FG} lineLimit={1}>{providerName(acc.provider)}</Text>
+      <Text font={font} fontWeight="semibold" foregroundStyle={isQuotaExhausted(acc) ? SUB : FG} lineLimit={1} minScaleFactor={acc.provider === "workbuddy" ? 0.75 : undefined}>{providerName(acc)}</Text>
       <Text font={font - 3} foregroundStyle={SUB} minScaleFactor={0.68} lineLimit={1}>{shortName(acc)}</Text>
       {acc.quotaStale ? <Text font={font - 4} foregroundStyle={ORANGE} lineLimit={1} minScaleFactor={0.7}>{staleQuotaLabel(acc)}</Text> : null}
     </HStack>
@@ -164,19 +167,13 @@ function RefreshTime({ data }: { data: UsageData }) {
 // At 3× the last statistics digits end 5 pixels below the compact forecast.
 const FORECAST_BASELINE = 5 / 3
 type Win = { provider: string; compactDual?: { bar: number; gap: number; lineHeight: number }; muted?: boolean; label: string; w: QuotaWindow; fmt: (iso: string | null) => string; prediction?: { text: string; height: number } }
-function unusedWeek(a: Account) {
-  return !a.readError && a.provider !== "opendesign" && a.provider !== "workbuddy" && a.provider !== "deepseek" &&
-    a.sevenDay?.remainingPercent === 100 && (a.sevenDay.usedPercent == null || a.sevenDay.usedPercent === 0)
-}
 // Reserve the same two-window height even when the week has no forecast. Keep the title fixed.
 function quotaRows(a: Account, render: (w: Win) => VirtualNode, rowHeight: number, gap: number, scale?: Scale, alignForecast = false, extra = 0) {
+  if (a.provider === "opencode" && !a.openCode?.monthly) return <Text font={scale?.quotaFont ?? 10} foregroundStyle={SUB}>{a.openCode ? "未提供 Go 额度" : "Go 额度未知"}</Text>
   const muted = isQuotaExhausted(a)
   const week: Win = { provider: a.provider, label: "7d", w: a.sevenDay, muted, fmt: fmtResetDays }
   const height = 2 * rowHeight + gap
-  const forecast = quotaForecast(a)
-  // Only home-screen widgets show the placeholder for an unused week.
-  const reserve = (!scale || scale.quotaFont != null) && unusedWeek(a)
-  const text = forecast ? forecastText(forecast) : reserve ? "周额度预估 --" : undefined
+  const text = weeklyForecastLabel(a, !scale || scale.quotaFont != null)
   if (!isWeeklyOnly(a)) {
     const five: Win = { provider: a.provider, label: "5h", w: a.fiveHour, muted, fmt: fmtReset }
     if (!text) return [render(five), render(week)]
@@ -503,7 +500,13 @@ function AccessoryRectangular({ acc }: { acc: Account }) {
   </VStack>
 }
 function AccessoryCircular({ acc }: { acc: Account }) {
-  if (acc.provider === "workbuddy") return <VStack spacing={1}><ProviderIcon provider="workbuddy" size={12} muted={isQuotaExhausted(acc)} /><Text font={12} fontWeight="semibold" monospacedDigit foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined} lineLimit={2} minScaleFactor={0.6}>{acc.credits?.reliable ? fmtWorkBuddyNumber(acc.credits.remaining) : "未提供"}</Text><Text font={7}>{acc.credits?.error ? acc.credits.reliable ? "此前积分" : "积分未知" : "剩余积分"}</Text></VStack>
+  if (acc.provider === "workbuddy") return <VStack spacing={1}>
+    <ProviderIcon provider="workbuddy" size={12} muted={isQuotaExhausted(acc)} />
+    <Text font={12} fontWeight="semibold" monospacedDigit foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined} lineLimit={2} minScaleFactor={0.6}>
+      {acc.credits?.reliable ? `${fmtWorkBuddyNumber(acc.credits.remaining)} 积分` : "未提供"}
+    </Text>
+    <Text font={7} lineLimit={1} minScaleFactor={0.65}>{acc.credits?.error ? acc.credits.reliable ? "此前积分" : "积分未知" : workBuddyTitle(acc)}</Text>
+  </VStack>
   if (acc.provider === "deepseek") return <VStack spacing={1}><Text font={9}>DeepSeek</Text><Text font={11} monospacedDigit lineLimit={3} minScaleFactor={0.6}>{acc.balance?.money.map(m => `账户余额 ${fmtDeepSeekMoney(m.currency, m.total)}`).join(" · ") || "未提供"}</Text><Text font={7}>{acc.balance?.error ? "读取失败" : acc.balance?.available === false ? "不可用" : "余额"}</Text></VStack>
   const weekly = isWeeklyOnly(acc)
   const v = (weekly ? acc.sevenDay : acc.fiveHour).remainingPercent
@@ -516,17 +519,19 @@ function AccessoryCircular({ acc }: { acc: Account }) {
     </VStack>} />
 }
 function AccessoryInline({ acc }: { acc: Account }) {
-  if (acc.provider === "workbuddy") return <Text lineLimit={1} foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`WorkBuddy 剩余积分 ${acc.credits?.reliable ? fmtWorkBuddyNumber(acc.credits.remaining) : "未提供"}${acc.credits?.error ? acc.credits.reliable ? " 此前快照" : " 读取失败" : ""}`}</Text>
+  if (acc.provider === "workbuddy") return <Text lineLimit={1} foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`${workBuddyTitle(acc)} 剩余积分 ${acc.credits?.reliable ? fmtWorkBuddyNumber(acc.credits.remaining) : "未提供"}${acc.credits?.error ? acc.credits.reliable ? " 此前快照" : " 读取失败" : ""}`}</Text>
   if (acc.provider === "deepseek") return <Text lineLimit={1}>{`DeepSeek ${acc.balance?.money.map(m => `账户余额 ${fmtDeepSeekMoney(m.currency, m.total)}`).join(" · ") || "余额未提供"}${acc.balance?.available === false ? " 不可用" : ""}${acc.balance?.error ? " 读取失败" : ""}`}</Text>
   const quota = isWeeklyOnly(acc) ? `7d ${fmtPct(acc.sevenDay.remainingPercent, acc.provider)}`
     : `5h ${fmtPct(acc.fiveHour.remainingPercent, acc.provider)} · 周 ${fmtPct(acc.sevenDay.remainingPercent, acc.provider)}`
-  return <Text lineLimit={1} fontWeight="medium" monospacedDigit foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`${acc.quotaStale ? staleQuotaLabel(acc) + " · " : ""}${providerName(acc.provider)} · ${quota}`}</Text>
+  return <Text lineLimit={1} fontWeight="medium" monospacedDigit foregroundStyle={isQuotaExhausted(acc) ? SUB : undefined}>{`${acc.quotaStale ? staleQuotaLabel(acc) + " · " : ""}${providerName(acc)} · ${quota}`}</Text>
 }
 function AccessoryRoot({ data, error, family }: { data: UsageData | null; error: string | null; family: string }) {
   const acc = data ? widgetAccounts(data.accounts, Widget.parameter ?? "")[0] : undefined
   if (!acc) return <Text font={11} lineLimit={2} multilineTextAlignment="center">
     {!data ? accountEmptyText(error) : data.accounts.length ? "请检查小组件参数" : "账号未配置"}
   </Text>
+  if (acc.provider === "opencode" && !acc.openCode?.monthly && family !== "accessoryRectangular")
+    return <Text font={10} lineLimit={2} minScaleFactor={0.65}>{acc.openCode ? "OpenCode · 未提供 Go 额度" : "OpenCode · 额度未知"}</Text>
   if (family === "accessoryCircular") return <AccessoryCircular acc={acc} />
   if (family === "accessoryInline") return <AccessoryInline acc={acc} />
   return <AccessoryRectangular acc={acc} />

@@ -2,24 +2,23 @@
  * pages/RepoListPage.tsx - 纯远端 GitHub 仓库首页（v2.1）
  *
  * - 直接从 GitHub API 拉取本人仓库、点过星标的仓库与手动关注的外部仓库，缓存于本地 Storage 秒开
- * - 支持顶部四格概览（我的仓库 / 已星标 / 已置顶 / 私有）、原生液态玻璃分段筛选（全部 / 星标 / 置顶 / 私有）、关键词搜索
+ * - 支持顶部概览筛选（我的仓库 / 已置顶 / 已星标 / 私有）、关键词搜索
  * - 支持新建仓库、全局搜索 GitHub（仓库/人员/组织）、左滑置顶 / 取消星标 / 切换可见性 / 删除
  */
 
 import {
   Button,
-  Capsule,
+  Rectangle,
   HStack,
   Image,
   List,
-  Menu,
   Navigation,
-  NavigationLink,
+  Path,
+  Script,
   RoundedRectangle,
   Section,
   Spacer,
   Text,
-  TextField,
   Toggle,
   Toolbar,
   ToolbarItem,
@@ -30,8 +29,8 @@ import {
   useMemo,
   useRef,
   useState,
-  type VirtualNode,
 } from "scripting"
+import { ListBackdrop } from "../components/ListBackdrop"
 import type { GitHubRepo } from "../types/git"
 import {
   createRepo,
@@ -52,17 +51,21 @@ import {
   removePinnedRepo,
   renamePinnedAndBookmarkedRepo,
   togglePinnedRepo,
+  upsertBookmarkedRepo,
   writeCachedRepos,
   writeCachedStarredRepos,
 } from "../services/remoteStore"
 import {
+  beginPageSync,
   isPreloadFresh,
   isPreloadInFlight,
   markChannelSynced,
   subscribeCacheReset,
   subscribePreload,
+  warmHomeRepos,
 } from "../services/preloader"
-import { prefetchRepoReadmeHtml } from "../services/detailCache"
+import { deleteRepoSnapshot, prefetchRepoReadmeHtml } from "../services/detailCache"
+import { BranchOverview, BranchSearch, ListOrder, overviewLayout } from "../components/BranchOverview"
 import { AvatarView } from "../components/AvatarView"
 import { BusyOverlay } from "../components/BusyOverlay"
 import { ForkIcon } from "../components/ForkIcon"
@@ -70,24 +73,24 @@ import { FormSheet } from "../components/FormSheet"
 import { FormRow } from "../components/FormRow"
 import { LanguageDot } from "../components/LanguageBadge"
 import { toastContent } from "../components/Toast"
+import { useObservableField } from "../hooks/useObservableField"
 import { useToast } from "../hooks/useToast"
 import { RepoDetailPage } from "./RepoDetailPage"
 import { GitHubSearchPage } from "./GitHubSearchPage"
 import { relativeTime } from "../utils/format"
+import { canAdminRepo, confirmVisibilityChange } from "../utils/github"
 import {
-  ACTIVE_BORDER,
-  CARD_BORDER,
+  BRANCH,
+  rootListStyle,
   SOFT_BG,
   formatCompactCount,
 } from "../constants/theme"
 import {
+  SWIPE,
   COLOR_ACCENT,
-  COLOR_GREEN,
   COLOR_LABEL,
   COLOR_ORANGE,
-  COLOR_PURPLE,
   COLOR_SECONDARY_LABEL,
-  COLOR_TERTIARY_LABEL,
 } from "../constants/colors"
 
 type RepoFilter = "all" | "starred" | "pinned" | "private"
@@ -112,125 +115,6 @@ function safeRelativeUpdated(iso?: string): string {
   const ts = new Date(iso).getTime()
   if (!Number.isFinite(ts)) return ""
   return relativeTime(iso)
-}
-
-function RepoPill({
-  text,
-  icon,
-  iconNode,
-  fgColor,
-  bgColor,
-}: {
-  text: string
-  icon?: string
-  iconNode?: VirtualNode
-  fgColor: string
-  bgColor: { light: string; dark: string }
-}) {
-  return (
-    <ZStack alignment="center" background={<Capsule fill={bgColor} />} fixedSize>
-      {iconNode || icon ? (
-        <HStack alignment="center" spacing={3} padding={{ horizontal: 8, vertical: 3 }}>
-          {iconNode ?? <Image systemName={icon!} font={10} foregroundStyle={fgColor as any} />}
-          <Text font={11} fontWeight="medium" foregroundStyle={fgColor as any} lineLimit={1}>
-            {text}
-          </Text>
-        </HStack>
-      ) : (
-        <Text
-          font={11}
-          fontWeight="medium"
-          foregroundStyle={fgColor as any}
-          lineLimit={1}
-          padding={{ horizontal: 8, vertical: 3 }}
-        >
-          {text}
-        </Text>
-      )}
-    </ZStack>
-  )
-}
-
-function OverviewCard({
-  myCount,
-  starredCount,
-  pinnedCount,
-  privateCount,
-  activeFilter,
-  onSelectFilter,
-}: {
-  myCount: number
-  starredCount: number
-  pinnedCount: number
-  privateCount: number
-  activeFilter: RepoFilter
-  onSelectFilter: (f: RepoFilter) => void
-}) {
-  const tiles: Array<{
-    key: RepoFilter
-    icon: string
-    value: number
-    title: string
-    accent: any
-    activeBg: { light: string; dark: string }
-    activeBorder: { light: string; dark: string }
-  }> = [
-    { key: "all", icon: "folder.fill", value: myCount, title: "我的仓库", accent: COLOR_ACCENT, activeBg: SOFT_BG.blue, activeBorder: ACTIVE_BORDER.blue },
-    { key: "starred", icon: "star.fill", value: starredCount, title: "已星标", accent: COLOR_ORANGE, activeBg: SOFT_BG.orange, activeBorder: ACTIVE_BORDER.orange },
-    { key: "pinned", icon: "pin.fill", value: pinnedCount, title: "已置顶", accent: COLOR_GREEN, activeBg: SOFT_BG.green, activeBorder: ACTIVE_BORDER.green },
-    { key: "private", icon: "lock.fill", value: privateCount, title: "私有", accent: COLOR_PURPLE, activeBg: SOFT_BG.purple, activeBorder: ACTIVE_BORDER.purple },
-  ]
-  return (
-    <HStack alignment="center" spacing={8} padding={{ vertical: 4 }} frame={{ maxWidth: Infinity }}>
-      {tiles.map((item) => {
-        const selected = activeFilter === item.key
-        const hasValue = item.value > 0
-        const fg = selected ? item.accent : hasValue ? COLOR_LABEL : COLOR_SECONDARY_LABEL
-        const iconColor = selected || hasValue ? item.accent : COLOR_SECONDARY_LABEL
-        const bg = selected ? item.activeBg : SOFT_BG.tile
-        return (
-          <Button
-            key={item.key}
-            buttonStyle="plain"
-            frame={{ maxWidth: Infinity }}
-            action={() => onSelectFilter(item.key)}
-          >
-            <ZStack
-              alignment="center"
-              frame={{ maxWidth: Infinity }}
-              background={<RoundedRectangle cornerRadius={14} fill={bg} />}
-              overlay={
-                <RoundedRectangle
-                  cornerRadius={14}
-                  stroke={{
-                    shapeStyle: selected ? item.activeBorder : CARD_BORDER.subtle,
-                    strokeStyle: { lineWidth: selected ? 1.5 : 0.6 },
-                  }}
-                />
-              }
-            >
-              <VStack alignment="center" spacing={4} padding={{ vertical: 11, horizontal: 4 }} frame={{ maxWidth: Infinity }}>
-                <HStack alignment="center" spacing={4}>
-                  <Image systemName={item.icon} font={11} fontWeight="semibold" foregroundStyle={iconColor} />
-                  <Text font={19} fontWeight="bold" foregroundStyle={fg} lineLimit={1}>
-                    {String(item.value)}
-                  </Text>
-                </HStack>
-                <Text
-                  font={11}
-                  fontWeight={selected ? "semibold" : "medium"}
-                  foregroundStyle={selected ? item.accent : COLOR_SECONDARY_LABEL}
-                  lineLimit={1}
-                >
-                  {item.title}
-                </Text>
-              </VStack>
-            </ZStack>
-          </Button>
-        )
-      })}
-    </HStack>
-  )
 }
 
 function RepoRow({
@@ -262,104 +146,148 @@ function RepoRow({
   const badgeColor = repo.archived
     ? COLOR_SECONDARY_LABEL
     : repo.private
-      ? COLOR_PURPLE
+      ? BRANCH.purple
       : starred && forceFullName
-        ? COLOR_ORANGE
-        : COLOR_ACCENT
+        ? BRANCH.gold
+        : BRANCH.accent
   const badgeBg = repo.archived
     ? SOFT_BG.gray
     : repo.private
       ? SOFT_BG.purple
       : starred && forceFullName
         ? SOFT_BG.orange
-        : SOFT_BG.blue
+        : BRANCH.wash
 
   return (
-    <HStack alignment="center" spacing={12} padding={{ vertical: 5 }}>
-      {isOtherOwner && repo.ownerAvatarUrl ? (
-        <AvatarView url={repo.ownerAvatarUrl} size={36} />
+    <HStack alignment="top" spacing={12} padding={{ vertical: 6 }}>
+      {repo.fullName.toLowerCase() === "wangsc1/scriptgit" ? (
+        <Image filePath={Path.join(Script.directory, "assets", "icon-84.png")} resizable scaleToFit
+          frame={{ width: 39, height: 39 }} clipShape={{ type: "rect", cornerRadius: 10.5, style: "continuous" }} />
+      ) : isOtherOwner && repo.ownerAvatarUrl ? (
+        <AvatarView url={repo.ownerAvatarUrl} size={39} />
       ) : (
         <ZStack
           alignment="center"
-          frame={{ width: 36, height: 36 }}
-          background={<RoundedRectangle cornerRadius={10} fill={badgeBg} />}
+          frame={{ width: 39, height: 39 }}
+          background={<RoundedRectangle cornerRadius={11} fill={badgeBg} />}
           fixedSize
         >
-          <Image systemName={badgeIcon} font={15} fontWeight="semibold" foregroundStyle={badgeColor as any} />
+          <Image systemName={badgeIcon} font={17} fontWeight="semibold" foregroundStyle={badgeColor} />
         </ZStack>
       )}
 
-      <VStack alignment="leading" spacing={4} frame={{ maxWidth: Infinity, alignment: "leading" }}>
+      <VStack alignment="leading" spacing={4} frame={{ maxWidth: "infinity", alignment: "leading" }}>
         <HStack alignment="center" spacing={6}>
-          <Text font={15} fontWeight="semibold" foregroundStyle={COLOR_LABEL} lineLimit={1}>
+          <Text font={16} fontWeight="bold" foregroundStyle={BRANCH.ink} lineLimit={1}>
             {showOwner ? repo.fullName : repo.name}
           </Text>
-          {repo.archived ? (
-            <RepoPill text="已归档" fgColor={COLOR_SECONDARY_LABEL} bgColor={SOFT_BG.gray} />
-          ) : repo.fork ? (
-            <RepoPill text="Fork" iconNode={<ForkIcon size={10} />} fgColor={COLOR_SECONDARY_LABEL} bgColor={SOFT_BG.gray} />
-          ) : repo.private ? (
-            <RepoPill text="私有" fgColor={COLOR_PURPLE} bgColor={SOFT_BG.purple} />
-          ) : null}
+          {repo.private ? <Image systemName="lock" font={11} foregroundStyle={BRANCH.muted} /> : null}
           {pinned ? (
-            <Image systemName="pin.fill" font={10} foregroundStyle={COLOR_GREEN} />
+            <Image systemName="pin.fill" font={10} foregroundStyle={BRANCH.accent} />
           ) : null}
           {starred && !forceFullName ? (
             <Image systemName="star.fill" font={10} foregroundStyle={COLOR_ORANGE} />
           ) : null}
           <Spacer minLength={0} />
+          {updated ? (
+            <Text font={11} foregroundStyle={BRANCH.muted} lineLimit={1} minimumScaleFactor={0.75}>
+              {updated}
+            </Text>
+          ) : null}
         </HStack>
 
         {repo.description ? (
-          <Text font={13} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
+          <Text font={13} foregroundStyle={BRANCH.muted} lineLimit={1}>
             {repo.description}
           </Text>
         ) : null}
 
         <HStack alignment="center" spacing={10}>
-          {repo.language ? <LanguageDot language={repo.language} fontSize={11} dotSize={7} /> : null}
-          {repo.stargazersCount > 0 ? (
-            <HStack alignment="center" spacing={3} fixedSize>
-              <Image systemName="star.fill" font={10} foregroundStyle={COLOR_ORANGE} />
-              <Text font={11} foregroundStyle={COLOR_SECONDARY_LABEL} lineLimit={1}>
-                {formatCompactCount(repo.stargazersCount)}
-              </Text>
+          {repo.language ? <LanguageDot language={repo.language} fontSize={12} dotSize={8} /> : null}
+          <HStack spacing={4} foregroundStyle={BRANCH.muted} fixedSize>
+            <Image systemName="star" font={11} />
+            <Text font={12}>{formatCompactCount(repo.stargazersCount)}</Text>
+          </HStack>
+          {repo.forksCount != null ? (
+            <HStack spacing={4} fixedSize>
+              <ForkIcon size={13} />
+              <Text font={12} foregroundStyle={BRANCH.muted}>{formatCompactCount(repo.forksCount)}</Text>
             </HStack>
           ) : null}
-          {!repo.private && !repo.language && repo.stargazersCount <= 0 ? (
-            <Text font={11} foregroundStyle={COLOR_TERTIARY_LABEL} lineLimit={1}>公开</Text>
-          ) : null}
-          <Spacer minLength={4} />
-          {updated ? (
-            <Text font={11} foregroundStyle={COLOR_TERTIARY_LABEL} lineLimit={1}>
-              {updated}
-            </Text>
-          ) : null}
+          {repo.fork ? <Text font={11} foregroundStyle={BRANCH.muted}>Fork</Text> : null}
+          {repo.archived ? <Text font={11} foregroundStyle={BRANCH.gold}>已归档</Text> : null}
         </HStack>
       </VStack>
     </HStack>
   )
 }
 
+function CreateRepoSheet({
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: (payload: {
+    name: string
+    description: string
+    isPrivate: boolean
+    initReadme: boolean
+  }) => void
+}) {
+  const nameField = useObservableField("")
+  const descField = useObservableField("")
+  const [isPrivate, setIsPrivate] = useState(true)
+  const [initReadme, setInitReadme] = useState(true)
+
+  return (
+    <FormSheet
+      navigationTitle="新建 GitHub 仓库"
+      confirmTitle={busy ? "创建中…" : "创建"}
+      confirmDisabled={busy || !nameField.hasValidText}
+      interactiveDismissDisabled={busy}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={() =>
+        onConfirm({
+          name: nameField.getValue().trim(),
+          description: descField.getValue().trim(),
+          isPrivate,
+          initReadme,
+        })
+      }
+    >
+      <Section>
+        <FormRow label="仓库名" observable={nameField.obs} prompt="例如 my-project" />
+        <FormRow label="简介" observable={descField.obs} prompt="可选" multiline />
+        <Toggle title="私有仓库" value={isPrivate} onChanged={setIsPrivate} />
+        <Toggle title="初始化 README.md" value={initReadme} onChanged={setInitReadme} />
+      </Section>
+    </FormSheet>
+  )
+}
+
 export function RepoListPage() {
   const dismiss = Navigation.useDismiss()
-  const { toastState, showToast, handleToastChanged, toastPresented } = useToast()
+  const { toastState, dismissToast, showToast, handleToastChanged, toastPresented } = useToast()
   const [myRepos, setMyRepos] = useState<GitHubRepo[]>(() => readCachedRepos().repos)
   const [starredRepos, setStarredRepos] = useState<GitHubRepo[]>(() => readCachedStarredRepos())
   const [bookmarked, setBookmarked] = useState<GitHubRepo[]>(() => readBookmarkedRepos())
   const [pinned, setPinned] = useState<string[]>(() => readPinnedRepos())
   const [filter, setFilter] = useState<RepoFilter>("all")
   const [query, setQuery] = useState("")
-  const [loading, setLoading] = useState(false)
+  const [oldest, setOldest] = useState(false)
+  const configured = hasToken()
+  const [loading, setLoading] = useState(() => configured && !myRepos.length && !bookmarked.length)
   const [error, setError] = useState<string | null>(null)
   const [busyMessage, setBusyMessage] = useState<string | null>(null)
 
   // 新建仓库表单
   const [showCreate, setShowCreate] = useState(false)
-  const [createName, setCreateName] = useState("")
-  const [createDesc, setCreateDesc] = useState("")
-  const [createPrivate, setCreatePrivate] = useState(true)
-  const [createInitReadme, setCreateInitReadme] = useState(true)
+  const [createSessionId, setCreateSessionId] = useState(0)
   const [createBusy, setCreateBusy] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [activeRoute, setActiveRoute] = useState<
@@ -367,15 +295,19 @@ export function RepoListPage() {
     | { kind: "repo"; repo: GitHubRepo; starred: boolean }
     | null
   >(null)
-  const [renderLimit, setRenderLimit] = useState(30)
+  const [renderLimit, setRenderLimit] = useState(10)
+  const starting = useRef(true)
 
   const [pendingDelete, setPendingDelete] = useState<GitHubRepo | null>(null)
 
   const aliveRef = useRef(true)
+  const generation = useRef(0)
+  const account = generation.current
+  const isCurrent = () => aliveRef.current && account === generation.current
   const loadSeqRef = useRef(0)
   const inFlightRef = useRef(false)
   const lastRefreshAtRef = useRef(0)
-  const lastTokenPresentRef = useRef(hasToken())
+  const lastTokenPresentRef = useRef(configured)
   const currentLogin = getVerifiedUser()?.login || ""
 
   useEffect(() => {
@@ -394,13 +326,34 @@ export function RepoListPage() {
       lastRefreshAtRef.current = Date.now()
     })
     const unsubReset = subscribeCacheReset(() => {
+      generation.current++
+      setActiveRoute(null)
+      setPendingDelete(null)
+      setShowCreate(false)
+      setCreateBusy(false)
+      setCreateError(null)
+      setBusyMessage(null)
+      setQuery("")
+      setFilter("all")
+      setOldest(false)
+      dismissToast()
+      loadSeqRef.current++
+      starting.current = false
+      lastTokenPresentRef.current = hasToken()
+      inFlightRef.current = false
+      setLoading(false)
       syncFromStore()
       lastRefreshAtRef.current = 0
     })
-    if (!isPreloadInFlight("repos") && !isPreloadFresh("repos")) {
-      void refreshRepos(myRepos.length > 0 || starredRepos.length > 0)
-    }
+    const timer = setTimeout(() => {
+      setRenderLimit((limit) => Math.max(limit, 30))
+      if (starting.current && !isPreloadInFlight("repos") && !isPreloadFresh("repos")) {
+        void refreshRepos(myRepos.length > 0 || bookmarked.length > 0, true)
+      }
+      starting.current = false
+    }, 80)
     return () => {
+      clearTimeout(timer)
       aliveRef.current = false
       loadSeqRef.current++
       unsub()
@@ -408,8 +361,9 @@ export function RepoListPage() {
     }
   }, [])
 
-  async function refreshRepos(silent = false) {
-    if (inFlightRef.current && silent) return
+  async function refreshRepos(silent = false, warm = false) {
+    starting.current = false
+    if (inFlightRef.current || isPreloadInFlight("repos")) return
     const seq = ++loadSeqRef.current
     const tokenNow = hasToken()
     lastTokenPresentRef.current = tokenNow
@@ -424,44 +378,52 @@ export function RepoListPage() {
     lastRefreshAtRef.current = Date.now()
     if (!silent) setLoading(true)
     setError(null)
+    const finishSync = beginPageSync("repos")
+    const current = () => aliveRef.current && seq === loadSeqRef.current
     try {
-      const [mineRes, starredRes] = await Promise.allSettled([
-        listAllMyRepos(),
-        listStarredRepos(),
+      const [mine, stars] = await Promise.allSettled([
+        listAllMyRepos().then((repos) => {
+          if (!current()) return repos
+          setMyRepos(repos)
+          setLoading(false)
+          try {
+            if (writeCachedRepos(repos) && typeof Widget !== "undefined") Widget.reloadAll()
+          } catch { /* 忽略缓存或小组件异常 */ }
+          return repos
+        }),
+        listStarredRepos().then((repos) => {
+          if (!current()) return repos
+          setStarredRepos(repos)
+          try { writeCachedStarredRepos(repos) } catch { /* 忽略 */ }
+          return repos
+        }),
       ])
-      if (!aliveRef.current || seq !== loadSeqRef.current) return
-      if (mineRes.status === "fulfilled") {
-        setMyRepos(mineRes.value)
-        try {
-          writeCachedRepos(mineRes.value)
-          if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
-            Widget.reloadAll()
-          }
-        } catch {
-          // 忽略缓存失败
-        }
+      if (!current()) return
+      if (mine.status === "fulfilled" && stars.status === "fulfilled") {
+        markChannelSynced("repos")
       } else {
-        throw mineRes.reason
+        const failures: string[] = []
+        if (mine.status === "rejected") failures.push(`我的仓库：${mine.reason?.message || mine.reason}`)
+        if (stars.status === "rejected") failures.push(`星标：${stars.reason?.message || stars.reason}`)
+        setError(failures.join("；"))
       }
-      if (starredRes.status === "fulfilled") {
-        setStarredRepos(starredRes.value)
-        try { writeCachedStarredRepos(starredRes.value) } catch { /* 忽略 */ }
+      if (warm && mine.status === "fulfilled") {
+        warmHomeRepos(mine.value, stars.status === "fulfilled" ? stars.value : readCachedStarredRepos())
       }
-      setBookmarked(readBookmarkedRepos())
-      setPinned(readPinnedRepos())
-      markChannelSynced("repos")
     } catch (e: any) {
-      if (!aliveRef.current || seq !== loadSeqRef.current) return
-      setError(String(e?.message || e))
+      if (current()) setError(String(e?.message || e))
     } finally {
+      finishSync()
       if (seq === loadSeqRef.current) inFlightRef.current = false
       if (aliveRef.current && seq === loadSeqRef.current) setLoading(false)
     }
   }
 
   function handleAppear() {
+    if (starting.current) return
     setPinned(readPinnedRepos())
     setBookmarked(readBookmarkedRepos())
+    if (inFlightRef.current) return
     const tokenChanged = hasToken() !== lastTokenPresentRef.current
     if (!tokenChanged && (isPreloadInFlight("repos") || isPreloadFresh("repos"))) {
       setMyRepos(readCachedRepos().repos)
@@ -479,38 +441,28 @@ export function RepoListPage() {
   const starredSet = useMemo(() => new Set(starredRepos.map((r) => r.fullName.toLowerCase())), [starredRepos])
 
   const personalRepos = useMemo(() => {
-    const merged = mergeRepos(myRepos, bookmarked)
-    return merged.sort((a, b) => {
-      const pa = pinSet.has(a.fullName.toLowerCase()) ? 0 : 1
-      const pb = pinSet.has(b.fullName.toLowerCase()) ? 0 : 1
-      if (pa !== pb) return pa - pb
-      const ta = new Date(a.pushedAt || a.updatedAt || 0).getTime() || 0
-      const tb = new Date(b.pushedAt || b.updatedAt || 0).getTime() || 0
-      return tb - ta
-    })
-  }, [myRepos, bookmarked, pinSet])
+    return mergeRepos(myRepos, bookmarked)
+      .map((repo) => ({
+        repo,
+        priority: pinSet.has(repo.fullName.toLowerCase()) ? 0 : 1,
+        time: new Date(repo.pushedAt || repo.updatedAt || 0).getTime() || 0,
+      }))
+      .sort((a, b) => a.priority - b.priority || (oldest ? a.time - b.time : b.time - a.time))
+      .map((item) => item.repo)
+  }, [myRepos, bookmarked, pinSet, oldest])
 
-  const allUniqueRepos = useMemo(
-    () => mergeRepos(personalRepos, starredRepos),
-    [personalRepos, starredRepos]
-  )
+  const pinnedRepos = useMemo(() => {
+    if (!pinSet.size) return []
+    const isPinned = (repo: GitHubRepo) => pinSet.has(repo.fullName.toLowerCase())
+    return mergeRepos(personalRepos.filter(isPinned), starredRepos.filter(isPinned))
+  }, [personalRepos, starredRepos, pinSet])
 
-  const stats = useMemo(() => {
-    let pinnedCount = 0
-    let privateCount = 0
-    for (const r of allUniqueRepos) {
-      if (pinSet.has(r.fullName.toLowerCase())) pinnedCount++
-    }
-    for (const r of personalRepos) {
-      if (r.private) privateCount++
-    }
-    return {
-      myCount: personalRepos.length,
-      starredCount: starredRepos.length,
-      pinnedCount,
-      privateCount,
-    }
-  }, [allUniqueRepos, personalRepos, starredRepos, pinSet])
+  const stats = useMemo(() => ({
+    myCount: personalRepos.length,
+    starredCount: starredRepos.length,
+    pinnedCount: pinnedRepos.length,
+    privateCount: personalRepos.reduce((count, repo) => count + (repo.private ? 1 : 0), 0),
+  }), [personalRepos, starredRepos, pinnedRepos])
 
   const visibleRepos = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -518,21 +470,31 @@ export function RepoListPage() {
       filter === "starred"
         ? starredRepos
         : filter === "pinned"
-          ? allUniqueRepos.filter((r) => pinSet.has(r.fullName.toLowerCase()))
+          ? pinnedRepos
           : filter === "private"
             ? personalRepos.filter((r) => r.private)
             : personalRepos
-    if (!q) return base
-    return base.filter(
+    const ordered = filter === "starred" || filter === "pinned"
+      ? base.map((repo) => ({ repo, time: Date.parse(repo.pushedAt || repo.updatedAt || "") || 0 }))
+          .sort((a, b) => oldest ? a.time - b.time : b.time - a.time)
+          .map(({ repo }) => repo)
+      : base
+    if (!q) return ordered
+    return ordered.filter(
       (r) =>
         r.fullName.toLowerCase().includes(q) ||
         (r.description || "").toLowerCase().includes(q) ||
         (r.language || "").toLowerCase().includes(q)
     )
-  }, [personalRepos, starredRepos, allUniqueRepos, filter, query, pinSet])
+  }, [personalRepos, starredRepos, pinnedRepos, filter, query, oldest])
 
-  async function handleCreateRepo() {
-    const name = createName.trim()
+  async function handleCreateRepo(payload: {
+    name: string
+    description: string
+    isPrivate: boolean
+    initReadme: boolean
+  }) {
+    const name = payload.name.trim()
     if (!name) {
       setCreateError("请输入仓库名称")
       return
@@ -542,12 +504,14 @@ export function RepoListPage() {
     try {
       const created = await createRepo({
         name,
-        description: createDesc.trim() || undefined,
-        private: createPrivate,
+        description: payload.description || undefined,
+        private: payload.isPrivate,
       })
-      if (createInitReadme) {
+      if (!isCurrent()) return
+      let readmeFailed = false
+      if (payload.initReadme) {
         try {
-          const readmeText = `# ${created.name}\n${createDesc.trim() ? `\n${createDesc.trim()}\n` : ""}`
+          const readmeText = `# ${created.name}\n${payload.description ? `\n${payload.description}\n` : ""}`
           await createRepoTextFile(created.fullName, {
             path: "README.md",
             branch: created.defaultBranch || "main",
@@ -555,100 +519,155 @@ export function RepoListPage() {
             message: "chore: initialize README.md",
           })
         } catch {
-          // 建仓已成功，README 初始化失败不影响仓库可用
+          readmeFailed = true
         }
       }
-      if (!aliveRef.current) return
-      const next = [created, ...myRepos.filter((r) => !sameFullName(r.fullName, created.fullName))]
-      setMyRepos(next)
-      writeCachedRepos(next)
+      if (!isCurrent()) return
       setShowCreate(false)
-      setCreateName("")
-      setCreateDesc("")
-      showToast(`已创建 ${created.fullName}`, "success")
+      const next = [created, ...readCachedRepos().repos.filter((r) => !sameFullName(r.fullName, created.fullName))]
+      setMyRepos(next)
+      let cacheFailed = false
+      try { writeCachedRepos(next) } catch { cacheFailed = true }
+      if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+        try { Widget.reloadAll() } catch { /* 忽略 */ }
+      }
+      if (readmeFailed || cacheFailed) {
+        const detail = [readmeFailed && "README 初始化未确认，请核对文件", cacheFailed && "本地缓存写入失败"].filter(Boolean)
+        showToast(`已创建 ${created.fullName}，${detail.join("；")}`, "warning", 6)
+      } else showToast(`已创建 ${created.fullName}`, "success")
     } catch (e: any) {
-      if (aliveRef.current) setCreateError(String(e?.message || e))
+      if (isCurrent()) setCreateError(String(e?.message || e))
     } finally {
-      if (aliveRef.current) setCreateBusy(false)
+      if (isCurrent()) setCreateBusy(false)
     }
   }
 
   function handleTogglePin(repo: GitHubRepo) {
-    const next = togglePinnedRepo(repo.fullName)
-    setPinned(next)
-    const nowPinned = next.some((s) => sameFullName(s, repo.fullName))
-    showToast(nowPinned ? `已置顶 ${repo.name}` : `已取消置顶 ${repo.name}`, "success")
+    try {
+      const next = togglePinnedRepo(repo.fullName)
+      setPinned(next)
+      if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+        try { Widget.reloadAll() } catch { /* 忽略 */ }
+      }
+      const nowPinned = next.some((s) => sameFullName(s, repo.fullName))
+      showToast(nowPinned ? `已置顶 ${repo.name}` : `已取消置顶 ${repo.name}`, "success")
+    } catch { showToast("置顶状态保存失败，请重试", "error") }
   }
 
   async function handleUnstar(repo: GitHubRepo) {
     setBusyMessage(`正在取消星标「${repo.fullName}」…`)
     try {
       await unstarRepo(repo.fullName)
-      if (!aliveRef.current) return
-      const next = starredRepos.filter((r) => !sameFullName(r.fullName, repo.fullName))
+      if (!isCurrent()) return
+      deleteRepoSnapshot(repo.fullName)
+      const next = readCachedStarredRepos().filter((r) => !sameFullName(r.fullName, repo.fullName))
       setStarredRepos(next)
-      writeCachedStarredRepos(next)
+      try { writeCachedStarredRepos(next) } catch { return showToast("已取消星标，本地缓存写入失败", "warning") }
       showToast(`已取消星标 ${repo.name}`, "success")
     } catch (e: any) {
-      if (aliveRef.current) showToast("取消星标失败：" + String(e?.message || e), "error")
+      if (isCurrent()) showToast("取消星标失败：" + String(e?.message || e), "error")
     } finally {
-      if (aliveRef.current) setBusyMessage(null)
+      if (isCurrent()) setBusyMessage(null)
     }
   }
 
   async function handleToggleVisibility(repo: GitHubRepo) {
     const targetPrivate = !repo.private
+    if (!await confirmVisibilityChange(repo.fullName, targetPrivate) || !isCurrent()) return
     setBusyMessage(`正在切换「${repo.name}」为${targetPrivate ? "私有" : "公开"}…`)
     try {
       const updated = await updateRepoSettings(repo.fullName, { private: targetPrivate })
-      if (!aliveRef.current) return
-      const next = myRepos.map((r) => (sameFullName(r.fullName, repo.fullName) ? updated : r))
+      if (!isCurrent()) return
+      deleteRepoSnapshot(repo.fullName)
+      const next = readCachedRepos().repos.map((r) => (sameFullName(r.fullName, repo.fullName) ? updated : r))
       setMyRepos(next)
-      writeCachedRepos(next)
+      setStarredRepos((prev) => {
+        if (!isCurrent()) return prev
+        if (!prev.some((r) => sameFullName(r.fullName, repo.fullName))) return prev
+        const nextStarred = prev.map((r) => (sameFullName(r.fullName, repo.fullName) ? updated : r))
+        try { writeCachedStarredRepos(nextStarred) } catch { /* 忽略 */ }
+        return nextStarred
+      })
+      try { writeCachedRepos(next) } catch { return showToast("可见性已更新，本地缓存写入失败", "warning") }
+      if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+        try { Widget.reloadAll() } catch { /* 忽略 */ }
+      }
       showToast(`已设为${updated.private ? "私有" : "公开"}`, "success")
     } catch (e: any) {
-      if (aliveRef.current) showToast("修改可见性失败：" + String(e?.message || e), "error")
+      if (isCurrent()) showToast("修改可见性失败：" + String(e?.message || e), "error")
     } finally {
-      if (aliveRef.current) setBusyMessage(null)
+      if (isCurrent()) setBusyMessage(null)
     }
   }
 
+  function removeLocalEntry(key: string) {
+    try {
+      setBookmarked(removeBookmarkedRepo(key))
+      setPinned(removePinnedRepo(key))
+      return true
+    } catch { return false }
+  }
+
   async function confirmDeleteOrRemove() {
+    if (!isCurrent()) return
     const target = pendingDelete
     setPendingDelete(null)
     if (!target) return
     const isExternalOnly = !myRepoSet.has(target.fullName.toLowerCase())
     if (isExternalOnly) {
-      setBookmarked(removeBookmarkedRepo(target.fullName))
-      setPinned(removePinnedRepo(target.fullName))
+      if (!removeLocalEntry(target.fullName)) return showToast("本地移除未完成，请重试", "error")
+      if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+        try { Widget.reloadAll() } catch { /* 忽略 */ }
+      }
       showToast(`已从关注列表移除 ${target.fullName}`, "success")
       return
     }
     setBusyMessage(`正在删除 GitHub 仓库「${target.fullName}」…`)
     try {
       await deleteRepo(target.fullName)
-      if (!aliveRef.current) return
-      const next = myRepos.filter((r) => !sameFullName(r.fullName, target.fullName))
+      if (!isCurrent()) return
+      deleteRepoSnapshot(target.fullName)
+      const next = readCachedRepos().repos.filter((r) => !sameFullName(r.fullName, target.fullName))
       setMyRepos(next)
-      setStarredRepos((prev) => prev.filter((r) => !sameFullName(r.fullName, target.fullName)))
-      setBookmarked(removeBookmarkedRepo(target.fullName))
-      setPinned(removePinnedRepo(target.fullName))
-      writeCachedRepos(next)
+      setStarredRepos((prev) => {
+        if (!isCurrent()) return prev
+        const nextStarred = prev.filter((r) => !sameFullName(r.fullName, target.fullName))
+        try { writeCachedStarredRepos(nextStarred) } catch { /* 忽略 */ }
+        return nextStarred
+      })
+      const removed = removeLocalEntry(target.fullName)
+      try { writeCachedRepos(next) } catch { return showToast("仓库已删除，本地缓存未更新", "warning") }
+      if (!removed) return showToast("仓库已删除，本地收藏清理未完成", "warning")
+      if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+        try { Widget.reloadAll() } catch { /* 忽略 */ }
+      }
       showToast(`已删除 ${target.fullName}`, "success")
     } catch (e: any) {
-      if (aliveRef.current) showToast("删除失败：" + String(e?.message || e), "error")
+      if (isCurrent()) showToast("删除失败：" + String(e?.message || e), "error")
     } finally {
-      if (aliveRef.current) setBusyMessage(null)
+      if (isCurrent()) setBusyMessage(null)
     }
   }
 
-  const configured = hasToken()
   const hasAnyRepos = stats.myCount > 0 || stats.starredCount > 0
+
+  const listOrder = (
+    <ListOrder
+      title={`${filter === "starred" ? "星标仓库" : filter === "pinned" ? "置顶仓库" : filter === "private" ? "私有仓库" : "我的仓库"}（${visibleRepos.length}）`}
+      loading={loading}
+      oldest={oldest}
+      onToggle={() => { setOldest((v) => !v); setRenderLimit(30) }}
+    />
+  )
 
   return (
     <List
+      {...rootListStyle}
+      background={<ListBackdrop />}
       navigationTitle="scriptgit"
-      navigationBarTitleDisplayMode="large"
+      navigationBarTitleDisplayMode="inline"
+      listSectionSpacing={12}
+      scrollDismissesKeyboard="interactively"
       onAppear={handleAppear}
       refreshable={() => refreshRepos(false)}
       overlay={
@@ -679,10 +698,11 @@ export function RepoListPage() {
             initialRepo={activeRoute.repo}
             initialStarred={activeRoute.starred}
             onRepoUpdated={(updated, prevFullName) => {
+              if (!isCurrent()) return
               const targetKey = prevFullName || updated.fullName
               const renamed = Boolean(prevFullName && !sameFullName(prevFullName, updated.fullName))
               if (renamed && prevFullName) {
-                renamePinnedAndBookmarkedRepo(prevFullName, updated)
+                try { renamePinnedAndBookmarkedRepo(prevFullName, updated) } catch { showToast("仓库已改名，本地收藏未同步", "warning") }
                 setPinned(readPinnedRepos())
                 setBookmarked(readBookmarkedRepos())
               }
@@ -697,6 +717,7 @@ export function RepoListPage() {
                 (r.pushedAt || r.updatedAt) !== (updated.pushedAt || updated.updatedAt) ||
                 r.defaultBranch !== updated.defaultBranch
               setMyRepos((prev) => {
+                if (!isCurrent()) return prev
                 const idx = prev.findIndex((r) => sameFullName(r.fullName, targetKey))
                 if (idx < 0 || !hasVisibleDiff(prev[idx])) return prev
                 const next = prev.slice()
@@ -705,6 +726,7 @@ export function RepoListPage() {
                 return next
               })
               setStarredRepos((prev) => {
+                if (!isCurrent()) return prev
                 const idx = prev.findIndex((r) => sameFullName(r.fullName, targetKey))
                 if (idx < 0 || !hasVisibleDiff(prev[idx])) return prev
                 const next = prev.slice()
@@ -712,15 +734,39 @@ export function RepoListPage() {
                 try { writeCachedStarredRepos(next) } catch { /* 忽略 */ }
                 return next
               })
+              setBookmarked((prev) => {
+                if (!isCurrent()) return prev
+                const idx = prev.findIndex((r) => sameFullName(r.fullName, targetKey))
+                if (idx < 0 || !hasVisibleDiff(prev[idx])) return prev
+                try { return upsertBookmarkedRepo(updated) } catch { /* 忽略 */ }
+                const next = prev.slice()
+                next[idx] = updated
+                return next
+              })
             }}
             onRepoDeleted={(deletedFullName) => {
-              setMyRepos((prev) => prev.filter((r) => !sameFullName(r.fullName, deletedFullName)))
-              setStarredRepos((prev) => prev.filter((r) => !sameFullName(r.fullName, deletedFullName)))
-              setBookmarked(removeBookmarkedRepo(deletedFullName))
-              setPinned(removePinnedRepo(deletedFullName))
+              if (!isCurrent()) return
+              setMyRepos((prev) => {
+                if (!isCurrent()) return prev
+                const next = prev.filter((r) => !sameFullName(r.fullName, deletedFullName))
+                try { writeCachedRepos(next) } catch { /* 忽略 */ }
+                return next
+              })
+              setStarredRepos((prev) => {
+                if (!isCurrent()) return prev
+                const nextStarred = prev.filter((r) => !sameFullName(r.fullName, deletedFullName))
+                try { writeCachedStarredRepos(nextStarred) } catch { /* 忽略 */ }
+                return nextStarred
+              })
+              if (!removeLocalEntry(deletedFullName)) showToast("已删除，本地收藏清理未完成", "warning")
+              if (typeof Widget !== "undefined" && typeof Widget.reloadAll === "function") {
+                try { Widget.reloadAll() } catch { /* 忽略 */ }
+              }
             }}
             onStarChanged={(targetName, nowStarred, nextRepo) => {
+              if (!isCurrent()) return
               setStarredRepos((prev) => {
+                if (!isCurrent()) return prev
                 const filtered = prev.filter((r) => !sameFullName(r.fullName, targetName))
                 const next = nowStarred && nextRepo ? [nextRepo, ...filtered] : filtered
                 try { writeCachedStarredRepos(next) } catch { /* 忽略 */ }
@@ -738,23 +784,15 @@ export function RepoListPage() {
             setCreateError(null)
           }
         },
-        content: (
-          <FormSheet
-            navigationTitle="新建 GitHub 仓库"
-            confirmTitle={createBusy ? "创建中…" : "创建"}
-            confirmDisabled={createBusy || !createName.trim()}
+        content: showCreate ? (
+          <CreateRepoSheet
+            key={`create-repo-${createSessionId}`}
+            busy={createBusy}
             error={createError}
             onCancel={() => { setShowCreate(false); setCreateError(null) }}
-            onConfirm={handleCreateRepo}
-          >
-            <Section>
-              <FormRow label="仓库名" value={createName} onChanged={setCreateName} prompt="例如 my-project" />
-              <FormRow label="简介" value={createDesc} onChanged={setCreateDesc} prompt="可选" multiline />
-              <Toggle title="私有仓库" value={createPrivate} onChanged={setCreatePrivate} />
-              <Toggle title="初始化 README.md" value={createInitReadme} onChanged={setCreateInitReadme} />
-            </Section>
-          </FormSheet>
-        ),
+            onConfirm={(payload) => void handleCreateRepo(payload)}
+          />
+        ) : <Text />,
       }}
       alert={{
         title: pendingDelete
@@ -791,38 +829,50 @@ export function RepoListPage() {
               <Image systemName="xmark" fontWeight="semibold" foregroundStyle={COLOR_LABEL} />
             </Button>
           </ToolbarItem>
-          <ToolbarItem placement="primaryAction">
-            <Menu title="更多" systemImage="ellipsis.circle">
-              {configured ? (
-                <Button
-                  title="新建 GitHub 仓库"
-                  systemImage="plus.rectangle.on.folder"
-                  action={() => { setCreateError(null); setShowCreate(true) }}
-                />
-              ) : null}
-              <Button
-                title="搜索 GitHub 仓库"
-                systemImage="magnifyingglass"
-                action={() => setActiveRoute({ kind: "search" })}
-              />
-            </Menu>
+          <ToolbarItem placement="principal">
+            <Text font={18} fontWeight="bold" foregroundStyle={BRANCH.ink} lineLimit={1}>scriptgit</Text>
           </ToolbarItem>
+          <ToolbarItem placement="topBarTrailing">
+            <Button action={() => setActiveRoute({ kind: "search" })}>
+              <Image systemName="magnifyingglass" fontWeight="semibold" foregroundStyle={BRANCH.ink} />
+            </Button>
+          </ToolbarItem>
+          {configured ? (
+            <ToolbarItem placement="primaryAction">
+              <Button action={() => {
+                setCreateError(null)
+                setCreateSessionId((n) => n + 1)
+                setShowCreate(true)
+              }}>
+                <Image systemName="plus.circle.fill" foregroundStyle={BRANCH.ink} />
+              </Button>
+            </ToolbarItem>
+          ) : null}
         </Toolbar>
       }
     >
       {hasAnyRepos ? (
         <Section>
-          <OverviewCard
-            myCount={stats.myCount}
-            starredCount={stats.starredCount}
-            pinnedCount={stats.pinnedCount}
-            privateCount={stats.privateCount}
-            activeFilter={filter}
-            onSelectFilter={(next) => {
-              setFilter(next)
-              setRenderLimit(30)
-            }}
-          />
+          <VStack {...overviewLayout}>
+            <BranchOverview
+              myCount={stats.myCount}
+              starredCount={stats.starredCount}
+              pinnedCount={stats.pinnedCount}
+              restrictedKey="private"
+              restrictedCount={stats.privateCount}
+              activeFilter={filter}
+              onSelectFilter={(next) => {
+                setFilter(next)
+                setRenderLimit(30)
+              }}
+            />
+            <BranchSearch
+              title="搜索仓库名、简介或语言"
+              query={query}
+              onChange={(value) => { setQuery(value); setRenderLimit(30) }}
+            />
+            {!error ? <VStack padding={{ horizontal: 20 }}>{listOrder}</VStack> : null}
+          </VStack>
         </Section>
       ) : null}
 
@@ -836,7 +886,7 @@ export function RepoListPage() {
 
       {!configured && !hasAnyRepos ? (
         <Section>
-          <VStack alignment="center" spacing={12} padding={{ vertical: 24, horizontal: 12 }} frame={{ maxWidth: Infinity }}>
+          <VStack alignment="center" spacing={12} padding={{ vertical: 24, horizontal: 12 }} frame={{ maxWidth: "infinity" }}>
             <ZStack
               alignment="center"
               frame={{ width: 56, height: 56 }}
@@ -861,36 +911,9 @@ export function RepoListPage() {
         </Section>
       ) : (
         <Section
-          header={
-            <HStack alignment="center">
-              <Text>
-                {filter === "starred" ? "星标仓库" : filter === "pinned" ? "置顶仓库" : filter === "private" ? "私有仓库" : "我的仓库"}（{visibleRepos.length}）
-              </Text>
-              <Spacer />
-              <Text font="caption" foregroundStyle={COLOR_TERTIARY_LABEL || COLOR_SECONDARY_LABEL}>
-                {loading ? "正在刷新…" : "下拉刷新"}
-              </Text>
-            </HStack>
-          }
+          header={!hasAnyRepos || error ? listOrder : undefined}
         >
-          {hasAnyRepos ? (
-            <HStack alignment="center" spacing={8}>
-              <Image systemName="magnifyingglass" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
-              <TextField
-                title="搜索仓库名、简介或语言"
-                value={query}
-                onChanged={(v) => {
-                  setQuery(v)
-                  setRenderLimit(30)
-                }}
-              />
-              {query ? (
-                <Button buttonStyle="plain" action={() => { setQuery(""); setRenderLimit(30) }}>
-                  <Image systemName="xmark.circle.fill" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
-                </Button>
-              ) : null}
-            </HStack>
-          ) : null}
+
           {visibleRepos.length === 0 ? (
             <Text foregroundStyle={COLOR_SECONDARY_LABEL}>
               {loading ? "正在从 GitHub 加载仓库…" : filter === "starred" ? "暂无星标仓库" : "没有匹配的仓库"}
@@ -901,9 +924,11 @@ export function RepoListPage() {
                 const isPinned = pinSet.has(repo.fullName.toLowerCase())
                 const isStarred = starredSet.has(repo.fullName.toLowerCase())
                 const isOwned = myRepoSet.has(repo.fullName.toLowerCase())
+                const isAdmin = isOwned && canAdminRepo(repo, repo.fullName, currentLogin)
                 return (
                   <HStack
                     key={`${filter}:${repo.fullName}`}
+                    listRowBackground={<Rectangle fill={BRANCH.surface} />}
                     alignment="center"
                     trailingSwipeActions={{
                       allowsFullSwipe: false,
@@ -911,41 +936,45 @@ export function RepoListPage() {
                         ? [
                             <Button
                               title={isPinned ? "取消置顶" : "置顶"}
-                              tint="systemOrange"
+                              tint={SWIPE.alternate}
                               action={() => handleTogglePin(repo)}
                             />,
                             <Button
                               title="取消星标"
-                              tint="systemRed"
+                              tint={SWIPE.destructive}
                               action={() => void handleUnstar(repo)}
                             />,
                           ]
                         : [
                             <Button
                               title={isPinned ? "取消置顶" : "置顶"}
-                              tint="systemOrange"
+                              tint={SWIPE.alternate}
                               action={() => handleTogglePin(repo)}
                             />,
-                            ...(isOwned
+                            ...(isAdmin && !repo.archived
                               ? [
                                   <Button
                                     title={repo.private ? "设为公开" : "设为私有"}
-                                    tint="systemPurple"
+                                    tint={SWIPE.normal}
                                     action={() => void handleToggleVisibility(repo)}
                                   />,
                                 ]
                               : []),
-                            <Button
-                              title={isOwned ? "删除" : "移除"}
-                              tint="systemRed"
-                              action={() => setPendingDelete(repo)}
-                            />,
+                            ...(!isOwned || isAdmin
+                              ? [
+                                  <Button
+                                    title={isOwned ? "删除" : "移除"}
+                                    tint={SWIPE.destructive}
+                                    action={() => setPendingDelete(repo)}
+                                  />,
+                                ]
+                              : []),
                           ],
                     }}
                   >
                     <Button
                       buttonStyle="plain"
-                      frame={{ maxWidth: Infinity, alignment: "leading" }}
+                      frame={{ maxWidth: "infinity", alignment: "leading" }}
                       action={() => {
                         prefetchRepoReadmeHtml(repo.fullName, repo.defaultBranch)
                         setActiveRoute({ kind: "repo", repo, starred: isStarred })
@@ -954,7 +983,7 @@ export function RepoListPage() {
                       <HStack
                         alignment="center"
                         spacing={6}
-                        frame={{ maxWidth: Infinity, alignment: "leading" }}
+                        frame={{ maxWidth: "infinity", alignment: "leading" }}
                         contentShape={{ kind: "interaction", shape: "rect" }}
                       >
                         <RepoRow
@@ -963,12 +992,6 @@ export function RepoListPage() {
                           starred={isStarred}
                           currentLogin={currentLogin}
                           forceFullName={filter === "starred"}
-                        />
-                        <Image
-                          systemName="chevron.right"
-                          font={12}
-                          fontWeight="semibold"
-                          foregroundStyle={COLOR_TERTIARY_LABEL}
                         />
                       </HStack>
                     </Button>

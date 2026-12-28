@@ -9,7 +9,7 @@ export type NavigationAdapter={
  request:(action:string,value:unknown)=>Promise<unknown>
 }
 const PAGES=new Set(['home','detail','selector','menu','choices','decimalSettings','decimalChoices'])
-const PAGE_TITLES:Record<string,string>={home:'汇率',detail:'汇率详情',menu:'换算设置',decimalSettings:'小数点设置',decimalChoices:'法定货币'}
+const PAGE_TITLES:Record<string,string>={home:'汇率换算',detail:'汇率详情',menu:'换算设置',decimalSettings:'小数点设置',decimalChoices:'法定货币'}
 export class NavigationSession {
  readonly pages=new Map<string,PageRecord>()
  activeId='root';state:PageState|null=null;private sequence=0;private closed=false;private navigating=new Set<string>()
@@ -23,7 +23,48 @@ export class NavigationSession {
  }
  bind(id:string,present:(value:boolean)=>void){const r=this.pages.get(id);if(r)r.present=present}
  isActive(id:string){return !this.closed&&id===this.activeId&&this.pages.has(id)}
- private accept(id:string,state:PageState){if(this.isActive(id))this.state={...state}}
+ // 每个设置页有独立的网页；写操作必须在整个会话内排队，而非仅锁定当前页。
+ private settingsTail=Promise.resolve()
+ private savedSettings?:Record<string,any>
+ private accept(id:string,state:PageState){
+  if(!this.isActive(id))return
+  this.state={...state}
+  // 旧页面仍可能在同步前发出一次 state 消息，不接收旧设置或标错来源的快照。
+  if(this.savedSettings)this.applySettings(this.savedSettings)
+ }
+ private applySettings(next:Record<string,any>){
+  const state=this.state
+  if(!state)return
+  if(state.settings?.source!==next.source){
+   state.snapshot=null;state.offline=false;state.warning='';state.needsRefresh=true;state.fetchedAt=null
+  }
+  state.settings=next
+ }
+ private queueSettings(id:string,value:any){
+  const editVersion=this.state?.editVersion
+  const commit=async()=>{
+   const current=this.savedSettings??this.state?.settings
+   // 新版页面只提交变动字段；完整对象仍兼容原有桥接调用。
+   const payload=value?.field===undefined?value:{...current,[value.field]:value.value}
+   const next=await this.adapter.request('saveSettings',payload) as Record<string,any>
+   this.savedSettings=next
+   this.applySettings(next)
+   if(!this.isActive(id)&&this.state&&!this.closed){
+    const state=this.state
+    if(current?.defaultAmount!==next.defaultAmount&&state.config&&state.editVersion===editVersion){
+     const config={...state.config,codes:[...state.config.codes],amount:next.defaultAmount}
+     state.config=config;state.expr=String(next.defaultAmount);state.fresh=true;state.edited=false
+     try{await this.adapter.request('save',config)}catch{/* 默认值已独立保存，重启也会按该值恢复。 */}
+    }
+    const page=this.pages.get(this.activeId)
+    if(page&&this.state)await this.adapter.sync(page.controller,this.state)
+   }
+   return next
+  }
+  const pending=this.settingsTail.then(commit)
+  this.settingsTail=pending.then(()=>{},()=>{})
+  return pending
+ }
  async handle(id:string,action:string,value:any):Promise<unknown>{
   if(this.closed||!this.pages.has(id))throw new Error('页面已关闭')
   if(action==='state'){this.accept(id,value);return true}
@@ -44,23 +85,14 @@ export class NavigationSession {
     return true
    }finally{this.navigating.delete(id)}
   }
+  if(action==='saveSettings')return this.queueSettings(id,value)
   const result=await this.adapter.request(action,value)
-  // 保存完成时，即使发起页刚被系统pop，也要把真实成功值带回当前页。
-  if(action==='save'||action==='saveSettings'){
-   if(this.state){
-    if(action==='save')this.state.config=result
-    else {
-     const prev=this.state.settings,next=result as Record<string,any>
-     this.state.settings=next
-     if(prev?.source!==next?.source){this.state.snapshot=null;this.state.offline=false;this.state.warning='';this.state.needsRefresh=true;this.state.fetchedAt=null}
-     if(!this.isActive(id)&&prev?.defaultAmount!==next?.defaultAmount&&typeof next?.defaultAmount==='number'&&this.state.config){
-      const nextConfig={...this.state.config,codes:[...this.state.config.codes],amount:next.defaultAmount}
-      this.state.config=nextConfig;this.state.expr=String(next.defaultAmount);this.state.fresh=true;this.state.edited=false
-      try{await this.adapter.request('save',nextConfig)}catch{}
-     }
-    }
+  if(action==='save'&&this.state){
+   this.state.config=result
+   if(!this.isActive(id)&&!this.closed){
+    const current=this.pages.get(this.activeId)
+    if(current)await this.adapter.sync(current.controller,this.state)
    }
-   if(!this.isActive(id)&&this.state&&!this.closed){const current=this.pages.get(this.activeId);if(current)await this.adapter.sync(current.controller,this.state)}
   }
   return result
  }

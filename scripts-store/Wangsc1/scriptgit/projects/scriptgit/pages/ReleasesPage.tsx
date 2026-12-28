@@ -22,25 +22,34 @@ import {
 } from "scripting"
 import {
   createRepoRelease,
+  deleteReleaseAsset,
   deleteRepoRelease,
   generateReleaseNotes,
   getRepo,
   listRepoReleases,
+  resolveReleaseAssetDownload,
+  resolveRepoArchiveDownload,
   updateRepoRelease,
+  uploadReleaseAsset,
 } from "../api/githubApi"
 import type { GitHubRelease } from "../types/github"
 import { getVerifiedUser, hasToken } from "../services/authStore"
-import { getRepoSnapshot } from "../services/detailCache"
+import { deleteRepoSnapshot, getRepoSnapshot } from "../services/detailCache"
 import { canWriteRepo } from "../utils/github"
 import { AvatarView } from "../components/AvatarView"
+import { BusyOverlay } from "../components/BusyOverlay"
 import { FormRow } from "../components/FormRow"
 import { FormSheet } from "../components/FormSheet"
+import { useObservableField } from "../hooks/useObservableField"
 import { GitHubMarkdown } from "../components/GitHubMarkdown"
 import { ImageViewer } from "../components/ImageViewer"
 import { toastContent } from "../components/Toast"
 import { useToast } from "../hooks/useToast"
+import { downloadAndPresentFile } from "../services/fileDownloader"
+import { SOFT_BG as TAG_BG, groupedNavigation } from "../constants/theme"
 import { formatBytes, relativeTime } from "../utils/format"
 import {
+  SWIPE,
   COLOR_ACCENT,
   COLOR_GREEN,
   COLOR_LABEL,
@@ -49,12 +58,6 @@ import {
   COLOR_SECONDARY_LABEL,
 } from "../constants/colors"
 
-const TAG_BG = {
-  green: { light: "rgba(52, 199, 89, 0.13)", dark: "rgba(48, 209, 88, 0.22)" },
-  orange: { light: "rgba(255, 149, 0, 0.13)", dark: "rgba(255, 159, 10, 0.22)" },
-  gray: { light: "rgba(142, 142, 147, 0.12)", dark: "rgba(142, 142, 147, 0.22)" },
-} as const
-
 function ReleaseBadge({ text, fgColor, bgColor }: { text: string; fgColor: string; bgColor: { light: string; dark: string } }) {
   return (
     <ZStack alignment="center" background={<Capsule fill={bgColor} />} fixedSize>
@@ -62,6 +65,128 @@ function ReleaseBadge({ text, fgColor, bgColor }: { text: string; fgColor: strin
         {text}
       </Text>
     </ZStack>
+  )
+}
+
+const MAX_RELEASE_ASSET_BYTES = 50 * 1024 * 1024
+
+function ReleaseEditorSheet({
+  fullName,
+  editingReleaseId,
+  initialTag,
+  initialTargetBranch,
+  initialName,
+  initialBody,
+  initialPrerelease,
+  initialDraft,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  fullName: string
+  editingReleaseId: number | null
+  initialTag: string
+  initialTargetBranch: string
+  initialName: string
+  initialBody: string
+  initialPrerelease: boolean
+  initialDraft: boolean
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: (payload: {
+    tagName: string
+    targetBranch: string
+    name: string
+    body: string
+    prerelease: boolean
+    draft: boolean
+  }) => void
+}) {
+  const tagField = useObservableField(initialTag)
+  const branchField = useObservableField(initialTargetBranch)
+  const nameField = useObservableField(initialName)
+  const bodyField = useObservableField(initialBody)
+  const [isPrerelease, setIsPrerelease] = useState(initialPrerelease)
+  const [isDraft, setIsDraft] = useState(initialDraft)
+  const [generatingNotes, setGeneratingNotes] = useState(false)
+  const [inlineHint, setInlineHint] = useState<string | null>(null)
+
+  async function handleGenerate() {
+    const tag = tagField.getValue().trim()
+    if (!tag || generatingNotes) return
+    setGeneratingNotes(true)
+    setInlineHint(null)
+    try {
+      const notes = await generateReleaseNotes(fullName, {
+        tagName: tag,
+        targetCommitish: branchField.getValue().trim() || undefined,
+      })
+      if (!nameField.getValue().trim() && notes.name) nameField.setValue(notes.name)
+      bodyField.setValue(notes.body)
+      setInlineHint("✓ 已根据提交记录自动生成更新日志")
+    } catch (e: any) {
+      setInlineHint("生成失败：" + String(e?.message || e))
+    } finally {
+      setGeneratingNotes(false)
+    }
+  }
+
+  return (
+    <FormSheet
+      navigationTitle={editingReleaseId !== null ? "编辑 Release" : "发布新 Release"}
+      confirmTitle={busy ? "保存中…" : editingReleaseId !== null ? "保存" : isDraft ? "保存草稿" : "发布"}
+      confirmDisabled={busy || generatingNotes || !tagField.hasValidText}
+      interactiveDismissDisabled={busy || generatingNotes}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={() =>
+        onConfirm({
+          tagName: tagField.getValue().trim(),
+          targetBranch: branchField.getValue().trim(),
+          name: nameField.getValue().trim(),
+          body: bodyField.getValue(),
+          prerelease: isPrerelease,
+          draft: isDraft,
+        })
+      }
+    >
+      <Section header={<Text>版本与目标</Text>}>
+        <FormRow label="Tag 版本" observable={tagField.obs} prompt="例如 v1.0.0" />
+        {editingReleaseId === null ? (
+          <FormRow label="目标分支" observable={branchField.obs} prompt="例如 main" />
+        ) : null}
+        <FormRow label="标题" observable={nameField.obs} prompt="留空默认使用 Tag" />
+      </Section>
+      <Section
+        header={<Text>更新说明</Text>}
+        footer={
+          inlineHint ? (
+            <Text foregroundStyle={inlineHint.startsWith("✓") ? COLOR_GREEN : COLOR_RED}>
+              {inlineHint}
+            </Text>
+          ) : undefined
+        }
+      >
+        <Button
+          title={generatingNotes ? "正在生成更新日志…" : "一键自动生成更新日志"}
+          systemImage="sparkles"
+          disabled={generatingNotes || !tagField.hasValidText}
+          action={() => void handleGenerate()}
+        />
+        <FormRow
+          label="内容"
+          observable={bodyField.obs}
+          prompt="支持 Markdown"
+          multiline
+        />
+      </Section>
+      <Section>
+        <Toggle title="标记为预发布（Pre-release）" value={isPrerelease} onChanged={setIsPrerelease} />
+        <Toggle title="存为草稿（Draft）" value={isDraft} onChanged={setIsDraft} />
+      </Section>
+    </FormSheet>
   )
 }
 
@@ -78,8 +203,12 @@ export function ReleasesPage({
 }) {
   const { toastState, showToast, handleToastChanged, toastPresented } = useToast()
   const [releases, setReleases] = useState<GitHubRelease[]>([])
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [busyMessage, setBusyMessage] = useState<string | null>(null)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [resolvedCanWrite, setResolvedCanWrite] = useState<boolean>(() => {
     if (canWrite !== undefined) return canWrite
@@ -96,30 +225,133 @@ export function ReleasesPage({
   const allowWrite = canWrite !== undefined ? canWrite : resolvedCanWrite
 
   // 发布 / 编辑 Release 表单
-  const [showCreate, setShowCreate] = useState(false)
-  const [editingReleaseId, setEditingReleaseId] = useState<number | null>(null)
-  const [tagName, setTagName] = useState("")
-  const [targetBranch, setTargetBranch] = useState(resolvedDefaultBranch)
-  const [relName, setRelName] = useState("")
-  const [relBody, setRelBody] = useState("")
-  const [isPrerelease, setIsPrerelease] = useState(false)
-  const [isDraft, setIsDraft] = useState(false)
-  const [generatingNotes, setGeneratingNotes] = useState(false)
+  const [sheetState, setSheetState] = useState<{
+    sessionId: number
+    editingReleaseId: number | null
+    tagName: string
+    targetBranch: string
+    name: string
+    body: string
+    prerelease: boolean
+    draft: boolean
+  } | null>(null)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const sheetSeqRef = useRef(0)
 
   const aliveRef = useRef(true)
+  const reqSeqRef = useRef(0)
 
-  async function load() {
-    setLoading(true)
+  async function load(targetPage = 1, append = false) {
+    if (append && (loading || loadingMore)) return
+    const seq = append ? reqSeqRef.current : ++reqSeqRef.current
+    if (append) setLoadingMore(true)
+    else {
+      setLoading(true)
+      setLoadingMore(false)
+    }
     setError(null)
     try {
-      const res = await listRepoReleases(fullName, 1, 30)
-      if (aliveRef.current) setReleases(res.releases)
+      const res = await listRepoReleases(fullName, targetPage, 30)
+      if (!aliveRef.current || seq !== reqSeqRef.current) return
+      setReleases((prev) =>
+        append
+          ? prev.concat(res.releases.filter((r) => !prev.some((p) => p.id === r.id)))
+          : res.releases
+      )
+      setPage(targetPage)
+      setHasMore(res.hasMore)
     } catch (e: any) {
-      if (aliveRef.current) setError(String(e?.message || e))
+      if (aliveRef.current && seq === reqSeqRef.current) setError(String(e?.message || e))
     } finally {
-      if (aliveRef.current) setLoading(false)
+      if (aliveRef.current && seq === reqSeqRef.current) {
+        if (!append) setLoading(false)
+        setLoadingMore(false)
+      }
+    }
+  }
+
+  async function handleUploadAsset(rel: GitHubRelease) {
+    if (busyMessage) return
+    try {
+      const urls = await DocumentPicker.pickFiles({ allowsMultipleSelection: false })
+      const filePath = urls?.[0]
+      if (!filePath) return
+      if (typeof FileManager.statSync === "function") {
+        try {
+          const st = FileManager.statSync(filePath)
+          if (st && typeof st.size === "number" && st.size > MAX_RELEASE_ASSET_BYTES) {
+            showToast("所选附件超过 50 MB 移动端内存上限，请在电脑端网页上传超大安装包", "warning")
+            return
+          }
+        } catch {
+          // 忽略无法 stat 的沙盒路径
+        }
+      }
+      const data = await FileManager.readAsData(filePath)
+      if (!data) throw new Error("无法读取所选文件")
+      const filename = filePath.split("/").pop() || `asset-${Date.now()}.bin`
+      setBusyMessage(`正在上传 ${filename}…`)
+      const uploaded = await uploadReleaseAsset(fullName, rel.id, { filename, data })
+      if (!aliveRef.current) return
+      setReleases((prev) =>
+        prev.map((r) => (r.id === rel.id ? { ...r, assets: [...r.assets, uploaded] } : r))
+      )
+      showToast(`已上传附件 ${uploaded.name}`, "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("上传附件失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleDeleteAsset(rel: GitHubRelease, assetId: number, assetName: string) {
+    const ok = await Dialog.confirm({
+      title: `删除附件「${assetName}」？`,
+      message: "将从该 Release 中永久删除此下载附件。",
+      confirmLabel: "删除附件",
+    })
+    if (ok !== true) return
+    setBusyMessage(`正在删除 ${assetName}…`)
+    try {
+      await deleteReleaseAsset(fullName, assetId)
+      if (!aliveRef.current) return
+      setReleases((prev) =>
+        prev.map((r) =>
+          r.id === rel.id ? { ...r, assets: r.assets.filter((a) => a.id !== assetId) } : r
+        )
+      )
+      showToast(`已删除附件 ${assetName}`, "success")
+    } catch (e: any) {
+      if (aliveRef.current) showToast("删除附件失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
+    }
+  }
+
+  async function handleDownloadSourceZip(rel: GitHubRelease) {
+    if (busyMessage) return
+    setBusyMessage(`正在准备 ${rel.tagName} 源码包…`)
+    try {
+      const resolved = await resolveRepoArchiveDownload(fullName, rel.tagName)
+      if (!aliveRef.current) return
+      await downloadAndPresentFile(resolved.url, {
+        filename: resolved.filename,
+        headers: resolved.headers,
+        onProgress: (p) => {
+          if (!aliveRef.current) return
+          const pct = Math.round(p * 100)
+          setBusyMessage(
+            pct > 0 && pct < 100
+              ? `正在下载 ${resolved.filename} (${pct}%)…`
+              : `正在下载 ${resolved.filename}…`
+          )
+        },
+      })
+    } catch (e: any) {
+      if (aliveRef.current) showToast("下载源码包失败：" + String(e?.message || e), "error")
+    } finally {
+      if (aliveRef.current) setBusyMessage(null)
     }
   }
 
@@ -139,51 +371,38 @@ export function ReleasesPage({
         })
         .catch(() => {})
     }
-    return () => { aliveRef.current = false }
+    return () => {
+      aliveRef.current = false
+      reqSeqRef.current++
+    }
   }, [fullName])
 
-  async function handleGenerateNotes() {
-    if (!tagName.trim() || generatingNotes) return
-    setGeneratingNotes(true)
-    setCreateError(null)
-    try {
-      const notes = await generateReleaseNotes(fullName, {
-        tagName: tagName.trim(),
-        targetCommitish: targetBranch.trim() || undefined,
-      })
-      if (!aliveRef.current) return
-      if (!relName.trim() && notes.name) setRelName(notes.name)
-      setRelBody(notes.body)
-      showToast("已生成更新日志", "success")
-    } catch (e: any) {
-      if (aliveRef.current) setCreateError("生成日志失败：" + String(e?.message || e))
-    } finally {
-      if (aliveRef.current) setGeneratingNotes(false)
-    }
-  }
-
   function openCreateSheet() {
-    setEditingReleaseId(null)
-    setTagName("")
-    setTargetBranch(defaultBranch || resolvedDefaultBranch || "main")
-    setRelName("")
-    setRelBody("")
-    setIsPrerelease(false)
-    setIsDraft(false)
     setCreateError(null)
-    setShowCreate(true)
+    setSheetState({
+      sessionId: ++sheetSeqRef.current,
+      editingReleaseId: null,
+      tagName: "",
+      targetBranch: defaultBranch || resolvedDefaultBranch || "main",
+      name: "",
+      body: "",
+      prerelease: false,
+      draft: false,
+    })
   }
 
   function openEditSheet(rel: GitHubRelease) {
-    setEditingReleaseId(rel.id)
-    setTagName(rel.tagName)
-    setTargetBranch(defaultBranch || resolvedDefaultBranch || "main")
-    setRelName(rel.name || "")
-    setRelBody(rel.body || "")
-    setIsPrerelease(rel.prerelease)
-    setIsDraft(rel.draft)
     setCreateError(null)
-    setShowCreate(true)
+    setSheetState({
+      sessionId: ++sheetSeqRef.current,
+      editingReleaseId: rel.id,
+      tagName: rel.tagName,
+      targetBranch: defaultBranch || resolvedDefaultBranch || "main",
+      name: rel.name || "",
+      body: rel.body || "",
+      prerelease: rel.prerelease,
+      draft: rel.draft,
+    })
   }
 
   async function handleDeleteRelease(rel: GitHubRelease) {
@@ -196,6 +415,7 @@ export function ReleasesPage({
     try {
       await deleteRepoRelease(fullName, rel.id)
       if (!aliveRef.current) return
+      deleteRepoSnapshot(fullName)
       setReleases((prev) => prev.filter((item) => item.id !== rel.id))
       showToast(`已删除 ${rel.tagName}`, "success")
     } catch (e: any) {
@@ -203,45 +423,51 @@ export function ReleasesPage({
     }
   }
 
-  async function handleSaveRelease() {
-    if (!tagName.trim() || creating) return
+  async function handleSaveRelease(payload: {
+    tagName: string
+    targetBranch: string
+    name: string
+    body: string
+    prerelease: boolean
+    draft: boolean
+  }) {
+    if (!payload.tagName || creating || !sheetState) return
+    const editingId = sheetState.editingReleaseId
     setCreating(true)
     setCreateError(null)
     try {
-      if (editingReleaseId !== null) {
-        const updated = await updateRepoRelease(fullName, editingReleaseId, {
-          tagName: tagName.trim(),
-          name: relName.trim() || tagName.trim(),
-          body: relBody,
-          draft: isDraft,
-          prerelease: isPrerelease,
+      if (editingId !== null) {
+        const updated = await updateRepoRelease(fullName, editingId, {
+          tagName: payload.tagName,
+          name: payload.name || payload.tagName,
+          body: payload.body,
+          draft: payload.draft,
+          prerelease: payload.prerelease,
         })
         if (!aliveRef.current) return
-        setShowCreate(false)
-        setEditingReleaseId(null)
+        deleteRepoSnapshot(fullName)
+        setSheetState(null)
         showToast(`已更新 ${updated.tagName}`, "success")
-        await load()
+        await load(1, false)
         return
       }
       const created = await createRepoRelease(fullName, {
-        tagName: tagName.trim(),
-        targetCommitish: targetBranch.trim() || undefined,
-        name: relName.trim() || undefined,
-        body: relBody,
-        draft: isDraft,
-        prerelease: isPrerelease,
+        tagName: payload.tagName,
+        targetCommitish: payload.targetBranch || undefined,
+        name: payload.name || undefined,
+        body: payload.body,
+        draft: payload.draft,
+        prerelease: payload.prerelease,
       })
       if (!aliveRef.current) return
-      setShowCreate(false)
-      setTagName("")
-      setRelName("")
-      setRelBody("")
-      setIsDraft(false)
-      setIsPrerelease(false)
+      deleteRepoSnapshot(fullName)
+      setSheetState(null)
       showToast(`已发布 ${created.tagName}`, "success")
-      await load()
+      await load(1, false)
     } catch (e: any) {
-      if (aliveRef.current) setCreateError((editingReleaseId !== null ? "更新失败：" : "发布失败：") + String(e?.message || e))
+      if (aliveRef.current) {
+        setCreateError((editingId !== null ? "更新失败：" : "发布失败：") + String(e?.message || e))
+      }
     } finally {
       if (aliveRef.current) setCreating(false)
     }
@@ -251,8 +477,14 @@ export function ReleasesPage({
     <List
       navigationTitle="Releases"
       navigationBarTitleDisplayMode="inline"
+      {...groupedNavigation}
       tabBarVisibility="hidden"
-      refreshable={load}
+      refreshable={() => load(1, false)}
+      overlay={
+        busyMessage
+          ? { alignment: "center", content: <BusyOverlay title={busyMessage} /> }
+          : undefined
+      }
       toolbar={{
         topBarLeading: onClose ? (
           <Button action={onClose}>
@@ -268,51 +500,30 @@ export function ReleasesPage({
         ) : undefined,
       }}
       sheet={{
-        isPresented: showCreate,
+        isPresented: sheetState !== null,
         onChanged: (presented: boolean) => {
           if (!presented && !creating) {
-            setShowCreate(false)
-            setEditingReleaseId(null)
+            setSheetState(null)
             setCreateError(null)
           }
         },
-        content: (
-          <FormSheet
-            navigationTitle={editingReleaseId !== null ? "编辑 Release" : "发布新 Release"}
-            confirmTitle={creating ? "保存中…" : editingReleaseId !== null ? "保存" : isDraft ? "保存草稿" : "发布"}
-            confirmDisabled={creating || !tagName.trim()}
+        content: sheetState ? (
+          <ReleaseEditorSheet
+            key={`release-sheet-${sheetState.sessionId}`}
+            fullName={fullName}
+            editingReleaseId={sheetState.editingReleaseId}
+            initialTag={sheetState.tagName}
+            initialTargetBranch={sheetState.targetBranch}
+            initialName={sheetState.name}
+            initialBody={sheetState.body}
+            initialPrerelease={sheetState.prerelease}
+            initialDraft={sheetState.draft}
+            busy={creating}
             error={createError}
-            onCancel={() => { setShowCreate(false); setEditingReleaseId(null); setCreateError(null) }}
-            onConfirm={() => void handleSaveRelease()}
-          >
-            <Section header={<Text>版本与目标</Text>}>
-              <FormRow label="Tag 版本" value={tagName} onChanged={setTagName} prompt="例如 v1.0.0" />
-              {editingReleaseId === null ? (
-                <FormRow label="目标分支" value={targetBranch} onChanged={setTargetBranch} prompt="例如 main" />
-              ) : null}
-              <FormRow label="标题" value={relName} onChanged={setRelName} prompt="留空默认使用 Tag" />
-            </Section>
-            <Section header={<Text>更新说明</Text>}>
-              <Button
-                title={generatingNotes ? "正在生成更新日志…" : "一键自动生成更新日志"}
-                systemImage="sparkles"
-                disabled={generatingNotes || !tagName.trim()}
-                action={() => void handleGenerateNotes()}
-              />
-              <FormRow
-                label="内容"
-                value={relBody}
-                onChanged={setRelBody}
-                prompt="支持 Markdown"
-                multiline
-              />
-            </Section>
-            <Section>
-              <Toggle title="标记为预发布（Pre-release）" value={isPrerelease} onChanged={setIsPrerelease} />
-              <Toggle title="存为草稿（Draft）" value={isDraft} onChanged={setIsDraft} />
-            </Section>
-          </FormSheet>
-        ),
+            onCancel={() => { setSheetState(null); setCreateError(null) }}
+            onConfirm={(payload) => void handleSaveRelease(payload)}
+          />
+        ) : <Text />,
       }}
       toast={
         toastState
@@ -376,6 +587,11 @@ export function ReleasesPage({
                 {allowWrite && hasToken() ? (
                   <Menu label={<Image systemName="ellipsis" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} padding={{ horizontal: 4, vertical: 4 }} />}>
                     <Button
+                      title="上传附件"
+                      systemImage="arrow.up.doc"
+                      action={() => void handleUploadAsset(rel)}
+                    />
+                    <Button
                       title="编辑 Release"
                       systemImage="pencil"
                       action={() => openEditSheet(rel)}
@@ -407,8 +623,50 @@ export function ReleasesPage({
               <Button
                 key={asset.id}
                 action={async () => {
-                  await Pasteboard.setString(asset.browserDownloadUrl)
-                  showToast(`已复制 ${asset.name} 下载链接`, "success")
+                  if (busyMessage) return
+                  setBusyMessage(`正在下载 ${asset.name}…`)
+                  try {
+                    const resolved = await resolveReleaseAssetDownload(
+                      fullName,
+                      asset.id,
+                      asset.browserDownloadUrl
+                    )
+                    await downloadAndPresentFile(resolved.url, {
+                      filename: asset.name,
+                      headers: resolved.headers,
+                      onProgress: (p) => {
+                        if (!aliveRef.current) return
+                        const pct = Math.round(p * 100)
+                        setBusyMessage(pct > 0 && pct < 100 ? `正在下载 ${asset.name} (${pct}%)…` : `正在下载 ${asset.name}…`)
+                      },
+                    })
+                  } catch (e: any) {
+                    if (aliveRef.current) showToast("下载失败：" + String(e?.message || e), "error")
+                  } finally {
+                    if (aliveRef.current) setBusyMessage(null)
+                  }
+                }}
+                trailingSwipeActions={{
+                  allowsFullSwipe: false,
+                  actions: [
+                    <Button
+                      title="复制链接"
+                      tint={SWIPE.normal}
+                      action={async () => {
+                        await Pasteboard.setString(asset.browserDownloadUrl)
+                        showToast(`已复制 ${asset.name} 下载链接`, "success")
+                      }}
+                    />,
+                    ...(allowWrite && hasToken()
+                      ? [
+                          <Button
+                            title="删除"
+                            tint={SWIPE.destructive}
+                            action={() => void handleDeleteAsset(rel, asset.id, asset.name)}
+                          />,
+                        ]
+                      : []),
+                  ],
                 }}
               >
                 <HStack alignment="center" spacing={8}>
@@ -420,13 +678,36 @@ export function ReleasesPage({
                     </Text>
                   </VStack>
                   <Spacer />
-                  <Image systemName="doc.on.doc" font={12} foregroundStyle={COLOR_SECONDARY_LABEL} />
+                  <Image systemName="arrow.down.circle" font={14} foregroundStyle={COLOR_ACCENT} />
                 </HStack>
               </Button>
             ))}
+            {rel.tagName && !rel.draft ? (
+              <Button action={() => void handleDownloadSourceZip(rel)}>
+                <HStack alignment="center" spacing={8}>
+                  <Image systemName="doc.zipper" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
+                  <Text font={14} foregroundStyle={COLOR_LABEL}>Source code (zip)</Text>
+                  <Spacer />
+                  <Image systemName="arrow.down.circle" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
+                </HStack>
+              </Button>
+            ) : null}
           </Section>
         ))
       )}
+      {hasMore && !loading ? (
+        <Section>
+          <HStack frame={{ maxWidth: "infinity" }}>
+            <Spacer />
+            <Button
+              title={loadingMore ? "加载中…" : "加载更多 Releases"}
+              disabled={loadingMore}
+              action={() => void load(page + 1, true)}
+            />
+            <Spacer />
+          </HStack>
+        </Section>
+      ) : null}
     </List>
   )
 }

@@ -693,7 +693,7 @@ export const CHAPTER2_EVENTS: Record<string, StoryEventDef> = {
     id: "evt_c2_04_reject",
     title: "退货",
     speaker: "无影账房",
-    art: "char_c2_elite_accountant",
+    art: "evt_c2_04_reject",
     bg: "bg_c2_03_banquet_hall",
     sfx: "sfx_c2_abacus_clack",
     body: "偏厅屏风后传出干脆利落的算盘声，夹杂着重物拖过青砖的闷响。你从窗缝望去，只见账房正指挥两个纸仆把一具四肢打折、贴满退字红签的书生拖往后院枯井。<br><br>「肩窄了半寸，皮色发黄，小姐嫌拼在衣领上难看——记一笔退货，今夜就换刚进门那个沈青崖顶上。」",

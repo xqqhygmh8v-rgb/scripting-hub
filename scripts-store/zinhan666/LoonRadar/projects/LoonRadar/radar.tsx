@@ -64,32 +64,35 @@ function bar(ratio:number,tint:any,width:number,height=2){
    {v>0?<Capsule fill={tint} frame={{width:width*v,height}}/>:null}
   </ZStack>
 }
-function metric(name:string,value:string,ratio?:number,color=blue) {
+function metric(gap:number,name:string,value:string,ratio?:number,color=blue,flat=false) {
   const m=/^([0-9.,]+)\s+([A-Za-z]+)$/.exec(String(value))
-  return <VStack alignment="center" spacing={3} frame={column}>
-    <Text font={ui542.label} fontWeight="medium" foregroundStyle={muted} frame={{height:13}} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
-    <VStack spacing={1} frame={{height:17}}>
-      <HStack spacing={2} frame={{height:13}}>
+  const number=<HStack spacing={2} frame={{height:13}} {...(flat&&ratio==null?{padding:{top:0.5,bottom:3.5}}:{})}>
        <Text font={ui542.value} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.67}>{m?m[1]:value}</Text>
-       {m?<Text font={9} fontWeight="medium" foregroundStyle={muted} lineLimit={1} minScaleFactor={0.7}>{m[2]}</Text>:null}
+       {m?<Text font={8.5} fontWeight="medium" foregroundStyle={muted} lineLimit={1} minScaleFactor={0.7}>{m[2]}</Text>:null}
       </HStack>
-      {ratio!=null?bar(ratio,color,Math.max(28,Math.min(48,(((Number((Runtime as any).Widget?.displaySize?.width)||340)-50)/5)*.68)),3):<Capsule fill="clear" frame={{width:4,height:3}}/>}
-    </VStack>
+  return <VStack alignment="center" spacing={gap} frame={column}>
+    <Text font={ui542.label} fontWeight="medium" foregroundStyle={muted} frame={{height:13}} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
+    {flat&&ratio==null?number:<VStack spacing={1} frame={{height:17}}>
+      {number}
+      {ratio!=null?bar(ratio,color,Math.max(28,Math.min(48,(((Number((Runtime as any).Widget?.displaySize?.width)||340)-50)/5)*.68)),2):<Capsule fill="clear" frame={{width:4,height:2}}/>}
+    </VStack>}
   </VStack>
 }
-// Identical columns for medium and both dashboards. Only the vertical inset varies.
-export function statistics558(p:{aggregate:boolean,connected:boolean,download:string,upload:string,count?:number,active?:number,memory:string,memRatio?:number},vertical=7){
+// Keep the same five column widths across sizes.
+export function statistics558(p:{aggregate:boolean,connected:boolean,download:string,upload:string,count?:number,active?:number,memory:string,memRatio?:number,portrait?:boolean},vertical=7){
+  const gap=vertical>=8?5:3
+  const cell=(label:string,value:string)=>metric(gap,label,value,undefined,blue,p.portrait===true)
   const pct = Math.round(Math.min(1,Math.max(0,p.memRatio ?? 0))*100)
   return <HStack spacing={3} padding={{horizontal:6,vertical}} background={panel()}>
-      {metric(p.aggregate?'会话流量':'累计下载',p.download)}
+      {cell(p.aggregate?'会话流量':'累计下载',p.download)}
       {divider(24)}
-      {metric('累计上传',p.upload)}
+      {cell('累计上传',p.upload)}
       {divider(24)}
-      {metric(p.connected?'连接总数':'请求总数',p.count==null?'—':Number(p.count).toLocaleString('en-US'))}
+      {cell(p.connected?'连接总数':'请求总数',p.count==null?'—':Number(p.count).toLocaleString('en-US'))}
       {divider(24)}
-      {metric('活跃请求',p.active==null?'—':Number(p.active).toLocaleString('en-US'))}
+      {cell('活跃请求',p.active==null?'—':Number(p.active).toLocaleString('en-US'))}
       {divider(24)}
-      {metric(p.memRatio==null?'内存':'内存 '+pct+'%',p.memory,p.memRatio,pct>=75?red:pct>=60?amber:blue)}
+      {metric(gap,p.memRatio==null?'内存':'内存 '+pct+'%',p.memory,p.memRatio,pct>=75?red:pct>=60?amber:blue)}
     </HStack>
 }
 export function purityTint558(score:number|null|undefined,old:boolean){
@@ -154,7 +157,7 @@ function atlasEntry550(ip:any,region:boolean){
 // Offline world overview. No exit marker, city labels or atlas file when the region is unknown.
 const world780={key:'@world',land:">,`@#XB;SC\\*D4!F<$FCUE+UD[JG+EFK3E[<EC3DCVB[8CSJC;QB+<?CTB*SC\"^E\"JCRHCZ7C*VAJNC:*F:1E*2F\"=FJ.IZ/J!`JB5JI`KR)K9^N1POIVNI`XJ-Y2AW:IWC'VJQW:BTJLT\"ZU+#U#ZS3GT<-T$BRDHS5'RM0QU!RMGOT?N%2L\\DH\\*JTDH5#F,+H-'IM*FNZD'=BE>AE6?E>>,`{6X:5.H3%_3M22U2/LP.L$.\\B.<2.2K+ZL,BE*JW)ZZ+2L*:7,:%2B52Z-4*44B#5236*,3RM53'6:A8Z_8S%73)5[87;,7[95#N3T:3D*1\\+0TC1,Q2DF2]/4U#4U/5%$6=)8->7]Q:]]6X:{V/5S'=SFUW60X6EY&.YV^W7KV/5{;YA:Y??9D>1G>\"'=\"(>\"):RJ:*$7AO;YA{5J#7Z'7ZD6::72/5J#{9)A69U59T7)F5)D9)A{Z6.WEYW5NYEXZ6.{U5;U5IT=YSEFU5;{3J*1Z.12$3!_3J*{H6_H>@I63H6_{H[UHK4H+5H[U{Q-:S%UR]_Q-:{@*NA+&@#*@*N{U;^V3SV3FVSZU;^{)*-*26)B<(R9)*-{=R5?\":=R==R5{1Y^0R&0:#0Q[1Y^{5)O5!D6!K5)O",
  urban:'',lakes:'',water:'',roads:'',rail:'',divisions:'',relief:'',depth:'',names:'',level:'全球示意'}
-function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h:number,skin:string,focus=false,caption='',history=0,textEnd=0,half=false){
+function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h:number,skin:string,focus=false,caption='',history=0,textEnd=0,half=false,simplifyNative807=false){
  const ink=(light:string,dark:string):any=>skin==='light'?light:skin==='dark'?dark:{light,dark}
  const land=ink('#D4E9D4','#224140'),town=ink('#F4F1E9','#33475B'),sea=ink('#ABD8F4','#0D263D')
  const coast=ink('#78B4D1','#4A8297'),road=ink('#FFFFFF','#91AFC4'),casing=ink('#BC945A','#172E41')
@@ -200,6 +203,11 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
   const draw=(p:any)=>{
    const step=3,band=path===data.depth||path===data.relief
    const curves=typeof p.addQuadCurve==='function'
+   // Replace only near-straight quadratic arcs in both native half-maps.
+   // Keep endpoints and drawing order, including closed contours. A control
+   // within 0.64 pt of the chord bounds the arc deviation to 0.32 pt.
+   const slim=simplifyNative807&&half&&!neutral&&curves&&typeof NativePath==='function'&&p instanceof NativePath
+   let start:any
    for(const raw of path.split('{')){
     const run=neutral?raw:trim(raw)
     let prev:any=null
@@ -207,15 +215,25 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
     const a=run.charCodeAt(j)-33,b=run.charCodeAt(j+1)-33
     const x=((a<<3)|(b>>3))/511,y=(((b&7)<<6)|(run.charCodeAt(j+2)-33))/511
     const v={x:x*dw,y:y*dh}
-    if(!prev)p.move(v)
+    if(!prev){p.move(v);start=v}
     else if(!curves)p.addLine(v)
     else {
       // One quadratic per vertex. Leave the clipped edges and long segments straight.
       const close=band||Math.abs(prev.x-v.x)+Math.abs(prev.y-v.y)<dw*.088
       const edge=prev.x===0||prev.x===dw||prev.y===0||prev.y===dh
       const t=j===step||edge||!close?0:band?.5:.44
-      if(t)p.addQuadCurve({x:prev.x+(v.x-prev.x)*t,y:prev.y+(v.y-prev.y)*t},prev)
-      else if(j>step)p.addLine(prev)
+      if(t){
+        const end={x:prev.x+(v.x-prev.x)*t,y:prev.y+(v.y-prev.y)*t}
+        let line=false
+        if(slim){
+          const dx=end.x-start.x,dy=end.y-start.y,vx=prev.x-start.x,vy=prev.y-start.y
+          const len=dx*dx+dy*dy,cross=vx*dy-vy*dx,dot=vx*dx+vy*dy
+          line=len>0&&dot>=0&&dot<=len&&cross*cross<=.4096*len
+        }
+        if(line)p.addLine(end)
+        else p.addQuadCurve(end,prev)
+        start=end
+      }else if(j>step){p.addLine(prev);start=prev}
       if(j+step===run.length)p.addLine(v)
     }
     prev=v
@@ -407,7 +425,7 @@ export function PanelHeader(p:any){
   const counters=!mini&&p.counterAt680!=null
   const shown=counters&&p.counterAt680||p.stamp
   const s=headerLayout556(mini),options=display500(),state=snapshotStyle556(shown,health)
-  const version=options.version?<Text font={s.tiny?6.5:s.wide?9:7.5} fontWeight="medium" lineLimit={1} minScaleFactor={0.76} frame={{width:s.version}} foregroundStyle={muted}>{radarLabel}</Text>:null
+  const version=options.version?<Text font={s.tiny?6.5:s.wide?9:7.5} fontWeight="medium" lineLimit={1} minScaleFactor={0.76} frame={{width:s.version}} foregroundStyle={{light:'#657589',dark:'#93A5BC'}}>{radarLabel}</Text>:null
   const nameFont=s.tiny?9.5:s.wide?13:s.title===60?10.5:ui542.brand
   const markSize=s.tiny?10:s.narrow?11:s.wide?15:13
   const brand=<HStack spacing={s.narrow?2:3}>
@@ -450,8 +468,8 @@ export function Radar(p:any) {
   const height=p.height528||Number((Runtime as any).Widget?.displaySize?.height)||550
   const short=height<(tall?555:363)
   const rowGap=short?4:height>=(tall?590:371)?7:ui542.gap
-  const tileGap=short?4:5,inset=short?6:8
-  const tileY=short?3:tall&&height>=590?6:4
+  const tileGap=short||tall?4:5,inset=short?6:8
+  const tileY=short||tall?3:3.5
   const edge=short?4:tall?height>=590?9:6:height>=371?7:5
   const halfMap=p.display550?.style==='map'&&!p.mini550
   const rawIP=last?.ip
@@ -523,7 +541,7 @@ export function Radar(p:any) {
     const memo=p.mapFrame700
     const key=JSON.stringify([entry.key,w,h,skin,focus,caption,state,end,half])
     if(memo?.key===key)return memo.view
-    const view=region550(entry,w,h,skin,focus,caption,state,end,half)
+    const view=region550(entry,w,h,skin,focus,caption,state,end,half,half)
     if(memo){memo.key=key;memo.view=view;memo.bitmap=undefined}
     return view
   }
@@ -836,14 +854,11 @@ export function Radar(p:any) {
     {speedRow()}
    </VStack>
   }
-  // Only summarize visible groups. Both large headers reserve the same progress row.
+  // Both service headers keep the same height even when a group completes.
   const first=sectionStatus(checks,last?.old,tall&&!p.mediaPanel?6:0)
   const second=tall?null:sectionStatus(checks,last?.old,6)
-  const showProgress=first.missing>0||!!second?.missing
   const wide=tall&&width>=320
   const roomy=width>=340
-  // A completed group reserves the same title height without showing a second progress bar.
-  const track=Math.floor((tall?width-24:(width-24-rowGap)/2)-2*inset)
   const secondary={light:muted.light,dark:'#B3C3D8'}
   const iconDir=(Script as any).directoryPath ?? (Script as any).directory
   const iconSize=wide?20:ui542.icon
@@ -865,6 +880,7 @@ export function Radar(p:any) {
       <VStack alignment="leading" spacing={2} frame={flex}>
         <Text font={wide?10:ui542.label} frame={{height:12}} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
         {p.compactRetry?<Text font={ui542.caption} lineLimit={1} minScaleFactor={.65} frame={{height:10}} foregroundStyle={tint}>{detail?detail+' · '+state:state}</Text>:
+        !detail?<Text font={ui542.caption} fontWeight="medium" foregroundStyle={tint} frame={{height:10}} lineLimit={1} minScaleFactor={0.65}>{state}</Text>:
         <HStack spacing={2} frame={{height:10}}>
           {detail?<Text font={ui542.caption} foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.7}>{detail}</Text>:null}
           <Text font={ui542.caption} fontWeight="medium" foregroundStyle={tint} lineLimit={1} minScaleFactor={0.65}>{detail?'· '+state:state}</Text>
@@ -874,19 +890,20 @@ export function Radar(p:any) {
   }
   const header=({start,done,failed,missing,review}:typeof first)=>{
     const color=start?purple:blue
-    const label=()=> <VStack spacing={3} frame={showProgress?{height:20,alignment:'top'}:undefined}>
-      <HStack spacing={wide?5:roomy?3:2} frame={{height:15}}>
-        <Image systemName={start?'sparkles':'play.rectangle.fill'} foregroundStyle={color} font={10}/>
-        <Text font={ui542.title} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.78}>{start?'AI 服务':'流媒体'}</Text>
-        <Text font={ui542.caption} monospacedDigit foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.72}>{(wide?'已测 ':'')+done+'/6'}</Text>
-        <Spacer minLength={0}/>
-        {failed?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={red} lineLimit={1} minScaleFactor={0.72}>{'异常 '+failed}</Text>:null}
-        {missing&&(wide||!failed)?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={amber} lineLimit={1} minScaleFactor={0.72}>{'待补 '+missing}</Text>:null}
-        {review&&(wide||!failed&&!missing)?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={amber} lineLimit={1} minScaleFactor={0.72}>{'待核 '+review}</Text>:null}
-        {controlMode()!==3?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.78} padding={{horizontal:4,vertical:2}} background={<Capsule fill={start?theme500.lavender:theme500.soft}/>}>↻ 检测</Text>:null}
-      </HStack>
-      {missing&&track>0?bar(done/6,color,track):null}
-    </VStack>
+    const count=<Text font={ui542.caption} monospacedDigit foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.72}>{(wide?'已测 ':'')+done+'/6'}</Text>
+    // Reviews and failures are part of the tested count. Pending samples are separate.
+    const label=()=> <HStack spacing={wide?5:roomy?3:2} frame={{height:short?15:18}}>
+      <Image systemName={start?'sparkles':'play.rectangle.fill'} foregroundStyle={color} font={10}/>
+      <Text font={ui542.title} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.78}>{start?'AI 服务':'流媒体'}</Text>
+      {missing&&!tall?<VStack spacing={1}>{count}{bar(done/6,color,16,1.5)}</VStack>:count}
+      {missing&&tall?bar(done/6,color,wide?(width>=360?44:30):20):null}
+      {review&&wide?<Text font={ui542.caption} foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.72}>{'含 '+review+' 项待核'}</Text>:null}
+      <Spacer minLength={0}/>
+      {failed?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={red} lineLimit={1} minScaleFactor={0.72}>{'异常 '+failed}</Text>:null}
+      {missing&&(wide||!failed)?<Text font={ui542.caption} fontWeight="medium" foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.72}>{'待补 '+missing}</Text>:null}
+      {review&&!wide&&!failed&&!missing?<Text font={ui542.caption} fontWeight="medium" foregroundStyle={amber} lineLimit={1} minScaleFactor={0.72}>{'待核 '+review}</Text>:null}
+      {controlMode()!==3?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.78} padding={{horizontal:4,vertical:2}} background={<Capsule fill={start?theme500.lavender:theme500.soft}/>}>↻ 检测</Text>:null}
+    </HStack>
     return tapControl(start?'ai':'media',()=><Button buttonStyle="plain" intent={start?AIIntent(undefined):MediaIntent(undefined)}>{label()}</Button>,label)
   }
   const serviceRow=(i:number)=><HStack spacing={wide?7:roomy?5:3}>
@@ -900,7 +917,7 @@ export function Radar(p:any) {
   const tiles=tall?block(first.start?'AI':'流媒体',width-24-2*inset,<VStack spacing={tileGap}>
     {serviceRow(first.start)}{serviceRow(first.start+3)}
   </VStack>):null
-  const totals=block('统计',width-24,statistics558(p,short?4:6))
+  const totals=block('统计',width-24,statistics558(p,short?4:tall&&height>=590?8:7))
   const network=profile.style==='map'?networkCard():overview
   const assemble=()=> <VStack spacing={rowGap} padding={{horizontal:12,vertical:edge}} background={p.canvas640} frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
     {top}

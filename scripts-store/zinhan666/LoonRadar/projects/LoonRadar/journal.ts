@@ -121,16 +121,36 @@ export function stepV53(run:Run,stage:string,i:any={}){
     x.speedFailed710=['测速未完成','沿用历史'].includes(i.speed?.reason)||undefined
     x.post=now;x.next=i.date||0;x.fallback=!!i.fallback
     // Another slot may replace the size-wide plan before this one wakes.
-    if(i.plan&&(run.size==='大'||run.size==='竖屏')){
+    if(i.plan){
       x.why=i.plan.why;x.rounds=i.plan.rounds||undefined
       x.delays=i.plan.delays||undefined;x.failures=i.plan.failures||undefined
     }
     x.chart=i.fallback?undefined:i.chart
     x.render760=i.fallback?undefined:i.render760
+    // Preserve the first cooldown cause and the last stale-header response
+    // through ring rotation. No extra storage operations, images or payloads.
+    const large807=run.size==='大'
+    if(!run.trial&&i.card&&!i.fallback&&!i.chart?.error&&(large807||run.size==='竖屏'&&i.chart?.route630)){
+      const prior=(run as any).priorView760?.trace805
+      const d=x.render760
+      const cause=d?.until>now&&d.until<=now+900000?
+        prior?.cause?.until===d.until?prior.cause:
+        d.stage&&d.stage!=='暂用原生'?{at:now,until:d.until,stage:d.stage,attempts:d.attempts,reject806:d.reject806,repeat807:d.repeat807}:undefined:
+        !d?.attempts&&prior?.cause?.stage==='异步返回'&&prior.cause.until<=now&&now-prior.cause.until<900000?prior.cause:undefined
+      const tap=run.staleTap&&run.source==='基础按钮'&&run.tapAt&&run.tapAt!==prior?.tap?.at?
+        {at:run.tapAt,post:now,route:large807?(d?.used?'分层':'原生'):i.chart.route630,reason:i.chart?.note630,attempts:d?.attempts||0,
+          used:d?.used}:prior?.tap&&recent(prior.tap.at,hour)?prior.tap:undefined
+      x.trace805=cause||tap?{cause,tap}:undefined
+    }
     const context=priorRuns531.get(run)
     // A normal layout can catch up via the routine cache or at final alignment.
     // Use the actual submitted clock and the previous slot's clock, not the layout label.
     const prev=context?.previous
+    // Only a completed predecessor in this slot can identify a host burst.
+    // A repeat outside two seconds consumes the hint, never a sliding lease.
+    x.burst802=i.card&&!i.fallback&&i.tapBasic&&prev?.basic===i.tapBasic&&prev.card&&
+      !run.trial&&!run.tapAt&&!run.id&&run.source==='常规'&&['大','竖屏'].includes(run.size)&&
+      prev.returnedAt>=prev.at&&prev.returnedAt<=run.begin&&run.begin-prev.returnedAt<=2000||undefined
     const advance531=run.source==='常规'&&['大','竖屏'].includes(run.size)&&x.build&&
       prev?.card&&recent(prev.at,86400000)&&prev.basic>0&&run.begin-prev.basic>=900000&&
       i.tapBasic>prev.basic&&i.tapBasic<run.begin&&recent(i.tapBasic,300000)&&
@@ -149,6 +169,8 @@ export function stepV53(run:Run,stage:string,i:any={}){
   }else if(stage==='提交返回'){
     if(!x.post)return
     x.end=i.returned??now;x.prepared=false
+    if(x.trace805?.tap&&x.trace805.tap.at===run.tapAt&&x.trace805.tap.post===x.post&&!x.trace805.tap.end)
+      x.trace805.tap={...x.trace805.tap,end:x.end}
   }else if(stage==='执行异常'||stage==='简化提交失败'){
     x.failed=x.failed||now
     if(stage==='简化提交失败')x.doubleFail=true

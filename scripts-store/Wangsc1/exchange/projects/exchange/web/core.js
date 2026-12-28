@@ -16,6 +16,7 @@ exports.calculate = calculate;
 exports.keyInput = keyInput;
 exports.historyRange = historyRange;
 exports.parseHistory = parseHistory;
+exports.unitRate = unitRate;
 exports.statistics = statistics;
 exports.cached = cached;
 exports.parseYahoo = parseYahoo;
@@ -217,13 +218,46 @@ function normalizeConfig(value) {
         return { codes: [...exports.DEFAULT_CODES], base: 'CNY', amount: 100 };
     return { codes: [...c.codes], base: c.base, amount: c.amount };
 }
+// 避免兼容编译把 BigInt 幂运算降级成只接受 Number 的 Math.pow。
+function tenPower(places) {
+    return BigInt('1' + '0'.repeat(places));
+}
+function decimal(text) {
+    // 用户算式不允许指数；行情和极小的已结算金额可能被 JS 序列化为指数形式。
+    const [digits, exponent = '0'] = text.split('e');
+    const scale = (digits.split('.')[1]?.length || 0) - Number(exponent);
+    const n = BigInt(digits.replace('.', ''));
+    return scale < 0 ? { n: n * tenPower(-scale), d: 1n } : { n, d: tenPower(scale) };
+}
+function multiply(a, b) { return { n: a.n * b.n, d: a.d * b.d }; }
+function divide(a, b) {
+    if (b.n === 0n)
+        throw new Error('不能除以零');
+    return b.n < 0n ? { n: -a.n * b.d, d: -a.d * b.n } : { n: a.n * b.d, d: a.d * b.n };
+}
+// 在最终边界按十进制有效位四舍五入，避免把接近零的真实金额一律抹去。
+function settle({ n, d }, precision) {
+    if (n === 0n)
+        return 0;
+    const abs = n < 0n ? -n : n;
+    if (abs > 1000000000000000n * d)
+        throw new Error('金额超出范围');
+    let exp = abs.toString().length - d.toString().length;
+    if (exp >= 0 ? abs < d * tenPower(exp) : abs * tenPower(-exp) < d)
+        exp--;
+    const shift = precision - 1 - exp; // 金额上限为 10^15，移位可为负。
+    const top = abs * tenPower(Math.max(0, shift)), bottom = d * tenPower(Math.max(0, -shift));
+    const rounded = (top + bottom / 2n) / bottom;
+    const value = Number(`${rounded}e${-shift}`);
+    return n < 0n && value !== 0 ? -value : value;
+}
 function convert(amount, base, target, s) {
     if (!s.rates[base] || !s.rates[target])
         throw new Error('该币种当前没有汇率');
-    const result = amount / s.rates[base] * s.rates[target];
-    if (!Number.isFinite(result) || Math.abs(result) > 1e15)
+    if (!Number.isFinite(amount))
         throw new Error('金额超出范围');
-    return result;
+    const scaled = multiply(decimal(String(amount)), decimal(String(s.rates[target])));
+    return settle(divide(scaled, decimal(String(s.rates[base]))), 17);
 }
 function changeBase(c, target, s) {
     if (!c.codes.includes(target))
@@ -251,25 +285,32 @@ function calculate(expression) {
     if (!text || text.length > 160 || /[^0-9.+\-*/]/.test(text))
         throw new Error('算式无效');
     let i = 0;
-    function number() { let sign = 1; if (text[i] === '+' || text[i] === '-') {
-        if (text[i++] === '-')
-            sign = -1;
-    } ; const m = text.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)/); if (!m)
-        throw new Error('算式未完成'); i += m[0].length; return sign * Number(m[0]); }
-    function term() { let v = number(); while (text[i] === '*' || text[i] === '/') {
-        const op = text[i++], r = number();
-        if (op === '/' && r === 0)
-            throw new Error('不能除以零');
-        v = op === '*' ? v * r : v / r;
-    } return v; }
+    function number() {
+        const negative = text[i] === '-';
+        if (negative || text[i] === '+')
+            i++;
+        const m = text.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)/);
+        if (!m)
+            throw new Error('算式未完成');
+        i += m[0].length;
+        return decimal((negative ? '-' : '') + m[0]);
+    }
+    function term() {
+        let v = number();
+        while (text[i] === '*' || text[i] === '/') {
+            const op = text[i++], r = number();
+            v = op === '*' ? multiply(v, r) : divide(v, r);
+        }
+        return v;
+    }
     let result = term();
     while (text[i] === '+' || text[i] === '-') {
         const op = text[i++], r = term();
-        result = op === '+' ? result + r : result - r;
+        result = { n: result.n * r.d + (op === '+' ? r.n : -r.n) * result.d, d: result.d * r.d };
     }
-    if (i !== text.length || !Number.isFinite(result) || Math.abs(result) > 1e15)
-        throw new Error('算式无效或金额超出范围');
-    return Number(result.toPrecision(15));
+    if (i !== text.length)
+        throw new Error('算式无效');
+    return settle(result, 15);
 }
 function keyInput(text, key) {
     if (key === 'AC')
@@ -307,6 +348,12 @@ function parseHistory(data, base, quote, from, to) {
         throw new Error('这个周期没有历史数据');
     return records;
 }
+function unitRate(n) {
+    const digits = Math.max(4, 4 - Math.floor(Math.log10(n)));
+    if (digits > 12 || n >= 1e10)
+        return n.toExponential(4);
+    return new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(n);
+}
 function statistics(records) {
     if (!records.length)
         throw new Error('没有历史数据');
@@ -322,9 +369,24 @@ function statistics(records) {
     return { high, low, average: sum / records.length, change: (records[records.length - 1].rate / records[0].rate - 1) * 100 };
 }
 // 缓存必须重新校验；网络/HTTP/解析失败时仅返回真实缓存，并显式标记离线。
-async function cached(store, key, load, validate) {
+async function cached(store, key, load, validate, preferExisting) {
     try {
         const value = validate(await load());
+        if (preferExisting) {
+            let current;
+            try {
+                current = validate(store.get(key));
+            }
+            catch { /* 空或损坏的缓存允许正常替换 */ }
+            if (current !== undefined) {
+                const decision = preferExisting(current, value);
+                // 仅校验成功的在线响应可确认已有末点；保留更精确的时间，不重复写入。
+                if (decision === 'confirmed')
+                    return { value: current, offline: false, warning: '' };
+                if (decision)
+                    return { value: current, offline: true, warning: '收到较旧报价，保留本源较新缓存' };
+            }
+        }
         const saved = store.set(key, value);
         return { value, offline: false, warning: saved ? '' : '缓存保存失败，下次离线可能不可用' };
     }
@@ -337,7 +399,7 @@ async function cached(store, key, load, validate) {
         }
     }
 }
-exports.VERSION = '1.5.33';
+exports.VERSION = '1.5.79';
 function parseYahoo(data) {
     const r = data?.chart?.result?.[0];
     const ts = r?.timestamp, close = r?.indicators?.quote?.[0]?.close;
@@ -358,32 +420,44 @@ function crossIntraday(base, quote, a, b, hours) {
     for (const p of B)
         timeSet.add(p.t);
     const times = [...timeSet].sort((x, y) => x - y);
-    let i = 0, j = 0, va = a ? 0 : 1, vb = b ? 0 : 1;
-    const raw = [];
+    // 两条非美元序列只向前沿用一个采样间隔，不用陈旧报价拼出新行情。
+    // 截止点取最新原始时间，不能因一条序列停更而把窗口回移到几天前。
+    const maxLag = (hours === 24 ? 15 : 30) * 60000, from = times[times.length - 1] - hours * 3600000;
+    let i = 0, j = 0;
+    const cut = [];
     for (const t of times) {
         while (i < A.length && A[i].t <= t)
-            va = A[i++].v;
+            i++;
         while (j < B.length && B[j].t <= t)
-            vb = B[j++].v;
+            j++;
+        if (t < from)
+            continue;
+        const left = A[i - 1], right = B[j - 1];
+        if (a && (!left || t - left.t > maxLag))
+            continue;
+        if (b && (!right || t - right.t > maxLag))
+            continue;
+        const va = a ? left.v : 1, vb = b ? right.v : 1;
         if (va > 0 && vb > 0)
-            raw.push({ t, rate: vb / va });
-    }
-    if (raw.length < 2)
-        throw new Error('日内行情数据不足');
-    const from = raw[raw.length - 1].t - hours * 3600000, cut = [];
-    for (const item of raw) {
-        if (item.t >= from)
-            cut.push({ date: new Date(item.t).toISOString(), base, quote, rate: item.rate });
+            cut.push({ date: new Date(t).toISOString(), base, quote, rate: vb / va });
     }
     if (cut.length < 2)
         throw new Error('日内行情数据不足');
     return cut;
 }
-function validateIntraday(value, base, quote) {
-    if (!Array.isArray(value) || value.length < 2)
+function validateIntraday(value, base, quote, hours) {
+    if (!Array.isArray(value) || value.length < 2 || (hours !== 24 && hours !== 168))
         throw new Error('日内缓存损坏');
-    return value.map(r => { if (!r || r.base !== base || r.quote !== quote || !Number.isFinite(Date.parse(r.date)) || !Number.isFinite(r.rate) || r.rate <= 0)
-        throw new Error('日内缓存损坏'); return { date: r.date, base, quote, rate: r.rate }; });
+    let first = 0, previous = -Infinity;
+    return value.map((r, index) => {
+        const time = typeof r?.date === 'string' ? Date.parse(r.date) : NaN;
+        if (index === 0)
+            first = time;
+        if (!Number.isFinite(time) || time <= previous || time - first > hours * 3600000 || r.base !== base || r.quote !== quote || !Number.isFinite(r.rate) || r.rate <= 0)
+            throw new Error('日内缓存损坏');
+        previous = time;
+        return { date: r.date, base, quote, rate: r.rate };
+    });
 }
 exports.SOURCES = [
     { key: 'ecb', name: 'Frankfurter · 欧洲央行 ECB', description: '欧洲央行参考汇率，工作日更新', url: 'https://api.frankfurter.dev/v2/rates?providers=ECB&base=EUR', cache: 'rates.ecb.v2' },

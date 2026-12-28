@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
 } from "scripting"
+import { ListBackdrop } from "../components/ListBackdrop"
 import type { GitHubRepo } from "../types/git"
 import {
   searchAccounts,
@@ -44,13 +45,12 @@ import { useToast } from "../hooks/useToast"
 import { RepoDetailPage } from "./RepoDetailPage"
 import { MemberProfilePage } from "./RepoMorePages"
 import { relativeTime } from "../utils/format"
-import { SOFT_BG, formatCompactCount } from "../constants/theme"
+import { BRANCH, SOFT_BG, formatCompactCount, paperNavigation } from "../constants/theme"
 import {
+  SWIPE,
   COLOR_ACCENT,
-  COLOR_GREEN,
   COLOR_LABEL,
   COLOR_ORANGE,
-  COLOR_PURPLE,
   COLOR_RED,
   COLOR_SECONDARY_LABEL,
   COLOR_TERTIARY_LABEL,
@@ -73,7 +73,7 @@ function SearchRepoRow({ repo }: { repo: GitHubRepo }) {
   return (
     <HStack alignment="top" spacing={11} padding={{ vertical: 5 }}>
       <AvatarView url={repo.ownerAvatarUrl} size={34} />
-      <VStack alignment="leading" spacing={4} frame={{ maxWidth: Infinity, alignment: "leading" }}>
+      <VStack alignment="leading" spacing={4} frame={{ maxWidth: "infinity", alignment: "leading" }}>
         <Text font={15} fontWeight="semibold" foregroundStyle={COLOR_LABEL} lineLimit={1}>
           {repo.fullName}
         </Text>
@@ -143,7 +143,7 @@ function SearchReposResultPage({ query }: { query: string }) {
     else setLoading(true)
     setError(null)
     try {
-      const res = await searchRepositories(query, targetPage, 30)
+      const res = await searchRepositories(query, targetPage, 25)
       if (!aliveRef.current) return
       setRepos((prev) =>
         append
@@ -165,15 +165,19 @@ function SearchReposResultPage({ query }: { query: string }) {
 
   useEffect(() => {
     aliveRef.current = true
-    addSearchHistory(query)
+    try { addSearchHistory(query) } catch { /* 历史记录失败不影响搜索 */ }
     void loadPage(1, false)
     return () => { aliveRef.current = false }
   }, [query])
 
   return (
     <List
+      tint={BRANCH.accent}
+      scrollContentBackground="hidden"
+      background={<ListBackdrop />}
       navigationTitle={`仓库：${query}`}
       navigationBarTitleDisplayMode="inline"
+      {...paperNavigation}
       tabBarVisibility="hidden"
       refreshable={() => loadPage(1, false)}
       toast={
@@ -208,7 +212,7 @@ function SearchReposResultPage({ query }: { query: string }) {
         }
         footer={
           hasMore ? (
-            <HStack frame={{ maxWidth: Infinity }}>
+            <HStack frame={{ maxWidth: "infinity" }}>
               <Spacer />
               <Button
                 title={loadingMore ? "加载中…" : "加载更多"}
@@ -237,18 +241,22 @@ function SearchReposResultPage({ query }: { query: string }) {
                 actions: [
                   <Button
                     title="加入列表"
-                    tint="systemBlue"
+                    tint={SWIPE.normal}
                     action={() => {
-                      upsertBookmarkedRepo(repo)
+                      try {
+                        upsertBookmarkedRepo(repo)
+                      } catch { return showToast("收藏或置顶保存失败，请重试", "error") }
                       showToast(`已将 ${repo.fullName} 加入首页`, "success")
                     }}
                   />,
                   <Button
                     title="置顶"
-                    tint="systemOrange"
+                    tint={SWIPE.alternate}
                     action={() => {
-                      upsertBookmarkedRepo(repo)
-                      togglePinnedRepo(repo.fullName)
+                      try {
+                        upsertBookmarkedRepo(repo)
+                        togglePinnedRepo(repo.fullName)
+                      } catch { return showToast("收藏或置顶保存失败，请重试", "error") }
                       showToast(`已置顶 ${repo.name}`, "success")
                     }}
                   />,
@@ -291,7 +299,7 @@ function SearchAccountsResultPage({
     else setLoading(true)
     setError(null)
     try {
-      const res = await searchAccounts(query, kind, targetPage, 30)
+      const res = await searchAccounts(query, kind, targetPage, 25)
       if (!aliveRef.current) return
       setItems((prev) =>
         append
@@ -313,15 +321,19 @@ function SearchAccountsResultPage({
 
   useEffect(() => {
     aliveRef.current = true
-    addSearchHistory(query)
+    try { addSearchHistory(query) } catch { /* 历史记录失败不影响搜索 */ }
     void loadPage(1, false)
     return () => { aliveRef.current = false }
   }, [query, kind])
 
   return (
     <List
+      tint={BRANCH.accent}
+      scrollContentBackground="hidden"
+      background={<ListBackdrop />}
       navigationTitle={`${kindLabel}：${query}`}
       navigationBarTitleDisplayMode="inline"
+      {...paperNavigation}
       tabBarVisibility="hidden"
       refreshable={() => loadPage(1, false)}
     >
@@ -345,7 +357,7 @@ function SearchAccountsResultPage({
         }
         footer={
           hasMore ? (
-            <HStack frame={{ maxWidth: Infinity }}>
+            <HStack frame={{ maxWidth: "infinity" }}>
               <Spacer />
               <Button
                 title={loadingMore ? "加载中…" : "加载更多"}
@@ -397,8 +409,11 @@ function SearchAccountsResultPage({
 }
 
 /** 搜索主页面（参考 GitHub 官方 App：输入关键词后呈现 仓库 / 人员 / 组织 三项入口） */
-export function GitHubSearchPage({ onClose }: { onClose?: () => void } = {}) {
-  const [query, setQuery] = useState("")
+export function GitHubSearchPage({
+  initialQuery = "",
+  onClose,
+}: { initialQuery?: string; onClose?: () => void } = {}) {
+  const [query, setQuery] = useState(initialQuery)
   const [history, setHistory] = useState<string[]>(() => readSearchHistory())
 
   const trimmed = query.trim()
@@ -406,8 +421,12 @@ export function GitHubSearchPage({ onClose }: { onClose?: () => void } = {}) {
 
   return (
     <List
+      tint={BRANCH.accent}
+      scrollContentBackground="hidden"
+      background={<ListBackdrop />}
       navigationTitle="搜索 GitHub"
       navigationBarTitleDisplayMode="inline"
+      {...paperNavigation}
       tabBarVisibility="hidden"
       onAppear={() => setHistory(readSearchHistory())}
       scrollDismissesKeyboard="interactively"
@@ -424,10 +443,11 @@ export function GitHubSearchPage({ onClose }: { onClose?: () => void } = {}) {
       }
     >
       <Section>
-        <HStack alignment="center" spacing={8} padding={{ vertical: 2 }}>
-          <Image systemName="magnifyingglass" font={15} foregroundStyle={COLOR_SECONDARY_LABEL} />
+        <HStack alignment="center" spacing={9} padding={{ vertical: 4 }} listRowBackground={<RoundedRectangle cornerRadius={15} fill={BRANCH.surface} />}>
+          <Image systemName="magnifyingglass" font={17} foregroundStyle={BRANCH.accent} />
           <TextField
             title="搜索仓库、人员或组织"
+            autofocus={!initialQuery}
             value={query}
             onChanged={setQuery}
           />
@@ -503,13 +523,13 @@ export function GitHubSearchPage({ onClose }: { onClose?: () => void } = {}) {
             <Button
               key={term}
               action={() => setQuery(term)}
-              frame={{ maxWidth: Infinity, alignment: "leading" }}
+              frame={{ maxWidth: "infinity", alignment: "leading" }}
             >
               <HStack
                 alignment="center"
                 spacing={10}
                 padding={{ vertical: 2 }}
-                frame={{ maxWidth: Infinity, alignment: "leading" }}
+                frame={{ maxWidth: "infinity", alignment: "leading" }}
                 contentShape={{ kind: "interaction", shape: "rect" }}
               >
                 <Image systemName="clock" font={14} foregroundStyle={COLOR_SECONDARY_LABEL} />
@@ -523,7 +543,7 @@ export function GitHubSearchPage({ onClose }: { onClose?: () => void } = {}) {
         </Section>
       ) : (
         <Section>
-          <VStack alignment="center" spacing={10} padding={{ vertical: 24, horizontal: 12 }} frame={{ maxWidth: Infinity }}>
+          <VStack alignment="center" spacing={10} padding={{ vertical: 24, horizontal: 12 }} frame={{ maxWidth: "infinity" }}>
             <ZStack
               alignment="center"
               frame={{ width: 52, height: 52 }}

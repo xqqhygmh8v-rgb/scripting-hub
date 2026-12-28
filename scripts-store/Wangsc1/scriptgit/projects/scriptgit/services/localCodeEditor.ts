@@ -1,4 +1,15 @@
-import { localCodeEditorBundle } from "../vendor/local-code-editor-bundle"
+import { Path, Script } from "scripting"
+
+let editorSource: string | undefined
+
+function getEditorSource(): string {
+  if (editorSource) return editorSource
+  const file = Path.join(Script.directory, "vendor/local-code-editor-bundle.txt")
+  const source = FileManager.readAsStringSync(file)
+  if (!source?.trim()) throw new Error("本地编辑器资源缺失，请重新下载脚本更新")
+  editorSource = source.replace(/<\/script/gi, "<\\/script")
+  return editorSource
+}
 
 /** Official APIs (checked 2026-10-17):
  * https://scriptingapp.github.io/guide/Device%20Capabilities/WebViewController.md
@@ -20,6 +31,14 @@ export interface LocalCodeEditorController {
   subscribe(listener: () => void): () => void
   attachBack(handler?: () => void | Promise<void>): () => void
   setDark(dark: boolean): void
+  jumpToLine(lineNo: number): Promise<{ line: number; totalLines: number } | null>
+  findText(query: string, fromOffset?: number): Promise<{
+    found: boolean
+    line: number
+    matchIndex: number
+    totalMatches: number
+    nextFrom: number
+  } | null>
 }
 
 /** Safe in both inline HTML script data and native evaluateJavaScript arguments. */
@@ -29,7 +48,7 @@ export function encodeLocalEditorValue(value: unknown): string {
 }
 export function localCodeEditorHTML(options: {content: string; ext: string; readOnly: boolean}): string {
   // Any closing script sequence in third-party strings/comments must not end the HTML element.
-  const bundle = localCodeEditorBundle.replace(/<\/script/gi, "<\\/script")
+  const bundle = getEditorSource()
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'"><style>
 html,body,#editor{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#ffffff;color-scheme:light dark}
 #editor{position:fixed;inset:0}
@@ -56,6 +75,53 @@ window.addEventListener("unhandledrejection",function(event){window.__localCodeE
 </script><script>try{${bundle}
 if(!window.__localCodeEditor || !document.querySelector(".cm-content"))throw new Error("编辑器未完成初始化");
 window.__localCodeEditorBootstrap.ready=true;document.getElementById("editor-status").hidden=true;
+window.__localCodeEditorNav={
+  getView:function(){var el=document.querySelector(".cm-content");return el&&el.cmView&&el.cmView.view?el.cmView.view:null},
+  jumpToLine:function(lineNo){
+    var n=Math.max(1,Math.floor(Number(lineNo)||1));
+    var view=this.getView();
+    if(view&&view.state&&view.state.doc){
+      var total=view.state.doc.lines||1;
+      var clamped=Math.min(total,n);
+      var line=view.state.doc.line(clamped);
+      view.dispatch({selection:{anchor:line.from,head:line.to},scrollIntoView:true});
+      return {line:clamped,totalLines:total};
+    }
+    var scroller=document.querySelector(".cm-scroller");
+    var lines=(window.__localCodeEditor.read().content||"").split("\\n");
+    var clamped2=Math.min(Math.max(1,lines.length),n);
+    if(scroller){scroller.scrollTop=Math.max(0,(clamped2-1)*20)}
+    return {line:clamped2,totalLines:lines.length};
+  },
+  findText:function(query,fromOffset){
+    var q=String(query||"");
+    if(!q)return {found:false,line:0,matchIndex:0,totalMatches:0,nextFrom:0};
+    var view=this.getView();
+    var text=view&&view.state&&view.state.doc?view.state.doc.toString():(window.__localCodeEditor.read().content||"");
+    var escaped=q.replace(/[.*+?^$()|[\\]\\\\{}]/g,"\\\\$&");
+    var re=new RegExp(escaped,"gi");
+    var hits=[],m;
+    while((m=re.exec(text))!==null){
+      var len=m[0].length;
+      hits.push({start:m.index,end:m.index+len});
+      if(len===0)re.lastIndex=m.index+1;
+      if(hits.length>=2000)break;
+    }
+    if(hits.length===0)return {found:false,line:0,matchIndex:0,totalMatches:0,nextFrom:0};
+    var start=Math.max(0,Math.floor(Number(fromOffset)||0));
+    var pickIdx=0;
+    for(var i=0;i<hits.length;i++){if(hits[i].start>=start){pickIdx=i;break}}
+    var hit=hits[pickIdx];
+    var docLen=text.length;
+    var anchor=Math.min(hit.start,docLen);
+    var head=Math.min(hit.end,docLen);
+    var lineNum=text.slice(0,anchor).split("\\n").length;
+    if(view&&view.dispatch){
+      view.dispatch({selection:{anchor:anchor,head:head},scrollIntoView:true});
+    }
+    return {found:true,line:lineNum,matchIndex:pickIdx+1,totalMatches:hits.length,nextFrom:Math.min(docLen,Math.max(anchor+1,head))};
+  }
+};
 }catch(error){window.__localCodeEditorFailure(error)}</script></body></html>`
 }
 function timed<T>(promise: Promise<T>, label: string, milliseconds = 8000): Promise<T> {
@@ -74,7 +140,7 @@ function detail(error: unknown) { return error instanceof Error ? error.message 
 export function createLocalCodeEditorController(options: {content: string; ext: string; readOnly: boolean}): LocalCodeEditorController {
   let draft = options.content, phase: LocalCodeEditorPhase = "idle", error = ""
   const web = new WebViewController()
-  let starting: Promise<void> | null = null, everActivated = false, activationVerified = false, revision = -1
+  let starting: Promise<void> | null = null, everActivated = false, activationVerified = false, handlersRegistered = false, revision = -1
   let back: (() => void | Promise<void>) | undefined, backBusy = false
   let dark: boolean | undefined
   let write: Promise<void> = Promise.resolve(), writeError: unknown = null, writing = 0
@@ -117,6 +183,12 @@ export function createLocalCodeEditorController(options: {content: string; ext: 
         if (starting) await starting
         if (!activationVerified) throw new Error("编辑器未确认原文，未写入草稿；请刷新重试")
         const snapshot = await evaluate<Snapshot>(`return window.__localCodeEditor.replace(${encodeLocalEditorValue(value)})`)
+        writeError = undefined
+        if (phase === "error") {
+          phase = "ready"
+          error = ""
+          publish()
+        }
         // Newer setter calls already own draft; do not overwrite them with an earlier response.
         if (writing === 1) accept(snapshot, false)
         else revision = Math.max(revision, snapshot.revision)
@@ -143,27 +215,32 @@ export function createLocalCodeEditorController(options: {content: string; ext: 
       starting = Promise.resolve().then(async () => {
         if (!alive()) return
         try {
+          error = ""
+          writeError = null
           phase = "loading"; publish()
           // WKWebView may give loadHTML documents an applewebdata: origin.
           // Rejecting that internal navigation can leave loadHTML pending forever.
           // Keep external requests blocked; CSP independently disallows resources.
           web.shouldAllowRequest = async (request: { url: string }) => /^(?:about:(?:blank|srcdoc)(?:[?#]|$)|applewebdata:)/i.test(request.url)
           publish()
-          await timed(web.addScriptMessageHandler("localCodeEditorChange", (value: unknown) => {
-            if (!alive() || writing || !activationVerified) return
-            try { accept(value) } catch (cause) { fail(cause) }
-          }), "连接编辑器")
-          if (!alive()) return
-          await timed(web.addScriptMessageHandler("localCodeEditorBack", async () => {
-            if (!alive() || !back || backBusy) return
-            backBusy = true
-            try { await back() } catch (cause) { fail(cause) } finally { backBusy = false }
-          }), "连接返回手势")
-          if (!alive()) return
-          await timed(web.addScriptMessageHandler("localCodeEditorError", (message: unknown) => {
-            if (alive()) fail(new Error("本地编辑器异常：" + String(message)))
-          }), "连接编辑器错误提示")
-          if (!alive()) return
+          if (!handlersRegistered) {
+            await timed(web.addScriptMessageHandler("localCodeEditorChange", (value: unknown) => {
+              if (!alive() || writing || !activationVerified) return
+              try { accept(value) } catch (cause) { fail(cause) }
+            }), "连接编辑器")
+            if (!alive()) return
+            await timed(web.addScriptMessageHandler("localCodeEditorBack", async () => {
+              if (!alive() || !back || backBusy) return
+              backBusy = true
+              try { await back() } catch (cause) { fail(cause) } finally { backBusy = false }
+            }), "连接返回手势")
+            if (!alive()) return
+            await timed(web.addScriptMessageHandler("localCodeEditorError", (message: unknown) => {
+              if (alive()) fail(new Error("本地编辑器异常：" + String(message)))
+            }), "连接编辑器错误提示")
+            if (!alive()) return
+            handlersRegistered = true
+          }
           const html = localCodeEditorHTML({content: draft, ext: options.ext, readOnly: options.readOnly})
           const loaded = await timed(web.loadHTML(html, "about:blank"), "初始化本地编辑器", 15000)
           if (!alive()) return
@@ -196,7 +273,12 @@ export function createLocalCodeEditorController(options: {content: string; ext: 
           if (!alive()) return
           if (error) throw new Error(error)
           phase = "ready"; error = ""; publish()
-        } catch (cause) { fail(cause) }
+        } catch (cause) {
+          starting = undefined
+          fail(cause)
+        } finally {
+          if (phase !== "ready") starting = undefined
+        }
       })
       return starting
     },
@@ -220,7 +302,33 @@ export function createLocalCodeEditorController(options: {content: string; ext: 
     },
     setDark(value) {
       dark = value
-      if (everActivated && alive()) void evaluate(`window.__localCodeEditor.setTheme(${value}); return true`).catch(fail)
+      if (activationVerified && alive()) void evaluate(`window.__localCodeEditor.setTheme(${value}); return true`).catch(() => {})
+    },
+    async jumpToLine(lineNo) {
+      if (!alive() || !activationVerified) return null
+      try {
+        return await evaluate<{ line: number; totalLines: number } | null>(
+          `return window.__localCodeEditorNav ? window.__localCodeEditorNav.jumpToLine(${Math.floor(Number(lineNo) || 1)}) : null`
+        )
+      } catch {
+        return null
+      }
+    },
+    async findText(query, fromOffset = 0) {
+      if (!alive() || !activationVerified) return null
+      try {
+        return await evaluate<{
+          found: boolean
+          line: number
+          matchIndex: number
+          totalMatches: number
+          nextFrom: number
+        } | null>(
+          `return window.__localCodeEditorNav ? window.__localCodeEditorNav.findText(${encodeLocalEditorValue(query)}, ${Math.max(0, Math.floor(Number(fromOffset) || 0))}) : null`
+        )
+      } catch {
+        return null
+      }
     },
     dispose() {
       if (!alive()) return
