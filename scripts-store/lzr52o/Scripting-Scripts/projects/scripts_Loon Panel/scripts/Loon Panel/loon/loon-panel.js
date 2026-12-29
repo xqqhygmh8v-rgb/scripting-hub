@@ -624,7 +624,7 @@ async function testNetflix() {
 async function testYouTube() {
   const r = await request('GET', 'https://www.youtube.com/premium', {
     allowHttpErrors: true,
-    headers: Object.assign(browserHeaders(), { Cookie: 'CONSENT=YES+cb.20220301-11-p0.en+FX+700' }),
+    headers: Object.assign(browserHeaders(), { Cookie: '[REDACTED_SECRET]' }),
   })
   if (/www\.google\.cn/i.test(r.body)) return mediaResult('YouTube', 'partial', 'CN', '重定向至 google.cn')
   const region = firstMatch(r.body, [/"contentRegion"\s*:\s*"([A-Z]{2})"/i])

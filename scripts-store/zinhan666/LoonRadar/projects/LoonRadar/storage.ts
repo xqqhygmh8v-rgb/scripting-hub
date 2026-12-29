@@ -1,8 +1,9 @@
 // 设置、按请求口径隔离的缓存与启动记录编解码
 import { vault } from './client'
 
-export const radarVersion='8.0.15'
-export const radarLabel='v'+radarVersion.replace(/\.0$/,'')
+export const radarVersion='8.1.2'
+export const radarBuild='004'
+export const radarLabel='v'+radarVersion
 export const hour=3600000, prefix='loon.radar.share.470.'
 const storage504=(key:string)=>prefix+(/^(?:access521|part520|env520|partial520|quick451|post452|diag452|next454|regularLog474|regular474|manual451|wake500|boot500|lastIssue451|nodeBoard510|upgrade5300|sync5300|peer5300|budget5300|basic451|reset523)/.test(key)?'instance504.':'')+key
 
@@ -66,13 +67,14 @@ export const epoch525=()=>choice525()?.epoch||'initial'
 // can still read their own object history. Never compact unknown rows.
 export const wakeKey=(key:string,legacy=false)=>(legacy?'manual451.wake533.':'manual451.wake534.')+key.slice(7)
 
-const wakeVersions=new Set([radarVersion,'8.0.14','8.0.13','8.0.12','8.0.11','8.0.10','8.0.9','8.0.8','8.0.7','8.0.6','8.0.5','8.0.4','8.0.3','8.0.2','8.0.1','8.0.0','7.9.2','7.9.1','7.9.0','7.8.0','7.7.0','7.6.0','7.5.0','7.4.0','7.3.0','7.2.0','7.1.0','7.0.0','6.9.0','6.8.0','6.7.0','6.6.0','6.5.0','6.4.0','6.3.0','6.2.0','6.1.0','6.0.0','5.9.0','5.8.0','5.7.0','5.6.0','5.5.1','5.5.0','5.4.2','5.4.1','5.4.0','5.3.5','5.3.4'])
+const wakeVersions=new Set([radarVersion,'8.1.1','8.1.0','8.0.15','8.0.14','8.0.13','8.0.12','8.0.11','8.0.10','8.0.9','8.0.8','8.0.7','8.0.6','8.0.5','8.0.4','8.0.3','8.0.2','8.0.1','8.0.0','7.9.2','7.9.1','7.9.0','7.8.0','7.7.0','7.6.0','7.5.0','7.4.0','7.3.0','7.2.0','7.1.0','7.0.0','6.9.0','6.8.0','6.7.0','6.6.0','6.5.0','6.4.0','6.3.0','6.2.0','6.1.0','6.0.0','5.9.0','5.8.0','5.7.0','5.6.0','5.5.1','5.5.0','5.4.2','5.4.1','5.4.0','5.3.5','5.3.4'])
 export function packWake(w:any,anchor:number){
  if(!wakeVersions.has(w?.version)||!Number.isSafeInteger(w.at)||typeof w.tag!=='string'||!w.tag.startsWith(w.at+'-'))return w
  const flags=(w.fast?1:0)|(w.peer?2:0)|(w.auto535?4:0)|(w.returned?8:0)|
-   (w.snapshot?16:0)|(w.direct562?32:0)|(w.skip?64:0)|(w.maintenance570?128:0)|(w.interaction570?256:0)
+   (w.snapshot?16:0)|(w.direct562?32:0)|(w.skip?64:0)|(w.maintenance570?128:0)|(w.interaction570?256:0)|(w.before812&&!w.returned?512:0)
  const tuple=[w.at-anchor,w.targetAt?w.targetAt-w.at:null,flags,w.tag.slice(String(w.at).length+1)]
- if(w.version!==radarVersion)tuple.push(w.version)
+ if(w.version!==radarVersion||flags&512)tuple.push(w.version===radarVersion?null:w.version)
+ if(flags&512&&Number.isSafeInteger(w.stat812)&&w.stat812>0)tuple.push(w.stat812-w.at)
  return tuple
 }
 
@@ -82,7 +84,8 @@ export function unpackWake(w:any,version:string,anchor?:number){
  const at=(anchor??0)+offset,targetAt=anchor==null?delta:delta==null?undefined:at+delta
  return {version:origin||version,at,tag:at+'-'+suffix,targetAt:targetAt||undefined,
    fast:!!(f&1),peer:!!(f&2),auto535:!!(f&4),returned:!!(f&8),
-   snapshot:!!(f&16),direct562:!!(f&32),skip:!!(f&64),...(f&128?{maintenance570:true}:{}),...(f&256?{interaction570:true}:{})}
+   snapshot:!!(f&16),direct562:!!(f&32),skip:!!(f&64),...(f&128?{maintenance570:true}:{}),...(f&256?{interaction570:true}:{}),
+   ...(f&512&&!(f&8)?{before812:true,stat812:Number.isSafeInteger(w[5])?at+w[5]:undefined}:{})}
 }
 
 // Keep the bounded 24 h log in its compact form while advancing its anchor.
@@ -122,7 +125,7 @@ export function prependWake740(key:string,entry:any){
  let quick=entry.fast?1:0,regular=entry.fast?0:1
  const accept=(at:number,fast:boolean)=>recent(at,86400000)&&(fast?++quick<=12:++regular<=120)
  if(log?.version===radarVersion&&Number.isSafeInteger(log.anchor)&&Array.isArray(log.rows)&&
-    log.rows.every((w:any)=>Array.isArray(w)&&(w.length===4||w.length===5)&&Number.isSafeInteger(w[0])&&Number.isSafeInteger(w[2]))){
+    log.rows.every((w:any)=>Array.isArray(w)&&(w.length===4||w.length===5||w.length===6)&&Number.isSafeInteger(w[0])&&Number.isSafeInteger(w[2]))){
    const rows=log.rows
    let n=0
    for(const w of rows){
@@ -232,10 +235,10 @@ export const motionModes813=['系统过渡','关闭内容过渡'] as const
 export const iconModes813=['文件图标','预读图标'] as const
 // This only controls the renderer for a full portrait. Never rewrite a
 // saved per-instance layout or start a comparison timer on reading.
-export const renderModes814=['原标准','分区标准','分区合成'] as const
+export const renderModes814=['原标准','分区标准','压平标准'] as const
 function renderChoice814(c:any):number{
  return typeof c?.render814==='number'&&Number.isInteger(c.render814)&&
-   c.render814>=0&&c.render814<renderModes814.length?c.render814:0
+   c.render814>=0&&c.render814<renderModes814.length?c.render814:2
 }
 export function selectRender814(mode:number){
  if(!Number.isInteger(mode)||mode<0||mode>=renderModes814.length)return false
@@ -244,16 +247,24 @@ export function selectRender814(mode:number){
  const c=prior&&typeof prior==='object'&&!Array.isArray(prior)?prior:{}
  return memo(clockKey813,{...c,render814:mode})&&presentation813().render814===mode
 }
+// The renderer and the bridge can be compared independently. The
+// default follows the renderer. Explicit choices survive clock changes.
+export const submitModes810=['跟随布局','调用前登记','保留回执'] as const
+export function selectSubmit810(mode:number){
+ if(!Number.isInteger(mode)||mode<0||mode>=submitModes810.length)return false
+ const prior=get(clockKey813)
+ return memo(clockKey813,{...(prior&&typeof prior==='object'&&!Array.isArray(prior)?prior:{}),submit810:mode})&&presentation813().submit810===mode
+}
 export function presentation813(){
  const c=get(clockKey813)
  const render814=renderChoice814(c)
- return {render814,renderSaved814:c?.render814===render814,clock:clockValue813(c),icons:c?.icons===1?1:0,motion:c?.motion===0||c?.motion===1?Number(c.motion):1}
+ return {submit810:c?.submit810===1||c?.submit810===2?Number(c.submit810):0,render814,renderSaved814:c?.render814===render814,clock:clockValue813(c),icons:c?.icons===1?1:0,motion:c?.motion===0||c?.motion===1?Number(c.motion):1}
 }
 export function clockMode813():number{return presentation813().clock}
 export function selectClock813(mode:number){
  if(!Number.isInteger(mode)||mode<0||mode>=clockModes813.length)return false
- const {clock:previous,motion,icons,render814,renderSaved814}=presentation813()
- return previous===mode||memo(clockKey813,{mode,at:Date.now(),motion,...(renderSaved814?{render814}:{}),...(icons?{icons}:{}),...(mode===1?{previous}:{})})&&clockMode813()===mode
+ const {clock:previous,motion,icons,render814,renderSaved814,submit810}=presentation813()
+ return previous===mode||memo(clockKey813,{mode,at:Date.now(),motion,...(submit810?{submit810}:{}),...(renderSaved814?{render814}:{}),...(icons?{icons}:{}),...(mode===1?{previous}:{})})&&clockMode813()===mode
 }
 export function selectIcons813(icons:number){
  if(icons!==0&&icons!==1)return false

@@ -28,7 +28,7 @@ export const en = {
   // Editor
   alias: 'Name',
   aliasPrompt: 'e.g. Personal',
-  token: 'API Token',
+  token: '[REDACTED_SECRET]',
   tokenPrompt: 'Paste token',
   tokenStored: 'A token is saved. Leave blank to keep it.',
   tokenHelp:

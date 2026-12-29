@@ -1,18 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-29T14:51:52+00:00
+最近同步时间：2026-12-29T23:23:59+00:00
 
-收录 35 个仓库 / 134 个可导入的 Scripting 项目。
+收录 35 个仓库 / 172 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 其他（1）
-
-| 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
-|---|---|---|---|---|---|
-| CapturePro | 1.11.1 | 自动识别相邻截图的重叠内容，预览、微调并保存为一张长图。 | [YunXi-X/CapturePro_for_Scripting](https://github.com/YunXi-X/CapturePro_for_Scripting) | 0 | tree |
-
-### 小组件（126）
+### 小组件（165）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -21,40 +15,40 @@
 | Icon Library | 26.1226.1 | 管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Itemory | 26.1226.1 | 为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
-| Loon Radar Share 504 | 8.0.15 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 91 | tree |
-| AI 额度看板 | 2.3.8 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| AudioVolume | 2.3.0 | 通过 Core Audio 进程 Tap 和原生音频引擎在 Mac 上调节系统、应用和网页音量。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Awake | 2.3.0 | 从菜单栏和 iPhone 管理 Mac 唤醒会话 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| BiliFavor | 3.0.0 | 登录哔哩哔哩并查看关注 UP 主的视频动态 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| CAIS | 3.3.0 | Clipboard all in Scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Calendar Pomodoro | 3.0.7 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| FileStore | 3.1.1 | File Store, 文件挂载、预览各种文件类型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Fonts Installer | 3.0.1 | 批量导入、验证、预览并通过 iOS 配置描述文件逐个安装 TrueType 与 OpenType 字体。支持私有字体历史，以及从快捷指令或分享表单直接传入单个字体文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| PDFHelper | 3.0.6 | 图片转PDF、PDF按页选择合并 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| PhotoSlide | 3.0.4 | 卡片式照片整理工具，支持全部照片、相簿和截图筛选，左右滑切换照片，上下滑待删、收藏标记和移动到相簿。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Regex Tester | 3.0.2 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Reloc in Scripting | 1.5.1 | 支持本机虚拟外设与 Loopback 两种连接方式，使用本地 MFi 凭据和 iAP2 模拟定位。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Scripting Rime Keyboard | 4.3.0 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| ScriptingPort | 1.3.1 | 从 iPhone 连接 Mac 上的 Teleport，选点、模拟和恢复设备位置。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Surge模块管理 | 3.1.4 | Surge 模块管理：管理、分类、下载/更新 Surge .sgmodule 模块，支持递归子文件夹、链接格式识别、本地模块、并发更新和 HTTP 远程开关控制。 快捷指令：可用 Scripting 的“运行脚本”调用本脚本来更新模块。 参数示例： 1. 不传参数，或传 all / 全部：更新全部远程模块。 2. 传分类名，例如 广告拦截：只更新该分类。 3. 传 JSON：{"category":"广告拦截","dir":"子文件夹名称","name":"模块名称"} 4.… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| SysInfo | 1.0.0 | macOS 系统监视器 · 实时性能、传感器与设备详情 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| TG 贴纸键盘 | 3.0.3 | 导入 Telegram 贴纸包，在自定义键盘中按分组使用。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| Vision OCR | — | 图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| WLOC 虚拟定位 | 3.1.0 | 通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 回环 | 2.6.12 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 汉典 | 3.0.2 | 汉典 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 睡眠追踪 | 3.1.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 翻译器 | 3.1.7 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
-| 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 70 | tree |
+| Loon Radar Share 504 | 8.1.2 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 91 | tree |
+| AI 额度看板 | 2.3.8 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| AudioVolume | 2.3.0 | 通过 Core Audio 进程 Tap 和原生音频引擎在 Mac 上调节系统、应用和网页音量。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Awake | 2.3.0 | 从菜单栏和 iPhone 管理 Mac 唤醒会话 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| BiliFavor | 3.0.0 | 登录哔哩哔哩并查看关注 UP 主的视频动态 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| CAIS | 3.3.0 | Clipboard all in Scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Calendar Pomodoro | 3.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| FileStore | 3.1.1 | File Store, 文件挂载、预览各种文件类型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Fonts Installer | 3.0.1 | 批量导入、验证、预览并通过 iOS 配置描述文件逐个安装 TrueType 与 OpenType 字体。支持私有字体历史，以及从快捷指令或分享表单直接传入单个字体文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| PDFHelper | 3.0.6 | 图片转PDF、PDF按页选择合并 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| PhotoSlide | 3.0.4 | 卡片式照片整理工具，支持全部照片、相簿和截图筛选，左右滑切换照片，上下滑待删、收藏标记和移动到相簿。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Regex Tester | 3.0.2 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Reloc in Scripting | 1.5.1 | 支持本机虚拟外设与 Loopback 两种连接方式，使用本地 MFi 凭据和 iAP2 模拟定位。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Scripting Rime Keyboard | 4.3.0 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| ScriptingPort | 1.3.1 | 从 iPhone 连接 Mac 上的 Teleport，选点、模拟和恢复设备位置。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Surge模块管理 | 3.1.4 | Surge 模块管理：管理、分类、下载/更新 Surge .sgmodule 模块，支持递归子文件夹、链接格式识别、本地模块、并发更新和 HTTP 远程开关控制。 快捷指令：可用 Scripting 的“运行脚本”调用本脚本来更新模块。 参数示例： 1. 不传参数，或传 all / 全部：更新全部远程模块。 2. 传分类名，例如 广告拦截：只更新该分类。 3. 传 JSON：{"category":"广告拦截","dir":"子文件夹名称","name":"模块名称"} 4.… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| SysInfo | 1.0.0 | macOS 系统监视器 · 实时性能、传感器与设备详情 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| TG 贴纸键盘 | 3.0.3 | 导入 Telegram 贴纸包，在自定义键盘中按分组使用。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| Vision OCR | — | 图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| WLOC 虚拟定位 | 3.1.0 | 通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 回环 | 2.6.12 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 媒体下载 | 3.1.1 | 从分享菜单接收抖音、YouTube 或 m3u8 链接，自动选择对应下载器下载媒体，可保存到相册或导出到文件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 密码生成器 | 3.0.1 | 支持 App 与自定义键盘的密码生成器 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 快递小助手 | 3.0.0 | 修改自：https://raw.githubusercontent.com/1085481057/Scripting/refs/heads/main/快递小助手.scripting | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 汉典 | 3.0.2 | 汉典 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 睡眠追踪 | 3.1.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 翻译器 | 3.1.7 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 43 | tree |
 | Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 43 | tree |
 | Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 43 | tree |
@@ -110,6 +104,45 @@
 | 价差 | 1.2.0 | App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
 | 壁纸画廊 | 1.0.0 | 浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
 | 脚本集市 | 1.0.0 | 浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
+| App Store Region | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| App多区价格查询 | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| CF 用量 | 1.0.0 | 查看 Cloudflare 账号与单个 Worker 的用量，并在接近额度时提醒。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Cloudflare Panel | — | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Codex Panel | — | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Colorful Clouds | — | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Gist | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Gist Editor | 2.0.3 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| GitHub Actions 管理 | 2.0.2 | 管理 GitHub Actions 工作流程：瀏覽倉庫與工作流程、查看執行狀態與歷史、觸發執行，並在桌面小工具上查看自動化狀態與下次執行時間。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| GitHub Stars | 1.1.1 | 浏览与管理 GitHub Stars、自定义列表和本人仓库，支持仓库资料维护、多年度贡献热力图与常用语言分析。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| GitHub 密钥 | 1.0.0 | 编辑仓库的 Actions 密钥，并一键将同一密钥同步到多个仓库。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| GitHub 規則添加 | 2.0.0 | 直接在已有規則檔案或 Gist 檔案基礎上，新增規則 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Github Repo | 3.0 | 瀏覽、管理、編輯 Github倉庫 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Github Repository | 3.0 | 瀏覽、管理、編輯 Github倉庫 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Github Toolkit | 2.0 | GitHub 日常管理工具，整合三大功能： • Repository：浏览与编辑文件、切换分支、查看 Pull Requests。 • Gist：管理代码片段与多文件内容。 • Actions：查看工作流程、执行记录与执行状态。 支持多账号、搜索筛选、精简显示及主题切换。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Icon Library | 1.1.2 | 管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| IconShelf | 0.4.0 | 图标集订阅管理 · JSON 订阅、预览与更新 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Iconset Helper | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Itemory | 1.0.0 | 为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Loon 面板 | 1.0.9 | 机场用量趋势和预测、节点延迟与出口体检、Loon 模式和节点切换。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| RSS | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Scripting Store | 2.0.2 | 本站非 Scripting 官方平台。所有组件均收集自互联网，版权归原作者所有。如有侵权，请TG联系 @RoayCallingBot 删除。 仅做适配App，免访问网站，感谢原作者开发 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Storefront | 1.5.0 | 管理多区 Apple 账号、余额、订阅、应用收藏与 TestFlight 名额。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| qBitHelper | 1.0.6 | 远程监控 qBittorrent/Transmission 状态的脚本 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 万年历 | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 去除背景 | 0.1.0 | 基于 @imgly/background-removal 在本地 AI 推理实现图片背景去除。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 启动台 | 1.15.2 | 可自定义的应用启动器小组件，支持多份小组件配置：每个小组件通过参数选择自己的展示内容。大尺寸可分区展示多个文件夹，每个区域都能独立设置布局与外观；SF Symbol 可视化搜索选择并支持填充等样式，支持单应用、双应用、三/四/六/九宫格与自动网格布局，数据保存在 iCloud 共享数据储存库中。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 壁纸小工具 | 1.2.6 | ACG 二次元壁纸小组件。支持随机或指定 ID 获取图片，可设置自动刷新间隔（1分钟至1小时）。数据来源：ACG 图库。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 寒霜注入工具 | 1.2.4 | 本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 微博热搜 | 1.1.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 日历 | 1.3.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 智慧交通 | 1.0.0 | 实时查看城市交通状况的桌面组件。显示交通拥堵指数（畅通/缓行/拥堵/严重拥堵）和拥堵道路排行，支持全国多城市切换。数据来源：百度交通指数。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 活着打卡 | 1.0.0 | 每天打卡，证明你还活着 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 流媒體解鎖檢測 | 1.1.0 | Check the IP, region, and YouTube, Netflix, ChatGPT and Disney+ unlock status. | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 网上国网 | 1.0.1 | 网上国网小组件：电费余额、用电量与阶梯进度。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 覆写模块聚合 | 1.1.0 | 聚合 Surge、Loon、Egern、Stash 与 Shadowrocket 模块，支持多来源管理、搜索筛选、收藏、缓存同步、源码查看与一键导入，并提供 GitHub 限流保护。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 视频转实况照片 | 1.0.0 | 选择视频、调整封面和时长，然后直接保存为实况照片。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
+| 边框流光 | 1.0.0 | 沿着任意视图边框运行的光束，使用 Canvas 绘制。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
 | Surge 策略组机场 | 1.0.0 | 各策略组选中节点加三家机场用量到期，大号合并小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
 | Surge 网络诊断雷达 | 1.0.3 | 出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
 | Surge 面板 | 1.0.6 | 通过 Surge HTTP API 显示模式、累计流量、内存、出口、DNS 缓存、活跃连接、延迟与服务可达性的桌面小组件。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
@@ -134,10 +167,10 @@
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
 | 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
 | Muse 用量面板 | 1.3.0 | 桌面与锁屏小组件显示 Muse 每周额度、追加额度、今日/累计 token、逐时逐日趋势、云存储。首次运行选托管方式（免登录托管或 GitHub secret Gist），复制内置提示词发给自己的 Muse，它会实装每小时数据同步并回给你数据地址，粘贴保存即可。 | [sngxpro3/muse-panel-share](https://github.com/sngxpro3/muse-panel-share) | 0 | tree |
-| AI 用量 | 2.81 | 在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
+| AI 用量 | 2.82 | 在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.11.5 | 在桌面和锁屏查看中国电信话费、流量和语音。支持多账号独立展示，桌面区分通用与定向流量，可切换剩余或已用，轻点时间即可刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
-| 汇率 | 1.5.79 | 一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
-| scriptgit | 2.98 | 在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。 | [Wangsc1/scriptgit](https://github.com/Wangsc1/scriptgit) | 0 | tree |
+| 汇率 | 1.5.83 | 一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
+| scriptgit | 2.103 | 在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。 | [Wangsc1/scriptgit](https://github.com/Wangsc1/scriptgit) | 0 | tree |
 | DeepSeek用量 | 1.2.3 | DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。 | [xiaoxiangzima/deepseek-usage-widget](https://github.com/xiaoxiangzima/deepseek-usage-widget) | 0 | tree |
 | 健身小组件 Studio | 1.6.9 | 看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。 | [xzzshiyi/FitnessWidgetStudio](https://github.com/xzzshiyi/FitnessWidgetStudio) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
@@ -159,84 +192,6 @@
 
 | 时间 | 类型 | 对象 | 原因 |
 |---|---|---|---|
-| 2026-12-29T14:51:52+00:00 | repo | OpensourceGS/Scripting | 仓库已删除（404） |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab/demo-i4.png | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab/demo-i4-clear.png | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab/demo-i4-compact.png | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/wallpaper.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-dashboard-view.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/holiday-themes.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-dial.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-preferences.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/changelog.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/crop-geometry.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-details.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-findings.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-board.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/wallpaper-crop-sheet.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/holiday-calendar.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-sync-error.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-shop-entry.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/介绍.md | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/map-tiles.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-sync.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-shop.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/local-format.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/compat-config.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-vector.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/official-image.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/local-import.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/简介.md | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-studio.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/refresh.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-list.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-car.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/local-style.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/holiday-window.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-values.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-profile.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-dashboard.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-images.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/appearance-events.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/name-color.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/storage.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/local-placement.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-time.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-lock-preview.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/简介-三段.md | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/map-snapshot.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/auth-service.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/domain.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-dial-plan.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-dashboard.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/connection-page.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/brand-logo.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-silhouette.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/session-vault.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/formatters.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/assets.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-report.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/bmw-client.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/local-themes.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-remote.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/appearance-preview.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-classic.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-visual.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/car-png.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-units.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-studio-plan.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-thumbnails.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/coffee-card.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/vector-source.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/customize-page.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lab-settings.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/night-map.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/vector-tile.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/fixtures.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-preview-page.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-feedback-page.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/name-text.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/lock-screen.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/holiday-sync.ts | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/coffee-image.tsx | 已不在任何有效项目中 |
-| 2026-12-29T14:51:52+00:00 | file | scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-/widget-diagnostics.ts | 已不在任何有效项目中 |
+| 2026-12-29T23:23:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro/Calendar-Pomodoro/components/CloudSync.tsx | 已不在任何有效项目中 |
+| 2026-12-29T23:23:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro/Calendar-Pomodoro/utils/cloudStop.ts | 已不在任何有效项目中 |
+| 2026-12-29T23:23:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro/Calendar-Pomodoro/utils/cloudSync.ts | 已不在任何有效项目中 |

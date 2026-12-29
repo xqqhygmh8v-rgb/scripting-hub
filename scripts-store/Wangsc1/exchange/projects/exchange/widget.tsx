@@ -1,5 +1,5 @@
 import { Button, HStack, Image, RoundedRectangle, Spacer, SVG, Text, VStack, Widget } from 'scripting'
-import { PERIODS, SOURCE_MAP, smoothPath, statistics, convert, Settings } from './core'
+import { PERIODS, SOURCE_MAP, smoothPath, statistics, convert, formatMoney, Settings } from './core'
 import { readSettings, readWidget, widgetData, WidgetData as Quote } from './service'
 import { SwapExchangePair, SetExchangePeriod } from './app_intents'
 
@@ -171,11 +171,13 @@ async function run(){
   const quote=await widgetData(config,settings.source,true)
   minutes=quote.retryMinutes??minutes
   const {defaultAmount,decimals}=settings
-  const money=new Intl.NumberFormat('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals}).format
+  const money=(n:number)=>formatMoney(n,decimals)
   const result=money(convert(defaultAmount,config.base,config.quote,quote.snapshot))
   const data={...quote,settings,money,result,principal:defaultAmount.toLocaleString('en-US')}
   view=<Face data={data}/>
- }catch{
+ }catch(error){
+  const retry=(error as {retryMinutes?:number}|null)?.retryMinutes
+  if(typeof retry==='number'&&retry>0&&retry<=5)minutes=retry
   view=<Text padding={{horizontal:14}} font={12} foregroundStyle={gray} lineLimit={3}>暂无可用汇率，请在换算设置中检查货币对或刷新</Text>
  }
  Widget.present(

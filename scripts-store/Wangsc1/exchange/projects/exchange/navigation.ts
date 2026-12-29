@@ -49,13 +49,14 @@ export class NavigationSession {
    const next=await this.adapter.request('saveSettings',payload) as Record<string,any>
    this.savedSettings=next
    this.applySettings(next)
-   if(!this.isActive(id)&&this.state&&!this.closed){
-    const state=this.state
-    if(current?.defaultAmount!==next.defaultAmount&&state.config&&state.editVersion===editVersion){
-     const config={...state.config,codes:[...state.config.codes],amount:next.defaultAmount}
-     state.config=config;state.expr=String(next.defaultAmount);state.fresh=true;state.edited=false
-     try{await this.adapter.request('save',config)}catch{/* 默认值已独立保存，重启也会按该值恢复。 */}
-    }
+   // 落盘后、网页收到回包前也可能系统返回。无论提交页是否还在，金额都与设置一起生效。
+   const state=this.state
+   if(!this.closed&&state?.config&&current?.defaultAmount!==next.defaultAmount&&state.editVersion===editVersion){
+    const config={...state.config,codes:[...state.config.codes],amount:next.defaultAmount}
+    state.config=config;state.expr=String(next.defaultAmount);state.fresh=true;state.edited=false
+    try{await this.adapter.request('save',config)}catch{/* 默认值已独立保存，重启也会按该值恢复。 */}
+   }
+   if(!this.isActive(id)&&!this.closed){
     const page=this.pages.get(this.activeId)
     if(page&&this.state)await this.adapter.sync(page.controller,this.state)
    }
@@ -86,9 +87,16 @@ export class NavigationSession {
    }finally{this.navigating.delete(id)}
   }
   if(action==='saveSettings')return this.queueSettings(id,value)
+  const rowSave=action==='save'&&this.pages.get(id)?.page==='selector'&&this.state?.selection?.kind==='row'
   const result=await this.adapter.request(action,value)
   if(action==='save'&&this.state){
+   // 选择页可能在回包前已被释放。只在实际替换基准时结算；其他换币保留未完成算式。
+   const changedBase=rowSave&&this.state.config.base!==(result as PageState).base
    this.state.config=result
+   if(changedBase){
+    this.state.expr=new Intl.NumberFormat('en-US',{useGrouping:false,maximumSignificantDigits:15}).format(this.state.config.amount)
+    this.state.fresh=true;this.state.editVersion=(this.state.editVersion??0)+1
+   }
    if(!this.isActive(id)&&!this.closed){
     const current=this.pages.get(this.activeId)
     if(current)await this.adapter.sync(current.controller,this.state)

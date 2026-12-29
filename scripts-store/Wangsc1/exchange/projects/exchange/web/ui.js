@@ -29,20 +29,21 @@ let choiceField='source', choiceTitle='换算汇率源', needsRefresh=false;
 function mount(){
  for(const id of PAGE_IDS)$(id).classList.toggle('hidden',id!==page);
  render();
- if(page==='detail'&&snapshot&&!needsRefresh)renderDetail();
  if(page==='selector'){fitSelector();$('selectTitle').textContent=selection?.kind==='base'?'选择基准币种':selection?.kind==='quote'?'选择目标币种':'切换货币';renderSelector();scrollToSelected();}
  if(page==='menu'){renderSettings();loadWidgetSettings();}
  if(page==='choices')renderChoices(choiceField,choiceTitle);
  if(page==='decimalSettings')renderDecimalSettings();
  if(page==='decimalChoices')renderDecimalChoices();
- if(needsRefresh&&(page==='menu'||page==='home')){needsRefresh=false;refresh();}
+ if(page==='detail'&&(!snapshot||needsRefresh)){needsRefresh=false;refresh();}
+ else if(page==='detail')renderDetail();
+ else if(needsRefresh&&(page==='menu'||page==='home')){needsRefresh=false;refresh();}
 }
 // 所有正式子页由原生navigationDestination push/pop；兼容回退仍可独立运行。
 function sharedState(){return {config,settings,snapshot,editVersion,expr,fresh,edited,offline,warning,fetchedAt,selection,detailBase,detailQuote,detailAmount,period,choiceField,choiceTitle,needsRefresh:needsRefresh||busy};}
 function applyState(s){if(!s)return;editVersion=s.editVersion??0;config=Core.normalizeConfig(s.config);settings=Core.normalizeSettings(s.settings);snapshot=s.snapshot?Core.validateSnapshot(s.snapshot):null;expr=s.expr??numberText(config.amount);fresh=s.fresh??true;edited=!!s.edited;offline=!!s.offline;warning=s.warning||'';fetchedAt=s.fetchedAt||null;selection=s.selection||null;detailBase=s.detailBase||'CNY';detailQuote=s.detailQuote||'USD';detailAmount=s.detailAmount??settings.defaultAmount;period=Core.PERIODS.some(p=>p.days===s.period)?s.period:1;choiceField=s.choiceField||'source';choiceTitle=s.choiceTitle||'换算汇率源';needsRefresh=!!s.needsRefresh;}
 function publish(){if(NATIVE&&ready&&active){try{Promise.resolve(window.webkit.messageHandlers.exchange.postMessage({id:0,action:'state',value:sharedState()})).catch(()=>{});}catch{}}}
 window.__exchangePause=()=>{active=false;refreshToken++;historyToken++;if(busy){busy=false;needsRefresh=true;}};
-window.__exchangeResume=s=>{refreshToken++;historyToken++;busy=false;active=true;navigating=false;applyState(s);mount();if(page==='detail'&&(!snapshot||needsRefresh)){needsRefresh=false;refresh().then(()=>{if(snapshot&&active&&page==='detail')renderDetail();});}};
+window.__exchangeResume=s=>{refreshToken++;historyToken++;busy=false;active=true;navigating=false;applyState(s);mount();};
 const pageStack=[],entryDir={};
 function show(target,dir='right'){
  if(NATIVE){
@@ -74,7 +75,7 @@ function decimalFormat(d) {
   return fmt;
 }
 function numberText(n) { return PLAIN_FORMAT.format(n); }
-function formatted(n) { return decimalFormat(settings.decimals).format(n); }
+function formatted(n) { return Core.formatMoney(n, settings.decimals); }
 function persist() {
   if(!ready)return;
   const value = { codes: [...config.codes], base: config.base, amount: config.amount };
@@ -89,10 +90,6 @@ const iconPaths = {
   coins: 'M3 9a6 6 0 1 0 12 0A6 6 0 1 0 3 9M9 18A6 6 0 1 0 18 9',
   decimal: 'M3 17h.1M7 10a2.5 2.5 0 1 1 5 0v5a2.5 2.5 0 1 1-5 0zM16 10a2.5 2.5 0 1 1 5 0v5a2.5 2.5 0 1 1-5 0z',
   down: 'M6 9l6 6 6-6',
-  high: 'M5 18 18 5m-9 0h9v9',
-  low: 'M5 6l13 13m-9 0h9v-9',
-  mean: 'M3 9h18M3 15h18',
-  pulse: 'M2 13h5l4-8 4 14 3-6h4',
   delete: 'M3 12l6-7h11q2 0 2 2v10q0 2-2 2H9z M12 9l6 6m-6 0 6-6',
 };
 function icon(name, size = 18) {
@@ -146,6 +143,7 @@ function renderRows() {
     let startX = 0, startY = 0, startOffset = 0, offset = 0, moving = false, dragged = false;
     // 内容跟手位移；左右操作面板宽度等于已露出的宽度，因此可一直滑到底。animate=true 时使用回弹曲线。
     const setOffset = (o, animate) => {
+      row.classList.toggle('swiping', o !== 0);
       const t = animate ? '' : 'none';
       content.style.transition = t; swap.style.transition = t; info.style.transition = t;
       content.style.transform = o ? `translateX(${o}px)` : ''; swap.style.width = o > 0 ? o + 'px' : ''; info.style.width = o < 0 ? -o + 'px' : '';
@@ -211,12 +209,13 @@ async function refresh() {
   if(!active||!ready)return;
   const token = ++refreshToken, key = settings.source; busy = true;
   warning = ''; if (!snapshot) offline = false; render();
+  if(page==='detail')renderDetail();
   try { const r = await bridge('latest', key); if(token !== refreshToken)return; snapshot = Core.validateSnapshot(r.value); offline = !!r.offline; warning = r.warning || ''; fetchedAt = r.fetchedAt || null; const message=quoteWarning();if(message)toast(message,true); }
   catch (e) { if(token !== refreshToken)return; snapshot = null; offline = false; warning = e.message; toast(e.message); }
-  finally { if(token === refreshToken){busy = false; render(); renderSettings(); if(page==='menu'&&widgetPrefs&&!widgetBusy)renderWidgetSettings();} }
+  finally { if(token === refreshToken){busy = false; render(); renderSettings(); if(page==='detail')renderDetail(); if(page==='menu'&&widgetPrefs&&!widgetBusy)renderWidgetSettings();} }
 }
 
-function restoreDefaultAmount(){config.amount=settings.defaultAmount;expr=numberText(config.amount);fresh=true;edited=false;persist();render();}
+function restoreDefaultAmount(save=true){config.amount=settings.defaultAmount;expr=numberText(config.amount);fresh=true;edited=false;if(save)persist();render();}
 function input(key) {
   if(!ready)return;
   editVersion++;
@@ -306,6 +305,8 @@ function renderSelector() {
           if (selection.kind === 'row') {
             const previousBase=config.base;
             if(previousBase===config.codes[selection.index]&&!snapshot.rates[previousBase])throw new Error('旧基准币无本源汇率，不能折算金额；请先点击有汇率的行设为基准，再替换缺失行');
+            // 换基准会结算并丢弃算式，不能把除零、超限或未完成时暂留的上一次有效金额当成本次结果。
+            if(previousBase===config.codes[selection.index]&&c.code!==previousBase)Core.calculate(expr);
             const candidate=Core.replaceCurrency(config,selection.index,c.code,snapshot);
             if(candidate!==config){
               // 换币必须持久化成功后才能替换当前列表并返回；失败则留在原页重试。
@@ -387,19 +388,18 @@ function renderDetail() {
   const base = currency(detailBase), quote = currency(detailQuote); $('pair').replaceChildren();
   const b = element('button', INT_FORMAT.format(detailAmount)+' '+detailBase), q = element('button', detailQuote);
   b.onclick = () => openSelector({kind:'base',back:'detail'}); q.onclick = () => openSelector({kind:'quote',back:'detail'});
-  for(const [el,c] of [[b,base],[q,quote]]){el.prepend(roundFlag(c));el.append(icon('down',14));}
+  for(const [el,c] of [[b,base],[q,quote]]){el.disabled=busy||!snapshot;el.prepend(roundFlag(c));el.append(icon('down',14));}
   $('pair').append(b, element('span','→','pairArrow'), q);
-  plotted=[]; hideCursor(); $('changeBadge').hidden=true; $('unitDetail').textContent='';
-  const available=!!(snapshot.rates[detailBase]&&snapshot.rates[detailQuote]);
+  plotted=[]; hideCursor();
+  const available=!busy&&!!(snapshot?.rates[detailBase]&&snapshot.rates[detailQuote]);
   if(available){
-    const unit=Core.convert(1,detailBase,detailQuote,snapshot);
     const result=Core.convert(detailAmount,detailBase,detailQuote,snapshot);
     $('bigAmount').replaceChildren(document.createTextNode(formatted(result)),element('small',detailQuote));
-    $('unitDetail').textContent=`1 ${detailBase} = ${Core.unitRate(unit)} ${detailQuote}`;
     fitAmounts();
   }else{
     historyToken++;
-    $('bigAmount').textContent='—';$('historyStatus').textContent='当前源没有所选币种汇率，请更换币种或源';
+    $('bigAmount').textContent='—';
+    $('historyStatus').textContent=busy?'正在刷新汇率…':!snapshot?(warning||'暂无汇率，请返回主页刷新'):'当前源没有所选币种汇率，请更换币种或源';
     $('chart').replaceChildren();$('stats').replaceChildren();$('chartDates').replaceChildren();
   }
   const periodsFrag = document.createDocumentFragment();
@@ -423,14 +423,11 @@ async function loadHistory() {
     const stats = Core.statistics(records), scale = detailAmount, fixed = v => formatted(v * scale);
     $('historyStatus').textContent = [result.offline ? '离线缓存' : '', result.warning || ''].filter(Boolean).join(' · ');
     chart(records, stats); $('chartDates').append(element('span', timeLabel(records[0].date)), element('span', timeLabel(records[records.length - 1].date)));
-    const change=records.length<2?'—':`${stats.change>=0?'+':''}${stats.change.toFixed(4)}%`;
-    if(records.length>1){
-      const badge=$('changeBadge');badge.hidden=false;badge.textContent=change;
-      badge.className=stats.change<0?'negative':stats.change>0?'positive':'';
-    }
-    for(const [label,value,glyph] of [['最高',fixed(stats.high),'high'],['最低',fixed(stats.low),'low'],['平均',fixed(stats.average),'mean'],['涨跌',change,'pulse']]){
-      const box=element('div'),title=element('label',label);title.prepend(icon(glyph,14));
-      box.append(title,element('strong',value));$('stats').append(box);
+    const change=records.length<2?'—':`${stats.change>=0?'+':''}${decimalFormat(settings.decimals).format(stats.change)}%`;
+    const tone=stats.change>0?'gain':stats.change<0?'loss':'flat';
+    for(const [label,value,color] of [['最高',fixed(stats.high)],['最低',fixed(stats.low)],['平均',fixed(stats.average)],['涨跌',change,tone]]){
+      const box=element('div');
+      box.append(element('label',label),element('strong',value,color));$('stats').append(box);
     }
   } catch (e) { if (token === historyToken) $('historyStatus').textContent = e.message; }
 }
@@ -461,7 +458,7 @@ function chart(records,stats) {
 async function start(){
  if(NATIVE)document.body.classList.add('nativeNavigation');
  page=BOOT.page||'home';
- if(BOOT.state){applyState(BOOT.state);ready=true;mount();if(page==='detail'&&(!snapshot||needsRefresh)){needsRefresh=false;await refresh();if(snapshot)renderDetail();}return;}
+ if(BOOT.state){applyState(BOOT.state);ready=true;mount();return;}
  mount();
  // 初始占位列表不能写回本地；仅在配置和设置全部就绪后开放输入。
  const controls=document.querySelectorAll('#keyboard button,#clear,#equals,#settings');
@@ -471,7 +468,8 @@ async function start(){
   settings=Core.normalizeSettings(await bridge('settings'));
   config={...saved,amount:settings.defaultAmount};expr=numberText(config.amount);
  }catch(e){
-  $('source').textContent='配置读取失败，请重新打开汇率';toast(e.message);return;
+  $('source').classList.add('warn');
+  $('source').replaceChildren(element('span','配置读取失败，请重新打开汇率','warning'));toast(e.message);return;
  }
  ready=true;controls.forEach(button=>button.disabled=false);mount();
  await refresh();
@@ -507,18 +505,19 @@ function renderSettings(){
 async function updateSettings(field,value){
  if(settingsSaving)return;settingsSaving=true;
  const buttons=[...document.querySelectorAll('#settingRows button, #choiceRows button, #decimalChoiceRows button')];buttons.forEach(b=>b.disabled=true);
- const origin=page,submittedAt=editVersion,previous=settings[field];
+ const origin=page,submittedAt=editVersion;
  try{
   const saved=await bridge('saveSettings',NATIVE?{field,value}:{...settings,[field]:value});
-  const oldSource=settings.source;
+  const oldSource=settings.source,previous=settings[field];
   settings=Core.normalizeSettings(saved);
   const changedSource=field==='source'||settings.source!==oldSource;
   if(changedSource){snapshot=null;offline=false;warning='';fetchedAt=null;needsRefresh=true;}
-  if(field==='defaultAmount'&&previous!==settings.defaultAmount&&submittedAt===editVersion)restoreDefaultAmount();
+  // 原生会话在回包前已同步金额并保存配置；兼容窗口仍自行保存。
+  if(field==='defaultAmount'&&previous!==settings.defaultAmount&&submittedAt===editVersion)restoreDefaultAmount(!NATIVE);
   renderSettings();render();
   if(page===origin&&page==='decimalChoices')show('decimalSettings','back');
   else if(page===origin&&page==='choices')show('menu','back');
-  else if(changedSource){needsRefresh=false;await refresh();if(page==='detail'&&snapshot)renderDetail();}
+  else if(changedSource){needsRefresh=false;await refresh();}
  }
  catch(e){toast(e.message);}
  finally{settingsSaving=false;buttons.forEach(b=>b.disabled=false);}

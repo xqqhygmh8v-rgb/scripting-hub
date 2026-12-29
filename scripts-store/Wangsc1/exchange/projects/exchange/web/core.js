@@ -16,6 +16,7 @@ exports.calculate = calculate;
 exports.keyInput = keyInput;
 exports.historyRange = historyRange;
 exports.parseHistory = parseHistory;
+exports.formatMoney = formatMoney;
 exports.unitRate = unitRate;
 exports.statistics = statistics;
 exports.cached = cached;
@@ -163,7 +164,9 @@ exports.CURRENCIES = [
     ['XAU', '黄金 盎司', '贵金属', 'XAU', 'Au'], ['XAG', '白银 盎司', '贵金属', 'XAG', 'Ag'], ['XPT', '铂金 盎司', '贵金属', 'XPT', 'Pt'], ['XPD', '钯金 盎司', '贵金属', 'XPD', 'Pd'],
 ].map(([code, name, region, country, symbol]) => ({ code, name, region, country, symbol }));
 exports.CURRENCY_MAP = new Map(exports.CURRENCIES.map(c => [c.code, c]));
-const SEARCH_INDEX = exports.CURRENCIES.map(c => ({ currency: c, text: `${c.code} ${c.name} ${c.region}`.toLowerCase() }));
+// 补齐使用欧元的国家和地区，仅用于检索，不延长选币列表的地区副标题。
+const EURO_ALIASES = '奥地利 比利时 保加利亚 克罗地亚 塞浦路斯 爱沙尼亚 芬兰 希腊 爱尔兰 拉脱维亚 立陶宛 卢森堡 马耳他 荷兰 葡萄牙 斯洛伐克 斯洛文尼亚 安道尔 摩纳哥 圣马力诺 梵蒂冈 黑山 科索沃';
+const SEARCH_INDEX = exports.CURRENCIES.map(c => ({ currency: c, text: `${c.code} ${c.name} ${c.region} ${c.code === 'EUR' ? EURO_ALIASES : ''}`.toLowerCase() }));
 exports.NON_FIAT = { BTC: '₿', ETH: 'Ξ', USDT: '₮', USDC: '$', BNB: '◆', SOL: '◎', XRP: '✕', DOGE: 'Ð', XAU: '🥇', XAG: '🥈', XPT: '⬜', XPD: '⬜' };
 function flag(country) { if (exports.NON_FIAT[country])
     return exports.NON_FIAT[country]; return [...country].map(x => String.fromCodePoint(127397 + x.charCodeAt(0))).join(''); }
@@ -210,7 +213,22 @@ function validateSnapshot(value) {
     }
     if (rates.EUR !== 1 || exports.DEFAULT_CODES.some(c => !rates[c]))
         throw new Error('缺少默认币种汇率');
-    return { date: s.date, rates };
+    // 旧缓存和直接按 EUR 报价的来源没有比率表，仍按原十进制数换算。
+    if (s.ratios === undefined)
+        return { date: s.date, rates };
+    if (!s.ratios || typeof s.ratios !== 'object' || Array.isArray(s.ratios) || Object.keys(s.ratios).length !== entries.length)
+        throw new Error('汇率精度数据异常');
+    const ratios = {};
+    for (const [code, rate] of entries) {
+        const pair = s.ratios[code];
+        if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(v => typeof v === 'string' && /^[1-9]\d{0,127}$/.test(v)))
+            throw new Error('汇率精度数据异常');
+        const [n, d] = pair;
+        if ((code === 'EUR' && n !== d) || roundFraction({ n: BigInt(n), d: BigInt(d) }, 17) !== rate)
+            throw new Error('汇率精度数据不匹配');
+        ratios[code] = [n, d];
+    }
+    return { date: s.date, rates, ratios };
 }
 function normalizeConfig(value) {
     const c = value;
@@ -236,12 +254,16 @@ function divide(a, b) {
     return b.n < 0n ? { n: -a.n * b.d, d: -a.d * b.n } : { n: a.n * b.d, d: a.d * b.n };
 }
 // 在最终边界按十进制有效位四舍五入，避免把接近零的真实金额一律抹去。
-function settle({ n, d }, precision) {
+function settle(value, precision) {
+    const { n, d } = value;
+    if ((n < 0n ? -n : n) > 1000000000000000n * d)
+        throw new Error('金额超出范围');
+    return roundFraction(value, precision);
+}
+function roundFraction({ n, d }, precision) {
     if (n === 0n)
         return 0;
     const abs = n < 0n ? -n : n;
-    if (abs > 1000000000000000n * d)
-        throw new Error('金额超出范围');
     let exp = abs.toString().length - d.toString().length;
     if (exp >= 0 ? abs < d * tenPower(exp) : abs * tenPower(-exp) < d)
         exp--;
@@ -256,8 +278,11 @@ function convert(amount, base, target, s) {
         throw new Error('该币种当前没有汇率');
     if (!Number.isFinite(amount))
         throw new Error('金额超出范围');
-    const scaled = multiply(decimal(String(amount)), decimal(String(s.rates[target])));
-    return settle(divide(scaled, decimal(String(s.rates[base]))), 17);
+    function rate(code) {
+        const pair = s.ratios?.[code];
+        return pair ? { n: BigInt(pair[0]), d: BigInt(pair[1]) } : decimal(String(s.rates[code]));
+    }
+    return settle(divide(multiply(decimal(String(amount)), rate(target)), rate(base)), 17);
 }
 function changeBase(c, target, s) {
     if (!c.codes.includes(target))
@@ -317,8 +342,11 @@ function keyInput(text, key) {
         return '0';
     if (key === '⌫')
         return text.slice(0, -1) || '0';
-    if (/^[+\-×÷]$/.test(key))
-        return /[+\-×÷]$/.test(text) ? text.slice(0, -1) + key : text + key;
+    if (/^[+\-×÷]$/.test(key)) {
+        if (/[+\-×÷]$/.test(text))
+            return text.slice(0, -1) + key;
+        return text.length + 2 <= 160 ? text + key : text; // 给下一个操作数留一位
+    }
     if (!/^[0-9.]$/.test(key) || text.length >= 160)
         return text;
     const tail = text.split(/[+\-×÷]/).pop() || '';
@@ -326,8 +354,10 @@ function keyInput(text, key) {
         return text;
     if (tail.replace('.', '').length >= 15)
         return text;
-    if (key === '.')
-        return text + (tail ? '' : '0') + '.';
+    if (key === '.') {
+        const next = text + (tail ? '' : '0') + '.';
+        return next.length < 160 ? next : text; // 小数点之后至少能输入一位
+    }
     return text === '0' ? key : text + key;
 }
 exports.PERIODS = [{ label: '24时', days: 1, intraday: true }, { label: '7天', days: 7, intraday: true }, { label: '1月', days: 30 }, { label: '6月', days: 183 }, { label: '1年', days: 365 }, { label: '3年', days: 1095 }];
@@ -348,6 +378,22 @@ function parseHistory(data, base, quote, from, to) {
         throw new Error('这个周期没有历史数据');
     return records;
 }
+const MONEY_FORMATS = new Map();
+function formatMoney(n, decimals) {
+    let fmt = MONEY_FORMATS.get(decimals);
+    if (!fmt) {
+        fmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        MONEY_FORMATS.set(decimals, fmt);
+    }
+    if (n === 0)
+        return fmt.format(0);
+    const text = fmt.format(n);
+    if (text === fmt.format(n < 0 ? -0 : 0)) {
+        const step = fmt.format(Number(`1e-${decimals}`));
+        return n < 0 ? `>-${step}` : `<${step}`;
+    }
+    return text;
+}
 function unitRate(n) {
     const digits = Math.max(4, 4 - Math.floor(Math.log10(n)));
     if (digits > 12 || n >= 1e10)
@@ -357,16 +403,22 @@ function unitRate(n) {
 function statistics(records) {
     if (!records.length)
         throw new Error('没有历史数据');
-    let high = -Infinity, low = Infinity, sum = 0;
-    for (const r of records) {
-        const v = r.rate;
-        if (v > high)
-            high = v;
-        if (v < low)
-            low = v;
-        sum += v;
+    let high = -Infinity, low = Infinity, sum = 0n, scale = 1n;
+    // 各分母都是 10 的幂，只需按最大的小数位对齐，避免累加误差把均值推到极值之外。
+    for (const { rate } of records) {
+        if (rate > high)
+            high = rate;
+        if (rate < low)
+            low = rate;
+        const { n, d } = decimal(String(rate));
+        if (d > scale) {
+            sum *= d / scale;
+            scale = d;
+        }
+        sum += n * (scale / d);
     }
-    return { high, low, average: sum / records.length, change: (records[records.length - 1].rate / records[0].rate - 1) * 100 };
+    const average = roundFraction({ n: sum, d: scale * BigInt(records.length) }, 17);
+    return { high, low, average, change: (records[records.length - 1].rate / records[0].rate - 1) * 100 };
 }
 // 缓存必须重新校验；网络/HTTP/解析失败时仅返回真实缓存，并显式标记离线。
 async function cached(store, key, load, validate, preferExisting) {
@@ -399,9 +451,22 @@ async function cached(store, key, load, validate, preferExisting) {
         }
     }
 }
-exports.VERSION = '1.5.79';
-function parseYahoo(data) {
+exports.VERSION = '1.5.83';
+function parseYahoo(data, code, interval) {
     const r = data?.chart?.result?.[0];
+    // 原始响应可能没有 meta，或将 USDCNY=X 规范化为 CNY=X。若明确给出了币对、计价币或粒度，不得与请求冲突。
+    const meta = r?.meta;
+    if (interval && meta?.dataGranularity && meta.dataGranularity !== interval)
+        throw new Error('日内行情采样间隔不符');
+    if (code && meta) {
+        const symbol = meta.symbol?.trim().toUpperCase().replace(/=X$/, '');
+        const pair = meta.shortName?.trim().toUpperCase().match(/^([A-Z]{3,4})\s*\/\s*([A-Z]{3,4})\b/);
+        if ((symbol && symbol !== `USD${code}` && symbol !== code) ||
+            (meta.currency && meta.currency.toUpperCase() !== code) ||
+            (pair && (pair[1] !== 'USD' || pair[2] !== code)) ||
+            (meta.instrumentType && !['CURRENCY', 'CRYPTOCURRENCY'].includes(meta.instrumentType.toUpperCase())))
+            throw new Error('日内行情币种或方向不符');
+    }
     const ts = r?.timestamp, close = r?.indicators?.quote?.[0]?.close;
     if (!Array.isArray(ts) || !Array.isArray(close) || ts.length !== close.length)
         throw new Error('日内行情数据格式异常');
@@ -453,7 +518,8 @@ function validateIntraday(value, base, quote, hours) {
         const time = typeof r?.date === 'string' ? Date.parse(r.date) : NaN;
         if (index === 0)
             first = time;
-        if (!Number.isFinite(time) || time <= previous || time - first > hours * 3600000 || r.base !== base || r.quote !== quote || !Number.isFinite(r.rate) || r.rate <= 0)
+        // 仅接受 crossIntraday 写入的 UTC ISO 字符串；Date.parse 单独使用会把 2 月 30 日归入 3 月。
+        if (!Number.isFinite(time) || r.date.length !== 24 || new Date(time).toISOString() !== r.date || time <= previous || time - first > hours * 3600000 || r.base !== base || r.quote !== quote || !Number.isFinite(r.rate) || r.rate <= 0)
             throw new Error('日内缓存损坏');
         previous = time;
         return { date: r.date, base, quote, rate: r.rate };
@@ -563,25 +629,31 @@ function parseSource(key, data) {
 function sourceText(data) { if (typeof data !== 'string' || !data.trim())
     throw new Error('官方数据格式异常'); return data.replace(/<!--[\s\S]*?-->/g, ''); }
 function cellText(s) { return s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').trim(); }
-function positive(s) { if (!/^\d+(?:[.,]\d+)?$/.test(s))
-    throw new Error('官方汇率数值异常'); const n = Number(s.replace(',', '.')); if (!Number.isFinite(n) || n <= 0)
-    throw new Error('官方汇率数值异常'); return n; }
+const ONE = { n: 1n, d: 1n }, HUNDRED = { n: 100n, d: 1n };
+function positive(s) {
+    // 每个字段最多 30 位；交叉相除时至多四个字段相乘，仍在精度表的长度上限内。
+    if (s.length > 30 || !/^\d+(?:[.,]\d+)?$/.test(s))
+        throw new Error('官方汇率数值异常');
+    const value = decimal(s.replace(',', '.'));
+    if (value.n <= 0n)
+        throw new Error('官方汇率数值异常');
+    return value;
+}
 function rows(table) { return [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(m => [...m[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(c => cellText(c[1]))); }
 // 输入是每1 pivot可兑换的外币数量。EUR归一后每1EUR可兑换该币数量。
 function pivotSnapshot(date, pivot, perPivot) {
     const eur = perPivot.EUR;
-    if (!eur || perPivot[pivot] !== 1)
+    if (!eur || !perPivot[pivot] || perPivot[pivot].n !== perPivot[pivot].d)
         throw new Error('官方数据缺少欧元或基准币');
-    const rates = {};
-    for (const c of exports.CURRENCIES) {
-        const n = perPivot[c.code];
-        if (n !== undefined) {
-            if (!Number.isFinite(n) || n <= 0)
-                throw new Error('官方汇率数值异常');
-            rates[c.code] = c.code === 'EUR' ? 1 : n / eur;
-        }
+    const rates = {}, ratios = {};
+    for (const { code } of exports.CURRENCIES) {
+        if (exports.NON_FIAT[code] || !perPivot[code])
+            continue;
+        const ratio = code === 'EUR' ? ONE : divide(perPivot[code], eur);
+        rates[code] = roundFraction(ratio, 17);
+        ratios[code] = [String(ratio.n), String(ratio.d)];
     }
-    return validateSnapshot({ date, rates });
+    return validateSnapshot({ date, rates, ratios });
 }
 function parseSAFE(data) {
     const text = sourceText(data), table = text.match(/<table\b[^>]*\bid=["']InfoTable["'][^>]*>[\s\S]*?<\/table>/i)?.[0];
@@ -602,9 +674,9 @@ function parseSAFE(data) {
     const r = records[0];
     if (!r || r.length !== headers.length)
         throw new Error('SAFE官方日期或数据异常');
-    const perCNY = { CNY: 1 };
+    const perCNY = { CNY: ONE };
     quotes.forEach((c, i) => { const v = r[i + 1]; if (v === '-' || v === '—' || v === '')
-        return; const n = positive(v); perCNY[c] = indirect.has(c) ? n / 100 : 100 / n; });
+        return; const n = positive(v); perCNY[c] = indirect.has(c) ? divide(n, HUNDRED) : divide(HUNDRED, n); });
     return pivotSnapshot(r[0], 'CNY', perCNY);
 }
 const CBR_CHAR_CODE = /<CharCode>([^<]+)<\/CharCode>/, CBR_NOMINAL = /<Nominal>([^<]+)<\/Nominal>/, CBR_VALUE = /<Value>([^<]+)<\/Value>/;
@@ -612,7 +684,7 @@ function parseCBR(data) {
     const text = sourceText(data), date = text.match(/<ValCurs\b[^>]*\bDate=["'](\d{2})\.(\d{2})\.(\d{4})["']/)?.slice(1);
     if (!date || !/<\/ValCurs>\s*$/.test(text))
         throw new Error('CBR官方日期或XML异常');
-    const perRUB = { RUB: 1 }, seen = new Set();
+    const perRUB = { RUB: ONE }, seen = new Set();
     for (const m of text.matchAll(/<Valute\b[^>]*>([\s\S]*?)<\/Valute>/g)) {
         const block = m[1];
         const c = block.match(CBR_CHAR_CODE)?.[1].trim();
@@ -620,9 +692,9 @@ function parseCBR(data) {
             throw new Error('CBR币种异常');
         seen.add(c);
         const nominal = positive(block.match(CBR_NOMINAL)?.[1].trim() || ''), value = positive(block.match(CBR_VALUE)?.[1].trim() || '');
-        if (!Number.isInteger(nominal))
+        if (nominal.n % nominal.d !== 0n)
             throw new Error('CBR报价单位异常');
-        perRUB[c] = nominal / value;
+        perRUB[c] = divide(nominal, value);
     }
     return pivotSnapshot(`${date[2]}-${date[1]}-${date[0]}`, 'RUB', perRUB);
 }
@@ -659,13 +731,13 @@ function parseFED(data) {
         const date = `${year}-${String(month).padStart(2, '0')}-${h[2].padStart(2, '0')}`;
         if (!validDate(date) || date > rd || Date.parse(rd) - Date.parse(date) > 14 * 86400000)
             throw new Error('H.10观测日期异常');
-        const perUSD = { USD: 1 };
+        const perUSD = { USD: ONE };
         for (const r of fx) {
             const c = countries[r[0].replace(/^\*\s*/, '')], v = r[col];
             if (v === 'ND')
                 continue;
             const n = positive(v);
-            perUSD[c] = r[0].startsWith('*') ? 1 / n : n;
+            perUSD[c] = r[0].startsWith('*') ? divide(ONE, n) : n;
         }
         if (exports.DEFAULT_CODES.every(c => perUSD[c]))
             return pivotSnapshot(date, 'USD', perUSD);
@@ -686,7 +758,7 @@ function parseInforEuro(data) {
         if (!r || !/^([A-Z]{3})$/.test(r.isoA3Code) || seen.has(r.isoA3Code) || typeof r.value !== 'number' || !Number.isFinite(r.value) || r.value <= 0)
             throw new Error('InforEuro官方汇率异常');
         seen.add(r.isoA3Code);
-        if (exports.CURRENCY_MAP.has(r.isoA3Code))
+        if (exports.CURRENCY_MAP.has(r.isoA3Code) && !exports.NON_FIAT[r.isoA3Code])
             rates[r.isoA3Code] = r.value;
     }
     return validateSnapshot({ date: `${d.year}-${String(d.month).padStart(2, '0')}-01`, rates });

@@ -17,6 +17,14 @@ export const ui542={brand:11.5,title:11,value:11.5,label:9.5,caption:8.5,radius:
 const {blue,purple,green,amber,ink,muted}=theme500
 const flex={maxWidth:'infinity' as const,alignment:'leading' as const}
 const column={minWidth:0,maxWidth:'infinity' as const,alignment:'center' as const}
+// One decorative path for an equal-width row. Preserve the old gaps
+// (space + 0.5 pt rule + space) and center the rules on the old axes.
+function rules810(n:number,gap:number,height:number,inset=0){
+  return <PathShape fill={theme500.line} draw={(path,box)=>{
+    const pitch=(box.width-2*inset+gap)/n
+    for(let i=1;i<n;i++)path.addRect({x:inset+i*pitch-gap/2-.25,y:(box.height-height)/2,width:.5,height})
+  }}/>
+}
 function divider(height:number) {
   return <Capsule frame={{width:0.5,height}} fill={theme500.line}/>
 }
@@ -79,11 +87,18 @@ function bar(ratio:number,tint:any,width:number,height=2,compact814=false){
    {v>0?<Capsule fill={tint} frame={{width:width*v,height}}/>:null}
   </ZStack>
 }
-function metric(gap:number,name:string,value:string,ratio?:number,color=blue,flat=false,compact814=false) {
+function metric(gap:number,name:string,value:string,ratio?:number,color=blue,flat=false,compact814=false,packed810=false) {
   const m=/^([0-9.,]+)\s+([A-Za-z]+)$/.exec(String(value))
   // A plain counter has no unit. Retain the 17 pt baseline without a
   // one-child stack or a clear progress placeholder.
-  const number=flat&&!m&&ratio==null?
+  // Keep the digit run monospaced. StyledText spans take a Color, not
+  // a dynamic ShapeStyle. Use the system's adaptive secondary unit.
+  const number=packed810&&m&&m[1].length<=6&&m[2].length<=3?
+    <Text frame={{height:13}} {...(flat&&ratio==null?{padding:{top:.5,bottom:3.5}}:{})}
+      lineLimit={1} minScaleFactor={.67} foregroundStyle={ink}
+      styledText={{content:[{content:m[1],font:ui542.value,fontWeight:'bold',monospacedDigit:true},
+        {content:' '+m[2],font:8.5,fontWeight:'medium',foregroundColor:'secondaryLabel'}]}}/>:
+    flat&&!m&&ratio==null?
     <Text font={ui542.value} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.67}
       frame={{height:13}} padding={{top:.5,bottom:3.5}}>{value}</Text>:
     <HStack spacing={2} frame={{height:13}} {...(flat&&ratio==null?{padding:{top:0.5,bottom:3.5}}:{})}>
@@ -99,23 +114,25 @@ function metric(gap:number,name:string,value:string,ratio?:number,color=blue,fla
   </VStack>
 }
 // Keep the same five column widths across sizes.
-export function statistics558(p:{counterAt680?:number,aggregate:boolean,connected:boolean,download:string,upload:string,count?:number,active?:number,memory:string,memRatio?:number,portrait?:boolean,compact814?:boolean},vertical=7){
+export function statistics558(p:{counterAt680?:number,aggregate:boolean,connected:boolean,download:string,upload:string,count?:number,active?:number,memory:string,memRatio?:number,portrait?:boolean,compact814?:boolean,render814?:number},vertical=7){
   const gap=vertical>=8?5:3
-  const cell=(label:string,value:string)=>metric(gap,label,value,undefined,blue,p.portrait!=null)
+  const pack=!!p.compact814&&p.render814===2&&vertical>=7
+  const ruled=pack&&typeof PathShape!=='undefined'
+  const cell=(label:string,value:string)=>metric(gap,label,value,undefined,blue,p.portrait!=null,false,pack)
   const pct = Math.round(Math.min(1,Math.max(0,p.memRatio ?? 0))*100)
   // Only the changing statistics strip follows the true sample generation.
   // Repeated calls on the same snapshot leave the interactive root untouched.
   const identity812=p.portrait&&p.counterAt680?String(p.counterAt680):undefined
-  return <HStack {...(identity812?{key:identity812}:{})} spacing={3} padding={{horizontal:6,vertical}} background={p.compact814?plate814():panel()}>
+  return <HStack {...(identity812?{key:identity812}:{})} spacing={ruled?6.5:3} padding={{horizontal:6,vertical}} overlay={ruled?rules810(5,6.5,24,6):undefined} background={p.compact814?plate814():panel()}>
       {cell(p.aggregate?'会话流量':'累计下载',p.download)}
-      {divider(24)}
+      {ruled?null:divider(24)}
       {cell('累计上传',p.upload)}
-      {divider(24)}
+      {ruled?null:divider(24)}
       {cell(p.connected?'连接总数':'请求总数',p.count==null?'—':Number(p.count).toLocaleString('en-US'))}
-      {divider(24)}
+      {ruled?null:divider(24)}
       {cell('活跃请求',p.active==null?'—':Number(p.active).toLocaleString('en-US'))}
-      {divider(24)}
-      {metric(gap,p.memRatio==null?'内存':'内存 '+pct+'%',p.memory,p.memRatio,pct>=75?red:pct>=60?amber:blue,false,p.compact814)}
+      {ruled?null:divider(24)}
+      {metric(gap,p.memRatio==null?'内存':'内存 '+pct+'%',p.memory,p.memRatio,pct>=75?red:pct>=60?amber:blue,false,p.compact814,pack)}
     </HStack>
 }
 export function purityTint558(score:number|null|undefined,old:boolean):Tone811{
@@ -457,7 +474,7 @@ function plate813(key:string,skin:string,make:()=>ReturnType<typeof tile813>,not
   }
 }
 
-function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h:number,skin:string,focus=false,caption='',history=0,textEnd=0,half=false,simplifyNative807=false,flat810=false,track810?:any,atlas813=1){
+function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h:number,skin:string,focus=false,caption='',history=0,textEnd=0,half=false,simplifyNative807=false,flat810=false,track810?:any,atlas813=1,packed810=false){
  const ink=(light:string,dark:string):any=>skin==='light'?light:skin==='dark'?dark:{light,dark}
  const land=ink('#D4E9D4','#224140'),town=ink('#F4F1E9','#33475B'),sea=ink('#ABD8F4','#0D263D')
  const coast=ink('#78B4D1','#4A8297'),road=ink('#FFFFFF','#91AFC4'),casing=ink('#BC945A','#172E41')
@@ -614,6 +631,8 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
  const size=focus?15:10.5
  const pin=history===2?'#8495AB':history===1?'#E8932D':'#06B682'
  const glow=history?pin:'#16CA94'
+ const halo=(alpha:number):`rgba(${number},${number},${number},${number})`=>history===2?
+   `rgba(132,149,171,${alpha})`:history?`rgba(232,147,45,${alpha})`:`rgba(22,202,148,${alpha})`
  const geo=ink('#3E6370','#C2D8E6')
  const labels=()=>{
   const placed:{x:number,y:number,r:number}[]=[],text:any[]=[]
@@ -785,10 +804,17 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
   {background810()}
   <RoundedRectangle cornerRadius={0} fill={gradient} frame={{width:canvas,height:h}}/>
   {labels()}
-  {focus?null:<Capsule offset={offset} fill={glow} opacity={.11} frame={{width:25,height:25}}/>}
-  <Capsule offset={offset} fill={glow} opacity={.24} frame={{width:size+6,height:size+6}}/>
-  <Capsule offset={offset} fill="#FFFFFF" frame={{width:size,height:size}}/>
-  <Capsule offset={offset} fill={pin} frame={{width:size-4,height:size-4}}/>
+  {packed810&&!focus&&!neutral?
+   <Capsule frame={{width:25,height:25}} offset={offset} fill={{
+     center:'center',startRadius:0,endRadius:12.5,stops:[
+       {location:0,color:pin},{location:.26,color:pin},{location:.26,color:'#FFFFFF'},
+       {location:.42,color:'#FFFFFF'},{location:.42,color:halo(0.3236)},
+       {location:.66,color:halo(0.3236)},{location:.66,color:halo(0.11)},{location:1,color:halo(0.11)}
+     ]}}/>:[
+  focus?null:<Capsule offset={offset} fill={glow} opacity={.11} frame={{width:25,height:25}}/>,
+  <Capsule offset={offset} fill={glow} opacity={.24} frame={{width:size+6,height:size+6}}/>,
+  <Capsule offset={offset} fill="#FFFFFF" frame={{width:size,height:size}}/>,
+  <Capsule offset={offset} fill={pin} frame={{width:size-4,height:size-4}}/>]}
   {focus&&caption&&h>=340?<Text font={10} fontWeight="semibold" foregroundStyle={history?geo:green} lineLimit={1}
    frame={{maxWidth:142}} padding={{horizontal:8,vertical:4}} background={<Capsule fill={theme500.card}/>}
    offset={{x:offset.x,y:offset.y+25}}>{caption}</Text>:null}
@@ -962,6 +988,7 @@ export function Radar(p:any) {
   const edge=short?4:tall?height>=590?9:6:height>=371?7:5
   const halfMap=p.display550?.style==='map'&&!p.mini550
   const sections814=tall&&halfMap&&p.render814>=1&&typeof p.composeTraffic814==='function'
+  const packed810=sections814&&p.render814===2
   const rawIP=last?.ip
   const ipAt=Number(last?.ipWhen),now=Date.now()
   const validIP=Number.isFinite(ipAt)&&ipAt>0&&ipAt<=now
@@ -1007,11 +1034,15 @@ export function Radar(p:any) {
     const note=brief&&simple?(old?'旧 ':'')+clock.replace(/(:\d\d):\d\d$/,'$1')+(download&&speed.deep?' 深测':''):
       download?downloadLabel559:controlMode()===3?tested||'暂无记录':(tested?tested+' · 重测':'点测延迟')+' ›'
     const compactValue=brief&&unit&&(value.length>=4||span<70)
+    const joinUnit=packed810&&unit&&span>=70&&!compactValue
     return <VStack spacing={2} frame={span?{width:span,height:hit}:column} background={native&&!span?<RoundedRectangle cornerRadius={6} fill={theme500.card}/>:undefined}>
       <HStack spacing={compactValue?1.5:2} frame={brief?{width:span-8,height:18}:{height:18}}>
         <Image systemName={download?'arrow.down.circle.fill':'bolt.fill'} font={compactValue?9.5:brief?11:span?10:11} foregroundStyle={color}/>
-        <Text font={brief&&unit?(compactValue?(span<64?12:14):16):span?(unit?13.5:10.5):15} fontWeight="bold" monospacedDigit foregroundStyle={span&&download&&!speed.ok&&!speed.time&&speed.reason==='线路不符'?ink:color} lineLimit={1} minScaleFactor={0.62}>{value}</Text>
-        {unit?<Text font={compactValue?7.5:span?8.3:9} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={.8}>{unit}</Text>:null}
+        {joinUnit?<Text lineLimit={1} minScaleFactor={.62} foregroundStyle={color}
+          styledText={{content:[{content:value,font:brief?16:13.5,fontWeight:'bold',monospacedDigit:true},
+          {content:' '+unit,font:8.3,fontWeight:'semibold'}]}}/>:
+        <Text font={brief&&unit?(compactValue?(span<64?12:14):16):span?(unit?13.5:10.5):15} fontWeight="bold" monospacedDigit foregroundStyle={span&&download&&!speed.ok&&!speed.time&&speed.reason==='线路不符'?ink:color} lineLimit={1} minScaleFactor={0.62}>{value}</Text>}
+        {unit&&!joinUnit?<Text font={compactValue?7.5:span?8.3:9} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={.8}>{unit}</Text>:null}
       </HStack>
       {span?actionNote(note,old?amber:brief&&simple?muted:blue,span):<Text font={ui542.caption} monospacedDigit foregroundStyle={old?amber:blue} lineLimit={1} minScaleFactor={.65} frame={{height:12}}>{note}</Text>}
     </VStack>
@@ -1029,10 +1060,10 @@ export function Radar(p:any) {
   // survive a same-run rebuild. The detail link and intents always rebind.
   const mapView700=(entry:NonNullable<typeof info>,w:number,h:number,skin:string,focus=false,caption='',state=0,end=0,half=false)=>{
     const memo=p.mapFrame700
-    const key=JSON.stringify([entry.key,w,h,skin,focus,caption,state,end,half,!!p.flat810,p.atlas813])
+    const key=JSON.stringify([entry.key,w,h,skin,focus,caption,state,end,half,!!p.flat810,p.atlas813,packed810])
     if(memo?.key===key)return memo.view
     if(memo){memo.svg810=false;memo.local810=false;memo.warm812=false;memo.tile813=false;memo.warm813=false;memo.tileMs813=undefined;memo.stage813=undefined;memo.path813=false}
-    const view=region550(entry,w,h,skin,focus,caption,state,end,half,half,!!p.flat810,memo,p.atlas813)
+    const view=region550(entry,w,h,skin,focus,caption,state,end,half,half,!!p.flat810,memo,p.atlas813,packed810)
     if(memo){memo.key=key;memo.view=view;memo.bitmap=undefined}
     return view
   }
@@ -1397,6 +1428,18 @@ export function Radar(p:any) {
     const level=severity(state)
     const tint=history?secondary:state==='限流'?amber:level===2?red:level===1?amber:
       success(state)||state==='可达'?green:secondary
+    // Combine only bounded two-line cells. Details, long translations,
+    // error text and narrow displays keep independent shrink-to-fit lines.
+    if(packed810&&wide&&!detail&&!p.stable&&!p.light&&!p.compactRetry&&
+       width>=360&&name.length<=10&&/^[\u4e00-\u9fff]{1,5}$/.test(state)){
+      return <HStack spacing={5} padding={{vertical:tileY,horizontal:2}} frame={{...flex,minWidth:0}}>
+        <Image {...serviceIcon813(appID)} resizable frame={{width:iconSize,height:iconSize}} clipShape={{type:'rect',cornerRadius:4}}/>
+        <Text frame={{...flex,height:24}} lineLimit={2} minScaleFactor={.75} foregroundStyle={tint}
+          styledText={{paragraphStyle:{lineSpacing:2},content:[
+           {content:name+'\n',font:10,fontWeight:'semibold',foregroundColor:'label'},
+           {content:state,font:ui542.caption,fontWeight:'medium'}]}}/>
+      </HStack>
+    }
     if(tall&&p.stable)return <VStack alignment="leading" spacing={2} frame={flex}>
       <Text font={10} fontWeight="semibold" lineLimit={1} minScaleFactor={0.7} foregroundStyle={ink}>{name}</Text>
       <Text font={9} lineLimit={1} minScaleFactor={0.65} foregroundStyle={tint}>{detail?detail+' · '+state:state}</Text>
@@ -1432,7 +1475,9 @@ export function Radar(p:any) {
     </HStack>
     return tapControl(start?'ai':'media',()=><Button buttonStyle="plain" intent={start?AIIntent(undefined):MediaIntent(undefined)}>{label()}</Button>,label)
   }
-  const serviceRow=(i:number)=><HStack spacing={wide?7:roomy?5:3}>
+  const serviceRow=(i:number)=>packed810&&wide&&typeof PathShape!=='undefined'?
+    <HStack spacing={14.5} overlay={rules810(3,14.5,19)}>{tile(i)}{tile(i+1)}{tile(i+2)}</HStack>:
+    <HStack spacing={wide?7:roomy?5:3}>
     {tile(i)}{divider(19)}{tile(i+1)}{tall?divider(19):null}{tall?tile(i+2):null}
   </HStack>
   const section=(info:typeof first)=><VStack spacing={tileGap} padding={inset} frame={flex} background={panel()}>
@@ -1442,20 +1487,16 @@ export function Radar(p:any) {
   // Match p1's single column. In the standard profile each section
   // owns its own visible children and hit areas. Keep the clock live.
   if(sections814){
-    // Freeze the inputs before the optional local draw. The map, live
-    // header, all service labels and controls keep their original views.
     const statsGap=short?4:height>=590?8:7
     const statsView=statistics558({...p,portrait:true,compact814:true},statsGap)
-    const counters=p.capture814?p.capture814(width-24,statsView,2*statsGap+30+(statsGap>=8?5:3)):()=>statsView
     const net=networkCard()()
     const traffic=p.composeTraffic814()
     const services=<VStack spacing={tileGap} padding={inset} frame={flex} background={plate814()}>
       {header(first)}{serviceRow(first.start)}{serviceRow(first.start+3)}
     </VStack>
-    const emit=()=> <VStack {...portraitColumn814(p.canvas640,rowGap,edge,{instant:p.motion813===1})}>
-      {top}{net}{counters()}{traffic()}{services}
+    return <VStack {...portraitColumn814(p.canvas640,rowGap,edge,{instant:p.motion813===1})}>
+      {top}{net}{statsView}{traffic}{services}
     </VStack>
-    return p.capture814?emit:emit()
   }
   // Only the two passive rows can be composited. Keep the entire header interactive.
   const tiles=tall&&!p.flat810?block(first.start?'AI':'流媒体',width-24-2*inset,<VStack spacing={tileGap}>

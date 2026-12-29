@@ -49,12 +49,12 @@ import {
   updateGistComment,
 } from "../api/githubApi"
 import type { GitHubGist, GitHubGistComment, GitHubGistFile } from "../types/github"
-import { getVerifiedUser, hasToken } from "../services/authStore"
+import { getVerifiedUser, guardAccount, hasToken } from "../services/authStore"
 import { isGistPinned, togglePinnedGist } from "../services/remoteStore"
 import { deleteGistSnapshot, getGistSnapshot, saveGistSnapshot } from "../services/detailCache"
 import { downloadAndPresentFile } from "../services/fileDownloader"
 import { AvatarView } from "../components/AvatarView"
-import { BusyOverlay } from "../components/BusyOverlay"
+import { BusyOverlay, useFileBusy } from "../components/BusyOverlay"
 import { DiffViewer } from "../components/DiffViewer"
 import { FileChangeSwitcher } from "../components/FileChangeSwitcher"
 import { FormSheet } from "../components/FormSheet"
@@ -116,6 +116,7 @@ function GistFileEditorView({
   gistId,
   filename,
   initialContent,
+  isNew = false,
   readOnly = false,
   onClose,
   onSaved,
@@ -123,11 +124,14 @@ function GistFileEditorView({
   gistId: string
   filename: string
   initialContent: string
+  isNew?: boolean
   readOnly?: boolean
   onClose: () => void
   onSaved: (updated: GitHubGist) => void
 }) {
   const baselineRef = useRef(initialContent)
+  const creatingFile = useRef(isNew)
+  const checkAccount = useMemo(() => guardAccount(), [])
   const editor = useMemo(() => {
     try {
       return {
@@ -147,6 +151,7 @@ function GistFileEditorView({
   const [status, setStatus] = useState("")
   const selection = useObservable(0)
   const [viewKind, setViewKind] = useState(0)
+  const [modified, setModified] = useState(false)
   const [diffStats, setDiffStats] = useState<{ added: number; deleted: number } | null>(null)
   const [diff, setDiff] = useState<FileDiff | null>(null)
   const [diffRevision, setDiffRevision] = useState(0)
@@ -197,7 +202,10 @@ function GistFileEditorView({
       controller.onContentChanged = () => {
         if (!aliveRef.current) return
         if (statsTimerRef.current) clearTimeout(statsTimerRef.current)
-        statsTimerRef.current = setTimeout(() => void computeDiff(true), 700)
+        const changed = controller.content !== baselineRef.current
+        setModified(changed)
+        if (changed) statsTimerRef.current = setTimeout(() => void computeDiff(true), 700)
+        else setDiffStats(null)
       }
     }
 
@@ -239,17 +247,26 @@ function GistFileEditorView({
     try {
       const live = await controller.getContent()
       if (!live) throw new Error("GitHub Gist 不允许保存空文件")
+      checkAccount()
       const latest = await getGist(gistId)
       if (!aliveRef.current) return
       const remote = latest.files.find(f => f.filename === filename)
-      if (!remote || remote.truncated || remote.content !== baselineRef.current) {
+      checkAccount()
+      if (creatingFile.current) {
+        if (latest.files.some(f => f.filename.toLowerCase() === filename.toLowerCase())) {
+          throw new Error("远端已存在同名文件，未覆盖。请保留草稿并更换文件名。")
+        }
+      } else if (!remote || remote.truncated || remote.content !== baselineRef.current) {
         throw new Error("远端文件已变化或无法核对，未覆盖。草稿已保留，请复制后刷新比较。")
       }
       const updated = await updateGist(gistId, {
         files: { [filename]: { content: live } },
       })
       if (!aliveRef.current) return
+      checkAccount()
+      creatingFile.current = false
       baselineRef.current = live
+      setModified(controller.content !== live)
       const cleanDiff = diffTextsToFileDiff(filename, live, live, false)
       setDiffStats(null)
       setDiff(cleanDiff)
@@ -268,6 +285,7 @@ function GistFileEditorView({
   return (
     <VStack
       navigationBarBackButtonHidden={true}
+      tabBarVisibility="hidden"
       spacing={0}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       background={{ light: "white", dark: "#242424" }}
@@ -295,6 +313,7 @@ function GistFileEditorView({
         <FileChangeSwitcher
           selection={selection}
           disabled={busy}
+          modified={modified}
           stats={diffStats}
           content={<LocalCodeEditor controller={controller} onBack={handleClose} />}
           changes={
@@ -433,7 +452,7 @@ function GistCommentEditorSheet({
 }
 
 type GistNavTarget =
-  | { kind: "editor"; filename: string; content: string; readOnly?: boolean }
+  | { kind: "editor"; filename: string; content: string; isNew?: boolean; readOnly?: boolean }
   | { kind: "revisions" }
   | { kind: "forks" }
   | { kind: "gist"; gistId: string }
@@ -475,7 +494,7 @@ export function GistDetailPage({
   const [loading, setLoading] = useState(!seedGist || seedGist.files.every((f) => f.content === undefined))
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [busyMessage, setBusyMessage] = useState<string | null>(null)
+  const { busyMessage, setBusyMessage, showFileOpening, openingFile } = useFileBusy()
   const [navTarget, setNavTarget] = useState<GistNavTarget | null>(null)
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
   const [showDeleteAlert, setShowDeleteAlert] = useState(false)
@@ -691,7 +710,7 @@ export function GistDetailPage({
     if (busyMessage) return
     // 列表摘要（content === undefined）禁止直接以空字符串进入可编辑模式，避免误保存清空原文件
     if (!file.truncated && file.content === undefined) {
-      setBusyMessage(`正在拉取 ${file.filename} 内容…`)
+      if (!showFileOpening(`正在拉取 ${file.filename} 内容…`)) return
       try {
         const fresh = await getGist(gistId)
         if (!aliveRef.current) return
@@ -720,7 +739,7 @@ export function GistDetailPage({
       }
       return
     }
-    setBusyMessage(`正在拉取 ${file.filename} 完整内容…`)
+    if (!showFileOpening(`正在拉取 ${file.filename} 完整内容…`)) return
     try {
       const fullText = await fetchGistRawContent(file.rawUrl)
       if (!aliveRef.current) return
@@ -850,7 +869,7 @@ export function GistDetailPage({
       showToast(`已存在同名文件「${clean}」`, "warning")
       return
     }
-    setNavTarget({ kind: "editor", filename: clean, content: "\n", readOnly: false })
+    setNavTarget({ kind: "editor", filename: clean, content: "", isNew: true, readOnly: false })
   }
 
   async function handleRenameFile(file: GitHubGistFile) {
@@ -959,7 +978,7 @@ export function GistDetailPage({
       refreshable={async () => {
         await Promise.all([loadAll(false), loadComments(1, true)])
       }}
-      overlay={busyMessage ? { alignment: "center", content: <BusyOverlay title={busyMessage} /> } : undefined}
+      overlay={busyMessage ? { alignment: "center", content: <BusyOverlay title={busyMessage} dimBackground={!openingFile} /> } : undefined}
       toast={
         toastState
           ? {
@@ -1019,6 +1038,7 @@ export function GistDetailPage({
               gistId={gistId}
               filename={navTarget.filename}
               initialContent={navTarget.content}
+              isNew={navTarget.isNew}
               readOnly={navTarget.readOnly ?? !isOwnGist}
               onClose={() => setNavTarget(null)}
               onSaved={(updated) => {

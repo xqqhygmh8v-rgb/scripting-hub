@@ -1,7 +1,7 @@
 // 组件启动、原生操作和提交回执
 import { speedStamp491 } from './client'
 import { deliveryFor546, fits546, pendingDelivery562, recordDelivery546, recoveredPart560, reusable531, tapKey533 } from './delivery'
-import { cached535, finishRegular562, flightV53, journalV53, ownDiagV53, pendingWake, priorRuns531, recordRegular, regularHistory, rowV53, stepV53, targetV53, updateWake } from './journal'
+import { cached535, checkpoint812, finishRegular562, flightV53, journalV53, ownDiagV53, pendingWake, priorRuns531, recordRegular, regularHistory, rowV53, stepV53, targetV53, updateWake } from './journal'
 import { newerResult } from './platforms'
 import { schedule, samePlan803 } from './schedule'
 import { fastNext } from './snapshots'
@@ -280,7 +280,7 @@ export function noteForeground562(){
 function deadlineOwner814(x:any,size:string){
  if(!x||x.v!==radarVersion||!x.card||x.failed||x.fallback||x.trial||x.tap||
     x.outage812||x.failures||x.chart?.error||!(x.basic>0&&x.stat>0&&x.stat<=x.basic)||
-    !(x.post>=x.at&&x.bridge>=x.post&&x.end>=x.bridge&&x.next>x.post&&x.next-x.post<=301000)||
+    !(x.post>=x.at&&x.bridge>=x.post&&(x.end>=x.bridge||x.terminal810===true&&!x.end&&x.source==='常规')&&x.next>x.post&&x.next-x.post<=301000)||
     !['待测补齐','预算补测','检测复查'].includes(x.why))return ''
  if(x.source==='维护同步'){
    if(!x.batch||x.expected!==x.basic||x.aligned)return ''
@@ -368,7 +368,7 @@ export function startWidget(family='systemLarge',slot='默认'){
   const source=direct?q.source:automatic?'尺寸协同':peer?'疑似点击联动':handoff546?'维护同步':explicit531?(explicit531.key===key531?'手动重提':'重提联动'):duplicate531?'短时再启动':foreground562?'打开脚本':'常规'
   const tag=begin+'-'+Math.floor(Math.random()*2**53).toString(36)
   if(sizes501.includes(size)){
-    prependWake740('wake500'+size,{at:begin,tag,targetAt:!fast&&expected||undefined,fast:fast||undefined,maintenance570:source==='维护同步'||undefined,interaction570:direct||!!peer||!!explicit531||undefined,peer:peer||undefined,auto535:automatic||undefined,version:radarVersion})
+    prependWake740('wake500'+size,{at:begin,tag,targetAt:!fast&&(prior531?.rankWake812&&begin<expected-65000?prior531.rankWake812:expected)||undefined,fast:fast||undefined,maintenance570:source==='维护同步'||undefined,interaction570:direct||!!peer||!!explicit531||undefined,peer:peer||undefined,auto535:automatic||undefined,version:radarVersion})
   }
   // A sibling slot may have replaced the size-wide diagnostic. Prefer the
   // already loaded slot journal; a missing return alone is not an interruption.
@@ -385,7 +385,7 @@ export function startWidget(family='systemLarge',slot='默认'){
   const trial=trial540()
   const run={trial:trial==='B'?undefined:trial,slot,tapKey,foreground562,ipStart560,lightRev551,staleTap:!!click?.stale||!!latencyFrame,tapAt:click?.when||0,cold,interrupted,targetAt,version:radarVersion,begin,tag,source,size,id:direct?q.id:automatic?linked.id:peer?reload.id:handoff546?.id||explicit531?.id||duplicate531?.id||'',handoff546}
   if(sizes501.includes(size)&&!priorCard?.trial&&priorCard?.key===key531)Object.defineProperty(run,'priorView760',{value:{
-    holdSheet814:priorCard.chart?.holdSheet814,
+    attempt810:priorCard.terminal810===true&&!priorCard.failed?priorCard.bridge:undefined,
     owner814:priorCard===prior531?deadlineOwner814(priorCard,size):'',
     batch805:priorCard===prior531&&priorCard.source==='维护同步'&&priorCard.batch,
     sameTap805:priorCard===prior531&&source==='基础按钮'&&!!run.tapAt&&priorCard.tap===run.tapAt&&
@@ -401,7 +401,8 @@ export function startWidget(family='systemLarge',slot='默认'){
       last.tag===prior531.id&&last.preparedOnly&&!last.returnedAt?last.at:undefined,
     plan:lastPlan?{at:lastPlan.post,date:lastPlan.next,why:lastPlan.why,
       rounds:lastPlan.rounds,delays:lastPlan.delays,failures:lastPlan.failures}:null,
-    previous:priorCard?{burst802:priorCard===prior531&&!priorCard.trial&&priorCard.burst802,id:priorCard.id,at:priorCard.post,basic:priorCard.basic,stat:priorCard.stat,state620:priorCard.state620,card:true,direct540:priorCard.direct540,
+    previous:priorCard?{rankWake812:priorCard===prior531?priorCard.rankWake812:undefined,burst802:priorCard===prior531&&!priorCard.trial&&priorCard.burst802,id:priorCard.id,at:priorCard.post,basic:priorCard.basic,stat:priorCard.stat,state620:priorCard.state620,card:true,direct540:priorCard.direct540,
+      terminal810:priorCard===prior531&&priorCard.terminal810===true&&bridged(priorCard)&&priorCard.source==='常规',
       bridgeAt:bridged(priorCard)?priorCard.bridge:undefined,returnedAt:priorCard.end}:matching531&&!unbridged&&last.version===radarVersion?last:null,
     sibling:!matching531&&last?.version===radarVersion&&last.slot&&slot527(last.slot)===last.slot&&last.slot!==slot&&last.peerValid&&!last.fallback&&
       last.card&&last.returnedAt>=last.at&&last.returnedAt<=begin&&last.at>=last.basic?last.basic:0,
@@ -426,6 +427,7 @@ export function markWidget(run:Run,stage:string,info:any={}){
     submitted={...plan,date,why:date<plan.date-1500?(info.trigger||'提前调度'):plan.why}
   }
   stepV53(run,stage,submitted?{...info,date:submitted.date,plan:submitted}:info)
+  if(stage==='桥接调用'&&info.terminal810)checkpoint812(run,true)
   if(info.chart){const {chart:_chart,...rest}=info;info=rest}
   if(stage==='实例读毕'||stage==='实例组装'||stage==='桥接调用')return
   const key='diag452'+run.size
@@ -543,7 +545,7 @@ export function rescueState610(slot:string,activeOnly=false){
  if(activeOnly&&(!x.first||x.failed||x.confirmed||!recent(Math.max(x.first,x.seen||0,x.retry||0,x.reissued||0),1200000)))return null
  if(x.version===radarVersion)return x
  // Only import a previously rendered, well-formed older card for this slot.
- if(!['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6','8.0.7','8.0.8','8.0.9','8.0.10','8.0.11','8.0.12','8.0.13','8.0.14'].includes(x.version)||x.failed||!Number.isSafeInteger(x.at)||typeof x.id!=='string'||
+ if(!['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6','8.0.7','8.0.8','8.0.9','8.0.10','8.0.11','8.0.12','8.0.13','8.0.14','8.0.15','8.1.0','8.1.1'].includes(x.version)||x.failed||!Number.isSafeInteger(x.at)||typeof x.id!=='string'||
     !x.id.startsWith(x.at+'-')||!/^\d{4}$/.test(x.code)||!(x.first>=x.at&&x.posted>=x.first)||
     !recent(x.posted,172800000))return null
  if(x.seen!=null&&!(x.seen>=x.first&&recent(x.seen,172800000)))return null

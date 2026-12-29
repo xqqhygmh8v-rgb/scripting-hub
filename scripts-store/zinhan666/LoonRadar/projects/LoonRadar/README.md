@@ -13,11 +13,12 @@
 
 [快速开始](#快速开始)　·　[小号与中号](#小号与中号)　·　[应用内界面](#应用内界面)　·　[定时维护](#设置定时维护)　·　[桌面仍显示旧数据](USAGE.md#提交返回后桌面仍旧)
 
-## v8.0.15 更新
+## v8.1.2 更新 · Build 004
 
-- **节点流量排行**　顶部统计更新后，组件会记住仍需补采的排行。当前隧道、今日、近 24 小时分别记录进度，同一范围由各尺寸和实例共享。
-- **主统计优先**　拿到新统计后无需等待额外的排行补采。补采用时受原有运行期限和 1.2 秒上限共同约束。时间不足时仍显示可用的旧榜及原采样时间。[了解排行时间](USAGE.md#竖屏节点流量)
-- **竖屏刷新与诊断**　减少同一快照重复唤醒造成的刷新目标推迟。「复制竖屏对照」可帮助核对标准布局与轻量数据的提交时间、请求数和画面码。
+- **竖屏标准布局**　保留地图、七行排行和六项服务。长节点名使用独立文本框，避免换行后把相邻名称挤到错误的行。
+- **主统计优先**　常规唤醒拿到新统计后，不再额外等候节点排行。若排行持续落后，脚本会在可用时间内补采，并在符合条件时申请提前复查。[了解排行时间](USAGE.md#竖屏节点流量)
+- **流量核对**　分来源合并和慢查询取得分组小计后，有足够时间就再核实一次总量。核对未完成时保留原采样时间和提示。
+- **刷新诊断**　区分仅调用前登记、实际返回和未确认。仅登记的提交不计入返回率。系统可能延后复查，真机桌面连续自然刷新仍待验证。
 
 **核对刷新**　标题栏的「统计」时间对应请求统计采样。绿色时钟显示隧道运行时长。接口返回后，iOS 仍需调度桌面重绘。若桌面长时间未变，可在「诊断 → 按实例追踪刷新」核对同一实例的画面码。[查看排查步骤](USAGE.md#按实例追踪刷新)
 
@@ -88,7 +89,7 @@
 
 - 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v8.0.15 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v8.0.15) · [导入指定版 v8.0.15](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.0.15%2FLoonRadar-Share.scripting%22%5D) · [下载 v8.0.15](https://github.com/zinhan666/LoonRadar/releases/download/v8.0.15/LoonRadar-Share.scripting)
+- [v8.1.2 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v8.1.2) · [导入指定版 v8.1.2](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.1.2%2FLoonRadar-Share.scripting%22%5D) · [下载 v8.1.2](https://github.com/zinhan666/LoonRadar/releases/download/v8.1.2/LoonRadar-Share.scripting)
 - 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。平台图标与离线地图均随安装包提供。
 
 <details>

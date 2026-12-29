@@ -1,10 +1,10 @@
 // 按尺寸与实例记录启动、提交和返回
 import type { Run } from './lifecycle'
-import { radarVersion, get, hour, memo, packWake, patchWake750, raw525, recent, sizes501, unpackWake, versioned, wakeKey } from './storage'
+import { radarVersion, radarBuild, get, hour, memo, packWake, patchWake750, raw525, recent, sizes501, unpackWake, versioned, wakeKey } from './storage'
 
 export const pendingWake=new WeakMap<Run,{snapshot?:boolean,direct562?:boolean}>()
 
-export function updateWake(run:Run,flags:{returned?:boolean,snapshot?:boolean,direct562?:boolean,skip?:boolean}){
+export function updateWake(run:Run,flags:{before812?:boolean,stat812?:number,returned?:boolean,snapshot?:boolean,direct562?:boolean,skip?:boolean}){
  const key='wake500'+run.size,packed=wakeKey(key)
  if(patchWake750(packed,run.tag,flags))return
  const data=raw525(packed)
@@ -98,7 +98,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
   let x=flightV53.get(run)
   if(!x){
    if(stage!=='启动')return
-   x={v:radarVersion,id:run.tag,at:run.begin,key:run.size+'.'+run.slot,source:['常规','打开脚本','维护同步','节点流量','切换统计范围','基础按钮','下载轻测','下载深测','IP 检测','节点延迟','尺寸协同','疑似点击联动','版本升级','快照逾期','保存授权','强制重读','流媒体分区','AI 分区','更换测速组','竖屏恢复','手动重提','重提联动','短时再启动'].includes(run.source)?run.source:'其他',
+   x={v:radarVersion,build810:radarBuild,id:run.tag,at:run.begin,key:run.size+'.'+run.slot,source:['常规','打开脚本','维护同步','节点流量','切换统计范围','基础按钮','下载轻测','下载深测','IP 检测','节点延迟','尺寸协同','疑似点击联动','版本升级','快照逾期','保存授权','强制重读','流媒体分区','AI 分区','更换测速组','竖屏恢复','手动重提','重提联动','短时再启动'].includes(run.source)?run.source:'其他',
       batch:run.handoff546?.id,expected:run.handoff546?.basic||run.handoff546?.partAt,
       tap:run.tapAt||undefined,target:run.targetAt||undefined,cold:run.cold||undefined}
    const context=priorRuns531.get(run)
@@ -129,7 +129,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
     // may inherit a bridge checkpoint made for another layout or sample.
     if(x.post){
       if(i.fallback)x.originalPost=x.post
-      x.bridge=undefined
+      x.bridge=undefined;x.rankWake812=undefined;x.terminal810=undefined
     }
     x.ip=i.ipSample560||i.ipHistory580||x.ip;x.speed=i.speed?.rev||x.speed;x.latency=i.latencyAt||x.latency
     x.speedSample710=i.speed?.sampleAt710
@@ -194,7 +194,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
     if(!x.prepared)x.end=now
   }else if(stage==='桥接调用'){
     // Persist the final checkpoint before entering Widget.present. A host can end here.
-    x.bridge=i.at
+    x.bridge=i.at;x.rankWake812=i.rankWake812;x.terminal810=i.terminal810||undefined
   }else if(stage==='提交返回'){
     if(!x.post)return
     x.end=i.returned??now;x.prepared=false
@@ -242,6 +242,19 @@ export function recordRegular(now:number,ok:boolean,prior:any,pending=false){
   const next=[{at:now,tag:prior.tag,pending,candidate:ok,mem:prior.cache==='已写入'?prior.mem:undefined,version:prior.version,ok:ok&&!pending,reused:cached535(prior),basic:prior.basic||0},...h]
   if(!pending)savePoints514(prior.size,next)
   memo('regularLog474'+prior.size,next.slice(0,12))
+}
+
+// A terminal bridge deliberately has no return observer. Never promote it
+// to a successful receipt or add it to the completed snapshot series.
+export function checkpoint812(run:Run,before812:boolean){
+  const stat812=before812?flightV53.get(run)?.stat:undefined
+  updateWake(run,{before812,stat812})
+  const rows=regularHistory(run.size)
+  const row=rows.find(x=>x.tag===run.tag&&x.version===run.version)
+  if(!row||row.ok)return
+  if(before812){delete row.pending;row.before812=true}
+  else {delete row.before812;row.pending=true}
+  memo('regularLog474'+run.size,rows)
 }
 
 // Concurrent presentations of the same size can return in the opposite order.

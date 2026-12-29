@@ -1,4 +1,4 @@
-import {renderModes814,selectRender814,presentation813,iconModes813,selectIcons813,motionModes813,selectMotion813,clockMode813,clockModes813,selectClock813,atlasMode813,atlasModes813,selectAtlas813,radarLabel,view550,saveView550,versioned,memo} from './storage'
+import {submitModes810,selectSubmit810,renderModes814,selectRender814,presentation813,iconModes813,selectIcons813,motionModes813,selectMotion813,clockMode813,clockModes813,selectClock813,atlasMode813,atlasModes813,selectAtlas813,radarBuild,radarLabel,view550,saveView550,versioned,memo} from './storage'
 import { prepareDelivery546 } from './delivery'
 import { portraitBrief814, health551, noteUpgrade792, audit525, autoCoverage, automaticCount, batchesV53, beforeOpen546, binding470, compareIntervals, confirmV53, cooperation526, delivery532, deliveryStatus546, diagnostics, instanceReportV53, intervalSummary, maintenanceState523, optionsV53, recover518, reshow531, seenOptionsV53, sourceCounts523, tapInfo } from './diagnostics'
 import { deep, diagnose, environment520, sampleDetails, serviceDetails, speedIP, summary520, type DeepMode } from './inspection'
@@ -407,6 +407,14 @@ function Setup() {
   const [motionChoice813,showMotion813]=useState<number>(current813.motion)
   const [iconChoice813,showIcon813]=useState<number>(current813.icons)
   const [renderChoice814,showRender814]=useState<number>(current813.render814)
+  const [submit810,showSubmit810]=useState<number>(current813.submit810)
+  async function changeSubmit810(i:number){
+    if(busy||i===presentation813().submit810)return
+    if(!selectSubmit810(i)){showPortrait('提交方式未能保存');return}
+    showSubmit810(i)
+    try{await requestLayout812();showPortrait('已选择'+submitModes810[i]+'，请核对桌面统计')}
+    catch{showPortrait('提交方式已保存，等待下次组件启动')}
+  }
   async function changeRender814(i:number){
     const old=presentation813().render814
     if(busy||i===old){showRender814(old);return}
@@ -524,9 +532,12 @@ function Setup() {
           return result+' · '+request527()
         },showPortrait))}
         {action('恢复对照 · 默认标准、p1 轻量',async()=>showPortrait(await restorePair812(requestLayout812)))}
-        {hint('竖屏标准地图 · 分区标准与轻量页共用单列布局。切换渲染保留地图、排行、服务和操作，轻量页不变。分区合成仅试绘统计和排行，失败或内存不足时沿用原生内容。')}
+        {hint('竖屏标准地图 · 分区标准与轻量页共用单列布局。切换渲染保留地图、排行、服务和操作，轻量页不变。压平标准使用原生文字和图形。')}
         <HStack spacing={5}>{renderModes814.map((name,i)=><Button key={name} buttonStyle="plain"
           action={()=>changeRender814(i)}>{pill(name,renderChoice814===i)}</Button>)}</HStack>
+        {hint('常规完整统计提交 · 跟随布局时，压平标准只登记调用前状态。维护、按钮与恢复保留回执。')}
+        <HStack spacing={5}>{submitModes810.map((name,i)=><Button key={name} buttonStyle="plain"
+          action={()=>changeSubmit810(i)}>{pill(name,submit810===i)}</Button>)}</HStack>
         {hint('竖屏标准地图 · 仅切换底图绘制方式。轻量数据、采样、按钮和刷新间隔保持不变。')}
         <HStack spacing={5}>{atlasModes813.map((name,i)=><Button key={name} buttonStyle="plain"
           action={()=>changeAtlas813(i)}>{pill(name,atlasChoice813===i)}</Button>)}</HStack>
@@ -634,7 +645,7 @@ function Setup() {
     </VStack>
   }
   return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={16}>
-    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>{radarLabel+' · 分享版'}</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
+    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>{radarLabel+' · 分享版 · Build '+radarBuild}</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
     {ready&&picked?card('桌面操作',<VStack spacing={8} alignment="leading">
       {hint(key==='base'||key==='board'||key==='range'?'核对本机 Loon 数据并请求桌面刷新。':'会联网检测，可能使用蜂窝和代理流量。')}
       {action(picked[1],runPicked,true)}

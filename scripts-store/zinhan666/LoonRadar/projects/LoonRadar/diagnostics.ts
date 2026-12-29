@@ -7,7 +7,7 @@ import { backlog, cachedRoutes, item, ipPause580, lightCheckAt, primaryReady, re
 import { samePlan803, upgradeHeld801, hold536, inactive528, overdue535, peerWait536, upgradeKey792, quietUpgrade792, canRequestUpgrade792 } from './schedule'
 import { basic, fastNext, peer521 } from './snapshots'
 import { all525 } from './statistics'
-import { priority527, radarVersion, beforeReset, counter520, epoch525, fault520, get, hidden521, hour, maintenanceOn, memo, period523, recent, sizes501, stamp451, versioned, watched527 } from './storage'
+import { priority527, radarVersion, radarBuild, beforeReset, counter520, epoch525, fault520, get, hidden521, hour, maintenanceOn, memo, period523, recent, sizes501, stamp451, versioned, watched527 } from './storage'
 import { flowBytes, flowScope, previousBase, ranges, savedBoard, trafficPercent } from './traffic'
 
 export async function audit525(){
@@ -154,6 +154,7 @@ function statusV53(x:any){
  if(x.doubleFail)return '两次提交失败'
  if(x.fallback)return x.end?'简化返回':'简化未确认'
  if(x.failed)return '执行或提交异常'
+ if(x.terminal810&&x.bridge&&!x.end)return '调用前登记 · 桌面待核对'
  if(x.end)return !x.card?'提示页返回':x.basic?(x.expected&&x.basic<x.expected?'较早快照返回':'完整返回'):x.state620||x.stat||x.part?'分项返回':'无基础样本返回'
  if(x.post)return x.bridge?'已到调用前，未确认返回':'仅登记，未见调用前记录'
  if(x.build)return '已进入组装，提交未记录'
@@ -181,17 +182,8 @@ function batchLineV53(b:any){
 // diagnostic error text or per-request data. Do not infer screen adoption.
 // The short comparison is copied for support. Only emit known categories,
 // never error messages, raw view properties or network details.
-function portraitNote814(value:unknown){
- if(typeof value!=='string'||value.length>56)return ''
- const s=value.replace(/^保留原生，/,'')
- if(/^(区域尺寸|分区宽度|排行尺寸|像素上限) [1-9][0-9]{2,3}×[1-9][0-9]{2,3}$/.test(s))return '（'+s+'）'
- if(/^(绘图拒绝|合成异常) · (内存提示|不支持|尺寸提示|编解码提示|取消提示|宿主超时提示|未分类|无说明)$/.test(s))return '（'+s+'）'
- return ['排行布局','合成冷却中','余时不足','余量保护','尺寸保护','宿主未提供绘图','合成超时',
-   '合成后余量不足','无绘图结果','数据大小异常','实际尺寸异常','外观校验未通过','分区裁切未通过',
-   '合成提交拒绝','布局未匹配','交互、分项或重对齐'].includes(s)?'（'+s+'）':''
-}
 export function portraitBrief814(){
- const lines=['Loon Radar '+radarVersion+' 竖屏提交对照 · 桌面待核对']
+ const lines=['Loon Radar '+radarVersion+' Build '+radarBuild+' 竖屏提交对照 · 桌面待核对']
  for(const slot of slotsV53){
    const items=journalV53('竖屏.'+slot).filter(x=>x.v===radarVersion&&Number.isSafeInteger(x.at))
    if(!items.length)continue
@@ -200,18 +192,18 @@ export function portraitBrief814(){
    for(const x of items){
      if(!x.card||x.fallback||x.trial||x.failed||!x.bridge||!x.post||x.bridge<x.post||!x.stat||!Number.isSafeInteger(x.chart?.count810))continue
      const c=x.chart
-     const style=c.layout811==='轻量数据'?'轻量':c.sheet814?'分区合成':
-       c.render814===2?(c.holdSheet814>x.at?'合成退避':'合成未使用')+portraitNote814(c.note814):
+     const style=c.layout811==='轻量数据'?'轻量':c.render814===2&&c.sections814===5?'压平标准':
        c.render814===1&&c.sections814===5?'分区标准':c.render814===0?'原标准':'原生'
      const end=x.end>=x.bridge
-     const k=x.stat+'/'+c.count810+'/'+style+'/'+end
+     const k=x.stat+'/'+c.count810+'/'+style+'/'+end+'/'+x.build810
      if(seen.has(k))continue
      seen.add(k)
      const kind=x.tap?'交互':x.source==='维护同步'?'维护':x.source==='常规'?'常规':'其他'
      const code=typeof x.code==='string'&&/^\d{4}$/.test(x.code)?' · 码 '+x.code:''
+     const build=x.build810&&x.build810!==radarBuild?' · Build '+x.build810:''
      const gap=Number.isSafeInteger(x.held814)&&x.held814>0?' · 保持目标 '+x.held814+' ms':''
-     lines.push(timeV53(x.stat)+' · '+c.count810+' · '+style+' · '+kind+code+' · '+
-       (end?'返回 '+timeV53(x.end):'已调用，未见返回')+gap)
+     lines.push(timeV53(x.stat)+' · '+c.count810+' · '+style+' · '+kind+code+build+' · '+
+       (end?'返回 '+timeV53(x.end):x.terminal810?'调用前登记 '+timeV53(x.bridge):'未确认返回')+gap)
      if(seen.size>=4)break
    }
    if(!seen.size)lines.push('保留记录中未见可对照的统计提交')
@@ -314,9 +306,8 @@ function instanceLineV53(x:any,seen:any){
  }
  if(x.chart?.render814===0||x.chart?.render814===1||x.chart?.render814===2){
    const n=x.chart.sections814
-   const name=['原标准','分区标准','分区合成'][x.chart.render814]
-   const detail=x.chart.render814===2?' · '+(x.chart.note814||'原生直绘')+
-     (Number.isSafeInteger(x.chart.ms814)?' · '+x.chart.ms814+' ms':''):''
+   const name=['原标准','分区标准','压平标准'][x.chart.render814]
+   const detail=x.build810?' · Build '+x.build810:''
    segments.push('标准页渲染 · '+name+(x.chart.render814===0?'':n===5?' · 五区':' · 原生回退')+detail)
  }
  if(x.chart?.icons813===0)segments.push('服务图标 · 文件图标')
@@ -354,7 +345,7 @@ function instanceLineV53(x:any,seen:any){
  if(x.newer535)segments.push('返回时已见更新快照 '+t(x.newer535)+' · 本次提交内容不变，待下次启动核对')
  if(x.failed)segments.push('异常 '+t(x.failed))
  if(Number.isSafeInteger(x.held814)&&x.held814>0)segments.push('保留上轮目标 · 避免后移 '+x.held814+' ms')
- if(x.post)segments.push((x.basic?'提交快照 '+t(x.basic):x.state620||x.stat||x.part?'提交分项 · 状态 '+t(x.state620??x.sample)+' · 统计 '+t(x.stat):'提交快照 —')+' · 下次目标 '+t(x.next))
+ if(x.post)segments.push((x.basic?'提交快照 '+t(x.basic):x.state620||x.stat||x.part?'提交分项 · 状态 '+t(x.state620??x.sample)+' · 统计 '+t(x.stat):'提交快照 —')+' · 下次目标 '+t(x.next)+(x.rankWake812?' · 提前申请排行复查 '+t(x.rankWake812):''))
  if(!x.post&&x.build)segments.push('组装所用快照 '+t(x.basic))
  if(x.expected)segments.push('登记采样或快照 '+t(x.expected)+(x.post&&x.basic?(x.expected===x.basic?' · 一致':x.expected<x.basic?' · 使用后续快照':' · 早于登记'):' · 未提交完整快照'))
  const tapped=versioned('manual451.visible600.'+x.key)?.matched===x.id
@@ -682,7 +673,7 @@ export function cooperation526(){
 }
 
 export function compareIntervals(previous=false){
- const prior=['8.0.14','8.0.13','8.0.12']
+ const prior=['8.1.1','8.1.0','8.0.15']
  const versions=previous?prior:[radarVersion,...prior.slice(0,2)]
  const fmt=(ms:number)=>(ms/60000).toFixed(1)
  const describe=(ts:number[])=>{
@@ -691,7 +682,7 @@ export function compareIntervals(previous=false){
    const sorted=gaps.slice().sort((a,b)=>a-b),n=gaps.length
    return n?fmt(gaps[0])+' / '+fmt((sorted[(n-1)>>1]+sorted[n>>1])/2)+' / '+fmt(sorted[n-1])+'（'+n+'段）':points.length?'仅一次':'无记录'
  }
- return ['近 24 小时 · 最近 / 中位 / 最长（分钟）','常规为未匹配快速请求的启动，可能含切换尺寸。本版按返回的完整快照去重，旧版可能含未返回的提交。距末次快照不计入间隔。'].concat(sizes501.map(k=>{
+ return ['近 24 小时 · 最近 / 中位 / 最长（分钟）','常规为未匹配快速请求的启动，可能含切换尺寸。本版按返回的完整快照去重，仅登记调用前状态的帧不计入。距末次快照不计入间隔。'].concat(sizes501.map(k=>{
    const raw=get('wake500'+k),h=regularHistory(k)
    return k+'\n'+versions.map(v=>{
      const times=(Array.isArray(raw)?raw:[]).filter(w=>w?.version===v&&!w.fast&&recent(w.at,86400000)).map(w=>w.at)
@@ -715,16 +706,20 @@ export function intervalSummary(){
  const group=(name:string,x:any[])=>name+' '+x.length+' 次，返回 '+x.filter(w=>w.returned).length+' 次'
  const breakdown=all.length?'\n'+[group('全部',all),group('常规',wakes),group('维护',maintenance),group('交互',taps),group('其他',other)].join(' · '):''
  const nWake=wakes.length
- const rate=(flag:string)=>nWake?Math.round(100*wakes.filter(w=>w[flag]&&(flag!=='snapshot'||w.returned)).length/nWake)+'%':'—'
+ const observed=wakes.filter(w=>!w.before812||w.returned)
+ const attempts=wakes.filter(w=>w.before812&&!w.returned)
+ const clocks=new Set(attempts.map(w=>w.stat812).filter(t=>Number.isSafeInteger(t)&&t>0))
+ const counts=' · 仅调用前登记 '+attempts.length+'（不同统计时刻 '+clocks.size+'） · 可观察 '+observed.length+' · 实际返回 '+observed.filter(w=>w.returned).length
+ const rate=(flag:string)=>observed.length?Math.round(100*observed.filter(w=>w[flag]&&(flag!=='snapshot'||w.returned)).length/observed.length)+'%':'不适用'
  const dataReturns=wakes.filter(w=>w.returned&&w.snapshot)
  const confirmed=nWake?' · 近期快照返回 '+dataReturns.length+' 次 · 直读 '+(dataReturns.length?Math.round(100*dataReturns.filter(w=>w.direct562).length/dataReturns.length)+'%':'—'):''
- const detail=nWake?' · 常规启动 '+nWake+' · 提交返回 '+rate('returned')+' · 近期快照已返回 '+rate('snapshot')+' · 未确认 '+wakes.filter(w=>!w.returned&&!recent(w.at,30000)).length+' · 预算跳过 '+wakes.filter(w=>w.skip).length:''
+ const detail=nWake?' · 常规启动 '+nWake+counts+' · 提交返回 '+rate('returned')+' · 近期快照已返回 '+rate('snapshot')+' · 未确认 '+observed.filter(w=>!w.returned&&!recent(w.at,30000)).length+' · 预算跳过 '+wakes.filter(w=>w.skip).length:''
  const offsets=wakes.filter(w=>Number.isFinite(w.targetAt)&&w.targetAt>0).map(w=>w.at-w.targetAt).sort((a,b)=>a-b),m=offsets.length
  const lag=m?' · 启动偏差中位 '+fmt((offsets[(m-1)>>1]+offsets[m>>1])/2)+' 分，P95 '+fmt(offsets[Math.ceil(m*.95)-1])+' 分，最晚延后 '+fmt(Math.max(0,offsets[m-1]))+' 分（'+m+' 次）':' · 暂无目标偏差'
  const suffix=t?' · Loon 中位 '+((mem[(t-1)>>1]+mem[t>>1])/2000000).toFixed(1)+' MB（'+t+' 次）':''
  const gaps=points.slice(1).map((x,i)=>points[i]-x),sorted=gaps.slice().sort((a,b)=>a-b),n=gaps.length
  function fmt(x:number){return (x/60000).toFixed(1)}
- return k+' · '+(points.length?'距今 '+fmt(Date.now()-points[0])+' 分 · ':'')+(n?'最近 '+fmt(gaps[0])+' · 中位 '+fmt((sorted[(n-1)>>1]+sorted[n>>1])/2)+' · 最长 '+fmt(sorted[n-1])+' 分（'+n+' 段）':points.length?'仅 1 次':all.length?'暂无常规完整快照':'暂无本版启动记录')+suffix+lag+detail+confirmed+(n?' · 平均 '+fmt(gaps.reduce((a,b)=>a+b,0)/n)+' 分 · 间隔 P95 '+fmt(sorted[Math.ceil(n*.95)-1])+' 分 · 超 15/30 分 '+gaps.filter(x=>x>900000).length+'/'+gaps.filter(x=>x>1800000).length+' 次':'')+breakdown
+ return k+' · '+(points.length?'距今 '+fmt(Date.now()-points[0])+' 分 · ':'')+(n?'最近 '+fmt(gaps[0])+' · 中位 '+fmt((sorted[(n-1)>>1]+sorted[n>>1])/2)+' · 最长 '+fmt(sorted[n-1])+' 分（'+n+' 段）':points.length?'仅 1 次':attempts.length?'暂无常规快照回执，桌面待核对':all.length?'暂无常规完整快照':'暂无本版启动记录')+suffix+lag+detail+confirmed+(n?' · 平均 '+fmt(gaps.reduce((a,b)=>a+b,0)/n)+' 分 · 间隔 P95 '+fmt(sorted[Math.ceil(n*.95)-1])+' 分 · 超 15/30 分 '+gaps.filter(x=>x>900000).length+'/'+gaps.filter(x=>x>1800000).length+' 次':'')+breakdown
  }).join('\n')
 }
 

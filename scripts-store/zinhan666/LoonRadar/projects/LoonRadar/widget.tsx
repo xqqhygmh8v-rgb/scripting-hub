@@ -1,3 +1,4 @@
+import { checkpoint812 } from './journal'
 import { handledBoard814, history812, alignIP780, expired541, frame, latest502 } from './checks'
 import { mixed630, standardRequest630, layout811, noteData620, portraitCard610, recordCard610, rescueState610, lightHint549, markWidget, probeText, receipt532, startWidget, wants527 } from './lifecycle'
 import { mediumIP558, resultTimes } from './platforms'
@@ -6,14 +7,14 @@ import { boot481, healthLevel, local481 } from './snapshots'
 import { stats525 } from './statistics'
 import { presentation813, atlasMode813, beginFrame740, trial540, radarLabel, view550, code530, get, hidden521, lightDelivery546, portraitMode527, slot527, within } from './storage'
 import { reusable531 } from './delivery'
-import { previousBase, boardStamp, classic561, distribution529, flowBytes, flowLayout, flowScope, includeDirectV53, ranges, savedBoard, widgetBoard526 } from './traffic'
+import { planBoard812, previousBase, boardStamp, classic561, distribution529, flowBytes, flowLayout, flowScope, includeDirectV53, ranges, savedBoard, widgetBoard526 } from './traffic'
 import {Base532Intent,Range532Intent,Board532Intent,DownloadIntent,IPRefreshIntent,RefreshIntent,DirectIntent} from './app_intents'
 import { read, regionCode, groupLabel, measurement, speedReading, hasKey } from './client'
 import { plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, Radar, PanelHeader, statistics558, purityTint558 } from './radar'
 import { simulated } from './exit'
 import { targets } from './probes'
 import * as Runtime620 from 'scripting'
-import { Link, VStack, HStack, ZStack, Text, Image, Spacer, Capsule, RoundedRectangle, Button, Path, Script, Widget } from 'scripting'
+import { Link, VStack, HStack, ZStack, Text, Image, Spacer, Capsule, RoundedRectangle, PathShape, Button, Path, Script, Widget } from 'scripting'
 const {green:GREEN,amber:ORANGE,blue:BLUE,ink:T1,muted:T2,card:CARD}=theme500
 const RED:typeof BLUE={light:'#B42A3D',dark:'#FF898E'}
 function fmtBytes(n?: number): string {
@@ -82,6 +83,7 @@ let eligible610=canChoose610&&chart550
 let pref811=eligible610?layout811(slot,true):null
 let data620=pref811?.choice?.enabled?pref811.choice:null
 const rescue610=eligible610&&!data620?portraitCard610(slot):null
+let terminalSent810=false
 const releaseReads740=typeof beginFrame740==='function'?beginFrame740():undefined
 const run=supported&&!testing&&!rescue610?startWidget(compact484?'safe':family471,slot):null!
 let pending610=eligible610&&!rescue610?rescueState610(slot,true):null
@@ -205,6 +207,7 @@ function selectLayout660(){
  atlas813=atlasPlan813()
  const selected813=selectedPresentation813()
  renderChoice814=selected813?.render814
+ submit810=selected813?.submit810
  icons813=selected813?.icons
  clock813=selected813?.clock
  motion813=selected813?.motion
@@ -217,7 +220,7 @@ function sameLayout660(){
  if(eligible610&&layout811(slot).choice?.id!==pref811?.choice?.id)return false
  if(atlas813!==atlasPlan813())return false
  const selected813=selectedPresentation813()
- if(renderChoice814!==selected813?.render814||clock813!==selected813?.clock||motion813!==selected813?.motion||icons813!==selected813?.icons)return false
+ if(submit810!==selected813?.submit810||renderChoice814!==selected813?.render814||clock813!==selected813?.clock||motion813!==selected813?.motion||icons813!==selected813?.icons)return false
  if(!usesDisplay550)return true
  const p=readDisplay550()
  return p.style===display550.style&&p.skin===display550.skin&&p.region===display550.region&&p.masked===display550.masked
@@ -231,7 +234,7 @@ function newerBase660(base:any){
 }
 let saved812:ReturnType<typeof history812>
 let assembly528=0,mode555=''
-let renderChoice814:number|undefined,clock813:number|undefined,motion813:number|undefined,icons813:number|undefined
+let submit810:number|undefined,renderChoice814:number|undefined,clock813:number|undefined,motion813:number|undefined,icons813:number|undefined
 function selectedPresentation813(){
  return atlas813!==undefined&&typeof presentation813==='function'?presentation813():undefined
 }
@@ -239,7 +242,7 @@ let atlas813:number|undefined
 function atlasPlan813(){
  return standard620&&display550.style==='map'&&trial==='B'&&typeof atlasMode813==='function'?atlasMode813():undefined
 }
-let chartInfo:{sheet814?:boolean,ms814?:number,note814?:string,holdSheet814?:number,render814?:number,sections814?:number,atlas813?:number,tile813?:boolean,warm813?:boolean,tileMs813?:number,clock813?:number,leaf813?:number,controls813?:number,motion813?:number,icons813?:number,loadedIcons813?:number,triedIcons813?:number,skipIcons813?:boolean,pass813?:number,stage813?:string,path813?:boolean,layout811?:string,via811?:string,columns811?:boolean,count810?:number,svg810?:boolean,local810?:boolean,warm812?:boolean,rows:number,segments:number,ms:number,scope?:number,error?:boolean,layers620?:string,route630?:string,note630?:string,pass630?:number,request630?:number,rescue630?:string}|undefined
+let chartInfo:{render814?:number,sections814?:number,atlas813?:number,tile813?:boolean,warm813?:boolean,tileMs813?:number,clock813?:number,leaf813?:number,controls813?:number,motion813?:number,icons813?:number,loadedIcons813?:number,triedIcons813?:number,skipIcons813?:boolean,pass813?:number,stage813?:string,path813?:boolean,layout811?:string,via811?:string,columns811?:boolean,count810?:number,svg810?:boolean,local810?:boolean,warm812?:boolean,rows:number,segments:number,ms:number,scope?:number,error?:boolean,layers620?:string,route630?:string,note630?:string,pass630?:number,request630?:number,rescue630?:string}|undefined
 let filter541:number|undefined
 const changedFilter541=()=>filter541!=null&&filter541!==flowScope()+3*Number(!!includeDirectV53())
 let partialClocks551:any={}
@@ -268,14 +271,16 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   const timing555=assembly528?{prepare:Math.max(0,assembly528-run.begin),build:Math.max(0,ready555-assembly528),mode:mode555}:undefined
   // Normal scheduling is slot-aware. Also cover an overriding first-paint
   // deadline or a deadline expiring while the view was being constructed.
-  // On a repeated, already returned same-slot snapshot preserve its actual
+  // On a repeated, already scheduled same-slot snapshot preserve its actual
   // future deadline even inside the final minute. Never request an earlier
   // wake for a tap, failure, expired target or a newly sampled generation.
   const owner811=(run as any).priorView760
-  const sameReturned813=card&&supported&&(!portrait||eligible610)&&!run.trial&&!run.tapAt&&!run.cold&&!run.interrupted&&
+  // A terminal checkpoint may cap a repeat's deadline. It never grants a receipt.
+  const ownerAt810=owner811?.end||owner811?.attempt810
+  const samePlan810=card&&supported&&(!portrait||eligible610)&&!run.trial&&!run.tapAt&&!run.cold&&!run.interrupted&&
     base?.complete&&base.reused&&base.when>0&&owner811?.basic===base.when&&
-    owner811.bridge>=owner811.at&&owner811.end>=owner811.bridge&&owner811.end<=run.begin
-  const inherit811=sameReturned813&&owner811.deadline805>ready555+1000&&owner811.deadline805<ready555+60000&&
+    owner811.bridge>=owner811.at&&ownerAt810>=owner811.bridge&&ownerAt810<=run.begin
+  const inherit811=samePlan810&&owner811.deadline805>ready555+1000&&owner811.deadline805<ready555+60000&&
     (run.targetAt===owner811.deadline805||run.handoff546?.id&&run.handoff546.id===owner811.batch805)
   const earliest=ready555+(card&&!run.tapAt&&!inherit811?60000:1000)
   markWidget(run,'调用界面提交',{fallback:['大','竖屏'].includes(run.size)&&!card})
@@ -283,13 +288,14 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   const owner805=(run as any).priorView760
   const repeatedTap805=owner805?.sameTap805&&owner805.basic>0&&base?.complete&&base.reused&&owner805.basic===base.when
   const deadline805=run.handoff546||repeatedTap805?owner805?.deadline805:run.targetAt
-  const keep804=card&&(repeat804||repeatedTap805)&&deadline805>earliest
+  const turn812=!!((run as any).rankRepeat812&&base?.complete&&base.reused&&base.when===(run as any).rankRepeat812)
+  const keep804=card&&(repeat804||repeatedTap805||turn812)&&deadline805>earliest
   // Scheduling is independent of drawing. Keep one existing five-minute
   // check for a local repeat. Do not consume another delivery or tap.
-  const ownerMatch813=sameReturned813&&run.source==='常规'&&!run.id&&!run.handoff546&&
+  const ownerMatch813=samePlan810&&run.source==='常规'&&!run.id&&!run.handoff546&&
     !transition630&&!restoring610&&
     owner811.stat>0&&owner811.stat===base.stats?.at510&&owner811.deadline805===run.targetAt
-  const burst813=ownerMatch813&&owner811.latest803&&run.begin-owner811.end<=15000
+  const burst813=ownerMatch813&&owner811.latest803&&run.begin-ownerAt810<=15000
   const layout814=portrait&&eligible610?(data620?'轻量数据':standard620?'标准布局':''):
     run.size==='大'&&!compact484&&!draw760?.used?'大':''
   const reuse813=!!(ownerMatch813&&layout814&&owner811.owner814===layout814&&
@@ -308,9 +314,6 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   if(chartInfo&&card&&portrait&&eligible610){
     chartInfo.layout811=data620?'轻量数据':'标准布局'
     chartInfo.via811=pref811?.via
-    const pending=owner811?.holdSheet814
-    if(!chartInfo.holdSheet814&&Number.isSafeInteger(pending)&&pending>ready555&&pending-ready555<=3600000)
-      chartInfo.holdSheet814=pending
   }
   try{markWidget(run,'已提交',{preparedOnly:true,card,date,render760,...partialClocks551,timing555,history812:saved812?.at510,outage812:!!base?.outage812,chart:chartInfo,readyAt:ready555,displayCode:code528,tapBasic:submittedBasic533,part558,boardAt,boardPending:pending534,coverage,coverageAt:Math.max(0,...coverage),trigger,speed:sync491,latencyAt:latencyAt492,ipSample560,ipHistory580})}catch{}
   // Persistent bookkeeping can span a reset or a filter change in a sibling.
@@ -318,21 +321,45 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   if(card&&!sameLayout660())return false
   if(card&&saved812&&(!hasKey()||history812(base)?.at510!==saved812.at510))return false
   if(card&&base&&(expired541(base)||changedFilter541()||boardAt>0&&hidden521(boardAt)))throw Error('数据范围已变化')
-  try{markWidget(run,'桥接调用',{at:Date.now()})}catch{}
+  // Keep tap, maintenance, restore, error and comparison receipts intact.
+  const beforeOnly=submit810===1||submit810===0&&chartInfo?.render814===2&&chartInfo.sections814===5
+  const terminal810=!!(beforeOnly&&card&&standard620&&portrait&&chartInfo&&chartInfo.render814!=null&&
+    base?.complete&&!chartInfo.error&&trial==='B'&&run.source==='常规'&&!run.id&&!run.tapAt&&
+    !run.handoff546&&!transition630&&!restoring610&&!rejectedInRun&&!pending610?.retry)
+  let rankWake812:number|undefined
+  try{
+    if(card&&portrait&&eligible610&&chart550&&base?.complete&&!chartInfo?.error&&
+       !turn812&&!(run as any).repair527&&
+       !transition630&&!restoring610&&!localTest&&!rejectedInRun&&!run.trial&&
+       !run.id&&!run.tapAt&&!run.handoff546&&!run.cold&&!run.interrupted&&
+       run.source==='常规'&&handledBoard814.get(run)==='deferred')
+      rankWake812=planBoard812(base,run.slot,date)
+  }catch{}
+  try{markWidget(run,'桥接调用',{at:Date.now(),terminal810,rankWake812})}catch{}
   // Native return is not evidence that the Home Screen has adopted this view.
   try{
-    await Widget.present((data620||standard620||rootCanvas)&&card?view:surface640(view),{policy:'after',date:new Date(date)})
+    if(terminal810){
+      releaseReads740?.()
+      terminalSent810=true
+      // SDK returns void. A host shim may deliver an asynchronous
+      // rejection. It must follow the same bounded retry as a throw.
+      const result:unknown=Widget.present(view,{policy:'after',date:new Date(rankWake812??date)})
+      if(result&&typeof (result as any).then==='function')await result
+      return true
+    }
+    await Widget.present((data620||standard620||rootCanvas)&&card?view:surface640(view),{policy:'after',date:new Date(rankWake812??date)})
   }catch(e){
-    if(rejectedInRun||!native||!draw760?.used&&!chartInfo?.svg810&&!chartInfo?.tile813&&!chartInfo?.loadedIcons813&&!chartInfo?.sheet814)throw e
+    terminalSent810=false
+    if(terminal810)try{checkpoint812(run,false)}catch{}
+    if(rejectedInRun||!native||!draw760?.used&&!chartInfo?.svg810&&!chartInfo?.tile813&&!chartInfo?.loadedIcons813&&chartInfo?.render814!==2)throw e
     rejectedInRun=true
     if(draw760){draw760.stage='图层提交拒绝';if(!draw760.tried804)draw760.until=Date.now()+900000;draw760.used=undefined}
     if(current&&!current())return false
     const plan=chartInfo
     const fallback=native()
     if(chartInfo&&plan)Object.assign(chartInfo,{layers620:'原生重试',route630:'原生',
-      ...(plan.render814!=null?{render814:plan.render814}:{}),
-      ...(plan.sheet814?{note814:'合成提交拒绝',holdSheet814:Date.now()+3600000}:
-        plan.holdSheet814?{note814:plan.note814,holdSheet814:plan.holdSheet814}:{}),pass630:plan.pass630,count810:plan.count810,...(plan.loadedIcons813?{note630:'服务图标提交异常 · 文件重试',atlas813:plan.atlas813,pass813:plan.pass813,clock813:plan.clock813,leaf813:plan.leaf813,controls813:plan.controls813,motion813:plan.motion813,icons813:plan.icons813,triedIcons813:plan.triedIcons813,loadedIcons813:0}:{}),
+      ...(plan.render814!=null?{render814:plan.render814===2?0:plan.render814}:{}),
+      pass630:plan.pass630,count810:plan.count810,...(plan.loadedIcons813?{note630:'服务图标提交异常 · 文件重试',atlas813:plan.atlas813,pass813:plan.pass813,clock813:plan.clock813,leaf813:plan.leaf813,controls813:plan.controls813,motion813:plan.motion813,icons813:plan.icons813,triedIcons813:plan.triedIcons813,loadedIcons813:0}:{}),
       ...(plan.svg810||plan.tile813?{note630:'离线底图提交异常 · 路径重试',atlas813:plan.atlas813,pass813:plan.pass813,clock813:plan.clock813,leaf813:plan.leaf813,controls813:plan.controls813,motion813:plan.motion813,path813:true,stage813:plan.tile813?'提交':plan.stage813}:{}),
       request630:plan.request630,rescue630:plan.rescue630})
     return present(fallback,card,base,current,undefined,rootCanvas)
@@ -754,25 +781,27 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       else if(largeMap)view=await standardView620(props,board,sample,single,pass,alignedBase,plan,true)
       else if(!chart550)view=heavy?Radar(props):<Radar {...props}/>
       else if(native&&standard620){
-        const sheet814:Sheet814|undefined=direct810&&renderChoice814===2&&!pass&&
-          !transition630&&!restoring610&&!run.tapAt&&!pending610?.retry&&single&&
-          !!original?.complete&&!!board&&!rejectedInRun?{}:undefined
-        view=nativeStandard660(direct810?{...props,atlas813,icons813,flat810:true,render814:renderChoice814,sheet814}:props,board,sample,single,pass)
-        if(sheet814&&typeof view==='function'){
-          await passive814(sheet814,plan)
-          // The submit path checks the clocks, layout, scope and measurements
-          // again. Never paint a second copy after a late host result.
-          view=view()
+        const render=(choice?:number)=>nativeStandard660(direct810?
+          {...props,atlas813,icons813,flat810:true,render814:choice}:props,board,sample,single,pass)
+        let applied=renderChoice814
+        try{view=render(applied)}catch(e){
+          if(!direct810||applied!==2)throw e
+          applied=1
+          view=render(applied)
+        }
+        // A row factory can isolate a bad path without throwing up to
+        // the whole card. Retry that layout once with ordinary shapes.
+        if(direct810&&applied===2&&chartInfo?.error){
+          applied=1
+          view=render(applied)
         }
         if(direct810&&chartInfo){
           chartInfo.svg810=!!(mapFrame700 as any).svg810
           if((mapFrame700 as any).local810)chartInfo.local810=true
           if((mapFrame700 as any).warm812)chartInfo.warm812=true
-          chartInfo.note630='直绘'
+          chartInfo.note630=applied===renderChoice814?'直绘':'压平组装回退'
           if(atlas813!==undefined){
-            chartInfo.render814=renderChoice814
-            if(renderChoice814===2&&!chartInfo.note814)
-              chartInfo.note814=sheet814?'保留原生，布局未匹配':'保留原生，交互、分项或重对齐'
+            chartInfo.render814=applied
             chartInfo.atlas813=atlas813
             const tile=mapFrame700 as any
             chartInfo.pass813=4
@@ -791,7 +820,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
             if(tile.tile813){chartInfo.tile813=true;chartInfo.warm813=!!tile.warm813}
             if(tile.tileMs813!=null)chartInfo.tileMs813=tile.tileMs813
           }
-          if(chartInfo.svg810||chartInfo.tile813||chartInfo.loadedIcons813||chartInfo.sheet814)plan.native=()=>nativeStandard660(props,board,sample,single,pass)
+          if(applied===2||chartInfo.svg810||chartInfo.tile813||chartInfo.loadedIcons813)plan.native=()=>nativeStandard660(props,board,sample,single,pass)
         }
         if(resize808&&chartInfo)chartInfo.note630='跨尺寸同快照 · 保留原生'
         if(echo803&&chartInfo)chartInfo.note630=batch805?'同批维护复用 · 保留原生':'连续启动 · 保留原生'
@@ -910,7 +939,7 @@ void main().catch(async(error)=>{
     await Widget.present(surface640(<VStack padding={12} spacing={6}><Text font={13} fontWeight="bold">{'Radar '+radarLabel}</Text><Text font={12} foregroundStyle="#CE5246">{changed?'数据范围已变化 · 等待刷新':'界面提交异常 · 简化视图'}</Text><Text font={10}>请打开 Loon Radar Share 504 查看刷新记录</Text></VStack>),{policy:'after',date:new Date(date)})
     try{receipt532(run)}catch{}
   }catch{try{markWidget(run,'简化提交失败',{note:'未确认提交'})}catch{}}
-}).finally(() => {releaseReads740?.();Script.exit()})
+}).finally(() => {if(!terminalSent810)releaseReads740?.();Script.exit()})
 // The portrait branch constructs the node chart separately. Keep the shared metrics
 // and platform sections even if one traffic record cannot be displayed.
 type Block620=(key:string,width:number,view:any,height?:number)=>any
@@ -1177,123 +1206,16 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
  }
  return compose()
 }
-// Passive sections only. Buttons, links, the map and live clock always
-// remain native. One request per run, two appearances, no private raster
-// written to disk. This is a separate, reversible experiment on the same
-// five sections as the ordinary column.
-type Strip814={width:number,source:JSX.Element,label:string,ready?:JSX.Element}
-type Sheet814={totals?:Strip814,table?:Strip814,metricsHeight?:number}
-function strip814(sheet:Sheet814,name:'totals'|'table',width:number,source:JSX.Element,label:string){
- const part:Strip814={width,source,label}
- sheet[name]=part
- return ()=>part.ready??source
-}
-async function passive814(sheet:Sheet814,plan:LayerPlan700){
- const c=chartInfo,t=sheet.totals,g=sheet.table,h=sheet.metricsHeight
- if(!c||c.error)return
- if(!t||!g||!h||!g.label){c.note814='保留原生，排行布局';return}
- const before=Date.now()
- const prior=(run as any).priorView760
- const until=prior?.holdSheet814
- if(Number.isSafeInteger(until)&&before<until&&until-before<=3600000){
-   c.holdSheet814=until;c.note814='保留原生，合成冷却中'
-   return
- }
- const end=Math.min(run.begin+4450,before+300)
- if(end-before<100){c.note814='保留原生，余时不足';return}
- // The host may report fractional points. The board already uses
- // dimension528 (floor). Give the offscreen stats strip exactly that
- // same grid. Do not round the two strips independently or resize the
- // original native controls and content when drawing is skipped.
- const width=w528-24
- const bounds814=width<270||width>380||h528<510?'区域尺寸':
-   !Number.isFinite(t.width)||t.width<width||t.width>=width+1||g.width!==width-16?'分区宽度':
-   !Number.isSafeInteger(h)||h<1||!Number.isSafeInteger(c.rows)||c.rows<1||c.rows>7?'排行尺寸':
-   2*width*4*(h+2+54+23*c.rows)>824000?'像素上限':''
- if(bounds814){
-   c.note814='保留原生，'+bounds814+' '+w528+'×'+h528
-   return
- }
- const room=(threshold=12)=>{
-   try{
-     const available=typeof Device==='undefined'?0:Device.availableMemory
-     return Number.isFinite(available)&&available>=threshold*1024*1024
-   }catch{return false}
- }
- if(!room()){c.note814='保留原生，余量保护';return}
- const refuse=(why:string)=>{
-   c.note814='保留原生，'+why
-   c.holdSheet814=before+3600000
-   t.ready=undefined;g.ready=undefined
- }
- try{
-   const host=Runtime620.ImageRenderer
-   if(typeof host?.toPNGData!=='function'||typeof UIImage==='undefined'||typeof UIImage.fromData!=='function'){
-     refuse('宿主未提供绘图');return
-   }
-   // Two one-point rails check dimensions, theme propagation and crop
-   // alignment before using either half. The rails never reach the screen.
-   const pane=(colorScheme:'light'|'dark')=><VStack spacing={0} frame={{width}} environments={{colorScheme}}>
-     <RoundedRectangle cornerRadius={0} frame={{width,height:1}} fill={theme500.ink}/>
-     <VStack spacing={0} frame={{width,height:h}}>{t.source}</VStack>
-     <RoundedRectangle cornerRadius={0} frame={{width,height:1}} fill={theme500.ink}/>
-     <VStack spacing={0} frame={{width:g.width}}>{g.source}</VStack>
-   </VStack>
-   const imageView=<HStack spacing={0} alignment="top" frame={{width:2*width}}>{pane('light')}{pane('dark')}</HStack>
-   plan.waited=true
-   const task=Promise.resolve(host.toPNGData(imageView,{scale:2,opaque:false}))
-     .then(data=>({data,failure:''}),e=>({data:null,failure:reject809(e)}))
-   const result=await within(task,end)
-   if(!result||Date.now()>=end){refuse('合成超时');return}
-   if(!room(9)){refuse('合成后余量不足');return}
-   if(!result.data){refuse(result.failure?'绘图拒绝 · '+result.failure:'无绘图结果');return}
-   if(!(result.data.size>0&&result.data.size<=2097152)){refuse('数据大小异常');return}
-   const raw=UIImage.fromData(result.data,2)
-   if(!raw||raw.scale!==2||raw.width!==2*width||!Number.isFinite(raw.height)||
-       raw.width*raw.height*4>824000||raw.height-h-2<35||raw.height>h528*.62){
-     refuse('实际尺寸异常');return
-   }
-   for(const y of [0,(h+1)*2]){
-     const a=raw.pixelColor(4,y),b=raw.pixelColor(2*width+4,y)
-     if(!a||!b||a.alpha<.95||b.alpha<.95||a.red>.25||b.red<.75){
-        refuse('外观校验未通过');return
-     }
-   }
-   function replace(part:Strip814,top:number,height:number){
-     const span=part===t?width:part.width
-     const crop=(dx:number)=>raw!.croppedTo({x:dx+(width-span)/2,y:top,width:span,height})
-     const light=crop(0),dark=crop(width)
-     if(!light||!dark||[light,dark].some(x=>x.width!==span||x.height!==height||x.scale!==2))return false
-     part.ready=<Image image={{light,dark}} resizable frame={{width:span,height}} accessibilityLabel={part.label}/>
-     return true
-   }
-   if(Date.now()>=end){refuse('合成超时');return}
-   if(!replace(t,1,h)||!replace(g,h+2,raw.height-h-2)){refuse('分区裁切未通过');return}
-   if(Date.now()>=end){refuse('合成超时');return}
-   c.sheet814=true;c.note814='统计和排行合成 · 双外观'
- }catch(e){refuse('合成异常 · '+reject809(e))}
- finally{if(plan.waited)c.ms814=Math.max(0,Date.now()-before)}
-}
-
 function portraitView534(props:any,board:any,stamp:number,single:boolean){
  const active=props.render814>=1&&props.flat810&&props.portrait&&
    props.display550?.style==='map'&&!props.mini550&&!props.block620
  const mark=tagged&&slot!=='默认'?slot:''
  if(active){
-   const sheet:Sheet814|undefined=props.sheet814
-   const capture814=sheet?(width:number,body:JSX.Element,height:number)=>{
-     sheet.metricsHeight=height
-     const label=[props.aggregate?'会话流量':'累计下载',props.download,'累计上传',props.upload,
-       props.connected?'连接总数':'请求总数',props.count==null?'—':Number(props.count).toLocaleString('en-US'),
-       '活跃请求',props.active==null?'—':Number(props.active).toLocaleString('en-US'),
-       '内存',props.memRatio!=null?Math.round(100*Math.min(1,Math.max(0,props.memRatio)))+'%':'',props.memory].join(' ')
-     return strip814(sheet,'totals',width,body,label)
-   }:undefined
    const composeTraffic814=()=>{
-     const make=portraitRows814(props,board,stamp,single)
-     return typeof make==='function'?make:()=>make
+     const rows=portraitRows814(props,board,stamp,single)
+     return typeof rows==='function'?rows():rows
    }
-   const result=Radar({...props,height528:h528,mark,composeTraffic814,capture814})
+   const result=Radar({...props,height528:h528,mark,composeTraffic814})
    if(chartInfo&&!chartInfo.error)chartInfo.sections814=5
    return result
  }
@@ -1308,14 +1230,8 @@ function portraitRows814(props:any,board:any,stamp:number,single:boolean){
    const bar=single||!props.stable&&!!distribution529()
    const chartStart=Date.now()
    const layout=flowLayout(board,available,room,bar,single)
-   const flat811=props.flat810&&!props.block620?{used:false,compact814:props.render814>=1}:undefined
-   const block=props.sheet814&&layout.single&&layout.shown.length&&!layout.compact&&
-     layout.shown.every(x=>x.lines===1&&!/[\r\n]/.test(x.name))?
-     (_:string,width:number,body:JSX.Element)=>{
-       const labels=layout.shown.map((x,i)=>x.name+' 占比 '+layout.pct[i]+' 下载 '+flowBytes(x.down)+' 上传 '+flowBytes(x.up))
-       const label=[board?.at?new Date(board.at).toTimeString().slice(0,5):null,board&&boardStamp(board,stamp,true),...labels].filter(Boolean).join('，')
-       return strip814(props.sheet814,'table',width,body,label)
-     }:props.block620
+   const flat811=props.flat810&&!props.block620?{used:false,compact814:props.render814>=1,packed810:props.render814===2}:undefined
+   const block=props.block620
    chart=NodePanel({board,stamp,stable:props.stable,available,layout,block,flat811})
    chartInfo={columns811:flat811?.used||undefined,rows:layout.shown.length,segments:layout.distribution.filter(x=>x>0).length,
      scope:board?.scope,ms:Math.max(0,Date.now()-chartStart)}
@@ -1325,7 +1241,7 @@ function portraitRows814(props:any,board:any,stamp:number,single:boolean){
  }
  return chart
 }
-function NodePanel({board,stamp,stable,available,layout,block,flat811}:{flat811?:{used:boolean,compact814?:boolean},block?:Block620,stable:boolean,board:any,stamp:number,available:number,layout:ReturnType<typeof flowLayout>}){
+function NodePanel({board,stamp,stable,available,layout,block,flat811}:{flat811?:{used:boolean,compact814?:boolean,packed810?:boolean},block?:Block620,stable:boolean,board:any,stamp:number,available:number,layout:ReturnType<typeof flowLayout>}){
  const {card,blue,purple,muted,ink}=theme500
  const {shown,scale,pct,compact,distribution,spacious}=layout
  const gap=compact?2:3,thick=compact?4:5
@@ -1413,7 +1329,7 @@ function nodePalette(rows:ReturnType<typeof flowLayout>['shown']){
  }
  return rows.map(r=>r.kind==='group'?others542:r.kind==='residual'?unknown542:r.kind?theme500.amber:r.name==='DIRECT'?direct542:names.get(r.name)!)
 }
-function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,board:any,header:any,state:string,time:string,tintRows:boolean,block?:Block620,flat811?:{used:boolean,compact814?:boolean}){
+function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,board:any,header:any,state:string,time:string,tintRows:boolean,block?:Block620,flat811?:{used:boolean,compact814?:boolean,packed810?:boolean}){
  const {down,up,muted,ink,card,line,amber}=theme500
  const {shown,pct,distribution,compact,columns}=layout
  const {amount,share,gutter,dot,space}=columns
@@ -1441,6 +1357,30 @@ function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,boar
  const packed=!!flat811&&!tintRows&&!compact&&n>=3&&amount>=51&&share>=36&&
    shown.slice(0,n).every((x,i)=>x.lines===1&&x.font===shown[0].font&&
      !/[\r\n]/.test(x.name)&&flowBytes(x.down).length<=7&&flowBytes(x.up).length<=7&&pct[i].length<=5)
+ // Use native paths only for decoration. Each rectangle keeps the old
+ // width and transparent gap. Colour changes are inside the gaps.
+ const pack=flat811?.packed810&&typeof PathShape!=='undefined'
+ function band(indices:number[],locations:number[],vertical:boolean){
+   function gradient(mode:'light'|'dark'){
+     const stops=indices.flatMap((i,j)=>[
+       {location:locations[j],color:colors[i][mode]},
+       {location:locations[j+1],color:colors[i][mode]}])
+     return {stops,startPoint:vertical?'top' as const:'leading' as const,
+       endPoint:vertical?'bottom' as const:'trailing' as const}
+   }
+   return {light:gradient('light'),dark:gradient('dark')}
+ }
+ function rail810(){
+   let left=0
+   const spans=parts.map(({v})=>{
+     const x=left,width=v*usable
+     left+=width+gap
+     return {x,width,y:0,height:barHeight}
+   })
+   const edges=[0,...spans.slice(1).map(s=>+((s.x-gap/2)/available).toFixed(6)),1]
+   return <PathShape frame={{width:available,height:barHeight}} clipShape={{type:'rect',cornerRadius:3}}
+     fill={band(parts.map(x=>x.i),edges,false)} draw={p=>{for(const r of spans)p.addRect(r)}}/>
+ }
  const columns811=()=>{
    const items=shown.slice(0,n),pitch=leading+space,height=pitch*n-space
    // At 10.25 pt the estimated system numeric line box is 12.25 pt.
@@ -1449,24 +1389,20 @@ function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,boar
     <Text font={fs} fontWeight="medium" monospacedDigit foregroundStyle={tint}
       multilineTextAlignment="trailing" lineLimit={n} minScaleFactor={.85} lineSpacing={pitch-12.25}
       frame={{width,height,alignment:'trailing'}}>{lines.join('\n')}</Text>
-   // A uniform short Latin name column has the same fixed pitch as the
-   // number columns. Keep individual rows for mixed scripts, emoji, and
-   // names that might wrap or need independent scaling.
-   const nameWidth=available-amount*2-share-dot-gutter*4-3
-   const font=items[0].font
-   const simple=font===9.5&&items.every(x=>/^[a-zA-Z0-9._ -]+$/.test(x.name)&&
-     x.name.trim()===x.name&&x.name.length*font*1.1<=nameWidth)
+   // Keep each node name in its own row. A shared paragraph can wrap
+   // a suffix or change line height for flag emoji and shift every label
+   // relative to the dots and amounts. Multi-line names use rows below.
    return <HStack spacing={gutter} frame={{width:available,height}}>
+     {pack?<PathShape frame={{width:dot,height}}
+       fill={band(items.map((_,i)=>i),[0,...items.slice(1).map((_,i)=>+((pitch*(i+1)-space/2)/height).toFixed(6)),1],true)}
+       draw={p=>{for(let i=0;i<n;i++)p.addEllipse({x:0,y:i*pitch+(leading-dot)/2,width:dot,height:dot})}}/>:
      <VStack spacing={space}>
        {items.map((_,i)=><Capsule key={String(i)} frame={{width:dot,height:dot}} fill={colors[i]} padding={{vertical:(leading-dot)/2}}/>)}
-     </VStack>
-     {simple?<Text font={font} fontWeight="semibold" foregroundStyle={ink}
-       frame={{minWidth:0,maxWidth:'infinity',height,alignment:'leading'}} lineLimit={n}
-       lineSpacing={pitch-11.5} minScaleFactor={.7}>{items.map(x=>x.name).join('\n')}</Text>:
+     </VStack>}
      <VStack spacing={space} frame={{minWidth:0,maxWidth:'infinity',alignment:'leading'}}>
        {items.map((x,i)=><Text key={String(i)} font={x.font} fontWeight="semibold" foregroundStyle={ink}
          frame={{minWidth:0,maxWidth:'infinity',minHeight:leading,maxHeight:leading,alignment:'leading'}} lineLimit={1} minScaleFactor={.7}>{x.name}</Text>)}
-     </VStack>}
+     </VStack>
      {values(pct.slice(0,n),share,ink)}
      {values(items.map(x=>flowBytes(x.down)),amount,received)}
      {values(items.map(x=>flowBytes(x.up)),amount,sent)}
@@ -1479,7 +1415,7 @@ function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,boar
     <Spacer minLength={0}/>
     {status?<Text font={ui542.caption} fontWeight="medium" lineLimit={1} minScaleFactor={0.72} foregroundStyle={board.total?amber:muted}>{status}</Text>:null}
   </HStack>
-  {parts.length?<HStack spacing={gap} frame={{width:available,height:barHeight}} clipShape={{type:'rect',cornerRadius:3}}>
+  {pack&&parts.length>=3?rail810():parts.length?<HStack spacing={gap} frame={{width:available,height:barHeight}} clipShape={{type:'rect',cornerRadius:3}}>
    {parts.map(({v,i})=><RoundedRectangle key={String(i)} cornerRadius={0} fill={colors[i]} frame={{width:v*usable,height:barHeight}}/>)}
   </HStack>:null}
   <HStack spacing={gutter}>

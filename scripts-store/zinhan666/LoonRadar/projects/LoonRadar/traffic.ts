@@ -28,7 +28,7 @@ export function previousBase(){
 export const scanCost750=new WeakMap<object,number>()
 
 export async function widgetBoard526(base:any,end:number,scope:number,size:string,groupOnly=false,
- repair?:{q:BoardNeed814,active:()=>boolean,allowed:()=>boolean}){
+ repair?:{q:BoardNeed814,early?:Early810,onClaim?:(release:()=>void)=>void,active:()=>boolean,allowed:()=>boolean}){
  if(repair&&!repair.allowed())return
  // Only a concurrent, current-tunnel batch for this cutoff is safe to join.
  const shared=groupOnly&&scope===0&&base?.at510>0
@@ -36,10 +36,10 @@ export async function widgetBoard526(base:any,end:number,scope:number,size:strin
  const started=Date.now()
  const active=()=>Date.now()<end&&(!repair||repair.active())
  const valid=()=>active()&&(!repair||repair.allowed())&&get(lock)?.tag===tag&&Date.now()<end
- const profile={mode:'缓存',ms:0,groups:0,auto750:true,active,valid}
+ const profile={mode:'缓存',ms:0,groups:0,auto750:true,active,valid,repair810:!!repair,early810:repair?.early}
  const record=(note:string)=>memo('flow526.'+size,{at:Date.now(),note:ranges[scope]+' · '+note+' · '+profile.mode+(profile.groups?' '+profile.groups+' 项':'')+(profile.ms?' · 分组查询 '+profile.ms+' ms':'')+' · 总耗时 '+(Date.now()-started)+' ms'})
  if(!tag){
-   const peer=shared&&size==='竖屏'?get(lock):null
+   const peer=!repair?.early&&shared&&size==='竖屏'?get(lock):null
    if(peer?.tag&&peer.boardAt===base.at510&&recent(peer.at,2200)&&peer.until>started){
      // The owner releases the lease only after saving the board. No extra
      // network call or new deadline. Stop waiting before the caller expires.
@@ -63,11 +63,13 @@ export async function widgetBoard526(base:any,end:number,scope:number,size:strin
    record('已有任务或时间不足');return savedBoard(scope)
  }
  try{
+   repair?.onClaim?.(()=>release526(lock,tag))
    // A peer may have finished between the initial cache check and claim.
    if(repair){
      const cached=savedBoard(scope,true)
      if(!valid()||end-Date.now()<=420)return
-     if(cached&&belongs814(cached,repair.q)&&cached.at>=base.at510){
+     if(cached&&belongs814(cached,repair.q)&&cached.at>=base.at510&&
+        (cached.at>base.at510||repair.q.phase!=='verify'||complete814(cached))){
        progress814(scope)
        return cached
      }
@@ -88,7 +90,7 @@ export async function widgetBoard526(base:any,end:number,scope:number,size:strin
    }
    return
  }
- finally{release526(lock,tag)}
+ finally{if(!repair||repair.active())release526(lock,tag)}
 }
 type FlowRow={kind?:"residual"|"review"|"group",name:string,down:number,up:number}
 type Board={independent570?:boolean,tunnel570?:number,scope570?:string,directCount?:number,unverifiedDirect?:boolean,rawDown?:number,rawUp?:number,kind525?:string,epoch525?:string,drift:boolean,reasons:string[],partial:boolean,at:number,id:number,rows:FlowRow[],retryMissing?:number,miss:number,total:number,down:number,up:number,scope:number,from:number}
@@ -106,7 +108,7 @@ export function rangeFrom(n:number,at:number){
 // and the local date can invalidate a task. A rolling 24 h start cannot.
 type BoardNeed814={
  scope:number,id:number,kind:string,epoch:string,tunnel:number|string,day:number,
- since:number,target:number,after:number,phase:'rows'|'verify'
+ since:number,target:number,after:number,verifyAt?:number,phase:'rows'|'verify'
 }
 const retry814=30000
 const needKey814=(scope:number)=>'manual451.board814.'+scope
@@ -136,17 +138,17 @@ function progress814(scope:number,failed?:BoardNeed814){
  // Back off only after an owned read against this exact cutoff.
  if(!covered&&failed?.target!==q.target)return receipt
  const verified=covered&&complete814(board)
- if(covered&&!verified&&q.phase==='verify'&&!q.after)return receipt
+ if(covered&&!verified&&q.phase==='verify'&&!failed&&q.verifyAt)return receipt
  const after=covered?0:Date.now()+retry814
  const last=get(key)
  if(!sameRange814(last,q)||last.target!==q.target||last.since!==q.since)return
- memo(key,verified?null:{...q,after,phase:covered?'verify':'rows'})
+ memo(key,verified?null:{...q,after,verifyAt:covered?Date.now():undefined,phase:covered?'verify':'rows'})
  return receipt
 }
 
 // undefined = keep ordinary collection. null = skip this old/unsafe cutoff.
 // A warm provisional board can still be verified by normal full collection.
-export function boardNeed814(s:any,scope:number,tunnel:number|string):BoardNeed814|null|undefined{
+export function boardNeed814(s:any,scope:number,tunnel:number|string,trackWarm=false):BoardNeed814|null|undefined{
  if(!s||!scope&&!s.nodes||s.undated525||!Number.isSafeInteger(s.neId)||!s.kind525||!tunnel||
     !recent(s.at510,600000)||s.epoch525!==epoch525())return null
  const now=Date.now(),key=needKey814(scope)
@@ -165,9 +167,10 @@ export function boardNeed814(s:any,scope:number,tunnel:number|string):BoardNeed8
      return
    }
    q.phase='verify';q.after=0
- }else if(matched&&recent(matched.at,600000)&&!keep)return
+   q.verifyAt=keep&&prev.target===q.target&&prev.phase==='verify'&&prev.verifyAt&&prev.verifyAt<=now?prev.verifyAt:now
+ }else if(matched&&recent(matched.at,600000)&&!keep&&!trackWarm)return
  // Keep the earliest missing time across new primary samples and retries.
- if(!keep||prev.target!==q.target||prev.phase!==q.phase||prev.after!==q.after){
+ if(!keep||prev.target!==q.target||prev.phase!==q.phase||prev.after!==q.after||prev.verifyAt!==q.verifyAt){
    const last=get(key)
    if(sameRange814(last,q)&&last.since<=now){
      if(last.target>q.target)return null
@@ -178,26 +181,105 @@ export function boardNeed814(s:any,scope:number,tunnel:number|string):BoardNeed8
    }
    if(!memo(key,q))return null
  }
- if(q.after>now||q.phase==='verify')return null
+ if(q.after>now)return null
+ // A provisional subtotal needs another grouped read plus a total, with
+ // a shared cooldown. Do not wait for the target timestamp to change.
+ if(q.phase==='verify')return now-(q.verifyAt??now)>=retry814?q:null
  // Newer cutoffs within the original warm window retain the ordinary
  // full pass. A succession of cheap group reads must not displace it.
- if(matched&&recent(matched.at,600000))return
+ if(matched&&recent(matched.at,600000)&&!trackWarm)return
  return q
+}
+
+// A single earlier timeline opportunity, never a reload or a background
+// promise. The primary deadline stays in the slot's normal plan. Only a
+// matching callback with ample time before that deadline can spend it.
+const turnKey812=(scope:number)=>'manual451.boardTurn812.'+scope
+export function dueBoard812(b:any,scope:number){
+ const q=get(needKey814(scope)) as BoardNeed814|undefined
+ if(!q||!b?.stats||q.target!==b.started||q.target!==b.stats.at510||q.id!==b.stats.neId||
+    q.kind!==b.stats.kind525||q.tunnel!==b.st?.startedAt||!liveRange814(q,true)||
+    q.after>Date.now()||!(q.since>0&&q.since<=Date.now())||!recent(q.target,300000))return
+ const last=savedBoard(scope,true)
+ if(last&&belongs814(last,q)&&last.at>=q.target&&(last.at>q.target||complete814(last)))return
+ return q
+}
+export function planBoard812(b:any,slot:string,primary:number){
+ const now=Date.now(),scope=flowScope(),q=dueBoard812(b,scope)
+ if(!q||priority527()||!Number.isSafeInteger(primary)||primary-now<150000||now-q.since<60000||
+    !recent(q.target,120000)||previousBase()?.when!==b.when)return
+ const key=turnKey812(scope),prior=get(key)
+ if(prior?.epoch===q.epoch&&recent(prior.at,900000)){
+   // A host echo must not slide an earlier request, or move it to a sibling.
+   if(prior.slot===slot&&prior.target===q.target&&prior.primary===primary&&prior.at>0&&prior.at<=now&&prior.wake>now)
+     return prior.wake as number
+   return
+ }
+ const wake=now+65000
+ const turn={at:now,slot,epoch:q.epoch,target:q.target,primary,wake}
+ if(!memo(key,turn))return
+ const saved=get(key)
+ if(saved?.slot===slot&&saved.wake===wake&&saved.target===q.target&&saved.primary===primary)return wake
+}
+export function boardTurn812(b:any,slot:string,primary:number,wake:number){
+ const now=Date.now()
+ if(!wake||now<wake||primary-now<=65000||!recent(wake,120000)||priority527())return false
+ const scope=flowScope(),turn=get(turnKey812(scope))
+ return !!(turn&&turn.slot===slot&&turn.primary===primary&&turn.target===b?.started&&
+   turn.wake===wake&&turn.epoch===epoch525()&&dueBoard812(b,scope))
+}
+
+// Read only during a slow primary scan. This object is private to one
+// producer. Never persist unvalidated groups, even on a timeout or reset.
+type Early810={at:number,id:number,kind:string,epoch:string,tunnel:number|string,reply:any,close:()=>void}
+export function overlap810(prior:any,st:any,at:number,limit:number){
+ const s=prior?.stats,tunnel=st?.startedAt
+ if(!tunnel||prior?.st?.startedAt!==tunnel||scopeKey(prior.st)!==scopeKey(st)||
+    !s?.nodes||s.undated525||!Number.isSafeInteger(s.at510)||!Number.isSafeInteger(s.neId)||!s.kind525||s.epoch525!==epoch525()||
+    s.at510>=at||at>Date.now()||priority527()||flowScope()!==0||hidden521(at)||beforeReset(at))return
+ const q=get(needKey814(0))
+ if(q?.after>Date.now()||q?.target>at||recent(savedBoard(0,true)?.at,600000))return
+ const end=Math.min(limit,Date.now()+1200)
+ if(end-Date.now()<=420)return
+ const key='boardLease526.0',tag=claim526(key,end,at)
+ if(!tag)return
+ let active=true
+ const close=()=>{if(active){active=false;release526(key,tag)}}
+ const early:Early810={at,id:s.neId,kind:s.kind525,epoch:s.epoch525,tunnel,reply:undefined,close}
+ // No dependency from the primary to this promise. Reacquire and check
+ // the lease on admission after the authoritative counters have arrived.
+ void (async()=>{
+   try{
+     const args={...filter525(early.kind),until:new Date(at).toISOString(),groupBy:'node',limit:50}
+     const data=await within(read('loon_request_top',args,undefined,end).catch(()=>null),end)
+     if(active&&data&&!data.error&&Date.now()<end&&get(key)?.tag===tag&&!priority527()&&flowScope()===0)
+       early.reply=data
+   }catch{}finally{close()}
+ })().catch(()=>{})
+ return early
+}
+export function ready810(e:Early810|undefined,q:BoardNeed814){
+ return e&&e.reply&&!q.scope&&q.phase==='rows'&&e.at===q.target&&e.id===q.id&&
+   e.kind===q.kind&&e.epoch===q.epoch&&e.tunnel===q.tunnel?e:undefined
 }
 
 // Execute only inside the caller's remaining network window. A fresh
 // primary never waits for this operation. Closing the window also fences
 // writes if the underlying HTTP call outlives its Promise.race.
-export function repairBoard814(s:any,q:BoardNeed814,size:string,limit:number){
+export function repairBoard814(s:any,q:BoardNeed814,size:string,limit:number,early?:Early810,full=false){
  const end=Math.min(limit,Date.now()+1200)
- if(end-Date.now()<=420||q.target!==s?.at510||q.phase!=='rows')return
+ if(end-Date.now()<=420||q.target!==s?.at510||early&&!ready810(early,q))return
+ if(q.phase==='verify'&&!q.scope&&(s.split553||s.slowAt700)&&end-Date.now()<800)return
  let open=true
  const allowed=()=>{
    if(!open||Date.now()>=end||priority527()||!liveRange814(q,true))return false
    const current=get(needKey814(q.scope))
-   return sameRange814(current,q)&&current.target===q.target&&current.phase==='rows'&&current.after<=Date.now()
+   return sameRange814(current,q)&&current.target===q.target&&current.phase===q.phase&&current.verifyAt===q.verifyAt&&current.after<=Date.now()
  }
- const work=widgetBoard526(s,end,q.scope,size,true,{q,active:()=>open,allowed}).catch(()=>undefined)
+ let release:(()=>void)|undefined
+ const onClaim=(stop:()=>void)=>{release=stop}
+ const work=widgetBoard526(s,end,q.scope,size,q.phase==='rows'&&(!full||!!early),{q,early,onClaim,active:()=>open,allowed})
+   .catch(()=>undefined).finally(()=>{release=undefined})
  // Only wait on a confirmed repeat. Yield to a primary published by
  // another owner, even when this HTTP call is still suspended.
  const wait=async()=>{
@@ -209,7 +291,7 @@ export function repairBoard814(s:any,q:BoardNeed814,size:string,limit:number){
         get('partial520')?.at>q.target||get('basic451')?.started>q.target)return
    }
  }
- return {work,wait,close:()=>{open=false}}
+ return {work,wait,close:()=>{if(open){open=false;release?.();release=undefined}}}
 }
 
 // Keep MCP totals intact for tunnel counters and consistency checks.
@@ -324,7 +406,7 @@ export async function nodeBoard(base:any,end:number,scope=flowScope(),profile={m
  return visibleBoardV53(await collectBoardV53(base,end,scope,profile,groupOnly))
 }
 
-async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:string,ms:number,groups:number,auto750?:boolean,active?:()=>boolean,valid?:()=>boolean},groupOnly:boolean):Promise<Board|undefined>{
+async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:string,ms:number,groups:number,auto750?:boolean,early810?:Early810,repair810?:boolean,active?:()=>boolean,valid?:()=>boolean},groupOnly:boolean):Promise<Board|undefined>{
  if(!Number.isFinite(base?.neId)||!Number.isFinite(base?.at510))return
  const epoch=epoch525(),kind=base.kind525||(full525()?'all':'regular')
  if(base.epoch525&&base.epoch525!==epoch||base.undated525)return
@@ -352,7 +434,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  const fetchTotal=(until=end)=>until<=Date.now()||invalid()?undefined:
    within(read('loon_request_stats',args,undefined,until).catch(e=>{denied(e);return undefined}),until)
  const s=scope?await fetchTotal(groupOnly?end-110:end):base
- if(invalid()||scope&&groupOnly&&profile.valid&&!profile.valid())return
+ if(invalid()||scope&&(groupOnly||profile.repair810)&&profile.valid&&!profile.valid())return
   if(!valid(s)||Date.now()>=end)return fallback
  const reject533=/^REJECT(?:-DROP)?$/i
  const rankedKeys740=Object.keys(s.nodes)
@@ -394,7 +476,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  let groupTimeout=false
  async function grouped(snapshot:any,deadline:number){
    const start=Date.now()
-   const t=await within(read('loon_request_top',{...args,groupBy:'node',limit:groupLimit740},undefined,deadline).catch(e=>{
+   const t=profile.early810?profile.early810.reply:await within(read('loon_request_top',{...args,groupBy:'node',limit:groupLimit740},undefined,deadline).catch(e=>{
      const fault=fault520(e)
      groupTimeout=fault==='读取超时'
      denied(e)
@@ -424,7 +506,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
    return fallback
  }
  const groupEnd561=Math.min(end-110,Date.now()+2350)
- const attempt561=(limit>=2||groupOnly&&limit>0)&&left561>420
+ const attempt561=(limit>=2||(groupOnly||profile.repair810)&&limit>0)&&left561>420
  const batch=attempt561?await within(grouped(s,groupEnd561),groupEnd561):undefined
  // A server-side timeout may arrive long before our local alarm. Do not
  // turn it into twelve policy reads. A denied query cannot reuse old rows.
@@ -437,7 +519,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
    return newest&&newest.id===id&&newest.at>=at&&newest.kind525===kind?newest:fallback
  }
  if(batch){rows.push(...batch);profile.mode='批量';profile.groups=batch.length}
- else if(limit&&groupOnly){profile.mode='分组待复核';return fallback}
+ else if(limit&&(groupOnly||profile.repair810)){profile.mode='分组待复核';return fallback}
  else if(limit){profile.mode='逐项';await within(Promise.all([worker(),worker(),worker()]),end-100);profile.groups=rows.length}
  if(invalid())return
   const list=rows.slice().sort((a,b)=>b.down+b.up-a.down-a.up)
@@ -448,15 +530,19 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  // shorter than a verification request. Keep the actual time on old data.
  // After a slow tunnel scan the grouped rows are already checked against
  // its cutoff and per-node counts. Leave totals provisional when a second
- // full scan cannot get even its normal 2 s budget. Other ranges and
- // callers with enough time still verify the totals.
- const slowTunnel710=!scope&&(s.split553||s.slowAt700)&&spare<2000
+ // full scan cannot get its normal 2 s budget. The explicit repair
+ // exception below is limited to a single bounded totals query.
+ // A bounded second pass can afford one totals read only after a
+ // validated group. Never run the settlement loop on that budget.
+ const single812=!!(profile.repair810&&!groupOnly&&!scope&&batch&&(s.split553||s.slowAt700))
+ const slowTunnel710=!scope&&(s.split553||s.slowAt700)&&spare<(single812?650:2000)
  const verifyEnd=spare>1250?end-240:end-35
  const measured=profile.auto750&&!scope&&batch&&profile.ms>=750?scanCost750.get(s):undefined
  // Skip only a clearly undersized repeat of this exact query. Keep the
  // existing partial flag. A measured scan is never evidence for a total.
  const tooShort=!!measured&&verifyEnd-Date.now()<Math.min(1500,measured)*0.85
  const short561=!!batch&&(groupOnly||spare<=300||slowTunnel710||tooShort)
+ if(profile.repair810&&profile.valid&&!profile.valid())return
  let final=!names.length?s:short561?undefined:await fetchTotal(verifyEnd)
  const drifted=(v:any)=>v.downloadBytes!==s.downloadBytes||v.uploadBytes!==s.uploadBytes
  const same=(v:any)=>valid(v)&&v.count===s.count&&Object.keys(v.nodes).length===Object.keys(s.nodes).length&&Object.keys(s.nodes).every(k=>s.nodes[k]===v.nodes[k])
@@ -464,7 +550,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  const drift=!!final&&drifted(final)
  // A fixed request start cutoff does not freeze the counters of live connections.
  let settled=false
- if(batch&&drift&&end-Date.now()>=650&&scope===flowScope()){
+ if(!single812&&batch&&drift&&end-Date.now()>=650&&scope===flowScope()){
    const check=await grouped(final,Math.min(end-260,Date.now()+650))
    if(invalid()){profile.mode='批量不可用';return}
    if(check){
@@ -478,7 +564,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
      final=confirm||final
    }
  }
- else if(!short561&&(!final||drift)&&end-Date.now()>=(final?150:450)&&scope===flowScope())final=(await fetchTotal(end-35))||final
+ else if(!single812&&!short561&&(!final||drift)&&end-Date.now()>=(final?150:450)&&scope===flowScope())final=(await fetchTotal(end-35))||final
  if(invalid()||final&&!same(final))return
  if(Date.now()>end)return
  const totals=final||s

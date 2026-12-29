@@ -2,7 +2,7 @@
 
 **[一键导入最新版](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Flatest%2Fdownload%2FLoonRadar-Share.scripting%22%5D)**　·　[下载最新版 .scripting](https://github.com/zinhan666/LoonRadar/releases/latest/download/LoonRadar-Share.scripting)　·　[历史版本](https://github.com/zinhan666/LoonRadar/releases)
 
-**v8.0.15 通用分享版**　脚本名沿用 **Loon Radar Share 504**。首次使用请先[安装并连接 Loon](#1安装)。已有小组件可直接[核对升级结果](#更新后检查桌面)。
+**v8.1.2 通用分享版 · Build 004**　脚本名沿用 **Loon Radar Share 504**。首次使用请先[安装并连接 Loon](#1安装)。已有小组件可直接[核对升级结果](#更新后检查桌面)。
 
 [出口 IP 与地图](#出口-ip-与地图)　·　[顶部时间](#如何看顶部的两个时间)　·　[定时维护](#可选定时维护)　·　[提交后桌面仍旧](#提交返回后桌面仍旧)　·　[版本校验](#6版本与校验)
 
@@ -18,13 +18,13 @@
 
 需要指定版本时，请按标签选择安装包。各版附件同名，请根据发布页和 SHA-256 辨别。回退前请备份当前脚本，旧版可能无法读取新版缓存和新选项。
 
-[v8.0.15 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v8.0.15)　·　[仅导入 v8.0.15](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.0.15%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v8.0.15](https://github.com/zinhan666/LoonRadar/releases/download/v8.0.15/LoonRadar-Share.scripting)
+[v8.1.2 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v8.1.2)　·　[仅导入 v8.1.2](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.1.2%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v8.1.2](https://github.com/zinhan666/LoonRadar/releases/download/v8.1.2/LoonRadar-Share.scripting)
 
 [v5.4.1 R2 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v5.4.1)　·　[仅导入 v5.4.1](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.4.1%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v5.4.1](https://github.com/zinhan666/LoonRadar/releases/download/v5.4.1/LoonRadar-Share.scripting)
 
 ## 更新后检查桌面
 
-1. 在 Scripting 中打开 **Loon Radar Share 504**，在「诊断 → Loon 环境检查」核对版本 **8.0.15**。确认「概览 → 基础快照」有近期数据。
+1. 在 Scripting 中打开 **Loon Radar Share 504**，在「诊断 → Loon 环境检查」核对版本 **8.1.2**。确认「概览 → 基础快照」有近期数据。
 2. 长按每块组件，选「编辑小组件」，核对脚本名。参数留空即可跟随全局设置。要单独指定地图或排行布局，请看[参数示例](#出口-ip-与地图)。
 3. 在「概览 → 桌面绑定与刷新」点「重读提交记录」。逐个尺寸对照启动版本、提交版本和桌面时间。大号与竖屏超大号各有自己的记录。
 4. 某个尺寸还没有新版启动时，可点一次「请求刷新所有尺寸」。已有新版提交但仍显示旧数据时，请先[核对实例和画面码](#提交返回后桌面仍旧)，避免连续重载干扰下一轮判断。
@@ -121,7 +121,8 @@
 **顶部统计比排行新时**，先看「节点流量」下面的采样时间。顶部请求总数和排行各自计时。标准卡和轻量卡共用同一范围的排行，切换布局无需重新配置采集。
 
 - 当前隧道、今日和近 24 小时分别跟踪缺少的排行。有效主统计持续更新时，会保留最早发现缺榜的时间。组件再次获准运行且时间充足时会尝试补采，无需另设快捷指令。
-- 新主统计不会专门等待这次补采。常规补采最多使用 1.2 秒，按剩余时间缩短。只有同一实例先前已返回同一份主统计时，才可能在余下时间内短暂等待。
+- 常规唤醒取得新主统计后不额外等排行。已提交同一主快照的实例可在剩余时间内短暂补采，最多 1.2 秒。分来源合并和慢查询在分组校验通过、时间足够时再核实一次总量。
+- 竖屏排行持续落后时，脚本可申请提前复查。同一范围每 15 分钟最多新建一次申请。系统可能延后或合并回调，排行仍可能暂时落后。开启维护时，无需交接新统计的空闲时间也可用于补采。
 - 时间不足或核对失败时保留仍有效的旧榜和原时间。先拿到分组小计时仍会提示总量待核。若需要立即重算，点「节点流量」右侧的「刷新」。
 
 **如何读排行**
@@ -249,7 +250,7 @@ C 至 F 的界面对照仅作用于大号和竖屏。E 和 F 不自行采集，�
 ### 对照其他记录
 
 - **刷新按钮与后台调度**　对照点击前的桌面时间、点击后读取的统计、上次目标和最近提交。短时间内其他尺寸的启动可能与同一次操作联动。
-- **刷新间隔与版本对比**　分尺寸查看启动、提交、完整快照和间隔。相同快照多次提交只算一个采集点。未安装的版本或已经清理的记录无法计入。提交返回率无法衡量实际桌面换图率。
+- **刷新间隔与版本对比**　分尺寸查看启动、提交、完整快照和间隔。相同快照多次提交只算一个采集点。未安装的版本或已经清理的记录无法计入。仅调用前登记的帧不计入返回率或未确认数。全部为仅登记时显示「不适用」。提交返回率无法衡量实际桌面换图率。
 - **平台自动补测**　组件、维护和手动三种来源分别统计近 24 小时写入的平台数。同一平台可计入多个来源，不能直接相加。写入数只用于检查是否执行过，当前访问状态请看对应平台详情。
 - **检测与缓存核对**　核对各尺寸所读的延迟、下载和 IP 时间。若显示「沿用历史」，请查看最后一次成功采样和最近尝试时间。
 
@@ -257,9 +258,9 @@ C 至 F 的界面对照仅作用于大号和竖屏。E 和 F 不自行采集，�
 
 ## 6　版本与校验
 
-- 通用分享版 **v8.0.15**，脚本名 **Loon Radar Share 504**。
-- 安装包 [LoonRadar-Share.scripting](https://github.com/zinhan666/LoonRadar/releases/download/v8.0.15/LoonRadar-Share.scripting)，共 720,970 字节。
-- SHA-256 为 `94ae53af86641bec2772be39e7aa1a57b733558e5c518517df7e9cc1d12351e1`。
+- 通用分享版 **v8.1.2**，脚本名 **Loon Radar Share 504**。
+- 安装包 [LoonRadar-Share.scripting](https://github.com/zinhan666/LoonRadar/releases/download/v8.1.2/LoonRadar-Share.scripting)，共 723,683 字节。
+- SHA-256 为 `50b65489a0089189bca4cb4c9cc329a40b7978398ab84397d737f1dedf0bfc96`。
 - [查看本版说明与验证范围](REVIEW.md)　·　[返回仓库首页](README.md)　·　[回退到 v5.1.9](https://github.com/zinhan666/LoonRadar/releases/tag/v5.1.9)
 
 ## 超大号仍显示旧版本

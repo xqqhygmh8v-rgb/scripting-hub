@@ -7,7 +7,7 @@ import { autoRefresh, backlog, cachedRoutes, context, due, ipPlan580, matchedIP7
 import { targets } from './probes'
 import { basic, peer521, repairHandoff710, sharedBase562 } from './snapshots'
 import { radarVersion, readFrame780, beforeReset, epoch525, get, helpers526, hidden521, hour, maintenanceOn, memo, priority527, recent, scopeKey, selection, sizes501, versioned, watched527, within } from './storage'
-import { boardNeed814, changedStatus535, flowScope, previousBase, repairBoard814, savedBoard, widgetBoard526 } from './traffic'
+import { boardTurn812, overlap810, ready810, boardNeed814, changedStatus535, flowScope, previousBase, repairBoard814, savedBoard, widgetBoard526 } from './traffic'
 
 // A presentation-only copy. Never update basic451, merge a prior tunnel,
 // issue an action from it or make this a successful maintenance receipt.
@@ -179,8 +179,11 @@ function log526(run:Run,note:string){
 export const handledBoard814=new WeakMap<Run,'deferred'|'waited'>()
 // A short post receipt may have no stat. It must still be a completed
 // receipt from this version, slot and exact full snapshot.
-function returnedBoardBase814(run:Run,p:any,b:any){
-  if(!p?.card||p.fallback||p.preparedOnly||!p.returnedAt||p.returnedAt<p.at||p.returnedAt>run.begin||
+function sameBoardBase810(run:Run,p:any,b:any){
+  // Only the same slot's validated journal can identify an unchanged
+  // generation after a terminal attempt. This grants no return receipt.
+  const seen=p?.returnedAt||(p?.terminal810===true&&p.bridgeAt)
+  if(!p?.card||p.fallback||p.preparedOnly||!seen||seen<p.at||seen>run.begin||
      p.slot&&p.slot!==run.slot||!b?.when||p.basic!==b.when||b.stats?.at510!==b.started)return false
   return p.stat!=null?p.stat===b.started:!!p.peerValid&&p.version===run.version&&p.slot===run.slot
 }
@@ -475,7 +478,10 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   const early802=!!(samePrior&&!run.trial&&prior600.burst802&&prior600.returnedAt&&
     run.targetAt>Date.now()+60000&&run.targetAt<=old.started+360000&&
     !prior600.direct540&&!expired541(old))
-  const repeat600=!!(samePrior&&(recent(old?.started,90000)||early802)&&reusable531(old)&&
+  const turn812=!!(prior600?.rankWake812&&onStats&&!restore620&&!protected531&&
+    run.size==='竖屏'&&regularBoard814(run)&&sameBoardBase810(run,prior600,old)&&
+    boardTurn812(old,run.slot,run.targetAt,prior600.rankWake812))
+  const repeat600=!!((turn812||samePrior&&(recent(old?.started,90000)||early802))&&reusable531(old)&&
     (old.st.flowMode!=='rule'||!!(matchedRoutes=cachedRoutes(old))?.paths?.slice(0,targets.length).some(Boolean)))
   // An old native callback can finish last. Only the immediate successor
   // of the returned, newer frame may replay its still-current generation.
@@ -532,13 +538,13 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     // Direct handoffs serve the new primary immediately. A later callback
     // for an already submitted primary can spend one short, shared slice.
     const boardStart=Date.now()
-    const retryBoard=repeat600&&!early802&&!protected531&&!afterPart559&&onStats&&!priority527()
+    const retryBoard=repeat600&&(!early802||turn812)&&!protected531&&!afterPart559&&onStats&&!priority527()
     if(onStats&&run.size==='竖屏'&&(retryBoard||old.stats?.nodes)&&watched527('竖屏')){
       const scope=flowScope()
-      const owed=boardNeed814(old.stats,scope,old.st?.startedAt)
+      const owed=boardNeed814(old.stats,scope,old.st?.startedAt,turn812)
       if(owed!==undefined)handledBoard814.set(run,'deferred')
-      if(owed&&retryBoard&&!restore620&&!run.trial&&returnedBoardBase814(run,prior600,old)){
-        const job=repairBoard814(old.stats,owed,run.size,Math.min(run.begin+3650,boardStart+(scope?950:1200)))
+      if(owed&&retryBoard&&!restore620&&!run.trial&&sameBoardBase810(run,prior600,old)){
+        const job=repairBoard814(old.stats,owed,run.size,Math.min(run.begin+3650,boardStart+(scope?950:1200)),undefined,turn812)
         if(job){
           handledBoard814.set(run,'waited')
           try{await job.wait()}finally{job.close()}
@@ -550,6 +556,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     const note=early802&&repeat600?'连续启动后复用，按原目标复查':afterPart559?'统计已恢复，读取完整新快照':catchup555?'先提交共享快照，排行和平台另行复查':'复用共享快照，分项按期复查'
     markWidget(run,kind,{repeat600,afterPart559,sync558,catchup555,basic:old.when,mcp:'正常',cache:'优先渲染',
       skipFill:true,untested:pending,unresolved:missing>0,pending:pending+missing,retryAt,note})
+    if(turn812&&repeat600)(run as any).rankRepeat812=old.when
     if(routes&&large&&ipPlan580(routes).ready)(run as any).ip808='到期 · '+kind+'，本次不联网'
     log526(run,kind+' · '+note)
     // Re-reading the same frame must not reset the turn owed to platform checks.
@@ -641,8 +648,16 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
       if(recover808)(run as any).ip808='到期 · 与统计并行'
       advance551=within(autoRefresh(st,rows,end,capture551,true,run.size,undefined,valid).catch(()=>null),end)
     }:undefined
+  let early810:ReturnType<typeof overlap810>
+  // Give parallel IP/service recovery first claim on the spare lane.
+  const opportunistic810=!launch551&&onStats&&!initial&&!quick&&!restore620&&
+    run.size==='竖屏'&&old&&regularBoard814(run)&&flowScope()===0
+  const start810=launch551||(opportunistic810?(st:any,_rows:any[],at:number)=>{
+    if(!early810&&regularBoard814(run)&&get('diag452'+run.size)?.tag===run.tag)
+      early810=overlap810(old,st,at,run.begin+(resample?1600:2450))
+  }:undefined)
   const b=fromIntent||shared549||reuse||resumed||cross||(!run.tapAt&&quick&&['强制重读','基础按钮','节点流量'].includes(run.source)&&old&&recent(old.when,10000)&&get('manual451')?.message==='基础数据已更新')
-    ?{...old,complete:true,fresh:true,issue:'',reused:true}:await widgetBase562(run,run.begin+(resample?1600:run.tapAt?2600:initial&&old?2000:2450),old?.when||0,launch551)
+    ?{...old,complete:true,fresh:true,issue:'',reused:true}:await widgetBase562(run,run.begin+(resample?1600:run.tapAt?2600:initial&&old?2000:2450),old?.when||0,start810)
   const queue=large&&b.complete&&onStats&&!quick?backlog(cachedRoutes(b)):null
   const board518=onStats?savedBoard():undefined
   const reserve=!!(queue&&(queue.pending||queue.missing)&&!quick)
@@ -654,9 +669,10 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   const rankScope=regular||assist?flowScope():0
   // Incomplete primary data must never start an extra network job.
   const owed=!regular?undefined:b.complete&&b.fresh?
-    boardNeed814(b.stats,rankScope,b.st?.startedAt):null
-  if(owed!==undefined)handledBoard814.set(run,'deferred')
-  if(owed===undefined&&(run.tapAt||!priority527())&&!initial&&!alreadyCounted&&readyStats&&(!rescue||boardDue526(b))&&(!reserve||!board518||board518.id!==b.stats.neId||!recent(board518.at,Date.now()-run.begin>=1930?600000:300000)))onStats?.(b.stats,reserve)
+    boardNeed814(b.stats,rankScope,b.st?.startedAt,true):null
+  const routineChart812=!!onStats&&run.source==='常规'&&!run.tapAt
+  if(owed!==undefined||routineChart812)handledBoard814.set(run,'deferred')
+  if(!routineChart812&&owed===undefined&&(run.tapAt||!priority527())&&!initial&&!alreadyCounted&&readyStats&&(!rescue||boardDue526(b))&&(!reserve||!board518||board518.id!==b.stats.neId||!recent(board518.at,Date.now()-run.begin>=1930?600000:300000)))onStats?.(b.stats,reserve)
   const compact=!large&&helpers526()&&b.complete&&b.fresh&&!quick
   // One grouped read for both families. A compact helper must not take
   // the short lease away from a portrait that is already collecting.
@@ -667,7 +683,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     peer.begin+3650>now+1250&&!recent(savedBoard(0,true)?.at,600000))
   const stop=share?Math.min(end-400,now+2150,peer.begin+3650):Math.min(end-400,now+1250)
   const helper=assist&&(!share||large)
-  const flowJob=helper&&owed===undefined?widgetBoard526(b.stats,stop,helpScope,run.size,share):null
+  const flowJob=helper&&run.source!=='常规'&&owed===undefined?widgetBoard526(b.stats,stop,helpScope,run.size,share):null
   const priorRoutes=get('routes451')
   const changed=!!(b.fresh&&priorRoutes&&(priorRoutes.key!==scopeKey(b.st)||priorRoutes.selection!==selection(b.rows)))
   // Preserve the cause before a later platform note replaces it.
@@ -699,14 +715,21 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   const runChecks=!!advance551||!blocked&&(large||cooperate)&&b.fresh&&!quick&&!skip
   if(ipPlan?.ready&&!advance551)(run as any).ip808=runChecks?'到期 · 进入线路核对':quick?'到期 · 首屏或快速展示':skip?'到期 · 预算不足':!b.fresh?'到期 · 基础数据未就绪':'到期 · 本次不协同'
   // Reuse existing probe time on a new primary, never await ranking
-  // after it. Only a previously returned, unchanged primary may wait.
-  const unchanged=!!owed&&returnedBoardBase814(run,prior600,b)
+  // after it. Only a previously submitted, unchanged primary may wait.
+  const unchanged=!!owed&&sameBoardBase810(run,prior600,b)
   // Preserve the shorter range and helper windows. Leave 250 ms of the
   // portrait's 3900 ms budget free for assembly and submission.
   const rangeEnd=reserve?Math.min(run.begin+2800,boardStart+850):boardStart+950
   const rankEnd=Math.min(run.begin+3650,boardStart+1200,!onStats?stop:rankScope?rangeEnd:Infinity)
-  const recovery=owed&&(onStats||helper)&&(runChecks||unchanged)?
-     repairBoard814(b.stats,owed,run.size,rankEnd):undefined
+  const ready=owed?ready810(early810,owed):undefined
+  // Only an already received response can be joined on a fresh primary.
+  // The group-only path consumes that object without issuing any I/O.
+  // Ordinary warm updates share the same cancellation boundary as overdue
+  // ones. Keep full totals when the existing probe window is long enough.
+  const warm812=!!(board518&&recent(board518.at,600000)&&board518.id===b.stats?.neId&&
+    board518.kind525===b.stats?.kind525&&board518.scope===rankScope)
+  const recovery=owed&&(onStats||helper)&&(ready||!early810&&(runChecks||unchanged))?
+     repairBoard814(b.stats,owed,run.size,rankEnd,ready,warm812):undefined
   try{
     if(runChecks){
       markWidget(run,'核对线路')
@@ -718,8 +741,18 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
         markWidget(run,'限时降级',{note:get('manual451.routeTimeout600')?.at>=run.begin?'线路核对超时，保留缓存':result===null?'诊断读取失败':'限时结束，重读已保存分项'})
       }
     }
-    if(recovery&&unchanged)await recovery.wait()
-  }finally{recovery?.close()}
+    if(recovery&&ready)await recovery.work
+    else if(recovery&&unchanged)await recovery.wait()
+    else if(!recovery&&owed&&early810&&runChecks){
+      // The response can arrive between the main sample and the end of
+      // independent probes. Admit it without joining unfinished HTTP work.
+      const done=ready810(early810,owed)
+      if(done){
+        const late=repairBoard814(b.stats,owed,run.size,Math.min(end-250,Date.now()+1200),done)
+        try{await late?.work}finally{late?.close()}
+      }
+    }
+  }finally{recovery?.close();early810?.close()}
   if(flowJob)await within(flowJob,end)
   const own=attempted.filter(i=>{const v=get('autoSites5300.'+i);return v?.at>=run.begin&&v.size===run.size})
   const ipLog=get('write5300.ip')

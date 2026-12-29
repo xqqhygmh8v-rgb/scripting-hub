@@ -29,7 +29,7 @@ export const zh: Strings = {
 
   alias: '名称',
   aliasPrompt: '例如：个人',
-  token: 'API Token',
+  token: '[REDACTED_SECRET]',
   tokenPrompt: '粘贴 Token',
   tokenStored: '已保存 Token，留空则保持不变。',
   tokenHelp:

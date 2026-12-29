@@ -6,7 +6,7 @@ import { autoRefresh, backlog, cachedRoutes, due, ipPlan580 } from './platforms'
 import { upgradeHeld801, canRequestUpgrade792, hold536, inactive528, overdue535, peerPaused } from './schedule'
 import { peer521, sharedBase562 } from './snapshots'
 import { claim526, selection, priority527, radarVersion, beforeReset, epoch525, get, hidden521, latencyAuto, maintenanceOn, memo, period523, recent, scopeKey, sizes501, versioned, watched527, within } from './storage'
-import { flowScope, previousBase, savedBoard, subtotal570, widgetBoard526 } from './traffic'
+import { boardNeed814, dueBoard812, repairBoard814, flowScope, previousBase, savedBoard, subtotal570, widgetBoard526 } from './traffic'
 
 export function choosePeriod523(n:number){
  if([10,15,30].includes(n)&&n!==period523()&&memo('period523',n))reset538()
@@ -198,6 +198,15 @@ export async function maintain518(manual=false,foreground=false){
     const sync=delayed||changed
     // The sample may expire during the slot checks. Fall through to the
     // normal, budgeted read if that happens. Never claim a failed handoff.
+    // Spend only otherwise-idle maintenance time on an existing debt.
+    // A new delivery, including foreground sync, always takes precedence.
+    if(!sync&&recent(prev.started,fresh542-1500)&&!priority527()&&dueBoard812(prev,scope)){
+      const q=boardNeed814(prev.stats,scope,prev.st.startedAt,true)
+      const job=q&&repairBoard814(prev.stats,q,'维护',now+1200,undefined,true)
+      if(job)try{await job.wait()}finally{job.close()}
+      if(get('tick518')?.token!==token||!maintenanceOn()||initialEpoch!==epoch525()||
+         previousBase()?.when!==prev.when||beforeReset(prev.started))return false
+    }
     const armed=sync&&armDelivery562(token,origin,prev,initialEpoch)
     if(armed||!sync&&recent(prev.started,fresh542)){
       batchV53(token,now,origin,{collected:Date.now(),sample:prev.started,result:'复用完整',saved:Date.now(),readBackFull:prev.when})
