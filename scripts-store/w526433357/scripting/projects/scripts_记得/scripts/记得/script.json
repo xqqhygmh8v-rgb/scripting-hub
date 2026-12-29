@@ -1,0 +1,36 @@
+{
+  "contributors": [],
+  "iconImage": null,
+  "remoteResource": null,
+  "permissions": [],
+  "entry": "index.tsx",
+  "localizedDescriptions": {
+    "pt": "",
+    "zh": "",
+    "ja": "",
+    "en": "",
+    "es": "",
+    "de": "",
+    "it": "",
+    "fr": "",
+    "ru": ""
+  },
+  "version": "1.0.0",
+  "remoteDefinitionId": null,
+  "runInApp": true,
+  "name": "记得",
+  "intentInputTypes": [
+    "texts",
+    "images"
+  ],
+  "description": "从文字、截图和 PDF 提取事项，联动系统日历和提醒事项，支持桌面小组件。",
+  "icon": "note.text",
+  "author": {
+    "name": "w526433357",
+    "github": "w526433357"
+  },
+  "localizedNames": {
+    "zh": "记得"
+  },
+  "color": "rgba(28, 140, 255,1)"
+}

@@ -2,6 +2,6 @@
   "name": "有思 Yours",
   "icon": "dumbbell.fill",
   "color": "#E8793A",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "离线优先的原生 Liquid Glass 力量训练记录应用：四入口、卡组翻页训练、休息计时、五种心情天气与海报导出、yours-backup v1 / Vault v1 / 自托管同步 v2。"
 }

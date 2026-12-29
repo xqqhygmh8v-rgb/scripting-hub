@@ -486,17 +486,10 @@ export const DEFAULT_CANDIDATE_MENU_ACTIONS: CandidateMenuAction[] = [
   { name: "移除", action: "Control+Delete" },
 ];
 
-function systemMajorVersion() {
-  const version = String(Device.systemVersion ?? "");
-  const match = version.match(/\d+/);
-  return match ? Number(match[0]) : 0;
-}
-
-function defaultNativeKeyStyle() {
-  return systemMajorVersion() >= 26;
-}
-
-const DEFAULT_NATIVE_KEY_STYLE = defaultNativeKeyStyle();
+export const SYSTEM_MAJOR_VERSION = Number(
+  String(Device.systemVersion ?? "").match(/\d+/)?.[0] ?? 0,
+);
+export const SUPPORTS_GLASS = SYSTEM_MAJOR_VERSION >= 26;
 
 export const DEFAULT_RIME_KEYBOARD_SETTINGS: RimeKeyboardSettings = {
   theme: "system",
@@ -505,8 +498,8 @@ export const DEFAULT_RIME_KEYBOARD_SETTINGS: RimeKeyboardSettings = {
   keyboardType: "qwerty",
   candidateBarHeight: 45,
   candidateRightButtonMode: "dismiss",
-  useNativeKeyStyle: DEFAULT_NATIVE_KEY_STYLE,
-  useNativeToolbarStyle: DEFAULT_NATIVE_KEY_STYLE,
+  useNativeKeyStyle: SUPPORTS_GLASS,
+  useNativeToolbarStyle: SUPPORTS_GLASS,
   customKeyColors: false,
   customKeyColorLight: false,
   customKeyColorDark: false,

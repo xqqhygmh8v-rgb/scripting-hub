@@ -412,9 +412,49 @@ function SearchAccountsResultPage({
 export function GitHubSearchPage({
   initialQuery = "",
   onClose,
-}: { initialQuery?: string; onClose?: () => void } = {}) {
+  sessionId = 0,
+  departedForSearch,
+}: {
+  initialQuery?: string
+  onClose?: () => void
+  sessionId?: number
+  departedForSearch?: Observable<number>
+} = {}) {
   const [query, setQuery] = useState(initialQuery)
   const [history, setHistory] = useState<string[]>(() => readSearchHistory())
+
+  // 两个页面的出现、消失回调不保证先后；不要在导航快照仍然可见时弹出键盘。
+  const [focusSession, setFocusSession] = useState<number | null>(null)
+  const visibleSession = useRef<number | null>(null)
+  const handledSession = useRef<number | null>(null)
+
+  function requestFocus() {
+    if (initialQuery || visibleSession.current !== sessionId || handledSession.current === sessionId) return
+    if (departedForSearch && departedForSearch.value !== sessionId) return
+    setFocusSession(sessionId)
+  }
+
+  useEffect(() => {
+    if (!departedForSearch) return
+    departedForSearch.subscribe(requestFocus)
+    requestFocus()
+    return () => { departedForSearch.unsubscribe(requestFocus) }
+  }, [departedForSearch, sessionId, initialQuery])
+
+  function handleAppear() {
+    visibleSession.current = sessionId
+    setHistory(readSearchHistory())
+    requestFocus()
+  }
+
+  function finishAutofocus() {
+    handledSession.current = sessionId
+  }
+
+  function updateQuery(value: string) {
+    finishAutofocus()
+    setQuery(value)
+  }
 
   const trimmed = query.trim()
   const directRepo = trimmed ? parseDirectRepoInput(trimmed) : null
@@ -423,12 +463,16 @@ export function GitHubSearchPage({
     <List
       tint={BRANCH.accent}
       scrollContentBackground="hidden"
-      background={<ListBackdrop />}
+      background={<ListBackdrop behindKeyboard />}
       navigationTitle="搜索 GitHub"
       navigationBarTitleDisplayMode="inline"
       {...paperNavigation}
       tabBarVisibility="hidden"
-      onAppear={() => setHistory(readSearchHistory())}
+      onAppear={handleAppear}
+      onDisappear={() => {
+        if (visibleSession.current === sessionId) visibleSession.current = null
+        finishAutofocus()
+      }}
       scrollDismissesKeyboard="interactively"
       toolbar={
         onClose
@@ -447,12 +491,14 @@ export function GitHubSearchPage({
           <Image systemName="magnifyingglass" font={17} foregroundStyle={BRANCH.accent} />
           <TextField
             title="搜索仓库、人员或组织"
-            autofocus={!initialQuery}
+            key={`search-${sessionId}-${focusSession === sessionId ? "active" : "initial"}`}
+            autofocus={focusSession === sessionId && handledSession.current !== sessionId}
+            onFocus={finishAutofocus}
             value={query}
-            onChanged={setQuery}
+            onChanged={updateQuery}
           />
           {query ? (
-            <Button buttonStyle="plain" action={() => setQuery("")}>
+            <Button buttonStyle="plain" action={() => updateQuery("")}>
               <Image systemName="xmark.circle.fill" font={16} foregroundStyle={COLOR_SECONDARY_LABEL} />
             </Button>
           ) : null}
@@ -522,7 +568,7 @@ export function GitHubSearchPage({
           {history.map((term) => (
             <Button
               key={term}
-              action={() => setQuery(term)}
+              action={() => updateQuery(term)}
               frame={{ maxWidth: "infinity", alignment: "leading" }}
             >
               <HStack
