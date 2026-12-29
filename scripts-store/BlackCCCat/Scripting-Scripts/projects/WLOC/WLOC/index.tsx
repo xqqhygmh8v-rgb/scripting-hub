@@ -59,13 +59,14 @@ import {
   clearSessionID,
 } from "./utils/storage";
 import { MapPage } from "./pages/MapPage";
-import { DriftCoordinates, SimulationStatus, TargetCoordinates } from "./pages/CoordinateRows";
+import { LocationCard } from "./pages/LocationCard";
+import type { MovementKind } from "./pages/CardGlass";
 import { SettingsPage } from "./pages/SettingsPage";
 import { FavoritesPage } from "./pages/FavoritesPage";
 import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { AboutPage } from "./pages/AboutPage";
-import { MovementPanel, type MovementSelection } from "./pages/MovementPanel";
+import { MovementPanel } from "./pages/MovementPanel";
 import { JoystickPad } from "./pages/JoystickPad";
 import { MessageSheet, type MessageAction, type MessageTone } from "./pages/MessageSheet";
 import {
@@ -79,10 +80,10 @@ import { releaseKeepAlive, retainKeepAlive } from "./utils/keepalive";
 import { debugLog, describeError } from "./core/debug";
 import { restoreRealLocation, startLocationSession, type LocationSessionHandle } from "./core/session";
 import type { DriftFix } from "./core/drift";
-import { defaultSpeed, joystickStep, modeInfo, PathWalker, type MovementMode, type WalkState } from "./core/movement";
+import { defaultSpeed, joystickStep, modeInfo, PathWalker, type MovementMode, type MovementSelection, type WalkState } from "./core/movement";
 import { parseGPX } from "./core/gpx";
-import { distanceBetween } from "./core/geo";
-import { delay, withTimeout } from "./core/stream";
+import { pathPreview, point, type RouteDraft, type RoutePreview } from "./core/route";
+import { delay } from "./core/stream";
 import { DEFAULT_GLOBAL_ENDPOINT, reverseGlobalPlace } from "./api/searchApi";
 import { SimulationLiveActivity, type SimulationState } from "./live_activity";
 
@@ -131,17 +132,6 @@ const RECONNECT_TRIES = 5;
  * 没有可以关闭的模态，也不该调 `Script.exit()`。
  */
 const IS_HOME_TAB = Script.env === "home_screen";
-const USE_CARD_GLASS = parseInt(Device.systemVersion, 10) >= 26;
-
-/** 当前在跑哪种移动。 */
-type MovementKind = "none" | "route" | "joystick";
-
-interface PlannedRoute {
-  name?: string;
-  coordinates: Coordinate[];
-  distance: number;
-  travelTime: number;
-}
 
 export interface AppProps {
   /**
@@ -178,24 +168,10 @@ export function App({ shared }: AppProps = {}) {
     speed: defaultSpeed("walking"),
     lapPlan: "oneWay",
   }));
-  /*
-    移动方式和参数另存一份 ref，理由同 placeNameRef。
-
-    移动的推进定时器是在点「开始」那一帧建的，那时 `movementKind` 还是 "none"，
-    之后的重渲染**改不到这个闭包**。而卡片每一拍都经
-    `pushCoordinate → updateLiveActivity` 构造，只读 state 的话永远是定点的样子：
-    方式为空、速度 0、没有进度条。
-    界面渲染照常用 state，只有卡片那条路读 ref。
-  */
+  // 定时器与设备回调会捕获旧 state，用 ref 读取最新移动方式和速度。
   const movementKindRef = useRef<MovementKind>("none");
   const selectionRef = useRef(selection);
-  /**
-   * 最后成功下发的目标点（地图系，不含漂移）。掉线重连就回到它。
-   *
-   * 以前重连目标是**建会话时**定死的（`connectSession` 的 `reconnectTo` 参数），
-   * 于是点过「更新坐标」之后再掉线，会被拉回最初那个点。原生版的做法是每次
-   * 下发都更新重连目标，这里照搬。
-   */
+  /** 掉线时重连到最后成功下发的地图目标，不含漂移。 */
   const lastPushed = useRef<Coordinate | null>(null);
 
   /** 写移动方式。两份一起写——别绕过它直接调 `setMovementKind`。 */
@@ -209,11 +185,9 @@ export function App({ shared }: AppProps = {}) {
     selectionRef.current = choice;
     setSelection(choice);
   }
-  /** 规划出的全部方案，选中的那条才是要走的。 */
-  const [routes, setRoutes] = useState<PlannedRoute[]>([]);
-  const [routeIndex, setRouteIndex] = useState(0);
-  /** 路线起点；null 表示用当前真实位置。 */
-  const [routeStart, setRouteStart] = useState<Coordinate | null>(null);
+  // 路线编辑独立于主地图选点。预览与移动面板共享同一份折线和选中索引。
+  const routeDraft = useObservable<RouteDraft>({ start: null, end: null, kind: "road" });
+  const routePreview = useObservable<RoutePreview | null>(null);
   const [drawnPath, setDrawnPath] = useState<Coordinate[]>([]);
   /**
    * 手绘模式：开着的时候，点地图就是落一个点。
@@ -237,6 +211,8 @@ export function App({ shared }: AppProps = {}) {
   /** 反查过的地名。空串表示查过但没有结果，避免对同一个点反复请求。 */
   const placeCache = useRef(new Map<string, string>());
   const walker = useObservable<PathWalker | null>(null);
+  const routeProgress = useObservable<WalkState | null>(null);
+  const [routeTitle, setRouteTitle] = useState("");
   const movementTimer = useObservable<ReturnType<typeof setInterval> | null>(null);
   const joystickVector = useObservable({ dx: 0, dy: 0 });
   /** 摇杆卡片被拖到哪儿了。浮层总会挡住一部分地图，挡哪儿由用户决定。 */
@@ -262,7 +238,7 @@ export function App({ shared }: AppProps = {}) {
 
   // 当前选点（来自搜索/链接解析/收藏），供 MapPage 监听并跳转
   const pendingCoord = useObservable<PickTarget | null>(null);
-  /** 把镜头移到这个点（摇杆卡片上的准星）。保留当前缩放，不动选中点。 */
+  /** 移动开始或点击摇杆准星时居中，保留缩放和选点。 */
   const recenterCoord = useObservable<Coordinate | null>(null);
 
   // 坐标状态（App 层管理）
@@ -1011,12 +987,6 @@ export function App({ shared }: AppProps = {}) {
    *                 不传就用当前 settings。
    */
   function liveActivityState(point: Coordinate, override?: AppSettings): SimulationState {
-    /*
-      这几个值一律读 ref，不读 state。
-
-      卡片的每一拍都由移动定时器触发，而那个回调绑死在点「开始」的那一帧——
-      读 state 就永远是定点的样子。见 movementKindRef 处的说明。
-    */
     const conf = override ?? settingsRef.current;
     const kind = movementKindRef.current;
     const choice = selectionRef.current;
@@ -1219,24 +1189,22 @@ export function App({ shared }: AppProps = {}) {
   function stopMovement() {
     clearMovementTimer();
     walker.setValue(null);
+    routeProgress.setValue(null);
     joystickVector.setValue({ dx: 0, dy: 0 });
     joystickPosition.setValue(null);
     updateMovementKind("none");
     setPaused(false);
   }
 
-  /**
-   * 移动结束、但会话还在：停掉推进，并把卡片切回定点的样子。
-   *
-   * 这一步不能省。卡片只在 start / update 时重算，而移动一停，驱动它的定时器
-   * 也没了——不主动刷一次，锁屏上会一直停在「移动中 · 3.2/5.0 km」。
-   * 以前看不出来是因为卡片根本没显示过移动状态（见 movementKindRef）。
-   *
-   * `stopMovement` 自己不带这个刷新：它还会在「开始新一段移动之前」和
-   * 「整个会话停止时」被调用，那两处都不需要先刷回定点。
-   */
+  // 停止移动但保留会话时，主动刷新锁屏卡片。换路线或断开会话只需 stopMovement。
   function finishMovement() {
+    const wasJoystick = movementKindRef.current === "joystick";
     stopMovement();
+    if (wasJoystick) {
+      // 推动时只更新坐标，停止后刷新地点标题，不沿用出发地。
+      updatePlaceName("");
+      void resolvePlaceName(coordLat.value, coordLng.value);
+    }
     const loc = activeLoc.value;
     if (session.value && loc) void updateLiveActivity(loc);
   }
@@ -1262,6 +1230,7 @@ export function App({ shared }: AppProps = {}) {
     const current = walker.value;
     if (!current) return;
     current.reverse();
+    routeProgress.setValue(current.state);
     fireToast("已反向");
   }
 
@@ -1367,11 +1336,11 @@ export function App({ shared }: AppProps = {}) {
 
     stopMovement();
     walker.setValue(instance);
+    routeProgress.setValue(instance.state);
+    setRouteTitle(label);
     updateMovementKind("route");
     updateSelection(choice);
-
-    const kmh = (choice.speed.metresPerSecond * 3.6).toFixed(1);
-    setStatusMsg(`${label} · ${modeInfo(choice.mode).label} ${kmh} km/h`);
+    setStatusMsg("");
 
     let lastTick = Date.now();
     const timer = setInterval(() => {
@@ -1390,13 +1359,8 @@ export function App({ shared }: AppProps = {}) {
         void pushCoordinate(active, state.coordinate, choice.mode).catch((error) => {
           debugLog("ui", "移动中下发坐标失败", describeError(error));
         });
+        routeProgress.setValue(state);
       }
-
-      const travelledKm = (state.travelled / 1000).toFixed(2);
-      const totalKm = (state.total / 1000).toFixed(2);
-      const legText = state.leg > 0 ? ` · 第 ${state.leg + 1} 趟` : "";
-      const pauseText = state.paused ? " · 已暂停" : "";
-      setStatusMsg(`${label} · ${travelledKm}/${totalKm} km${legText}${pauseText}`);
 
       if (state.finished) {
         finishMovement();
@@ -1407,129 +1371,20 @@ export function App({ shared }: AppProps = {}) {
     movementTimer.setValue(timer);
   }
 
-  async function handlePlanRoute(choice: MovementSelection): Promise<void> {
-    if (!coordReady.value) throw new Error("请先在地图上选择终点");
-
-    const began = Date.now();
-    const lap = (tag: string) => debugLog("route", `${tag}（累计 ${Date.now() - began}ms）`);
-
-    let start = routeStart;
-    if (start) {
-      lap("起点已手动指定");
-    } else if (activeLoc.value) {
-      /*
-        正在模拟时，「当前位置」就是我们自己下发的那个坐标，直接拿来用。
-
-        不能去问 Location：模拟中它返回什么由系统说了算，实测会给一个几小时前的
-        缓存——曾经出现过起点落在一千多公里外的陈旧位置上，然后用步行方式
-        去规划，MapKit 自然算不出来。而且这还白等一次定位。
-      */
-      start = { latitude: activeLoc.value.latitude, longitude: activeLoc.value.longitude };
-      lap("起点取自当前模拟位置");
-    } else {
-      /*
-        没在模拟，才去问真实定位。
-
-        这里坚持 `forceRequest`：缓存返回得快，但可能是上一个城市的，
-        拿它当起点规划出来的路线完全是错的。宁可等，也有超时兜底。
-      */
-      setStatusMsg("定位起点…");
-      lap("开始取当前位置");
-      const gps = await withTimeout(
-        Location.requestCurrent({ forceRequest: true }),
-        12000,
-        "取当前位置超时，请在「移动」面板里手动把选中的点设为起点",
-      );
-      lap(`取到当前位置 ${gps ? "成功" : "为空"}`);
-      if (!gps) throw new Error("取不到当前位置，请手动指定起点");
-      // GPS 是 WGS-84，而终点取自地图（地图系），规划前要统一到地图系。
-      start = fromDeviceCoordinate(gps.latitude, gps.longitude);
+  function showRoute(preview: RoutePreview) {
+    // 新路线成功后才清除手绘标记，取消选点或规划失败不丢手绘数据。
+    if (drawnRef.current.length) {
+      drawnRef.current = [];
+      setDrawnPath([]);
     }
-
-    const transport = modeInfo(choice.mode).transportType;
-    const straight = distanceBetween(start, { latitude: coordLat.value, longitude: coordLng.value });
-    debugLog(
-      "route",
-      `规划 ${transport}：${start.latitude.toFixed(5)}, ${start.longitude.toFixed(5)}` +
-        ` → ${coordLat.value.toFixed(5)}, ${coordLng.value.toFixed(5)}，直线 ${(straight / 1000).toFixed(2)} km`,
-    );
-
-    // 步行方式在长距离上 MapKit 经常算很久甚至算不出来，先提醒一句。
-    if (transport === "walking" && straight > 50_000) {
-      debugLog("route", "注意：步行方式 + 超过 50 km，MapKit 很可能拒绝或极慢");
-    }
-
-    setStatusMsg("规划路线…");
-    lap("调用 MapDirections.calculate");
-    // 没有超时参数，自己包一层——不然算不出来会一直挂着，界面上看不出任何动静。
-    const result = await withTimeout(
-      MapDirections.calculate({
-        source: { latitude: start.latitude, longitude: start.longitude },
-        destination: { latitude: coordLat.value, longitude: coordLng.value },
-        transportType: transport,
-        requestsAlternateRoutes: true,
-      }),
-      30000,
-      `路线规划超时（${modeInfo(choice.mode).label} · 直线 ${(straight / 1000).toFixed(0)} km）。` +
-        "距离太远或该方式没有可用路线时会这样——换个交通方式，或者把起点终点拉近一点。",
-    );
-    lap(`calculate 返回 ${result.routes.length} 条`);
-
-    const usable = result.routes
-      .filter((item) => item.coordinates.length >= 2)
-      .map((item) => ({
-        name: item.name,
-        coordinates: item.coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude })),
-        distance: item.distance,
-        travelTime: item.expectedTravelTime,
-      }));
-    debugLog(
-      "route",
-      `可用 ${usable.length} 条：` +
-        usable.map((r) => `${(r.distance / 1000).toFixed(2)}km/${Math.round(r.travelTime / 60)}min`).join("、"),
-    );
-    if (usable.length === 0) throw new Error("没有找到可用路线");
-
-    // 路线换成别的来源了，手绘那几个编号点必须跟着清掉——
-    // 不然地图上会同时出现「上一次手绘的 ①②③④」和「这次规划的折线」，
-    // 看起来像是编号标错了位置。
-    applyDrawnPath([]);
-    setRoutes(usable);
-    setRouteIndex(0);
-    updateSelection(choice);
-    setStatusMsg("");
-    lap("完成");
-  }
-
-  function handleSelectRoute(index: number) {
-    if (index >= 0 && index < routes.length) setRouteIndex(index);
-  }
-
-  function handleStartRoute(choice: MovementSelection) {
-    const chosen = routes[routeIndex];
-    if (!chosen) return;
-    void startWalking(chosen.coordinates, choice, "沿路线移动");
-  }
-
-  // ── 起点与手绘路径 ────────────────────────────────────────────────
-
-  function handleUseSelectionAsStart() {
-    if (!coordReady.value) return;
-    setRouteStart({ latitude: coordLat.value, longitude: coordLng.value });
-    fireToast("已把选中的点设为起点");
-  }
-
-  function handleResetStart() {
-    setRouteStart(null);
-    fireToast("起点改回当前位置");
+    routePreview.setValue(preview);
   }
 
   /** 点列变了就同步画出来——复用路线折线那条通道。 */
   function applyDrawnPath(next: Coordinate[]) {
     drawnRef.current = next;
     setDrawnPath(next);
-    setRoutes(next.length > 0 ? [{ coordinates: next, distance: 0, travelTime: 0 }] : []);
-    setRouteIndex(0);
+    routePreview.setValue(next.length > 0 ? pathPreview(next) : null);
   }
 
   function appendDrawnPoint(lat: number, lng: number) {
@@ -1579,9 +1434,7 @@ export function App({ shared }: AppProps = {}) {
     // GPX 按规范是 WGS-84，转成地图系后画在地图上才对得上。
     const path = track.coordinates.map((point) => fromDeviceCoordinate(point.latitude, point.longitude));
 
-    applyDrawnPath([]);
-    setRoutes([{ coordinates: path, distance: 0, travelTime: 0 }]);
-    setRouteIndex(0);
+    showRoute(pathPreview(path));
     await startWalking(path, choice, track.name ? `GPX · ${track.name}` : "GPX 轨迹");
   }
 
@@ -1599,7 +1452,7 @@ export function App({ shared }: AppProps = {}) {
     joystickPosition.setValue(start);
     updateMovementKind("joystick");
     updateSelection(choice);
-    setStatusMsg(`摇杆 · ${modeInfo(choice.mode).label} ${(choice.speed.metresPerSecond * 3.6).toFixed(1)} km/h`);
+    setStatusMsg("");
 
     let lastJoystickTick = Date.now();
     const timer = setInterval(() => {
@@ -1771,25 +1624,27 @@ export function App({ shared }: AppProps = {}) {
         return (
           <MovementPanel
             initial={selection}
-            routes={routes.map((item, index) => ({
-              label: item.name?.trim() || `方案 ${index + 1}`,
-              detail: describeRoute(item),
-            }))}
-            selectedRouteIndex={routeIndex}
-            onSelectRoute={handleSelectRoute}
-            hasDestination={coordReady.value}
-            startLabel={
-              routeStart
-                ? formatLatLng(routeStart.latitude, routeStart.longitude)
-                : "当前真实位置"
-            }
+            editor={{
+              draft: routeDraft,
+              preview: routePreview,
+              selected: selectedPoint ? point(selectedPoint, placeName.trim() || "主地图选点") : null,
+              active: () => activeLoc.value,
+              favorites,
+              globalEndpoint: settings.globalSearchEndpoint.trim() || DEFAULT_GLOBAL_ENDPOINT,
+              onPreview: (result, choice) => {
+                showRoute(result);
+                if (result.roadKey && movementKindRef.current === "none") updateSelection(choice);
+              },
+              onStart: (path, choice, title) => {
+                recenterCoord.setValue(path[0]);
+                void startWalking(path, choice, title).catch(e => {
+                  showMessage(`启动移动失败：${e instanceof Error ? e.message : String(e)}`);
+                });
+              },
+            }}
             drawnCount={drawnPath.length}
-            onPlanRoute={handlePlanRoute}
-            onStartRoute={handleStartRoute}
             onImportGPX={handleImportGPX}
             onStartJoystick={handleStartJoystick}
-            onUseSelectionAsStart={handleUseSelectionAsStart}
-            onResetStart={handleResetStart}
             onBeginDrawing={handleBeginDrawing}
             onAddDrawnPoint={handleAddDrawnPoint}
             onUndoDrawnPoint={handleUndoDrawnPoint}
@@ -1802,20 +1657,11 @@ export function App({ shared }: AppProps = {}) {
     }
   }
 
-  function describeRoute(item: PlannedRoute): string {
-    if (item.distance <= 0) return `${item.coordinates.length} 个点`;
-    const km = (item.distance / 1000).toFixed(2);
-    // 按所选速度自己算耗时——地图给的是按真实路况估的，与要走的速度对不上。
-    const minutes = Math.max(1, Math.round(item.distance / selection.speed.metresPerSecond / 60));
-    return `${km} km · 按当前速度约 ${minutes} 分钟`;
-  }
-
-  const sheetContent = buildSheetContent(sheetKind.value);
   const selectedPoint = coordReady.value
     ? { latitude: coordLat.value, longitude: coordLng.value }
     : null;
-  const loc = activeLoc.value;
-
+  const sheetContent = buildSheetContent(sheetKind.value);
+  const preview = routePreview.value;
   const topBtnSize = 24;
   const topBtnPadding = 9;
 
@@ -2023,8 +1869,8 @@ export function App({ shared }: AppProps = {}) {
           coordLng={coordLng}
           activeLoc={activeLoc}
           layer={layer}
-          routes={routes.map((item) => item.coordinates)}
-          selectedRouteIndex={routeIndex}
+          routes={preview?.lines.map(line => line.coordinates) ?? []}
+          selectedRouteIndex={preview?.index ?? 0}
           driftFix={driftFix}
           drawnPath={drawnPath}
           onCoordChange={handleCoordChange}
@@ -2106,11 +1952,7 @@ export function App({ shared }: AppProps = {}) {
               onRecenter={() =>
                 recenterCoord.setValue({ latitude: coordLat.value, longitude: coordLng.value })
               }
-              onStop={() => {
-                finishMovement();
-                // 推的过程中只同步了坐标，地名还停在出发地——停下来补一次反查。
-                void resolvePlaceName(coordLat.value, coordLng.value);
-              }}
+              onStop={finishMovement}
             />
             {joystickOnRight ? null : <Spacer />}
           </HStack>
@@ -2133,288 +1975,42 @@ export function App({ shared }: AppProps = {}) {
             </HStack>
           </Button>
         ) : null}
-        <VStack
-          alignment="leading"
-          spacing={12}
-          padding={{ top: 16, bottom: 16, leading: 16, trailing: 16 }}
-          frame={{ maxWidth: "infinity" }}
-          glassEffect={USE_CARD_GLASS ? { type: "rect", cornerRadius: 24 } : undefined}
-          background={USE_CARD_GLASS ? undefined : "regularMaterial"}
-          shadow={{ color: "rgba(0,0,0,0.15)", radius: 20, y: -5 }}
-          clipShape={{ type: "rect", cornerRadius: 24 }}
-        >
-          <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-            <Image
-              systemName="personalhotspot"
-              foregroundStyle="systemBlue"
-              font="subheadline"
-            />
-            <Text font="subheadline" foregroundStyle="label">连接</Text>
-            <Spacer />
-            <Button title="Loopback" action={openConnectionStatus} />
-          </HStack>
-
-          <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-            <Image systemName="mappin.and.ellipse" foregroundStyle="systemRed" font="subheadline" />
-            <Text font="headline" foregroundStyle="label">当前选点</Text>
-            <Spacer />
-            {/*
-              收藏相关的两个入口并排放在标题行。
-
-              收藏放这儿，是因为它原先和「开始位置模拟」并排在底部，而那一排在模拟
-              进行中会整个换成「更新坐标 / 恢复真实位置」——走到一个想记下来的地方
-              时，收藏入口恰好不见了。它针对的本来就是上面这个坐标，挂在标题行才对。
-
-              旁边补一个「收藏夹」：翻已存的地点比新增更常用，而它原先只在顶部菜单
-              里，得先把菜单展开才看得到，比「收藏」这个低频动作还深一层。
-              两个都用图标按钮，不带文字，省地方也不至于把标题挤掉。
-            */}
-            <Button
-              buttonStyle="borderless"
-              action={() => openSheet("favorites")}
-            >
-              <HStack spacing={4}>
-                <Image systemName="list.star" foregroundStyle="systemBlue" font="caption" />
-                <Text font="caption2" foregroundStyle="systemBlue">收藏夹</Text>
-              </HStack>
-            </Button>
-            <Button
-              buttonStyle="borderless"
-              action={
-                isCurrentCoordFavorited()
-                  ? handleRemoveCurrentFavorite
-                  : () => handleAddFavorite({ latitude: coordLat.value, longitude: coordLng.value })
-              }
-              disabled={!coordReady.value}
-            >
-              <HStack spacing={4}>
-                <Image
-                  systemName={isCurrentCoordFavorited() ? "star.fill" : "star"}
-                  foregroundStyle={isCurrentCoordFavorited() ? "systemOrange" : "systemBlue"}
-                  font="caption"
-                />
-                <Text
-                  font="caption2"
-                  foregroundStyle={isCurrentCoordFavorited() ? "systemOrange" : "systemBlue"}
-                >
-                  {isCurrentCoordFavorited() ? "已收藏" : "收藏"}
-                </Text>
-              </HStack>
-            </Button>
-          </HStack>
-
-          {/* 选点与漂移位置分别显示，重新选点不会改动正在模拟的坐标。 */}
-          {selectedPoint ? (
-            <VStack alignment="leading" spacing={6} frame={{ maxWidth: "infinity" }}>
-              <TargetCoordinates target={selectedPoint} onFeedback={fireToast} />
-              <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-                <Text font="caption2" foregroundStyle="tertiaryLabel">纬度, 经度</Text>
-                <Spacer />
-                <Button buttonStyle="borderless" action={handlePickFromMap}>
-                  <HStack spacing={4}>
-                    <Image systemName="scope" foregroundStyle="systemBlue" font="caption" />
-                    <Text font="caption2" foregroundStyle="systemBlue">精确选点</Text>
-                  </HStack>
-                </Button>
-              </HStack>
-            </VStack>
-          ) : (
-            <Button action={handlePickFromMap}>
-              <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-                <Text font="subheadline" foregroundStyle="secondaryLabel">
-                  在地图上点一下即可选点
-                </Text>
-                <Spacer />
-                <Image systemName="scope" foregroundStyle="systemBlue" font="caption" />
-                <Text font="caption2" foregroundStyle="systemBlue">精确选点</Text>
-              </HStack>
-            </Button>
-          )}
-
-          {sessionState === "active" && settings.jitterRadius > 0 ? (
-            <DriftCoordinates driftFix={driftFix} onFeedback={fireToast} />
-          ) : null}
-
-          {!!statusMsg && (
-            <Text font="caption" foregroundStyle={sessionState === "active" ? "systemGreen" : "secondaryLabel"}>
-              {statusMsg}
-            </Text>
-          )}
-
-          <HStack spacing={12} frame={{ maxWidth: "infinity" }}>
-            {/* 空闲时把当前方式与速度写在按钮上，省得为看一眼设置还要点进面板 */}
-            <Button
-              action={() => openSheet("movement")}
-              tint={movementKind === "none" ? "label" : "white"}
-            >
-              <HStack
-                spacing={6}
-                padding={{ vertical: 8, leading: 14, trailing: 16 }}
-                frame={{ maxWidth: "infinity" }}
-                background={{ style: movementKind === "none" ? "systemGray5" : "systemGreen", shape: "capsule" }}
-                contentShape="rect"
-              >
-                <Image systemName={modeInfo(selection.mode).systemImage} font="subheadline" />
-                <Text font="subheadline" fontWeight="medium">
-                  {movementKind === "none"
-                    ? `移动 · ${modeInfo(selection.mode).label} ${(selection.speed.metresPerSecond * 3.6).toFixed(1)} km/h`
-                    : movementKind === "joystick"
-                      ? "摇杆中"
-                      : "移动中"}
-                </Text>
-              </HStack>
-            </Button>
-            {movementKind === "route" ? (
-              <Button
-                action={togglePaused}
-                tint="white"
-              >
-                <HStack
-                  spacing={6}
-                  padding={{ vertical: 8, leading: 12, trailing: 14 }}
-                  frame={{ maxWidth: "infinity" }}
-                  background={{ style: paused ? "systemGreen" : "systemOrange", shape: "capsule" }}
-                  contentShape="rect"
-                >
-                  <Image systemName={paused ? "play.fill" : "pause.fill"} font="subheadline" />
-                  <Text font="subheadline" fontWeight="medium">{paused ? "继续" : "暂停"}</Text>
-                </HStack>
-              </Button>
-            ) : null}
-            {movementKind === "route" ? (
-              <Button
-                action={reverseMovement}
-                tint="white"
-              >
-                <HStack
-                  spacing={6}
-                  padding={{ vertical: 8, leading: 12, trailing: 14 }}
-                  frame={{ maxWidth: "infinity" }}
-                  background={{ style: "systemIndigo", shape: "capsule" }}
-                  contentShape="rect"
-                >
-                  <Image systemName="arrow.uturn.backward" font="subheadline" />
-                  <Text font="subheadline" fontWeight="medium">反向</Text>
-                </HStack>
-              </Button>
-            ) : null}
-            {movementKind !== "none" ? (
-              <Button
-                action={finishMovement}
-                tint="white"
-              >
-                <HStack
-                  spacing={6}
-                  padding={{ vertical: 8, leading: 12, trailing: 14 }}
-                  frame={{ maxWidth: "infinity" }}
-                  background={{ style: "systemRed", shape: "capsule" }}
-                  contentShape="rect"
-                >
-                  <Image systemName="stop.fill" font="subheadline" />
-                  <Text font="subheadline" fontWeight="medium">停止</Text>
-                </HStack>
-              </Button>
-            ) : null}
-          </HStack>
-
-          <HStack spacing={12} frame={{ maxWidth: "infinity" }}>
-            {sessionState === "active" ? (
-              <>
-                <Button
-                  action={handleUpdateCoord}
-                  tint="white"
-                >
-                  <HStack
-                    spacing={6}
-                    padding={{ vertical: 10, leading: 16, trailing: 20 }}
-                    frame={{ maxWidth: "infinity" }}
-                    background={{ style: "systemBlue", shape: "capsule" }}
-                    contentShape="rect"
-                  >
-                    <Image systemName="arrow.triangle.2.circlepath" font="subheadline" />
-                    <Text font="subheadline" fontWeight="medium">更新坐标</Text>
-                  </HStack>
-                </Button>
-                <Button
-                  action={handleStopSession}
-                  tint="white"
-                >
-                  <HStack
-                    spacing={6}
-                    padding={{ vertical: 10, leading: 16, trailing: 20 }}
-                    frame={{ maxWidth: "infinity" }}
-                    background={{ style: "systemRed", shape: "capsule" }}
-                    contentShape="rect"
-                  >
-                    <Image systemName="location.slash" font="subheadline" />
-                    <Text font="subheadline" fontWeight="medium">恢复真实位置</Text>
-                  </HStack>
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  action={handleStartSession}
-                  disabled={sessionState === "connecting"}
-                  tint="white"
-                >
-                  <HStack
-                    spacing={6}
-                    padding={{ vertical: 10, leading: 16, trailing: 20 }}
-                    frame={{ maxWidth: "infinity" }}
-                    background={{
-                      style: sessionState === "connecting" ? "systemGray" : "systemIndigo",
-                      shape: "capsule",
-                    }}
-                    contentShape="rect"
-                  >
-                    <Image
-                      systemName={sessionState === "connecting" ? "hourglass" : "location.fill"}
-                      font="subheadline"
-                    />
-                    <Text font="subheadline" fontWeight="medium">
-                      {sessionState === "connecting" ? "连接中…" : "开始位置模拟"}
-                    </Text>
-                  </HStack>
-                </Button>
-                {/*
-                  重连期间给个叫停的出口。
-
-                  五轮重连加上每轮的等待和超时，整段可能跑一分多钟，而那期间
-                  「开始位置模拟」是灰的——用户除了干等没有别的选择。只有真在
-                  重连时才出现，首次连接那几秒不必打扰。
-                */}
-                {sessionState === "connecting" && reconnecting.value ? (
-                  <Button
-                    action={() => {
-                      reconnectCancelled.current = true;
-                      setStatusMsg("正在取消重连…");
-                    }}
-                  >
-                    <Text
-                      font="subheadline"
-                      foregroundStyle="label"
-                      padding={{ vertical: 10, leading: 16, trailing: 16 }}
-                      background={{ style: "tertiarySystemFill", shape: "capsule" }}
-                      contentShape="rect"
-                    >
-                      取消
-                    </Text>
-                  </Button>
-                ) : null}
-              </>
-            )}
-          </HStack>
-
-          {sessionState === "active" && loc ? (
-            <SimulationStatus selected={selectedPoint} target={loc} radius={settings.jitterRadius} />
-          ) : sessionState === "idle" ? (
-            <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-              <Image systemName="location.slash" foregroundStyle="tertiaryLabel" font="subheadline" />
-              <Text font="subheadline" foregroundStyle="tertiaryLabel">当前为真实位置</Text>
-            </HStack>
-          ) : null}
-        </VStack>
+        <LocationCard
+          title={movementKind === "route" ? routeTitle : movementKind === "joystick" ? "摇杆移动" : placeName.trim()}
+          selected={selectedPoint}
+          target={activeLoc.value}
+          favorite={isCurrentCoordFavorited()}
+          session={sessionState}
+          reconnecting={reconnecting.value}
+          message={statusMsg}
+          drift={driftFix}
+          radius={settings.jitterRadius}
+          movement={movementKind}
+          selection={selection}
+          progress={routeProgress}
+          paused={paused}
+          drawing={drawing.value}
+          onFeedback={fireToast}
+          onConnection={openConnectionStatus}
+          onFavorites={() => openSheet("favorites")}
+          onToggleFavorite={() => {
+            if (!selectedPoint) return;
+            if (isCurrentCoordFavorited()) handleRemoveCurrentFavorite();
+            else void handleAddFavorite(selectedPoint);
+          }}
+          onPick={handlePickFromMap}
+          onMovement={() => openSheet("movement")}
+          onPause={togglePaused}
+          onReverse={reverseMovement}
+          onFinish={finishMovement}
+          onStart={handleStartSession}
+          onUpdate={handleUpdateCoord}
+          onRestore={handleStopSession}
+          onCancel={() => {
+            reconnectCancelled.current = true;
+            setStatusMsg("正在取消重连…");
+          }}
+        />
       </VStack>
     </ZStack>
   );

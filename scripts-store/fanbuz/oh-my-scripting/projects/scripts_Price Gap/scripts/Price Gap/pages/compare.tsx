@@ -1,11 +1,11 @@
 import { Button, ContentUnavailableView, DisclosureGroup, HStack, Image, Link, List, Menu, Navigation, NavigationStack, ProgressView, Rectangle, Section, Spacer, Text, useEffect, useRef, useState, VStack, Widget } from "scripting"
 import { APP_PRODUCT_ID, AppSummary, fetchListings, fetchRates, lookupApp, Rates } from "../api"
 import { locale, regionName, t } from "../i18n"
-import { compare, Comparison, convert, currencyHint, formatDifference, formatMoney, formatPercent, Item, listingOf, localPrice, mergeProducts, Results, Row, sortItems } from "../pricing"
+import { compare, Comparison, convert, formatMoney, formatPercent, Item, listingOf, localPrice, mergeProducts, Results, Row, sortItems } from "../pricing"
 import { findRegion, Region } from "../regions"
 import { loadSettings, selectedRegions } from "../store"
 import { addWatch, createWatch, isWatching, loadWatches, removeWatch, shortName, updateWatch, Watch } from "../watch"
-import { AppRow, ReferenceTag, RegionBadge, SAVING_COLOR } from "./components"
+import { AppRow, PriceRowContent, SAVING_COLOR } from "./components"
 import { SettingsPage } from "./settings"
 
 // Show what has arrived if a few regions are slow.
@@ -313,42 +313,6 @@ function PriceRow({ row, home, onCopy, onOpen }: { row: Row; home: Region; onCop
         <PriceRowContent row={row} home={home} />
       </HStack>
     </Button>
-  )
-}
-
-function PriceRowContent({ row, home }: { row: Row; home: Region }) {
-  const isHome = row.region.code === home.code
-  const hint = currencyHint(row.price, row.region.currency)
-  return (
-    <>
-      <RegionBadge region={row.region} isHome={isHome} />
-      <VStack alignment="leading" spacing={2}>
-        <Text lineLimit={2}>{regionName(row.region)}</Text>
-        <HStack alignment="firstTextBaseline" spacing={4}>
-          <Text font="subheadline" foregroundStyle="secondaryLabel" monospacedDigit>
-            {row.price}
-          </Text>
-          {hint ? (
-            <Text font="caption" foregroundStyle="secondaryLabel">
-              {hint}
-            </Text>
-          ) : null}
-        </HStack>
-      </VStack>
-      <Spacer />
-      <VStack alignment="trailing" spacing={2} layoutPriority={1}>
-        <Text fontWeight="semibold" monospacedDigit lineLimit={1}>
-          {formatMoney(row.converted, home.currency)}
-        </Text>
-        {isHome ? (
-          <ReferenceTag />
-        ) : row.difference !== undefined ? (
-          <Text font="subheadline" fontWeight="medium" foregroundStyle={row.difference <= -0.005 ? SAVING_COLOR : "secondaryLabel"} monospacedDigit>
-            {formatDifference(row.difference)}
-          </Text>
-        ) : null}
-      </VStack>
-    </>
   )
 }
 

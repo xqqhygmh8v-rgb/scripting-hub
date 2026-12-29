@@ -6,6 +6,11 @@ import { clearCfSession, getCfSession, isCloudflareChallenge, solveCloudflareCha
 import { ecdhP256, ecdhP256KeyPair } from "./p256"
 import { hostMatchesAllowlist, sanitizeFolderName, validateExternalHttpUrl } from "./security"
 import {
+  decodeTransformedPlaylist,
+  normalizeMediaTransform,
+  validateMediaTransforms,
+} from "./mediaTransform"
+import {
   DYNAMIC_DISCOVERY_MAX_HOSTS,
   DYNAMIC_DISCOVERY_TTL_MS,
   DYNAMIC_HOST_MODE_DISCOVERED,
@@ -992,9 +997,11 @@ export class ModuleHostRuntime {
         url: string
         referer?: string
         credentials?: { cookie?: string; origin?: string; referer?: string; userAgent?: string }
+        mediaTransform?: { playlist?: string; segment?: string }
       }) {
         // 安全加固：对 fetchPlaylist 也强制校验协议、内网 SSRF 与来源白名单（如有声明）
         validateExternalHttpUrl(req.url, false)
+        const transform = normalizeMediaTransform(req.mediaTransform)
         const headers: Record<string, string> = {}
         const ref = req.credentials?.referer || req.referer
         if (ref) headers["Referer"] = ref
@@ -1009,8 +1016,13 @@ export class ModuleHostRuntime {
           requireModuleAllowlist: false,
           limit: 4 * 1024 * 1024,
         })
-        const text = Buffer.from(res.body).toString("utf8").replace(/^\ufeff/, "").trim()
-        if (res.status !== 200 || !text.startsWith("#EXTM3U")) {
+        if (res.status !== 200) {
+          throw new Error(`站源播放列表请求失败 (HTTP ${res.status})`)
+        }
+        const text = transform?.playlist
+          ? decodeTransformedPlaylist(new Uint8Array(res.body), transform.playlist)
+          : Buffer.from(res.body).toString("utf8").replace(/^\ufeff/, "").trim()
+        if (!text.startsWith("#EXTM3U")) {
           throw new Error("站源未返回有效的 M3U8 播放列表")
         }
         return {
@@ -1022,11 +1034,15 @@ export class ModuleHostRuntime {
 
       async prepareWebMedia(media: MediaResult): Promise<MediaResult> {
         validateExternalHttpUrl(media.url, false)
-        return media
+        validateMediaTransforms(media)
+        const transform = normalizeMediaTransform(media.mediaTransform)
+        return transform ? { ...media, mediaTransform: transform } : media
       },
 
       async finishMedia(media: MediaResult): Promise<MediaResult> {
         validateExternalHttpUrl(media.url, false)
+        validateMediaTransforms(media)
+        const transform = normalizeMediaTransform(media.mediaTransform)
         const parsed = new URL(media.url)
         if (parsed.pathname.toLowerCase().endsWith(".m3u8") && !media.playlist) {
           try {
@@ -1043,12 +1059,18 @@ export class ModuleHostRuntime {
               requireModuleAllowlist: false,
               limit: 4 * 1024 * 1024,
             })
-            const text = Buffer.from(res.body).toString("utf8").replace(/^\ufeff/, "").trim()
+            let text = ""
+            if (res.status === 200) {
+              text = transform?.playlist
+                ? decodeTransformedPlaylist(new Uint8Array(res.body), transform.playlist)
+                : Buffer.from(res.body).toString("utf8").replace(/^\ufeff/, "").trim()
+            }
             if (res.status === 200 && text.startsWith("#EXTM3U")) {
               return {
                 ...media,
                 url: res.finalUrl,
                 playlist: text,
+                mediaTransform: transform,
                 durationMs: media.durationMs || m3u8DurationMs(text),
               }
             }
@@ -1056,7 +1078,7 @@ export class ModuleHostRuntime {
             self.log("warn", `finishMedia 预取 M3U8 失败，回退直连播放: ${String(err)}`)
           }
         }
-        return media
+        return transform ? { ...media, mediaTransform: transform } : media
       },
 
       loadState(name: string): string {

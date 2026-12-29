@@ -18,14 +18,14 @@ import {
 } from "scripting"
 import { moduleManager } from "../core/moduleManager"
 import { appStore } from "../core/store"
-import type { Category, Drama, InstalledModuleInfo, RankingBoard, RankingItem } from "../core/types"
+import { CARD_SIZE_RANGES, type Category, type Drama, type InstalledModuleInfo, type RankingBoard, type RankingItem } from "../core/types"
 import { DetailView } from "./DetailView"
 import { ModulesView } from "./ModulesView"
 import { PosterCard } from "./PosterCard"
 import { SearchView } from "./SearchView"
 
 type ActiveTab =
-  | { kind: "category"; id: string; name: string }
+  | { kind: "category"; id: string; name: string; parentId?: string; children?: Category[] }
   | { kind: "ranking"; board: RankingBoard }
 
 export function ExploreView() {
@@ -40,6 +40,7 @@ export function ExploreView() {
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [blurMode, setBlurMode] = useState(appStore.settings.coverBlurMode)
+  const [cardSize, setCardSize] = useState(appStore.settings.cardSize || "default")
   const [selectedDrama, setSelectedDrama] = useState<Drama | null>(null)
   const reqSeqRef = useRef(0)
 
@@ -50,6 +51,7 @@ export function ExploreView() {
       setModules(moduleManager.listEnabledModules())
       setActiveSourceId(appStore.settings.activeSourceId)
       setBlurMode(appStore.settings.coverBlurMode)
+      setCardSize(appStore.settings.cardSize || "default")
     })
   }, [])
 
@@ -65,8 +67,14 @@ export function ExploreView() {
       setCategories(cats)
       const firstTab: ActiveTab =
         cats.length > 0
-          ? { kind: "category", id: cats[0].id, name: cats[0].name }
-          : { kind: "category", id: "", name: "全部" }
+          ? {
+              kind: "category",
+              id: cats[0].id,
+              name: cats[0].name,
+              parentId: cats[0].id,
+              children: cats[0].children || [],
+            }
+          : { kind: "category", id: "", name: "全部", children: [] }
       setActiveTab(firstTab)
       const res = await moduleManager.catalogPage(sourceId, 1, firstTab.id)
       if (seq !== reqSeqRef.current) return
@@ -121,8 +129,9 @@ export function ExploreView() {
     }
   }, [currentMod?.id])
 
+  const cardRange = CARD_SIZE_RANGES[cardSize] || CARD_SIZE_RANGES.default
   const columns: GridItem[] = [
-    { size: { type: "adaptive", min: 104, max: 164 }, spacing: 12, alignment: "top" },
+    { size: { type: "adaptive", min: cardRange.min, max: cardRange.max }, spacing: 12, alignment: "top" },
   ]
 
   const blurred =
@@ -212,44 +221,92 @@ export function ExploreView() {
               </HStack>
             ) : null}
             {categories.length > 0 || rankings.length > 0 ? (
-              <ScrollView axes="horizontal" scrollIndicator="hidden">
-                <HStack spacing={8}>
-                  {categories.map((cat) => {
-                    const isSelected = activeTab.kind === "category" && activeTab.id === cat.id
-                    return (
+              <VStack alignment="leading" spacing={8}>
+                <ScrollView axes="horizontal" scrollIndicator="hidden">
+                  <HStack spacing={8}>
+                    {categories.map((cat) => {
+                      const isSelected =
+                        activeTab.kind === "category" &&
+                        (activeTab.id === cat.id || activeTab.parentId === cat.id)
+                      return (
+                        <Button
+                          key={`cat_${cat.id}`}
+                          title={cat.name}
+                          buttonStyle={isSelected ? "borderedProminent" : "bordered"}
+                          controlSize="small"
+                          action={() => {
+                            const next: ActiveTab = {
+                              kind: "category",
+                              id: cat.id,
+                              name: cat.name,
+                              parentId: cat.id,
+                              children: cat.children || [],
+                            }
+                            setActiveTab(next)
+                            void loadTabPage(currentMod.id, next, 1)
+                          }}
+                        />
+                      )
+                    })}
+                    {moduleManager.hasCapability(currentMod.id, "rankings")
+                      ? rankings.map((board) => {
+                          const isSelected = activeTab.kind === "ranking" && activeTab.board.id === board.id
+                          return (
+                            <Button
+                              key={`rank_${board.id}`}
+                              title={board.name}
+                              buttonStyle={isSelected ? "borderedProminent" : "bordered"}
+                              controlSize="small"
+                              action={() => {
+                                const next: ActiveTab = { kind: "ranking", board }
+                                setActiveTab(next)
+                                void loadTabPage(currentMod.id, next, 1)
+                              }}
+                            />
+                          )
+                        })
+                      : null}
+                  </HStack>
+                </ScrollView>
+                {activeTab.kind === "category" && (activeTab.children?.length ?? 0) > 0 ? (
+                  <ScrollView axes="horizontal" scrollIndicator="hidden">
+                    <HStack spacing={8}>
                       <Button
-                        key={`cat_${cat.id}`}
-                        title={cat.name}
-                        buttonStyle={isSelected ? "borderedProminent" : "bordered"}
+                        key={`sub_all_${activeTab.parentId}`}
+                        title="全部"
+                        buttonStyle={activeTab.id === activeTab.parentId ? "borderedProminent" : "bordered"}
                         controlSize="small"
                         action={() => {
-                          const next: ActiveTab = { kind: "category", id: cat.id, name: cat.name }
+                          const parentId = activeTab.parentId || activeTab.id
+                          const parent = categories.find((c) => c.id === parentId)
+                          const next: ActiveTab = {
+                            kind: "category",
+                            id: parentId,
+                            name: parent?.name || activeTab.name,
+                            parentId,
+                            children: activeTab.children,
+                          }
                           setActiveTab(next)
                           void loadTabPage(currentMod.id, next, 1)
                         }}
                       />
-                    )
-                  })}
-                  {moduleManager.hasCapability(currentMod.id, "rankings")
-                    ? rankings.map((board) => {
-                        const isSelected = activeTab.kind === "ranking" && activeTab.board.id === board.id
-                        return (
-                          <Button
-                            key={`rank_${board.id}`}
-                            title={board.name}
-                            buttonStyle={isSelected ? "borderedProminent" : "bordered"}
-                            controlSize="small"
-                            action={() => {
-                              const next: ActiveTab = { kind: "ranking", board }
-                              setActiveTab(next)
-                              void loadTabPage(currentMod.id, next, 1)
-                            }}
-                          />
-                        )
-                      })
-                    : null}
-                </HStack>
-              </ScrollView>
+                      {(activeTab.children || []).map((child) => (
+                        <Button
+                          key={`sub_${child.id}`}
+                          title={child.name}
+                          buttonStyle={activeTab.id === child.id ? "borderedProminent" : "bordered"}
+                          controlSize="small"
+                          action={() => {
+                            const next: ActiveTab = { ...activeTab, id: child.id, name: child.name }
+                            setActiveTab(next)
+                            void loadTabPage(currentMod.id, next, 1)
+                          }}
+                        />
+                      ))}
+                    </HStack>
+                  </ScrollView>
+                ) : null}
+              </VStack>
             ) : null}
 
             {errorMsg ? (

@@ -1,21 +1,21 @@
-import { alignIP780, expired541, frame, latest502 } from './checks'
-import { mixed630, standardRequest630, dataMode620, noteData620, portraitCard610, recordCard610, rescueState610, lightHint549, markWidget, probeText, receipt532, startWidget, wants527 } from './lifecycle'
+import { handledBoard814, history812, alignIP780, expired541, frame, latest502 } from './checks'
+import { mixed630, standardRequest630, layout811, noteData620, portraitCard610, recordCard610, rescueState610, lightHint549, markWidget, probeText, receipt532, startWidget, wants527 } from './lifecycle'
 import { mediumIP558, resultTimes } from './platforms'
 import { nextRefresh, peerResult, requestPeers } from './schedule'
 import { boot481, healthLevel, local481 } from './snapshots'
 import { stats525 } from './statistics'
-import { beginFrame740, trial540, radarLabel, view550, code530, get, hidden521, lightDelivery546, portraitMode527, slot527, within } from './storage'
+import { presentation813, atlasMode813, beginFrame740, trial540, radarLabel, view550, code530, get, hidden521, lightDelivery546, portraitMode527, slot527, within } from './storage'
 import { reusable531 } from './delivery'
 import { previousBase, boardStamp, classic561, distribution529, flowBytes, flowLayout, flowScope, includeDirectV53, ranges, savedBoard, widgetBoard526 } from './traffic'
 import {Base532Intent,Range532Intent,Board532Intent,DownloadIntent,IPRefreshIntent,RefreshIntent,DirectIntent} from './app_intents'
 import { read, regionCode, groupLabel, measurement, speedReading, hasKey } from './client'
-import { cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, Radar, PanelHeader, statistics558, purityTint558 } from './radar'
+import { plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, Radar, PanelHeader, statistics558, purityTint558 } from './radar'
 import { simulated } from './exit'
 import { targets } from './probes'
 import * as Runtime620 from 'scripting'
 import { Link, VStack, HStack, ZStack, Text, Image, Spacer, Capsule, RoundedRectangle, Button, Path, Script, Widget } from 'scripting'
 const {green:GREEN,amber:ORANGE,blue:BLUE,ink:T1,muted:T2,card:CARD}=theme500
-const RED={light:'#B42A3D',dark:'#FF898E'}
+const RED:typeof BLUE={light:'#B42A3D',dark:'#FF898E'}
 function fmtBytes(n?: number): string {
   if (n === undefined || !Number.isFinite(n) || n < 0) return '—'
   if (n === 0) return '0 B'
@@ -79,7 +79,8 @@ let focus550=usesDisplay550&&display550.style==='ip'
 let chart550=portrait&&!focus550
 const canChoose610=portrait&&!testing&&!preset&&!compact484&&trial540()==='B'
 let eligible610=canChoose610&&chart550
-let data620=eligible610?dataMode620(slot):null
+let pref811=eligible610?layout811(slot,true):null
+let data620=pref811?.choice?.enabled?pref811.choice:null
 const rescue610=eligible610&&!data620?portraitCard610(slot):null
 const releaseReads740=typeof beginFrame740==='function'?beginFrame740():undefined
 const run=supported&&!testing&&!rescue610?startWidget(compact484?'safe':family471,slot):null!
@@ -150,7 +151,34 @@ const nativePass660=3
 let rejectedInRun=false
 // Persist only timing/route information in the existing per-instance journal.
 // Never cache images, surface data or arbitrary host exception messages.
-type Draw760={repeat807?:string,reject806?:string,tried804?:boolean,until?:number,stage?:string,attempts:number,used?:string,large?:boolean}
+// Store at most one timestamp per passive block in the existing slot
+// journal. An intervening native presentation must not renew the timer.
+// Keep only an allowlisted category. Host messages may contain paths,
+ // request information or user data. Never write them to the journal.
+function reject809(error:unknown){
+ try{
+   const e=error as any
+   const text=typeof e==='string'?e:typeof e?.message==='string'?e.message:''
+   const s=text.slice(0,384)
+   if(/out of memory|memory (pressure|limit)|allocation failed|内存不足/i.test(s))return '内存提示'
+   if(/unsupported|not supported|不支持/i.test(s))return '不支持'
+   if(/invalid (image )?size|non.finite|zero size|尺寸无效/i.test(s))return '尺寸提示'
+   if(/serializ|decod|encod|编解码|序列化/i.test(s))return '编解码提示'
+   if(/cancel|abort|取消/i.test(s))return '取消提示'
+   if(/time[ -]?out|timed out|超时/i.test(s))return '宿主超时提示'
+   return s?'未分类':'无说明'
+ }catch{return '无说明'}
+}
+type Holds808=Record<string,{at:number,wait:number,reason809?:string}>
+function holds808(prior:any,now:number){
+ const kept:Holds808={}
+ for(const k of ['地图','排行','AI','流媒体','统计','出口']){
+   const entry=prior?.hold808?.[k],at=entry?.at
+   if(Number.isSafeInteger(at)&&at<=now&&now-at<3600000&&(entry.wait===900000||entry.wait===1800000||entry.wait===3600000))kept[k]=entry
+ }
+ return Object.keys(kept).length?kept:undefined
+}
+type Draw760={issue809?:string,hold808?:Holds808,skipped808?:string,repeat807?:string,reject806?:string,tried804?:boolean,until?:number,stage?:string,attempts:number,used?:string,large?:boolean}
 let draw760:Draw760|undefined
 function cooling760(until:any,now:number){
   return Number.isSafeInteger(until)&&until>now&&until<=now+900000
@@ -166,20 +194,30 @@ function selectLayout660(){
  if(canChoose610){
    const entering=chart550&&!eligible610
    eligible610=chart550
-   data620=eligible610?dataMode620(slot):null
+   pref811=eligible610?layout811(slot):null
+   data620=pref811?.choice?.enabled?pref811.choice:null
    if(entering)pending610=rescueState610(slot,true)
    const standard=eligible610&&!data620
    if(standard!==standard620)transition630=standard?standardRequest630(slot,pending610):0
    standard620=standard
    restoring610=!!(standard&&pending610?.first&&!pending610.failed&&!pending610.confirmed)
  }
+ atlas813=atlasPlan813()
+ const selected813=selectedPresentation813()
+ renderChoice814=selected813?.render814
+ icons813=selected813?.icons
+ clock813=selected813?.clock
+ motion813=selected813?.motion
  const show=!compact484&&!testing&&(fixedCode||transition630||data620||restoring610)
  tagged=portrait&&!!show
  if(!show)code528=''
  else if(!code528)code528=String(Math.floor(Math.random()*10000)).padStart(4,'0')
 }
 function sameLayout660(){
- if(eligible610&&dataMode620(slot)?.id!==data620?.id)return false
+ if(eligible610&&layout811(slot).choice?.id!==pref811?.choice?.id)return false
+ if(atlas813!==atlasPlan813())return false
+ const selected813=selectedPresentation813()
+ if(renderChoice814!==selected813?.render814||clock813!==selected813?.clock||motion813!==selected813?.motion||icons813!==selected813?.icons)return false
  if(!usesDisplay550)return true
  const p=readDisplay550()
  return p.style===display550.style&&p.skin===display550.skin&&p.region===display550.region&&p.masked===display550.masked
@@ -191,8 +229,17 @@ function newerBase660(base:any){
     full.started===base.started&&(!base.complete||full.when>base.when)||
     !base.complete&&(base.statsOnly||base.issue==='请求统计读取超时')&&full.started>(base.times?.stats||0)&&full.started<base.started)||get('partial520')?.at>base.started
 }
+let saved812:ReturnType<typeof history812>
 let assembly528=0,mode555=''
-let chartInfo:{rows:number,segments:number,ms:number,scope?:number,error?:boolean,layers620?:string,route630?:string,note630?:string,pass630?:number,request630?:number,rescue630?:string}|undefined
+let renderChoice814:number|undefined,clock813:number|undefined,motion813:number|undefined,icons813:number|undefined
+function selectedPresentation813(){
+ return atlas813!==undefined&&typeof presentation813==='function'?presentation813():undefined
+}
+let atlas813:number|undefined
+function atlasPlan813(){
+ return standard620&&display550.style==='map'&&trial==='B'&&typeof atlasMode813==='function'?atlasMode813():undefined
+}
+let chartInfo:{sheet814?:boolean,ms814?:number,note814?:string,holdSheet814?:number,render814?:number,sections814?:number,atlas813?:number,tile813?:boolean,warm813?:boolean,tileMs813?:number,clock813?:number,leaf813?:number,controls813?:number,motion813?:number,icons813?:number,loadedIcons813?:number,triedIcons813?:number,skipIcons813?:boolean,pass813?:number,stage813?:string,path813?:boolean,layout811?:string,via811?:string,columns811?:boolean,count810?:number,svg810?:boolean,local810?:boolean,warm812?:boolean,rows:number,segments:number,ms:number,scope?:number,error?:boolean,layers620?:string,route630?:string,note630?:string,pass630?:number,request630?:number,rescue630?:string}|undefined
 let filter541:number|undefined
 const changedFilter541=()=>filter541!=null&&filter541!==flowScope()+3*Number(!!includeDirectV53())
 let partialClocks551:any={}
@@ -221,38 +268,72 @@ async function present(view:any,card=false,base?:any,current?:()=>boolean,native
   const timing555=assembly528?{prepare:Math.max(0,assembly528-run.begin),build:Math.max(0,ready555-assembly528),mode:mode555}:undefined
   // Normal scheduling is slot-aware. Also cover an overriding first-paint
   // deadline or a deadline expiring while the view was being constructed.
-  const earliest=ready555+(card&&!run.tapAt?60000:1000)
+  // On a repeated, already returned same-slot snapshot preserve its actual
+  // future deadline even inside the final minute. Never request an earlier
+  // wake for a tap, failure, expired target or a newly sampled generation.
+  const owner811=(run as any).priorView760
+  const sameReturned813=card&&supported&&(!portrait||eligible610)&&!run.trial&&!run.tapAt&&!run.cold&&!run.interrupted&&
+    base?.complete&&base.reused&&base.when>0&&owner811?.basic===base.when&&
+    owner811.bridge>=owner811.at&&owner811.end>=owner811.bridge&&owner811.end<=run.begin
+  const inherit811=sameReturned813&&owner811.deadline805>ready555+1000&&owner811.deadline805<ready555+60000&&
+    (run.targetAt===owner811.deadline805||run.handoff546?.id&&run.handoff546.id===owner811.batch805)
+  const earliest=ready555+(card&&!run.tapAt&&!inherit811?60000:1000)
   markWidget(run,'调用界面提交',{fallback:['大','竖屏'].includes(run.size)&&!card})
   // A duplicate cannot move the owner's next sampling opportunity later.
   const owner805=(run as any).priorView760
   const repeatedTap805=owner805?.sameTap805&&owner805.basic>0&&base?.complete&&base.reused&&owner805.basic===base.when
   const deadline805=run.handoff546||repeatedTap805?owner805?.deadline805:run.targetAt
   const keep804=card&&(repeat804||repeatedTap805)&&deadline805>earliest
-  const date=Math.max(earliest,Math.min(nextRefresh(run),firstDeadline,keep804?deadline805:Infinity))
+  // Scheduling is independent of drawing. Keep one existing five-minute
+  // check for a local repeat. Do not consume another delivery or tap.
+  const ownerMatch813=sameReturned813&&run.source==='常规'&&!run.id&&!run.handoff546&&
+    !transition630&&!restoring610&&
+    owner811.stat>0&&owner811.stat===base.stats?.at510&&owner811.deadline805===run.targetAt
+  const burst813=ownerMatch813&&owner811.latest803&&run.begin-owner811.end<=15000
+  const layout814=portrait&&eligible610?(data620?'轻量数据':standard620?'标准布局':''):
+    run.size==='大'&&!compact484&&!draw760?.used?'大':''
+  const reuse813=!!(ownerMatch813&&layout814&&owner811.owner814===layout814&&
+    ready555>=base.when&&ready555-base.when<=300000&&owner811.deadline805>=ready555+60000)
+  const date=Math.max(earliest,Math.min(nextRefresh(run,burst813||reuse813?run.targetAt:0,reuse813),firstDeadline,inherit811?owner811.deadline805:keep804?deadline805:Infinity))
   const trigger=date===Math.max(earliest,firstDeadline)?(lightRetry551?'轻测缓存复查':'首屏复查'):undefined
   // Scripting may tear down this context at present(). Persist the attempt first.
   try{if(card&&run.cold&&hasKey())boot481(run)}catch{}
   if(current&&!current())return false
   // A routine native wake between two attempts keeps the original expiry.
-  const until=(run as any).priorView760?.render?.until
-  const render760=draw760||(trial==='B'&&cooling760(until,ready555)?{until,attempts:0,tried804:(run as any).priorView760?.render?.tried804}:undefined)
-  try{markWidget(run,'已提交',{preparedOnly:true,card,date,render760,...partialClocks551,timing555,chart:chartInfo,readyAt:ready555,displayCode:code528,tapBasic:submittedBasic533,part558,boardAt,boardPending:pending534,coverage,coverageAt:Math.max(0,...coverage),trigger,speed:sync491,latencyAt:latencyAt492,ipSample560,ipHistory580})}catch{}
+  const previous808=owner805?.render
+  const until=previous808?.until
+  const hold808=!draw760&&trial==='B'&&heavy?holds808(previous808,ready555):undefined
+  const render760=draw760||(trial==='B'&&(cooling760(until,ready555)||hold808)?
+    {until:cooling760(until,ready555)?until:undefined,attempts:0,hold808,tried804:previous808?.tried804}:undefined)
+  if(chartInfo&&card&&portrait&&eligible610){
+    chartInfo.layout811=data620?'轻量数据':'标准布局'
+    chartInfo.via811=pref811?.via
+    const pending=owner811?.holdSheet814
+    if(!chartInfo.holdSheet814&&Number.isSafeInteger(pending)&&pending>ready555&&pending-ready555<=3600000)
+      chartInfo.holdSheet814=pending
+  }
+  try{markWidget(run,'已提交',{preparedOnly:true,card,date,render760,...partialClocks551,timing555,history812:saved812?.at510,outage812:!!base?.outage812,chart:chartInfo,readyAt:ready555,displayCode:code528,tapBasic:submittedBasic533,part558,boardAt,boardPending:pending534,coverage,coverageAt:Math.max(0,...coverage),trigger,speed:sync491,latencyAt:latencyAt492,ipSample560,ipHistory580})}catch{}
   // Persistent bookkeeping can span a reset or a filter change in a sibling.
   if(card&&base&&current&&!localTest&&(newerBase660(base)||heavy&&base.report?.bound780&&alignIP780(base)!==base)&&!current())return false
   if(card&&!sameLayout660())return false
+  if(card&&saved812&&(!hasKey()||history812(base)?.at510!==saved812.at510))return false
   if(card&&base&&(expired541(base)||changedFilter541()||boardAt>0&&hidden521(boardAt)))throw Error('数据范围已变化')
   try{markWidget(run,'桥接调用',{at:Date.now()})}catch{}
   // Native return is not evidence that the Home Screen has adopted this view.
   try{
     await Widget.present((data620||standard620||rootCanvas)&&card?view:surface640(view),{policy:'after',date:new Date(date)})
   }catch(e){
-    if(rejectedInRun||!native||!draw760?.used)throw e
+    if(rejectedInRun||!native||!draw760?.used&&!chartInfo?.svg810&&!chartInfo?.tile813&&!chartInfo?.loadedIcons813&&!chartInfo?.sheet814)throw e
     rejectedInRun=true
-    draw760.stage='图层提交拒绝';if(!draw760.tried804)draw760.until=Date.now()+900000;draw760.used=undefined
+    if(draw760){draw760.stage='图层提交拒绝';if(!draw760.tried804)draw760.until=Date.now()+900000;draw760.used=undefined}
     if(current&&!current())return false
     const plan=chartInfo
     const fallback=native()
-    if(chartInfo&&plan)Object.assign(chartInfo,{layers620:'原生重试',route630:'原生',pass630:plan.pass630,
+    if(chartInfo&&plan)Object.assign(chartInfo,{layers620:'原生重试',route630:'原生',
+      ...(plan.render814!=null?{render814:plan.render814}:{}),
+      ...(plan.sheet814?{note814:'合成提交拒绝',holdSheet814:Date.now()+3600000}:
+        plan.holdSheet814?{note814:plan.note814,holdSheet814:plan.holdSheet814}:{}),pass630:plan.pass630,count810:plan.count810,...(plan.loadedIcons813?{note630:'服务图标提交异常 · 文件重试',atlas813:plan.atlas813,pass813:plan.pass813,clock813:plan.clock813,leaf813:plan.leaf813,controls813:plan.controls813,motion813:plan.motion813,icons813:plan.icons813,triedIcons813:plan.triedIcons813,loadedIcons813:0}:{}),
+      ...(plan.svg810||plan.tile813?{note630:'离线底图提交异常 · 路径重试',atlas813:plan.atlas813,pass813:plan.pass813,clock813:plan.clock813,leaf813:plan.leaf813,controls813:plan.controls813,motion813:plan.motion813,path813:true,stage813:plan.tile813?'提交':plan.stage813}:{}),
       request630:plan.request630,rescue630:plan.rescue630})
     return present(fallback,card,base,current,undefined,rootCanvas)
   }
@@ -304,12 +385,13 @@ async function collect540(large:boolean,fastFirst:boolean,indices:number[]){
   const warm=haveBoard&&stats&&haveBoard.id===stats.neId&&haveBoard.kind525===stats.kind525&&haveBoard.at<=stats.at510&&Date.now()-haveBoard.at<600000
   const boardEnd=trafficJob?groupStop||Math.min(run.begin+4000,Date.now()+(boardTap?2700:warm?160:950)):0
   let board=trafficJob&&boardEnd>Date.now()?await within(trafficJob,boardEnd):undefined
-  let finalBase=localTest||large&&base.complete&&base.quick&&base.reused&&!trafficJob?base:latest502(run,base)
+  const waited814=handledBoard814.get(run)==='waited'
+  let finalBase=localTest||large&&base.complete&&base.quick&&base.reused&&!trafficJob&&!waited814?base:latest502(run,base)
   if(!localTest&&chart550&&hasKey()){
     const switched=scope!==flowScope()
     if(switched){scope=flowScope();board=undefined}
     const current=finalBase.stats
-    if(!fastFirst&&run.source!=='下载轻测'&&(switched||trafficJob&&trafficAt!==current?.at510)&&finalBase.complete&&current?.at510&&Date.now()-current.at510<15000&&Date.now()<run.begin+3350){
+    if(!handledBoard814.has(run)&&!fastFirst&&run.source!=='下载轻测'&&(switched||trafficJob&&trafficAt!==current?.at510)&&finalBase.complete&&current?.at510&&Date.now()-current.at510<15000&&Date.now()<run.begin+3350){
       board=await within(loadTraffic(current),Math.min(run.begin+3500,Date.now()+420))
       finalBase=latest502(run,finalBase)
     }
@@ -322,12 +404,12 @@ function dataView620(p:any,board:any,b:any){
  const small=h528<510,space=small?5:9
  const clock=(n:number)=>n&&n<=Date.now()?new Date(n).toTimeString().slice(0,8):'—'
  const state=b?.complete?b.started:b?.times?.st
- const stat=b?.stats?.at510||b?.times?.stats
+ const stat=b?.stats?.at510||b?.times?.stats||saved812?.at510
  const cached=stat&&(!b?.complete&&stat<b?.started||Date.now()-stat>=900000)
  const title=stat?(cached?'统计缓存 ':b?.complete?'统计 ':'分项统计 ')+clock(stat):'请求统计待更新'
- const summary=b?.stats?'请求 '+(b.stats.count??'—')+'    活跃 '+(p.active??'—')+'    内存 '+p.memory:
+ const summary=saved812?'历史请求 '+saved812.count:b?.stats?'请求 '+(b.stats.count??'—')+'    活跃 '+(p.active??'—')+'    内存 '+p.memory:
     (p.connected?'连接 '+p.count+'    ':'')+'内存 '+p.memory
- const transfer=b?.stats?'↓ '+p.download+'     ↑ '+p.upload:
+ const transfer=b?.stats||saved812?'↓ '+p.download+'     ↑ '+p.upload:
    p.aggregate?'隧道流量 '+p.download:p.download!=='—'?'隧道 ↓ '+p.download+'   ↑ '+p.upload:'流量待更新'
  const info=p.report,ip=info?.ip,rate=p.downTest
  const place=ip&&!info.routeUnverified?cityLabel(String(ip.city||'—'))+'   '+(ip.asn||''):'出口待核对'
@@ -342,7 +424,7 @@ function dataView620(p:any,board:any,b:any){
  chartInfo={rows:top.length,segments:0,ms:0,scope:board?.scope}
  const label='节点流量 · '+ranges[board?.scope??flowScope()]+'    '+clock(board?.at)+
     (board?.partial||board?.retryMissing||board?.drift?' 待核对':'')
- return <VStack spacing={space} padding={small?10:16} frame={{maxWidth:'infinity',maxHeight:'infinity'}} background={canvas640()}>
+ return <VStack {...portraitColumn814(canvas640(),space,small?10:16)}>
    <HStack spacing={5}>
      {line('Loon Radar '+radarLabel,15,T1,true)}<Spacer minLength={2}/>
      {tapControl('base',()=><Button buttonStyle="plain" intent={Base532Intent(args)}>{base()}</Button>,base)}
@@ -511,7 +593,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       filter541=undefined;chartInfo=undefined;boardAt=0;pending534=false
     }
     // Align before drawing as well as after asynchronous layers. No new network work.
-    if(large&&trial!=='F'&&original&&(original.report?.bound780||!original.report&&get('ip'))){
+    if(large&&trial!=='F'&&original&&!original.outage812&&(original.report?.bound780||!original.report&&get('ip'))){
       const updated=alignIP780(original)
       if(updated!==original)applyBase(updated,false)
     }
@@ -521,6 +603,12 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     if(draw760)draw760.used=undefined
     if(!chart550)board=undefined
     const headerState=header551(original,stamp,mode)
+    saved812=!small&&!localTest&&!focus550&&original?.outage812&&hasKey()?history812(original):undefined
+    if(saved812){
+      headerState.mode='历史统计'
+      headerState.counterAt680=saved812.at510
+      board=undefined
+    }
     mode=headerState.mode
     submittedBasic533=ok?stamp:0
     part558=ok?0:stamp
@@ -559,9 +647,9 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     const aggregate=!splitBytes&&session?.totalBytes!=null
     const connected=session?.connections!=null
     const totals=()=>({
-      aggregate,connected,active,memRatio,memory:fmtBytes(memUsed),count:pick(stats,'count')??session?.connections,
-      download:fmtBytes(pick(stats,'downloadBytes')??(aggregate?session.totalBytes:splitBytes?session.downloadBytes:undefined)),
-      upload:fmtBytes(pick(stats,'uploadBytes')??(splitBytes?session.uploadBytes:undefined))
+      aggregate,connected,active,memRatio,memory:fmtBytes(memUsed),count:saved812?.count??pick(stats,'count')??session?.connections,
+      download:fmtBytes(saved812?.downloadBytes??pick(stats,'downloadBytes')??(aggregate?session.totalBytes:splitBytes?session.downloadBytes:undefined)),
+      upload:fmtBytes(saved812?.uploadBytes??pick(stats,'uploadBytes')??(splitBytes?session.uploadBytes:undefined))
     })
     const active = pick(stats?.statuses,'active') ?? (stats?.statuses ? 0 : undefined)
     const result=measurement(rows),downTest=speedReading(rows)
@@ -588,7 +676,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
         const fits=(b:any)=>b&&b.kind525===stats.kind525&&b.id===stats.neId&&b.scope===scope&&b.at<=stats.at510
         if(!fits(board))board=undefined
         const cached=savedBoard(scope,!!original?.complete)
-        if(fits(cached)&&Date.now()-cached!.at<7200000&&(scope!==0||cached.at>=stats.at510||(cached.rawDown??cached.down)<=stats.downloadBytes&&(cached.rawUp??cached.up)<=stats.uploadBytes)&&(!board||cached.at>=board.at))board=cached
+        if(cached&&fits(cached)&&Date.now()-cached.at<7200000&&(scope!==0||cached.at>=stats.at510||(cached.rawDown??cached.down)<=stats.downloadBytes&&(cached.rawUp??cached.up)<=stats.uploadBytes)&&(!board||cached.at>=board.at))board=cached
         if(board&&!board.partial&&board.scope===0&&board.at===stats.at510){stats={...stats,downloadBytes:board.rawDown??board.down,uploadBytes:board.rawUp??board.up}}
       }
       if(!stats)board=undefined
@@ -608,7 +696,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       if(portrait&&(fastFirst||run.staleTap)&&preset===0)firstDeadline=Math.min(firstDeadline,Date.now()+120000)
       mode555=data620?'轻量数据':trial==='D'?'只读':trial==='E'?'本地':stable?'稳定':light?'轻量':restoring610?'恢复后原布局':compactRetry||standard620&&run.staleTap?'旧画面重提':run.handoff546?'维护直读':'标准'
       const single=chart550&&preset!==1&&flowParameter!=='classic'&&(flowParameter==='summary'||!classic561())
-      if(mediumMap550||!report?.bound780&&!report?.ip&&!!original&&!report?.routeUnverified&&!!get('manual451.ipRoutes558')){
+      if(!original?.outage812&&(mediumMap550||!report?.bound780&&!report?.ip&&!!original&&!report?.routeUnverified&&!!get('manual451.ipRoutes558'))){
         const matched=mediumIP558(original)
         if(matched)report={...report,...matched,cached:matched.cached||report?.ipWhen===matched.ipWhen&&report.cached}
         else if(report&&!report.routeUnverified&&!original?.complete)report={...report,routeUnverified:true}
@@ -623,7 +711,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       // A full-size dashboard already has one expanding root. Attach the
       // host background there like portrait, including a native retry.
       const rootCanvas=family471==='systemLarge'&&display550.style==='map'&&trial==='B'&&!compact484
-      const props={...headerState,mapFrame700,mediaPanel:param550?.media,canvas640:standard620||rootCanvas?canvas640():undefined,display550,mini550:mediumMap550,instanceCode:!chart550&&code528?slot+' '+code528:undefined,frame532:run.begin,light,compactRetry,stable,slot,uptime,startedAt,portrait,rows,delay,setupURL,stamp,health:healthLevel(stamp,old),report,result,downTest,...totals()}
+      const props={...headerState,clock813,motion813,mapFrame700,mediaPanel:param550?.media,canvas640:standard620||rootCanvas?canvas640():undefined,display550,mini550:mediumMap550,instanceCode:!chart550&&code528?slot+' '+code528:undefined,frame532:run.begin,light,compactRetry,stable,slot,uptime,startedAt,portrait,rows,delay,setupURL,stamp,health:healthLevel(stamp,old),report,result,downTest,...totals()}
       const sample=stats?.at510||stamp
       const plan:LayerPlan700={}
       const prior=(run as any).priorView760
@@ -639,7 +727,19 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
         original?.complete&&original.reused&&prior.basic===original.when&&
         prior.stat===sample&&prior.bridge>=prior.at&&prior.end>=prior.bridge&&
         prior.end<=run.begin&&run.begin-prior.end<=2000
-      const native=echo803||nativeAfterChange||rejectedInRun||pass===nativePass660
+      // A recently presented large sibling with this exact generation is
+      // a useful resize hint, not an identity proof. Retain all controls and
+      // the full portrait layout, omitting only the optional image passes.
+      const sibling808=standard620&&trial==='B'&&!pass&&!transition630&&!restoring610&&!run.tapAt&&
+        !run.id&&original?.complete&&original.reused&&!echo803?get('post452大'):null
+      const resize808=!!(sibling808?.version===run.version&&sibling808?.slot===slot&&sibling808.card&&
+        !sibling808.fallback&&sibling808.basic===original?.when&&sibling808.returnedAt<=run.begin&&
+        run.begin-sibling808.returnedAt<=8000)
+      // Default portrait uses no asynchronous renderer. Preserve the other trials
+      // and older hosts, as well as the exact layout and native interaction areas.
+      let direct810=false
+      if(standard620&&trial==='B'&&!rejectedInRun)try{direct810=!!(Runtime620 as any).SVG}catch{}
+      const native=direct810||resize808||echo803||nativeAfterChange||rejectedInRun||pass===nativePass660
       // A stale-screen tap or a material jump after a long gap is worth one
       // bounded map draw on large. Keep routine wakes and diagnostic modes native.
       const catching=prior?.stat>0&&prior.stat<=run.begin&&sample-prior.stat>=900000&&
@@ -654,12 +754,52 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       else if(largeMap)view=await standardView620(props,board,sample,single,pass,alignedBase,plan,true)
       else if(!chart550)view=heavy?Radar(props):<Radar {...props}/>
       else if(native&&standard620){
-        view=nativeStandard660(props,board,sample,single,pass)
+        const sheet814:Sheet814|undefined=direct810&&renderChoice814===2&&!pass&&
+          !transition630&&!restoring610&&!run.tapAt&&!pending610?.retry&&single&&
+          !!original?.complete&&!!board&&!rejectedInRun?{}:undefined
+        view=nativeStandard660(direct810?{...props,atlas813,icons813,flat810:true,render814:renderChoice814,sheet814}:props,board,sample,single,pass)
+        if(sheet814&&typeof view==='function'){
+          await passive814(sheet814,plan)
+          // The submit path checks the clocks, layout, scope and measurements
+          // again. Never paint a second copy after a late host result.
+          view=view()
+        }
+        if(direct810&&chartInfo){
+          chartInfo.svg810=!!(mapFrame700 as any).svg810
+          if((mapFrame700 as any).local810)chartInfo.local810=true
+          if((mapFrame700 as any).warm812)chartInfo.warm812=true
+          chartInfo.note630='直绘'
+          if(atlas813!==undefined){
+            chartInfo.render814=renderChoice814
+            if(renderChoice814===2&&!chartInfo.note814)
+              chartInfo.note814=sheet814?'保留原生，布局未匹配':'保留原生，交互、分项或重对齐'
+            chartInfo.atlas813=atlas813
+            const tile=mapFrame700 as any
+            chartInfo.pass813=4
+            chartInfo.leaf813=tile.leaf813
+            chartInfo.controls813=controlMode()
+            chartInfo.motion813=motion813
+            chartInfo.icons813=icons813
+            if(icons813===1){
+              chartInfo.triedIcons813=tile.triedIcons813||0
+              chartInfo.loadedIcons813=tile.loadedIcons813||0
+              if(tile.skipIcons813)chartInfo.skipIcons813=true
+            }
+            chartInfo.clock813=clock813
+            if(tile.stage813)chartInfo.stage813=tile.stage813
+            if(tile.path813)chartInfo.path813=true
+            if(tile.tile813){chartInfo.tile813=true;chartInfo.warm813=!!tile.warm813}
+            if(tile.tileMs813!=null)chartInfo.tileMs813=tile.tileMs813
+          }
+          if(chartInfo.svg810||chartInfo.tile813||chartInfo.loadedIcons813||chartInfo.sheet814)plan.native=()=>nativeStandard660(props,board,sample,single,pass)
+        }
+        if(resize808&&chartInfo)chartInfo.note630='跨尺寸同快照 · 保留原生'
         if(echo803&&chartInfo)chartInfo.note630=batch805?'同批维护复用 · 保留原生':'连续启动 · 保留原生'
       }
       else view=await standardView620(props,board,sample,single,pass,alignedBase,plan)
       // A canceled pass cannot publish stale data or consume the final attempt.
       if(view==null){board=undefined;continue}
+      if(chartInfo&&typeof props.count==='number'&&Number.isSafeInteger(props.count))chartInfo.count810=props.count
       if(await present(view,true,original,()=>{
         if(!alignedBase()){board=undefined;return false}
         // Speed tests are independent of the shared snapshot. A button can
@@ -710,7 +850,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       const display={family:family471,slot,stamp,frame:run.begin}
       const hint=lightHint549(family471,slot,downTest)||''
       const speed=mediumDownload558(downTest,hint)
-      const ipSample=mediumIP558(original)
+      const ipSample=original?.outage812?null:mediumIP558(original)
       ipHistory580=ipSample?.ip&&ipSample.cached&&ipSample.matched570?ipSample.ipWhen:0
       ipSample560=ipSample?.ip&&!ipSample.cached?Number(ipSample.ipWhen)||0:0
       if(ipSample?.ipChecked){
@@ -752,13 +892,13 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
   }
   throw Error('数据范围已变化')
 }
-const tones542=[
+const tones542:(typeof BLUE)[]=[
  {light:'#0DA2B7',dark:'#42D0E7'},{light:'#495FC5',dark:'#8998FF'},
  {light:'#8562D9',dark:'#B49AFF'},{light:'#D74F76',dark:'#FF7995'},
  {light:'#13A27A',dark:'#44D1A3'},{light:'#A26A49',dark:'#E49D73'},
  {light:'#DE8125',dark:'#FFB45A'}]
-const direct542={light:'#298BE8',dark:'#61AEFF'}
-const others542={light:'#728AA8',dark:'#94AACA'},unknown542={light:'#B4C4D9',dark:'#5E7493'}
+const direct542:typeof BLUE={light:'#298BE8',dark:'#61AEFF'}
+const others542:typeof BLUE={light:'#728AA8',dark:'#94AACA'},unknown542:typeof BLUE={light:'#B4C4D9',dark:'#5E7493'}
 void main().catch(async(error)=>{
   if(rescue610){recordCard610(rescue610,{failed:Date.now()});return}
   if(!supported||testing)return
@@ -793,6 +933,23 @@ type LayerHistory710={miss710?:Record<string,string>,native710?:string,draw760?:
 async function standardView620(props:any,board:any,stamp:number,single:boolean,pass:number,current:(early:boolean)=>boolean,plan:LayerPlan700,largeMap=false){
  if(!largeMap&&!standard620)return portraitView534(props,board,stamp,single)
  const history:LayerHistory710=props.mapFrame700
+ // Keep direct taps and recovery passes eligible for their existing probes.
+ // Routine native deliveries need neither deferred blocks nor a layer registry.
+ const handoff809=!largeMap&&!pass&&!transition630&&!restoring610&&!run.tapAt&&
+   trial==='B'&&run.source==='维护同步'&&run.id&&run.id===run.handoff546?.id&&
+   run.handoff546?.origin==='外部维护'&&!run.handoff546.partAt
+ if(!largeMap&&trial==='B'&&!pass&&!transition630&&!restoring610&&!run.tapAt&&!history.draw760&&!history.native710){
+   const previous=(run as any).priorView760?.render
+   const tick=Date.now(),cool=cooling760(previous?.until,tick)
+   const kept=holds808(previous,tick)
+   if(cool||handoff809&&kept){
+     const native=nativeStandard660(props,board,stamp,single,pass)
+     chartInfo!.note630=cool?'合成退避 · 保留原生':'近期图层拒绝 · 维护直读保留原生'
+     history.draw760=draw760={attempts:0,hold808:kept,...(cool?
+       {until:previous.until,tried804:previous.tried804,stage:'暂用原生'}:{})}
+     return native
+   }
+ }
  const mixed=!largeMap&&mixed630(slot)
  const inputs=new Map<string,Layer700>()
  const block620:Block620=(key,width,view,height)=>{
@@ -801,13 +958,14 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
    inputs.set(key,input)
    return ()=>input.bitmap??input.view
  }
- const compose=largeMap?Radar({...props,block620}):portraitView534({...props,block620},board,stamp,single)
+ const prepared=largeMap?Radar({...props,block620}):portraitView534({...props,block620},board,stamp,single)
+ const compose=typeof prepared==='function'?prepared:()=>prepared
  if(largeMap&&!inputs.size)return compose()
  // Large has no ranking. Keep its draw report separate from chart diagnostics.
  const chart:NonNullable<typeof chartInfo>=largeMap?{rows:0,segments:0,ms:0}:chartInfo!
  const prior=(run as any).priorView760?.render
  const now=Date.now()
- const state:Draw760=history.draw760??{attempts:0,large:largeMap||undefined}
+ const state:Draw760=history.draw760??{attempts:0,large:largeMap||undefined,hold808:holds808(prior,now)}
  history.draw760=draw760=state
  state.used=undefined
  // A failure in this slot is scoped to the current version and expires
@@ -832,8 +990,13 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
  chart.pass630=pass||undefined
  chart.route630='原生'
  if(!renderEnd630)renderEnd630=Math.min(run.begin+4650,now+(largeMap?180:560))
+ // A user-visible handoff should not be the probe for a renderer that
+ // recently rejected this slot. Never renew the layer hold on a read.
+ // Ordinary wakes and deliberate checks still probe on the original schedule.
+ const handoff808=handoff809&&!probe804&&state.hold808
  if(history.native710)chart.note630=history.native710
  else if(!probe804&&cooling760(state.until,now))chart.note630='合成退避 · 保留原生'
+ else if(handoff808)chart.note630='近期图层拒绝 · 维护直读保留原生'
  else if(w528>460||h528>760)chart.note630='尺寸保护'
  else if(rendererTimedOut630||renderEnd630-Date.now()<40)chart.note630='剩余时间不足'
  else{
@@ -867,6 +1030,11 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
      const input=inputs.get(key)
      if(!input)continue
      if(renderEnd630-Date.now()<35){failed.push('时间不足');break}
+     const hold=state.hold808?.[key],rejectedAt808=hold?.at
+     if(!probe804&&hold&&now-hold.at<hold.wait){
+       state.skipped808=state.skipped808?state.skipped808+'、'+key:key
+       continue
+     }
      const {width,view}=input
      // A statistics handoff may discard a pass just after the map was
      // drawn. Reuse only this run's exact map view at the same output width.
@@ -892,7 +1060,7 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
        // Handle a rejected renderer promise separately from a timer or an
        // exception in the surrounding bridge. Never persist the exception.
        const job=Promise.resolve(renderer.toUIImage(content,{scale:2,opaque:false})).then(
-         image=>({image,rejected:false}),()=>({image:undefined,rejected:true}))
+         image=>({image,rejected:false,why:""}),e=>({image:undefined,rejected:true,why:reject809(e)}))
        stage='异步返回'
        const rendered=await within(job,renderEnd630)
        stage='图片校验'
@@ -903,12 +1071,30 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
        }
        if(rendered.rejected){
          state.stage='异步返回'
+         const issue=key+' '+rendered.why
+         state.issue809=state.issue809?state.issue809+'、'+issue:issue
+         if(!probe804){
+           const held=state.hold808??(state.hold808={})
+           // Quarantine just the failed portrait map. Keep the native
+           // map in place. Other blocks retain their independent budgets.
+           const map809=key==='地图'&&!largeMap
+           const wait=map809?(rejectedAt808?3600000:1800000):rejectedAt808&&key!=='地图'?1800000:900000
+           held[key]={at:Date.now(),wait,reason809:rendered.why}
+         }
          state.reject806=state.reject806?state.reject806+'、'+key:key
          // One failed layer may leave four usable ones. Stop on the first
          // rejection only when the same slot recently entered a cooldown
          // after multiple rejections and the same leading layer fails again.
          const last=last804?.trace805?.cause
          if(!probe804&&!largeMap&&!used.length&&state.attempts===1&&
+            rejectedAt808&&now-rejectedAt808<3600000){
+           state.repeat807=key;failed.push(key+'再次异步拒绝')
+           // Avoid reopening several expensive images on a repeat refusal.
+           // The failing layer alone cools down, not the other blocks.
+           history.native710='保留原生 '+failed.join('、')+' · 本轮停止合成'
+           break
+         }
+         if(!probe804&&!largeMap&&key!=='地图'&&!used.length&&state.attempts===1&&
             last?.stage==='异步返回'&&last.until<=now&&now-last.until<900000&&
             (last.reject806?.startsWith(key+'、')||last.repeat807===key)){
            state.repeat807=key;failed.push(key+'再次异步拒绝')
@@ -941,6 +1127,7 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
            remaining660=Math.max(0,remaining660-pixels)
            if(!reason){
              stage='构建图片'
+             if(state.hold808)delete state.hold808[key]
              input.bitmap=<Image image={image} resizable frame={{width,height}}/>
              if(map&&map.view===view){map.bitmap=input.bitmap;map.width=width}
              drawn660[key]=pixels;used.push(key)
@@ -990,7 +1177,130 @@ async function standardView620(props:any,board:any,stamp:number,single:boolean,p
  }
  return compose()
 }
+// Passive sections only. Buttons, links, the map and live clock always
+// remain native. One request per run, two appearances, no private raster
+// written to disk. This is a separate, reversible experiment on the same
+// five sections as the ordinary column.
+type Strip814={width:number,source:JSX.Element,label:string,ready?:JSX.Element}
+type Sheet814={totals?:Strip814,table?:Strip814,metricsHeight?:number}
+function strip814(sheet:Sheet814,name:'totals'|'table',width:number,source:JSX.Element,label:string){
+ const part:Strip814={width,source,label}
+ sheet[name]=part
+ return ()=>part.ready??source
+}
+async function passive814(sheet:Sheet814,plan:LayerPlan700){
+ const c=chartInfo,t=sheet.totals,g=sheet.table,h=sheet.metricsHeight
+ if(!c||c.error)return
+ if(!t||!g||!h||!g.label){c.note814='保留原生，排行布局';return}
+ const before=Date.now()
+ const prior=(run as any).priorView760
+ const until=prior?.holdSheet814
+ if(Number.isSafeInteger(until)&&before<until&&until-before<=3600000){
+   c.holdSheet814=until;c.note814='保留原生，合成冷却中'
+   return
+ }
+ const end=Math.min(run.begin+4450,before+300)
+ if(end-before<100){c.note814='保留原生，余时不足';return}
+ // The host may report fractional points. The board already uses
+ // dimension528 (floor). Give the offscreen stats strip exactly that
+ // same grid. Do not round the two strips independently or resize the
+ // original native controls and content when drawing is skipped.
+ const width=w528-24
+ const bounds814=width<270||width>380||h528<510?'区域尺寸':
+   !Number.isFinite(t.width)||t.width<width||t.width>=width+1||g.width!==width-16?'分区宽度':
+   !Number.isSafeInteger(h)||h<1||!Number.isSafeInteger(c.rows)||c.rows<1||c.rows>7?'排行尺寸':
+   2*width*4*(h+2+54+23*c.rows)>824000?'像素上限':''
+ if(bounds814){
+   c.note814='保留原生，'+bounds814+' '+w528+'×'+h528
+   return
+ }
+ const room=(threshold=12)=>{
+   try{
+     const available=typeof Device==='undefined'?0:Device.availableMemory
+     return Number.isFinite(available)&&available>=threshold*1024*1024
+   }catch{return false}
+ }
+ if(!room()){c.note814='保留原生，余量保护';return}
+ const refuse=(why:string)=>{
+   c.note814='保留原生，'+why
+   c.holdSheet814=before+3600000
+   t.ready=undefined;g.ready=undefined
+ }
+ try{
+   const host=Runtime620.ImageRenderer
+   if(typeof host?.toPNGData!=='function'||typeof UIImage==='undefined'||typeof UIImage.fromData!=='function'){
+     refuse('宿主未提供绘图');return
+   }
+   // Two one-point rails check dimensions, theme propagation and crop
+   // alignment before using either half. The rails never reach the screen.
+   const pane=(colorScheme:'light'|'dark')=><VStack spacing={0} frame={{width}} environments={{colorScheme}}>
+     <RoundedRectangle cornerRadius={0} frame={{width,height:1}} fill={theme500.ink}/>
+     <VStack spacing={0} frame={{width,height:h}}>{t.source}</VStack>
+     <RoundedRectangle cornerRadius={0} frame={{width,height:1}} fill={theme500.ink}/>
+     <VStack spacing={0} frame={{width:g.width}}>{g.source}</VStack>
+   </VStack>
+   const imageView=<HStack spacing={0} alignment="top" frame={{width:2*width}}>{pane('light')}{pane('dark')}</HStack>
+   plan.waited=true
+   const task=Promise.resolve(host.toPNGData(imageView,{scale:2,opaque:false}))
+     .then(data=>({data,failure:''}),e=>({data:null,failure:reject809(e)}))
+   const result=await within(task,end)
+   if(!result||Date.now()>=end){refuse('合成超时');return}
+   if(!room(9)){refuse('合成后余量不足');return}
+   if(!result.data){refuse(result.failure?'绘图拒绝 · '+result.failure:'无绘图结果');return}
+   if(!(result.data.size>0&&result.data.size<=2097152)){refuse('数据大小异常');return}
+   const raw=UIImage.fromData(result.data,2)
+   if(!raw||raw.scale!==2||raw.width!==2*width||!Number.isFinite(raw.height)||
+       raw.width*raw.height*4>824000||raw.height-h-2<35||raw.height>h528*.62){
+     refuse('实际尺寸异常');return
+   }
+   for(const y of [0,(h+1)*2]){
+     const a=raw.pixelColor(4,y),b=raw.pixelColor(2*width+4,y)
+     if(!a||!b||a.alpha<.95||b.alpha<.95||a.red>.25||b.red<.75){
+        refuse('外观校验未通过');return
+     }
+   }
+   function replace(part:Strip814,top:number,height:number){
+     const span=part===t?width:part.width
+     const crop=(dx:number)=>raw!.croppedTo({x:dx+(width-span)/2,y:top,width:span,height})
+     const light=crop(0),dark=crop(width)
+     if(!light||!dark||[light,dark].some(x=>x.width!==span||x.height!==height||x.scale!==2))return false
+     part.ready=<Image image={{light,dark}} resizable frame={{width:span,height}} accessibilityLabel={part.label}/>
+     return true
+   }
+   if(Date.now()>=end){refuse('合成超时');return}
+   if(!replace(t,1,h)||!replace(g,h+2,raw.height-h-2)){refuse('分区裁切未通过');return}
+   if(Date.now()>=end){refuse('合成超时');return}
+   c.sheet814=true;c.note814='统计和排行合成 · 双外观'
+ }catch(e){refuse('合成异常 · '+reject809(e))}
+ finally{if(plan.waited)c.ms814=Math.max(0,Date.now()-before)}
+}
+
 function portraitView534(props:any,board:any,stamp:number,single:boolean){
+ const active=props.render814>=1&&props.flat810&&props.portrait&&
+   props.display550?.style==='map'&&!props.mini550&&!props.block620
+ const mark=tagged&&slot!=='默认'?slot:''
+ if(active){
+   const sheet:Sheet814|undefined=props.sheet814
+   const capture814=sheet?(width:number,body:JSX.Element,height:number)=>{
+     sheet.metricsHeight=height
+     const label=[props.aggregate?'会话流量':'累计下载',props.download,'累计上传',props.upload,
+       props.connected?'连接总数':'请求总数',props.count==null?'—':Number(props.count).toLocaleString('en-US'),
+       '活跃请求',props.active==null?'—':Number(props.active).toLocaleString('en-US'),
+       '内存',props.memRatio!=null?Math.round(100*Math.min(1,Math.max(0,props.memRatio)))+'%':'',props.memory].join(' ')
+     return strip814(sheet,'totals',width,body,label)
+   }:undefined
+   const composeTraffic814=()=>{
+     const make=portraitRows814(props,board,stamp,single)
+     return typeof make==='function'?make:()=>make
+   }
+   const result=Radar({...props,height528:h528,mark,composeTraffic814,capture814})
+   if(chartInfo&&!chartInfo.error)chartInfo.sections814=5
+   return result
+ }
+ const chart=portraitRows814(props,board,stamp,single)
+ return Radar({...props,chart,height528:h528,mark})
+}
+function portraitRows814(props:any,board:any,stamp:number,single:boolean){
  const available=Math.max(100,w528-40)
  const room=Math.max(0,h528-(single?(h528>=590?346:h528>=555?330:302):332))
  let chart
@@ -998,16 +1308,24 @@ function portraitView534(props:any,board:any,stamp:number,single:boolean){
    const bar=single||!props.stable&&!!distribution529()
    const chartStart=Date.now()
    const layout=flowLayout(board,available,room,bar,single)
-   chart=NodePanel({board,stamp,stable:props.stable,available,layout,block:props.block620})
-   chartInfo={rows:layout.shown.length,segments:layout.distribution.filter(x=>x>0).length,
+   const flat811=props.flat810&&!props.block620?{used:false,compact814:props.render814>=1}:undefined
+   const block=props.sheet814&&layout.single&&layout.shown.length&&!layout.compact&&
+     layout.shown.every(x=>x.lines===1&&!/[\r\n]/.test(x.name))?
+     (_:string,width:number,body:JSX.Element)=>{
+       const labels=layout.shown.map((x,i)=>x.name+' 占比 '+layout.pct[i]+' 下载 '+flowBytes(x.down)+' 上传 '+flowBytes(x.up))
+       const label=[board?.at?new Date(board.at).toTimeString().slice(0,5):null,board&&boardStamp(board,stamp,true),...labels].filter(Boolean).join('，')
+       return strip814(props.sheet814,'table',width,body,label)
+     }:props.block620
+   chart=NodePanel({board,stamp,stable:props.stable,available,layout,block,flat811})
+   chartInfo={columns811:flat811?.used||undefined,rows:layout.shown.length,segments:layout.distribution.filter(x=>x>0).length,
      scope:board?.scope,ms:Math.max(0,Date.now()-chartStart)}
  }catch{
    chart=controlMode()===3?<Text font={10}>排行暂不可用</Text>:<Link url={props.setupURL}><Text font={11}>{tagged?slot+' '+code528+' · ':''}节点流量 · 排行显示异常，查看明细 ›</Text></Link>
    chartInfo={rows:0,segments:0,ms:0,error:true}
  }
- return Radar({...props,chart,height528:h528,mark:tagged&&slot!=='默认'?slot:''})
+ return chart
 }
-function NodePanel({board,stamp,stable,available,layout,block}:{block?:Block620,stable:boolean,board:any,stamp:number,available:number,layout:ReturnType<typeof flowLayout>}){
+function NodePanel({board,stamp,stable,available,layout,block,flat811}:{flat811?:{used:boolean,compact814?:boolean},block?:Block620,stable:boolean,board:any,stamp:number,available:number,layout:ReturnType<typeof flowLayout>}){
  const {card,blue,purple,muted,ink}=theme500
  const {shown,scale,pct,compact,distribution,spacious}=layout
  const gap=compact?2:3,thick=compact?4:5
@@ -1016,7 +1334,7 @@ function NodePanel({board,stamp,stable,available,layout,block}:{block?:Block620,
  const time=board?new Date(board.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:run.tapAt?'2-digit':undefined}):''
  const details=Script.createRunURLScheme((Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504',{view:'traffic',scope:String(board?.scope??flowScope())})
  const pill={height:18}
- const rangeLabel=()=><HStack spacing={3} frame={pill} padding={{horizontal:5}} background={<Capsule fill={theme500.soft}/>}><Text font={ui542.caption} lineLimit={1} minScaleFactor={0.75} fontWeight="semibold" foregroundStyle={blue}>{ranges[board?.scope??flowScope()]}</Text>{controlMode()===3?null:<Image systemName="arrow.left.arrow.right" font={8} foregroundStyle={blue}/>}</HStack>
+ const rangeLabel=()=><HStack spacing={3} frame={pill} padding={{horizontal:5}} background={flat811?.compact814?pill814(theme500.soft):<Capsule fill={theme500.soft}/>}><Text font={ui542.caption} lineLimit={1} minScaleFactor={0.75} fontWeight="semibold" foregroundStyle={blue}>{ranges[board?.scope??flowScope()]}</Text>{controlMode()===3?null:<Image systemName="arrow.left.arrow.right" font={8} foregroundStyle={blue}/>}</HStack>
  const header=<HStack spacing={3}>
    {controlMode()===3?<Text font={ui542.title} lineLimit={1} minScaleFactor={0.7} fontWeight="bold" foregroundStyle={ink}>{tagged?'节点流量 '+slot+' '+code528:'节点流量'}</Text>:<Link url={details}><HStack spacing={2}>
     <Image systemName="chart.bar.fill" foregroundStyle={blue} font={10}/>
@@ -1027,18 +1345,18 @@ function NodePanel({board,stamp,stable,available,layout,block}:{block?:Block620,
    {!simple&&state?<Text font={8} lineLimit={1} minScaleFactor={0.65} foregroundStyle={state==='独立采样'?blue:state.endsWith('分钟前')?muted:theme500.amber}>{state}</Text>:null}
    {simple?<Text font={compact||tagged?12:14} fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.72} foregroundStyle={ink}>{flowBytes(board.total)}</Text>:
       <Text font={8} lineLimit={1} minScaleFactor={0.65} monospacedDigit foregroundStyle={muted}>{board?time+((compact||tagged||!!run.tapAt)&&state?'':' · '+flowBytes(board.total)):'暂无'}</Text>}
-   {controlMode()===3?null:tapControl('board',()=><Button buttonStyle="plain" intent={Board532Intent({family:family471,slot,scope:board?.scope??flowScope(),stamp:board?.at||0,frame:run.begin})}><Text font={ui542.caption} fontWeight="semibold" foregroundStyle={blue} lineLimit={1} frame={pill} padding={{horizontal:6}} background={<Capsule fill={theme500.soft}/>}>↻ 刷新</Text></Button>,()=><Text font={9} foregroundStyle={blue}>↗ 刷新</Text>)}
+   {controlMode()===3?null:tapControl('board',()=><Button buttonStyle="plain" intent={Board532Intent({family:family471,slot,scope:board?.scope??flowScope(),stamp:board?.at||0,frame:run.begin})}><Text font={ui542.caption} fontWeight="semibold" foregroundStyle={blue} lineLimit={1} frame={pill} padding={{horizontal:6}} background={flat811?.compact814?pill814(theme500.soft):<Capsule fill={theme500.soft}/>}>↻ 刷新</Text></Button>,()=><Text font={9} foregroundStyle={blue}>↗ 刷新</Text>)}
   </HStack>
- if(simple)return summaryPanel(layout,available,board,header,state,time,!!param550?.tint&&!stable&&trial!=='C',block)
- const shades=['#145BA1','#2881CC','#59A4DB','#82BFE7','#A5D4EF','#C7E4F7']
- const darkShades=['#A2D9FF','#6AB6F0','#458CCB','#346C9F','#305680','#263F62']
+ if(simple)return summaryPanel(layout,available,board,header,state,time,!!param550?.tint&&!stable&&trial!=='C',block,flat811)
+ const shades=(['#145BA1','#2881CC','#59A4DB','#82BFE7','#A5D4EF','#C7E4F7'] as const)
+ const darkShades=(['#A2D9FF','#6AB6F0','#458CCB','#346C9F','#305680','#263F62'] as const)
  const sw=available
  const shade=(i:number)=>shown[i]?.kind?muted:{light:shades[Math.min(i,shades.length-1)],dark:darkShades[Math.min(i,darkShades.length-1)]}
  const num=Math.min(compact?43:50,Math.floor(available*.25))
  const share=Math.min(compact?31:35,Math.floor(available*.2))
  const bw=Math.max(4,available-2*num-share-9)
  const firstSummary=shown.findIndex(x=>!!x.kind)
- const groupDown={light:'#567697',dark:'#90A8C1'},groupUp={light:'#9080AD',dark:'#B9AACC'}
+ const groupDown:typeof BLUE={light:'#567697',dark:'#90A8C1'},groupUp:typeof BLUE={light:'#9080AD',dark:'#B9AACC'}
  const alert=(x:typeof shown[number])=>x.kind==='review'||x.kind==='residual'&&(x.down+x.up)>=board.total*.05
  const col=(title:string,width:number,color:any)=><Text font={8} foregroundStyle={color} lineLimit={1} minScaleFactor={0.65} frame={{width,alignment:'trailing'}}>{title}</Text>
  const fraction=(n:number)=>Number.isFinite(n)?Math.max(0,Math.min(n,1)):0
@@ -1068,7 +1386,7 @@ function NodePanel({board,stamp,stable,available,layout,block}:{block?:Block620,
    </HStack>
   </VStack>)}
   </VStack>)
- return ()=> <VStack spacing={gap} padding={compact?6:8} frame={{maxWidth:'infinity'}} background={<RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={card}/>}>
+ return ()=> <VStack spacing={gap} padding={compact?6:8} frame={{maxWidth:'infinity'}} background={flat811?.compact814?plate814():<RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={card}/>}>
   {header}
   {rows630()}
  </VStack>
@@ -1095,14 +1413,14 @@ function nodePalette(rows:ReturnType<typeof flowLayout>['shown']){
  }
  return rows.map(r=>r.kind==='group'?others542:r.kind==='residual'?unknown542:r.kind?theme500.amber:r.name==='DIRECT'?direct542:names.get(r.name)!)
 }
-function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,board:any,header:any,state:string,time:string,tintRows:boolean,block?:Block620){
+function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,board:any,header:any,state:string,time:string,tintRows:boolean,block?:Block620,flat811?:{used:boolean,compact814?:boolean}){
  const {down,up,muted,ink,card,line,amber}=theme500
  const {shown,pct,distribution,compact,columns}=layout
  const {amount,share,gutter,dot,space}=columns
  // Keep the existing selection and wrap budget. Only redistribute space in the rendered rows.
  const leading=columns.leading+(!compact&&h528>=590?Math.min(1.5,10/Math.max(1,shown.length)):0)
  const barHeight=compact?5:6.5
- const received={light:'#395D83',dark:'#ADCAE9'},sent={light:'#625684',dark:'#CAC0E6'}
+ const received:typeof BLUE={light:'#395D83',dark:'#ADCAE9'},sent:typeof BLUE={light:'#625684',dark:'#CAC0E6'}
  const colors=nodePalette(shown)
  const parts=distribution.map((v,i)=>({i,v})).filter(x=>x.v>0)
  const gap=0.8
@@ -1117,6 +1435,44 @@ function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,boar
  const residual=fact==='部分'&&shown.some(r=>r.kind==='residual'&&r.down+r.up>0)
  const status=board.total===0?'暂无流量':fact==='部分'?(residual?'部分流量未归属':'仅部分节点'):fact||(!parts.length?'待核对':'')
  const ageColor=age&&age!=='独立采样'?amber:muted
+ // Group only uniform, single-line rows. Keep native text,
+ // dynamic colors and the original per-row fallback for wrapping and tint.
+ const n=first<0?shown.length:first
+ const packed=!!flat811&&!tintRows&&!compact&&n>=3&&amount>=51&&share>=36&&
+   shown.slice(0,n).every((x,i)=>x.lines===1&&x.font===shown[0].font&&
+     !/[\r\n]/.test(x.name)&&flowBytes(x.down).length<=7&&flowBytes(x.up).length<=7&&pct[i].length<=5)
+ const columns811=()=>{
+   const items=shown.slice(0,n),pitch=leading+space,height=pitch*n-space
+   // At 10.25 pt the estimated system numeric line box is 12.25 pt.
+   // Center the short block. Leave multi-line and long values to the rows.
+   const values=(lines:string[],width:number,tint:any)=>
+    <Text font={fs} fontWeight="medium" monospacedDigit foregroundStyle={tint}
+      multilineTextAlignment="trailing" lineLimit={n} minScaleFactor={.85} lineSpacing={pitch-12.25}
+      frame={{width,height,alignment:'trailing'}}>{lines.join('\n')}</Text>
+   // A uniform short Latin name column has the same fixed pitch as the
+   // number columns. Keep individual rows for mixed scripts, emoji, and
+   // names that might wrap or need independent scaling.
+   const nameWidth=available-amount*2-share-dot-gutter*4-3
+   const font=items[0].font
+   const simple=font===9.5&&items.every(x=>/^[a-zA-Z0-9._ -]+$/.test(x.name)&&
+     x.name.trim()===x.name&&x.name.length*font*1.1<=nameWidth)
+   return <HStack spacing={gutter} frame={{width:available,height}}>
+     <VStack spacing={space}>
+       {items.map((_,i)=><Capsule key={String(i)} frame={{width:dot,height:dot}} fill={colors[i]} padding={{vertical:(leading-dot)/2}}/>)}
+     </VStack>
+     {simple?<Text font={font} fontWeight="semibold" foregroundStyle={ink}
+       frame={{minWidth:0,maxWidth:'infinity',height,alignment:'leading'}} lineLimit={n}
+       lineSpacing={pitch-11.5} minScaleFactor={.7}>{items.map(x=>x.name).join('\n')}</Text>:
+     <VStack spacing={space} frame={{minWidth:0,maxWidth:'infinity',alignment:'leading'}}>
+       {items.map((x,i)=><Text key={String(i)} font={x.font} fontWeight="semibold" foregroundStyle={ink}
+         frame={{minWidth:0,maxWidth:'infinity',minHeight:leading,maxHeight:leading,alignment:'leading'}} lineLimit={1} minScaleFactor={.7}>{x.name}</Text>)}
+     </VStack>}
+     {values(pct.slice(0,n),share,ink)}
+     {values(items.map(x=>flowBytes(x.down)),amount,received)}
+     {values(items.map(x=>flowBytes(x.up)),amount,sent)}
+   </HStack>
+ }
+ if(flat811)flat811.used=packed
  const rows630=table620(block,available,<VStack spacing={space}>
   <HStack spacing={4} frame={{height:11}}>
     <Text font={ui542.caption} lineLimit={1} minScaleFactor={0.75} monospacedDigit foregroundStyle={ageColor}>{time+(age?' · '+age:'')}</Text>
@@ -1130,7 +1486,9 @@ function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,boar
    <Text font={compact?8:9} fontWeight="semibold" foregroundStyle={muted} frame={{maxWidth:'infinity',alignment:'leading'}} lineLimit={1}>节点</Text>
    {label('占比',share,muted)}{label('↓ 下载',amount,down)}{label('↑ 上传',amount,up)}
   </HStack>
-  {shown.map((x,i)=>{
+  {packed?columns811():null}
+  {shown.slice(packed?n:0).map((x,j)=>{
+    const i=packed?n+j:j
     const warn=x.kind==='review'||x.kind==='residual'&&x.down+x.up>=board.total*.05
     // Reuse the verified share without rounding or scaling to the largest node.
     // Offset the centered background so it starts at the left edge of the bar.
@@ -1143,9 +1501,9 @@ function summaryPanel(layout:ReturnType<typeof flowLayout>,available:number,boar
       <Text font={fs} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.7} foregroundStyle={x.kind?muted:received} frame={{width:amount,alignment:'trailing'}}>{flowBytes(x.down)}</Text>
       <Text font={fs} fontWeight="medium" monospacedDigit lineLimit={1} minScaleFactor={0.7} foregroundStyle={x.kind?muted:sent} frame={{width:amount,alignment:'trailing'}}>{flowBytes(x.up)}</Text>
     </HStack>
-  }).flatMap((row,i)=>i===first&&i>0?[<Capsule key="subtotal" fill={line} frame={{height:0.5}}/>,row]:[row])}
+  }).flatMap((row,i)=>i+(packed?n:0)===first&&first>0?[<Capsule key="subtotal" fill={line} frame={{height:0.5}}/>,row]:[row])}
   </VStack>)
- return ()=> <VStack spacing={space} padding={compact?6:8} frame={{maxWidth:'infinity'}} background={<RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={card}/>}>
+ return ()=> <VStack spacing={space} padding={compact?6:8} frame={{maxWidth:'infinity'}} background={flat811?.compact814?plate814():<RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={card}/>}>
   {header}
   {rows630()}
  </VStack>

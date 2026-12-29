@@ -23,7 +23,6 @@ function normalizeFamily(raw: string): Family {
 
 async function run() {
   const prefs = getPrefs()
-  const look = getLook()
   const family = normalizeFamily(Widget.family)
   const kind = resolveKind(Widget.parameter, family)
   const forced = consumeForceRefresh()
@@ -68,7 +67,7 @@ async function run() {
     loonErr,
     activity,
     plans,
-    look,
+    look: getLook(),
     prefs,
     note: readActionNote(),
   })

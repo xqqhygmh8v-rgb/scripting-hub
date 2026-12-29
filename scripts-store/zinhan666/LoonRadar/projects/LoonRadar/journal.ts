@@ -76,6 +76,21 @@ function writeV53(key:string,x:any,head=rowV53(key)){
  return memo(logPrefixV53+key,[x])
 }
 
+// Device measures the extension process, including other scripts, not Loon.
+// One bounded pair at the two existing submission checkpoints, no polling.
+// Values use tenths of MiB. Zero headroom can also mean unavailable.
+function extensionFootprint813(){
+ let used=-1,remaining=-1
+ try{
+   const n=Device.processMemoryUsage
+   if(typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=1099511627776)used=Math.round(n/104857.6)
+ }catch{}
+ try{
+   const n=Device.availableMemory
+   if(typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=1099511627776)remaining=Math.round(n/104857.6)
+ }catch{}
+ return used<0&&remaining<0?undefined:[used,remaining]
+}
 export function stepV53(run:Run,stage:string,i:any={}){
  try{
   if(!sizes501.includes(run.size))return
@@ -120,12 +135,16 @@ export function stepV53(run:Run,stage:string,i:any={}){
     x.speedSample710=i.speed?.sampleAt710
     x.speedFailed710=['测速未完成','沿用历史'].includes(i.speed?.reason)||undefined
     x.post=now;x.next=i.date||0;x.fallback=!!i.fallback
+    x.held814=!i.fallback&&i.plan?.date===x.next&&x.target===x.next&&i.plan.held814>0?i.plan.held814:undefined
     // Another slot may replace the size-wide plan before this one wakes.
     if(i.plan){
       x.why=i.plan.why;x.rounds=i.plan.rounds||undefined
       x.delays=i.plan.delays||undefined;x.failures=i.plan.failures||undefined
     }
+    x.outage812=!i.fallback&&i.card&&i.outage812||undefined
+    x.history812=x.outage812?i.history812:undefined
     x.chart=i.fallback?undefined:i.chart
+    x.ip808=(run as any).ip808
     x.render760=i.fallback?undefined:i.render760
     // Preserve the first cooldown cause and the last stale-header response
     // through ring rotation. No extra storage operations, images or payloads.
@@ -135,7 +154,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
       const d=x.render760
       const cause=d?.until>now&&d.until<=now+900000?
         prior?.cause?.until===d.until?prior.cause:
-        d.stage&&d.stage!=='暂用原生'?{at:now,until:d.until,stage:d.stage,attempts:d.attempts,reject806:d.reject806,repeat807:d.repeat807}:undefined:
+        d.stage&&d.stage!=='暂用原生'?{at:now,until:d.until,stage:d.stage,attempts:d.attempts,reject806:d.reject806,repeat807:d.repeat807,issue809:d.issue809}:undefined:
         !d?.attempts&&prior?.cause?.stage==='异步返回'&&prior.cause.until<=now&&now-prior.cause.until<900000?prior.cause:undefined
       const tap=run.staleTap&&run.source==='基础按钮'&&run.tapAt&&run.tapAt!==prior?.tap?.at?
         {at:run.tapAt,post:now,route:large807?(d?.used?'分层':'原生'):i.chart.route630,reason:i.chart?.note630,attempts:d?.attempts||0,
@@ -161,6 +180,16 @@ export function stepV53(run:Run,stage:string,i:any={}){
     x.card=!!i.card;x.basic=i.fallback?0:i.tapBasic||0;x.part=i.part558||0;x.board=i.boardAt||x.board
     x.code=!i.fallback&&!i.chart?.error&&i.card&&/^\d{4}$/.test(i.displayCode)?i.displayCode:undefined
     x.buildMs=i.timing555?.build;x.ready=i.readyAt||now
+    // Ignore rapid sibling returns and passive diagnostics. The same
+    // execution may rebuild once, so drop any earlier checkpoint first.
+    x.ext813=undefined
+    if(run.size==='竖屏'&&!run.trial&&x.card&&!x.fallback&&!x.chart?.error&&
+       x.chart?.layout811&&x.stat>0&&i.preparedOnly){
+      const last=(run as any).priorView760
+      if(!(last?.end>0&&last.end<=now&&now-last.end<60000&&last.stat===x.stat&&last.basic===x.basic)){
+        x.ext813=extensionFootprint813()
+      }
+    }
     x.prepared=!!i.preparedOnly
     if(!x.prepared)x.end=now
   }else if(stage==='桥接调用'){
@@ -169,6 +198,10 @@ export function stepV53(run:Run,stage:string,i:any={}){
   }else if(stage==='提交返回'){
     if(!x.post)return
     x.end=i.returned??now;x.prepared=false
+    if(x.ext813?.length===2){
+      const after=extensionFootprint813()
+      if(after)x.ext813.push(...after)
+    }
     if(x.trace805?.tap&&x.trace805.tap.at===run.tapAt&&x.trace805.tap.post===x.post&&!x.trace805.tap.end)
       x.trace805.tap={...x.trace805.tap,end:x.end}
   }else if(stage==='执行异常'||stage==='简化提交失败'){

@@ -1,5 +1,6 @@
 import { Button, Image, Link, Rectangle, Script, Spacer, Text, VStack, ZStack } from "scripting"
 import { Activity, activeGroups } from "../activity"
+import { readBackdrop } from "../backdrop"
 import { ActionNote, activeGroup, Group, LoonData, modeLabel, NodeResult, shownGroups } from "../loon"
 import { PlansOverview, PlanView } from "../plans"
 import { cleanNodeName, Family, fmtTime, Prefs } from "../settings"
@@ -8,6 +9,7 @@ import { Paint, Palette } from "../theme"
 export type WidgetCtx = {
   palette: Palette
   family: Family
+  size: { width: number; height: number }
   /** Between the margins. */
   innerHeight: number
   /** Shown as a preview in the app, where nothing can be tapped. */
@@ -51,10 +53,12 @@ export function OpenLink({ ctx, url, children }: { ctx: WidgetCtx; url: string; 
   return ctx.inApp ? children : <Link url={url}>{children}</Link>
 }
 
-function Photo({ path, blur, dim }: { path: string; blur: number; dim: number }) {
+function Photo({ path, blur, dim, size }: NonNullable<Palette["photo"]> & { size: WidgetCtx["size"] }) {
+  const image = readBackdrop(path, size, blur)
+  if (!image) return null
   return (
-    <ZStack frame={FILL} clipped>
-      <Image filePath={path} resizable scaleToFill blur={blur} />
+    <ZStack frame={size} clipped accessibilityHidden>
+      <Image image={image} resizable scaleToFill frame={size} widgetAccentedRenderingMode="fullColor" />
       <Rectangle fill={`rgba(0, 0, 0, ${dim})`} />
     </ZStack>
   )
@@ -64,20 +68,21 @@ function Photo({ path, blur, dim }: { path: string; blur: number; dim: number })
 export function Canvas({ ctx, page, isBleed, children }: { ctx: WidgetCtx; page: Page; isBleed?: boolean; children?: any }) {
   const { background, photo } = ctx.palette
   const content = (
-    <VStack spacing={0} padding={isBleed ? 0 : MARGIN} frame={FILL} background={photo ? <Photo {...photo} /> : undefined}>
+    <VStack spacing={0} padding={isBleed ? 0 : MARGIN} frame={FILL}>
       {children}
     </VStack>
   )
+  const layers = photo ? <ZStack frame={FILL}><Photo {...photo} size={ctx.size} />{content}</ZStack> : content
   if (ctx.inApp) {
     return (
       <VStack frame={FILL} background={background ?? undefined} clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }}>
-        {content}
+        {layers}
       </VStack>
     )
   }
   return (
     <VStack frame={FILL} widgetBackground={background ?? undefined} widgetURL={linkTo(page)}>
-      {content}
+      {layers}
     </VStack>
   )
 }

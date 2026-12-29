@@ -1,0 +1,28 @@
+{
+  "version": "1.6.9",
+  "remoteResource": null,
+  "name": "FitnessWidgetStudio",
+  "iconImage": null,
+  "contributors": [],
+  "entry": "index.tsx",
+  "remoteDefinitionId": null,
+  "permissions": null,
+  "localizedNames": {
+    "zh": "健身小组件 Studio",
+    "en": "Fitness Widget Studio"
+  },
+  "localizedDescriptions": {
+    "zh": "看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。",
+    "en": "Browse 162 styles visually and bookmark your favorite combinations of layout and color. Supports small and medium widgets in light and dark modes."
+  },
+  "icon": "figure.run",
+  "author": {
+    "homepage": null,
+    "email": null,
+    "name": "echo"
+  },
+  "color": "rgba(75, 126, 128, 1)",
+  "runInApp": false,
+  "intentInputTypes": [],
+  "description": "Browse 162 styles visually and bookmark your favorite combinations of layout and color. Supports small and medium widgets in light and dark modes."
+}

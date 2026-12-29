@@ -86,12 +86,18 @@ export interface MediaCredentials {
   omitFetchMetadata?: boolean
 }
 
+export interface MediaTransform {
+  playlist?: string
+  segment?: string
+}
+
 export interface MediaResult {
   url: string
   referer?: string
   playlist?: string
   hlsKey?: number[] | string | Uint8Array
   cencKey?: number[] | string | Uint8Array
+  mediaTransform?: MediaTransform
   quality?: number
   durationMs?: number
   credentials?: MediaCredentials
@@ -251,6 +257,14 @@ export type VideoGravityMode = "resizeAspect" | "resizeAspectFill" | "resize"
 export type TopBarStyle = "default" | "frosted"
 export type DockStyle = "floating" | "traditional"
 export type DockMaterial = "default" | "frosted" | "glass"
+export type CardSize = "small" | "default" | "large" | "xlarge"
+
+export const CARD_SIZE_RANGES: Record<CardSize, { min: number; max: number }> = {
+  small: { min: 88, max: 132 },
+  default: { min: 104, max: 164 },
+  large: { min: 128, max: 200 },
+  xlarge: { min: 152, max: 236 },
+}
 
 export interface DramaSkipRange {
   introSeconds: number
@@ -290,6 +304,7 @@ export interface AppSettings {
   dockMaterial: DockMaterial
   dockOpacity: number
   dockAutoCollapse: boolean
+  cardSize: CardSize
   termsAcceptedVersion: number
   activeSourceId: string
   recentSearches: string[]

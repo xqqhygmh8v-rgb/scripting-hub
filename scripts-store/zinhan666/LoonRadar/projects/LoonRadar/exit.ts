@@ -1,5 +1,10 @@
-import { fetch as request } from 'scripting'
+import { fetch as request, AbortSignal as Signal811 } from 'scripting'
 import { read, resolve, regionCode } from './client'
+// Match the fetch module's token. Older hosts only provided the global constructor.
+const requestSignal811={timeout:(ms:number)=>typeof Signal811?.timeout==='function'?Signal811.timeout(ms):AbortSignal.timeout(ms) as unknown as Signal811}
+// Scripting uses handleRedirect. Preserve the existing flags for web-compatible hosts.
+const policy811={credentials:'omit',redirect:'error',handleRedirect:async()=>null} as const
+
 
 // Egern radar (lylywayr / ErrBin) weights, using only one provider's flags.
 export function classify(v:any) {
@@ -96,7 +101,7 @@ export async function networkType(asn:string,timeout=3000):Promise<string>{
   if(!digits||Number(digits)>4294967295)return ''
   try{
     const res=await request('https://www.peeringdb.com/api/net?asn='+digits+'&depth=0',{
-      credentials:'omit',redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.timeout(timeout)
+      ...policy811,headers:{Accept:'application/json'},signal:requestSignal811.timeout(timeout)
     })
     if(res.status!==200)return ''
     const payload=await res.json()
@@ -122,6 +127,7 @@ export function mask550(addr:string){
 type Options={
   masked550?:boolean,
   until780?:number,
+  outcome809?:(source:string,state:string,elapsed:number)=>void,
   only?:string,marker?:(address:string)=>string,
   path?:(domain:string)=>string, health?:any, save?:(state:any)=>void,
   backup?:string, bgpKey?:string, retry?:boolean
@@ -188,12 +194,21 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
     const keyed=domain==='api.ipbgp.org'
     if(opts.backup&&!custom&&domain!=='api.ipquery.io'&&domain!=='api.ipscope.io')return
     if(keyed&&(!deep||!opts.bgpKey))return
-    if(!custom&&!allowed(domain)){notes.push(name+' 路线不可用，未请求');return}
-    if((!deep||state(domain)?.reason==='429')&&cooling(domain)){notes.push(name+' 冷却中');return}
+    const start809=opts.outcome809?Date.now():0
+    const observe809=(s:string)=>{
+      if(custom||keyed||!opts.outcome809)return
+      // Only provider labels and fixed states cross the diagnostic boundary.
+      try{opts.outcome809(name,/^[1-5]\d\d$/.test(s)?'HTTP '+s:
+        ['正常','线路不可用','冷却','预算不足','超时','字段不足','TLS 失败','连接关闭','未响应','格式错误'].includes(s)?s:'未确认',
+        Math.max(0,Math.min(60000,Date.now()-start809)))}catch{}
+    }
+    if(!custom&&!allowed(domain)){observe809('线路不可用');notes.push(name+' 路线不可用，未请求');return}
+    if((!deep||state(domain)?.reason==='429')&&cooling(domain)){observe809('冷却');notes.push(name+' 冷却中');return}
     const alt=!!custom&&!!opts.backup
     if(custom)name+=alt?'（备用）':'（指定）'
     function record(reason:string){
       if(custom||keyed)return
+      observe809(reason||'正常')
       const fails=reason?Math.min((state(domain)?.fails||0)+1,5):0
       const wait=reason==='429'?360:reason==='连接关闭'?120:reason==='TLS 失败'?60:15
       health[domain]={path:path(domain),fails,when:Date.now(),reason,until:reason?Date.now()+Math.min(360,wait*2**(fails-1))*60000:0}
@@ -207,9 +222,9 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
         const headers:Record<string,string>={'Cache-Control':'no-cache',Accept:'application/json'}
         if(keyed)headers.Authorization='Bearer '+opts.bgpKey
         const left=stop780===Infinity?Infinity:stop780-Date.now()
-        if(left<200){notes.push(name+' 本轮时间不足');return}
+        if(left<200){observe809('预算不足');notes.push(name+' 本轮时间不足');return}
         clipped780=left<timeoutMs
-        const r=await request(custom||'https://'+domain+pathPart,{credentials:'omit',redirect:'error',headers,signal:AbortSignal.timeout(Math.min(timeoutMs,left))})
+        const r=await request(custom||'https://'+domain+pathPart,{...policy811,headers,signal:requestSignal811.timeout(Math.min(timeoutMs,left))})
         if(r.status!==200)return fail(String(r.status))
         raw=await r.json()
         if(keyed)raw=raw?.data||raw
@@ -225,9 +240,9 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
       record('')
       return
     }catch(e){
-      const reason=/tls|ssl|证书/i.test(String(e))?'TLS 失败':/timeout|abort|超时/i.test(String(e))?'超时':/closed|reset|关闭|重置/i.test(String(e))?'连接关闭':alt?'备用失败或地址不符':'未响应'
+      const reason=e instanceof SyntaxError?'格式错误':/tls|ssl|证书/i.test(String(e))?'TLS 失败':/timeout|abort|超时/i.test(String(e))?'超时':/closed|reset|关闭|重置/i.test(String(e))?'连接关闭':alt?'备用失败或地址不符':'未响应'
       // A local cutoff must not put an otherwise healthy source in cooldown.
-      if(clipped780&&(reason==='超时'||Date.now()>=stop780)){notes.push(name+' 本轮时间不足');return}
+      if(clipped780&&(reason==='超时'||Date.now()>=stop780)){observe809('预算不足');notes.push(name+' 本轮时间不足');return}
       if(!attempt&&!custom&&!keyed&&opts.retry&&reason==='超时')continue
       return fail(reason)
     }
@@ -275,7 +290,7 @@ export async function ipSample(timeoutMs=5000,allowed:(host:string)=>boolean=()=
         if(!ok[i]){notes.push(name+' 路线未确认或不同，跳过');return}
         if(i!==2){await query(s,addr,url);return}
         try{
-          const r=await request(url,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(timeoutMs)})
+          const r=await request(url,{...policy811,signal:requestSignal811.timeout(timeoutMs)})
           const json=await r.json()
           const a=json?.data?.asns
           if(r.status!==200||!containsAddress(addr,json?.data?.prefix)||!Array.isArray(a))throw Error()

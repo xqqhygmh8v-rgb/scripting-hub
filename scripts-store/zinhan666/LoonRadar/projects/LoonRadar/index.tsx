@@ -1,9 +1,9 @@
-import {radarLabel,view550,saveView550,versioned,memo} from './storage'
+import {renderModes814,selectRender814,presentation813,iconModes813,selectIcons813,motionModes813,selectMotion813,clockMode813,clockModes813,selectClock813,atlasMode813,atlasModes813,selectAtlas813,radarLabel,view550,saveView550,versioned,memo} from './storage'
 import { prepareDelivery546 } from './delivery'
-import { health551, noteUpgrade792, audit525, autoCoverage, automaticCount, batchesV53, beforeOpen546, binding470, compareIntervals, confirmV53, cooperation526, delivery532, deliveryStatus546, diagnostics, instanceReportV53, intervalSummary, maintenanceState523, optionsV53, recover518, reshow531, seenOptionsV53, sourceCounts523, tapInfo } from './diagnostics'
+import { portraitBrief814, health551, noteUpgrade792, audit525, autoCoverage, automaticCount, batchesV53, beforeOpen546, binding470, compareIntervals, confirmV53, cooperation526, delivery532, deliveryStatus546, diagnostics, instanceReportV53, intervalSummary, maintenanceState523, optionsV53, recover518, reshow531, seenOptionsV53, sourceCounts523, tapInfo } from './diagnostics'
 import { deep, diagnose, environment520, sampleDetails, serviceDetails, speedIP, summary520, type DeepMode } from './inspection'
 import { reloadV53 } from './journal'
-import { chooseData620, dataMode620, askCard610, noteForeground562, noteTap, probeText, request527 } from './lifecycle'
+import { restorePair812, chooseData620, dataMode620, askCard610, noteForeground562, noteTap, probeText, request527 } from './lifecycle'
 import { choosePeriod523, maintain518, maintenanceResult, toggleLatencyAuto, toggleMaintenance } from './maintenance'
 import { refreshIP, refreshZone } from './platforms'
 import { fastNext, force470, manualBase, refreshBoard } from './snapshots'
@@ -192,10 +192,10 @@ function Setup() {
     finally{pending=false;tick(-1);activeSpeed=false;setBusy(false)}
   }
   const wide={maxWidth:'infinity' as const,alignment:'center' as const}
-  const tint={light:'#1664C0',dark:'#77BCFF'}
+  const tint={light:'#1664C0',dark:'#77BCFF'} as const
   const [reloadMsg,notice]=useState('')
   const pill=(label:string,selected=false)=><Text font={14} fontWeight="semibold" lineLimit={1} minScaleFactor={0.72} frame={wide} foregroundStyle={selected?'#FFFFFF':tint} padding={{vertical:13}} background={<RoundedRectangle cornerRadius={11} fill={selected?'#1664C0':{light:'#E2EEFF',dark:'#263B59'}}/>}>{label}</Text>
-  const surface={light:'#EFF5FE',dark:'#232E41'}
+  const surface={light:'#EFF5FE',dark:'#232E41'} as const
   function table(r:SpeedReport,first:number){
     return <HStack spacing={4}>{r.samples.slice(first,first+5).map((v,i)=>
       <VStack key={String(first+i)} spacing={2} frame={wide}>
@@ -283,7 +283,7 @@ function Setup() {
   const [checkNote,checkFeedback]=useState('')
   const [task,start]=useState('')
   const ready=hasKey()
-  const muted={light:'#52657D',dark:'#B1C3DA'}
+  const muted={light:'#52657D',dark:'#B1C3DA'} as const
   const base=previousBase()
   const age=base?Math.floor((Date.now()-base.when)/60000):-1
   const time=(at:number)=>new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
@@ -302,7 +302,7 @@ function Setup() {
     {opened===label?body():null}
   </VStack>
   const flip=(label:string,on:boolean,fn:()=>any)=>line(label,on?'✓ 已开 · 关闭':'已关 · 开启',fn)
-  async function job(title:string,run:()=>Promise<string>,send=status){
+  async function job(title:string,run:()=>Promise<string>,send:(message:string)=>void=status){
     if(busy)return
     if(!hasKey()){send('请先验证并保存 Key');return}
     const owner527=begin527()
@@ -388,7 +388,7 @@ function Setup() {
   }
   const [copyNote,setCopyNote]=useState('')
   const [intervalCopy,setIntervalCopy]=useState('')
-  async function copy520(text:string,notify=setCopyNote){
+  async function copy520(text:string,notify:(message:string)=>void=setCopyNote){
     try{
       const p=(Runtime520 as any).Pasteboard??(globalThis as any).Pasteboard
       const fn=p?.setString??p?.setText
@@ -400,10 +400,55 @@ function Setup() {
   const [traceKey,selectTrace]=useState('')
   const [traceBatch,selectBatch]=useState('')
   const [traceMsg,traceNotify]=useState('')
+  const requestLayout812=()=>Widget.reloadAll()
+  const [atlasChoice813,showAtlas813]=useState<number>(atlasMode813())
+  const current813=presentation813()
+  const [clockChoice813,showClock813]=useState<number>(current813.clock)
+  const [motionChoice813,showMotion813]=useState<number>(current813.motion)
+  const [iconChoice813,showIcon813]=useState<number>(current813.icons)
+  const [renderChoice814,showRender814]=useState<number>(current813.render814)
+  async function changeRender814(i:number){
+    const old=presentation813().render814
+    if(busy||i===old){showRender814(old);return}
+    if(!selectRender814(i)){showPortrait('标准页渲染方式未能保存');return}
+    showRender814(i)
+    try{await requestLayout812();showPortrait('已选择'+renderModes814[i]+'，请核对桌面统计')}
+    catch{showPortrait('渲染方式已保存，等待下次组件启动')}
+  }
+  async function changeIcons813(i:number){
+    const old=presentation813().icons
+    if(busy||i===old){showIcon813(old);return}
+    if(!selectIcons813(i)){showPortrait('图标选择未能保存');return}
+    showIcon813(i)
+    try{await requestLayout812();showPortrait('已选择'+iconModes813[i]+'，请核对桌面统计')}
+    catch{showPortrait('图标选择已保存，等待下次组件启动')}
+  }
+  async function changeMotion813(i:number){
+    const old=presentation813().motion
+    if(busy||i===old){showMotion813(old);return}
+    if(!selectMotion813(i)){showPortrait('内容过渡选择未能保存');return}
+    showMotion813(i)
+    try{await requestLayout812();showPortrait('已选择'+motionModes813[i]+'，请核对桌面统计')}
+    catch{showPortrait('内容过渡选择已保存，等待下次组件启动')}
+  }
+  async function changeClock813(i:number){
+    if(busy||i===clockMode813()){showClock813(clockMode813());return}
+    if(!selectClock813(i)){showPortrait('计时选择未能保存');return}
+    showClock813(i)
+    try{await requestLayout812();showPortrait('已选择'+clockModes813[i]+'，底图与布局保持不变')}
+    catch{showPortrait('计时选择已保存，等待下次组件启动')}
+  }
+  async function changeAtlas813(i:number){
+    if(busy||i===atlasMode813()){showAtlas813(atlasMode813());return}
+    if(!selectAtlas813(i)){showPortrait('底图选择未能保存');return}
+    showAtlas813(i)
+    try{await requestLayout812();showPortrait('已选择'+atlasModes813[i]+'，请在桌面核对统计时间和请求总数')}
+    catch{showPortrait('底图已保存，等待下次组件启动')}
+  }
   function dataChoice620(slot:string,notify:(text:string)=>void){
     const active=dataMode620(slot)
     return action('竖屏.'+slot+(active?' · 轻量数据已开，切回标准布局':' · 直接启用轻量数据'),
-      async()=>notify(await chooseData620(slot,!active,()=>Widget.reloadAll(),active?.id)))
+      async()=>notify(await chooseData620(slot,!active,requestLayout812,active?.id)))
   }
   const [trial,setTrial]=useState(trial540())
   function compare540(){
@@ -425,6 +470,7 @@ function Setup() {
     const summary=instanceReportV53(traceKey,traceBatch)
     return <VStack alignment="leading" spacing={7}>
       {hint('每个尺寸单独编号，同尺寸多个组件请分别填 p1 至 p4。竖屏可组合 p1 classic、p2 summary。留空按尺寸归入默认记录。指定标记后用画面上的四位码核对桌面。')}
+      {action('复制竖屏对照',()=>copy520(portraitBrief814(),traceNotify))}
       {action('重读实例记录',()=>traceNotify('已重读 '+new Date().toLocaleTimeString()))}
       {line('全部实例',traceKey||'已选',()=>{selectTrace('');traceNotify('')})}
       {keys.map(k=><VStack key={k}>{line(k,k===traceKey?'✓ 已选':'查看',()=>{selectTrace(k);traceNotify('')})}</VStack>)}
@@ -477,9 +523,26 @@ function Setup() {
           try{result=await manualBase()}catch{}
           return result+' · '+request527()
         },showPortrait))}
+        {action('恢复对照 · 默认标准、p1 轻量',async()=>showPortrait(await restorePair812(requestLayout812)))}
+        {hint('竖屏标准地图 · 分区标准与轻量页共用单列布局。切换渲染保留地图、排行、服务和操作，轻量页不变。分区合成仅试绘统计和排行，失败或内存不足时沿用原生内容。')}
+        <HStack spacing={5}>{renderModes814.map((name,i)=><Button key={name} buttonStyle="plain"
+          action={()=>changeRender814(i)}>{pill(name,renderChoice814===i)}</Button>)}</HStack>
+        {hint('竖屏标准地图 · 仅切换底图绘制方式。轻量数据、采样、按钮和刷新间隔保持不变。')}
+        <HStack spacing={5}>{atlasModes813.map((name,i)=><Button key={name} buttonStyle="plain"
+          action={()=>changeAtlas813(i)}>{pill(name,atlasChoice813===i)}</Button>)}</HStack>
+        {hint('竖屏标准地图 · 实时与区间均由系统计时。定格显示组装时的时长。30 分钟后，下次启动时恢复此前的动态计时。')}
+        <HStack spacing={5}>{clockModes813.map((name,i)=><Button key={name} buttonStyle="plain"
+          action={()=>changeClock813(i)}>{pill(name,clockChoice813===i)}</Button>)}</HStack>
+        {hint('竖屏标准地图 · 仅切换数据内容过渡。保留计时、交互、底图和采样间隔。')}
+        <HStack spacing={5}>{motionModes813.map((name,i)=><Button key={name} buttonStyle="plain"
+          action={()=>changeMotion813(i)}>{pill(name,motionChoice813===i)}</Button>)}</HStack>
+        {hint('竖屏标准地图 · 服务图标可直接引用文件，或在组装时预读同一批本地图标。余量不足时沿用文件。')}
+        <HStack spacing={5}>{iconModes813.map((name,i)=><Button key={name} buttonStyle="plain"
+          action={()=>changeIcons813(i)}>{pill(name,iconChoice813===i)}</Button>)}</HStack>
         {dataChoice620('默认',showPortrait)}
+        {dataChoice620('p1',showPortrait)}
         {!dataMode620('默认')?action('向默认竖屏发送恢复卡',async()=>showPortrait(await askCard610('默认',()=>Widget.reloadAll()))):null}
-        {hint('标准模式、对照 B 下可手动选择轻量数据。恢复卡仅用于诊断，下一次启动恢复标准页。其他编号请在按实例追踪刷新中选择。')}
+        {hint('标准模式、对照 B 下可按实例选择轻量数据。p1 是实例编号，对照时仅为 p1 启用轻量数据。独立 IP 页沿用专页。恢复卡仅用于诊断。其他编号请在按实例追踪刷新中选择。')}
         {portraitNote?hint(portraitNote):null}
         {hint('恢复标准页会将竖屏模式设为标准、全局对照设为 B，并关闭默认实例的轻量数据。申请恢复会另行重读基础数据。重载由系统调度。')}
         {hint('竖屏交互 · 默认经典原生。精简原生保留两个桌面刷新按钮，其余操作进入脚本。全链接会打开脚本，只读关闭交互。')}
@@ -499,7 +562,7 @@ function Setup() {
           setCode(!showCode)
           await requestFrame('组件核对码')
         })}
-        {hint('画面码和提交记录请在「刷新诊断 → 按实例追踪刷新」核对。同尺寸多个组件分别使用 p1 至 p4。')}
+        {hint('开启后可在标准竖屏的节点标题查看四位码。到「刷新诊断 → 按实例追踪刷新」核对同一实例和统计时间。保留默认卡，其他同尺寸卡分别使用 p1 至 p4。')}
         {fold('参与自动恢复的尺寸',()=><VStack spacing={8}>
           {['小','中','大','竖屏'].map(k=><VStack key={k}>{flip(k+' · 自动恢复',enabled527(k),()=>{
             const on=!enabled527(k)

@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-29T01:43:03+00:00",
-  "count": 34,
-  "project_count": 117,
+  "updated_at": "2026-12-29T14:51:52+00:00",
+  "count": 35,
+  "project_count": 134,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -32,6 +32,16 @@
           "source": "tree"
         },
         {
+          "name": "Icon Library",
+          "version": "26.1226.1",
+          "description": "管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。",
+          "dir": "scripts-store/StarYunLee/Scripting/projects/Icon Library",
+          "entry": "index.tsx",
+          "files": 51,
+          "icon": "square.grid.2x2.fill",
+          "source": "tree"
+        },
+        {
           "name": "Itemory",
           "version": "26.1226.1",
           "description": "为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。",
@@ -56,14 +66,14 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 90,
+      "stars": 91,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "8.0.7",
+          "version": "8.0.15",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
@@ -103,11 +113,11 @@
         },
         {
           "name": "AudioVolume",
-          "version": "2.2.0",
+          "version": "2.3.0",
           "description": "通过 Core Audio 进程 Tap 和原生音频引擎在 Mac 上调节系统、应用和网页音量。",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/AudioVolume",
           "entry": "index.tsx",
-          "files": 32,
+          "files": 37,
           "icon": "speaker.wave.2.fill",
           "source": "tree"
         },
@@ -143,11 +153,11 @@
         },
         {
           "name": "Calendar Pomodoro",
-          "version": "3.0.6",
+          "version": "3.0.7",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro",
           "entry": "index.tsx",
-          "files": 28,
+          "files": 31,
           "icon": "calendar.badge.clock",
           "source": "tree"
         },
@@ -273,11 +283,11 @@
         },
         {
           "name": "WLOC 虚拟定位",
-          "version": "2.9.2",
+          "version": "3.1.0",
           "description": "通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/WLOC",
           "entry": "index.tsx",
-          "files": 43,
+          "files": 47,
           "icon": "location.fill",
           "source": "tree"
         },
@@ -416,7 +426,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 42,
+      "stars": 43,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -489,6 +499,16 @@
           "entry": "index.tsx",
           "files": 9,
           "icon": "drop.fill",
+          "source": "tree"
+        },
+        {
+          "name": "国家电网",
+          "version": "1.0.2",
+          "description": "国家电网电量中号小组件，展示年度/月度用电量与电费、阶梯进度、近日用电柱状图。",
+          "dir": "scripts-store/SylvanRoe/Scripting/projects/SGCC",
+          "entry": "index.tsx",
+          "files": 10,
+          "icon": "bolt.fill",
           "source": "tree"
         },
         {
@@ -612,6 +632,16 @@
           "source": "tree"
         },
         {
+          "name": "中国移动",
+          "version": "1.0.0",
+          "description": "",
+          "dir": "scripts-store/Nanako718/Scripting/projects/scripts_中国移动",
+          "entry": "index.tsx",
+          "files": 3,
+          "icon": "square.2.layers.3d.fill",
+          "source": "tree"
+        },
+        {
           "name": "交管12123",
           "version": "1.0.2",
           "description": "交管12123小组件，显示车辆信息、违章记录、记分情况等，支持BoxJs自动获取Token。",
@@ -629,6 +659,16 @@
           "entry": "index.tsx",
           "files": 3,
           "icon": "square.2.layers.3d.fill",
+          "source": "tree"
+        },
+        {
+          "name": "新澳燃气",
+          "version": "1.0.0",
+          "description": "查看新澳燃气余额、欠费和户号信息。",
+          "dir": "scripts-store/Nanako718/Scripting/projects/scripts_新澳燃气",
+          "entry": "index.tsx",
+          "files": 4,
+          "icon": "flame.fill",
           "source": "tree"
         },
         {
@@ -723,11 +763,11 @@
       "projects": [
         {
           "name": "BMW MINI Linker",
-          "version": "0.6.40",
-          "description": "A BMW-series vehicle widget made by 厦门硬骨头.",
+          "version": "0.6.41",
+          "description": "Open to install the latest version from Gitee.",
           "dir": "scripts-store/zy5120/BMW-Companion-ScriptingAPP-/projects/BMW-Companion-ScriptingAPP-",
           "entry": "index.tsx",
-          "files": 88,
+          "files": 9,
           "icon": "car.side.fill",
           "source": "tree"
         }
@@ -749,6 +789,96 @@
           "entry": "index.tsx",
           "files": 14,
           "icon": "moon.stars.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "ckldy/scripting-scripts",
+      "url": "https://github.com/ckldy/scripting-scripts",
+      "stars": 2,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "LocalDNS",
+          "version": "1.15.48",
+          "description": "本地 DNS 与安全服务系统，v1.15.48 修复位置后台保活不生效：守护巡检改按 requestedMode/activeModes/modeStates 判定并支持音频/位置/音频+位置模式与宿主模式采纳，位置模式前台申请定位权限并暴露失败原因；构建号 20261219。",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/LocalDNS",
+          "entry": "index.tsx",
+          "files": 147,
+          "icon": "shield.lefthalf.filled",
+          "source": "tree"
+        },
+        {
+          "name": "ZakoProxy（AI 代理中转）",
+          "version": "1.4.3",
+          "description": "基于 ckldy/ZakoProxyCLI 深度移植的自托管 AI API 中转代理。原生运行于 Scripting，具备 LocalDNS 风格的流光毛玻璃 Web 控制台（支持全屏 WebViewController/Safari/局域网）、OpenAI / Claude / Responses 多协议、36 款针对性提示词预设与 Astra 通用执行策略、多账号优先级故障转移与熔断、AES-256 本地加密存储及原生 iOS 控制台。",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/ZakoProxy",
+          "entry": "index.tsx",
+          "files": 23,
+          "icon": "shield.lefthalf.filled",
+          "source": "tree"
+        },
+        {
+          "name": "台风路径",
+          "version": "2.3.1",
+          "description": "实时台风路径与多机构预报路径地图（数据源: 四创科技）；大号小组件地图需高德 Web服务 Key，可在小组件参数或主程序「更多」中填写",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/台风路径",
+          "entry": "index.tsx",
+          "files": 27,
+          "icon": "tornado",
+          "source": "tree"
+        },
+        {
+          "name": "寒霜注入工具",
+          "version": "1.2.12",
+          "description": "本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/寒霜注入工具 2",
+          "entry": "index.tsx",
+          "files": 38,
+          "icon": "wand.and.stars",
+          "source": "tree"
+        },
+        {
+          "name": "小果影视",
+          "version": "1.0.17",
+          "description": "支持模块化 JS 站源、在线模块商店、站源二级分类与按分类搜索、详情标签搜索、追剧更新、观看记录、按剧跳过片头片尾、站源/弹幕 API 弹幕与屏蔽设置、HLS PNG 包装媒体变换、字幕与音轨切换、4K 硬件解码、防中断压缩 WebDAV 同步与 Keychain 安全存储。",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
+          "entry": "index.tsx",
+          "files": 34,
+          "icon": "play.tv.fill",
+          "source": "tree"
+        },
+        {
+          "name": "网络收音机",
+          "version": "1.6.3",
+          "description": "基于 net-redio 的网络收音机：收录全球上万家公开流媒体电台（同步 radiocast.co 榜单），直接复用 radiocast.co 的 MapLibre 3D 地球（Carto Positron/Dark Matter + 球体投影 + 电台点），radiocast 悬浮玻璃播放面板，支持黑胶唱片旋转、电平示波器与后台锁屏播控。",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/NetRadio",
+          "entry": "index.tsx",
+          "files": 9,
+          "icon": "radio",
+          "source": "tree"
+        },
+        {
+          "name": "音乐大合集",
+          "version": "1.2.3",
+          "description": "多源聚合音乐播放器，支持在线/离线播放与下载管理",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/音乐大合集",
+          "entry": "index.tsx",
+          "files": 7,
+          "icon": "music.note.house.fill",
+          "source": "tree"
+        },
+        {
+          "name": "黃豆短劇",
+          "version": "1.2.0",
+          "description": "浏览、搜索与收藏黃豆短劇内容，支持播放历史和剧集播放。",
+          "dir": "scripts-store/ckldy/scripting-scripts/projects/黃豆短劇",
+          "entry": "index.tsx",
+          "files": 43,
+          "icon": "play.rectangle.fill",
           "source": "tree"
         }
       ]
@@ -874,6 +1004,66 @@
       ]
     },
     {
+      "repo": "fanbuz/oh-my-scripting",
+      "url": "https://github.com/fanbuz/oh-my-scripting",
+      "stars": 2,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Loon 面板 Plus",
+          "version": "1.0.4",
+          "description": "Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Loon Panel Plus",
+          "entry": "index.tsx",
+          "files": 37,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        },
+        {
+          "name": "上班吗",
+          "version": "1.0.1",
+          "description": "明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Day Off",
+          "entry": "index.tsx",
+          "files": 12,
+          "icon": "briefcase.fill",
+          "source": "tree"
+        },
+        {
+          "name": "价差",
+          "version": "1.2.0",
+          "description": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Price Gap",
+          "entry": "index.tsx",
+          "files": 17,
+          "icon": "chart.bar.fill",
+          "source": "tree"
+        },
+        {
+          "name": "壁纸画廊",
+          "version": "1.0.0",
+          "description": "浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Wall Gallery",
+          "entry": "index.tsx",
+          "files": 22,
+          "icon": "photo.artframe",
+          "source": "tree"
+        },
+        {
+          "name": "脚本集市",
+          "version": "1.0.0",
+          "description": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Script Hub",
+          "entry": "index.tsx",
+          "files": 16,
+          "icon": "storefront.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "capbeard/scripting-scripts",
       "url": "https://github.com/capbeard/scripting-scripts",
       "stars": 1,
@@ -889,6 +1079,16 @@
           "entry": "index.tsx",
           "files": 8,
           "icon": "airplane",
+          "source": "tree"
+        },
+        {
+          "name": "Surge 网络诊断雷达",
+          "version": "1.0.3",
+          "description": "出口 IP / 参考评分 / 延迟 / 流媒体与 AI 网页可达性，顶部显示 Surge 累计流量、活跃连接、DNS 缓存与内存。只读 HTTP API，不改配置。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/surge-radar",
+          "entry": "index.tsx",
+          "files": 250,
+          "icon": "dot.radiowaves.left.and.right",
           "source": "tree"
         },
         {
@@ -909,6 +1109,16 @@
           "entry": "index.tsx",
           "files": 6,
           "icon": "chart.bar.fill",
+          "source": "tree"
+        },
+        {
+          "name": "WorkBuddy 积分",
+          "version": "1.0.0",
+          "description": "显示 WorkBuddy 剩余积分、到期倒计时和每天需消耗量，数据由飞牛每小时导出，需 Tailscale 连接。",
+          "dir": "scripts-store/capbeard/scripting-scripts/projects/workbuddy-credits",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "hourglass",
           "source": "tree"
         },
         {
@@ -974,46 +1184,6 @@
       ]
     },
     {
-      "repo": "fanbuz/oh-my-scripting",
-      "url": "https://github.com/fanbuz/oh-my-scripting",
-      "stars": 1,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Loon 面板 Plus",
-          "version": "1.0.1",
-          "description": "Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Loon Panel Plus",
-          "entry": "index.tsx",
-          "files": 32,
-          "icon": "gauge.with.dots.needle.67percent",
-          "source": "tree"
-        },
-        {
-          "name": "上班吗",
-          "version": "1.0.1",
-          "description": "明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Day Off",
-          "entry": "index.tsx",
-          "files": 11,
-          "icon": "briefcase.fill",
-          "source": "tree"
-        },
-        {
-          "name": "价差",
-          "version": "1.1.1",
-          "description": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Price Gap",
-          "entry": "index.tsx",
-          "files": 14,
-          "icon": "chart.bar.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Trovoy/will-it-rain",
       "url": "https://github.com/Trovoy/will-it-rain",
       "stars": 1,
@@ -1049,6 +1219,26 @@
           "entry": "index.tsx",
           "files": 8,
           "icon": "network",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "w526433357/scripting",
+      "url": "https://github.com/w526433357/scripting",
+      "stars": 1,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "记得",
+          "version": "1.0.0",
+          "description": "从文字、截图和 PDF 提取事项，联动系统日历和提醒事项，支持桌面小组件。",
+          "dir": "scripts-store/w526433357/scripting/projects/scripts_记得",
+          "entry": "index.tsx",
+          "files": 59,
+          "icon": "note.text",
           "source": "tree"
         }
       ]
@@ -1150,6 +1340,16 @@
           "files": 4,
           "icon": "calendar",
           "source": "tree"
+        },
+        {
+          "name": "UsefullWidget",
+          "version": "1.4.0",
+          "description": "Weather and calendar widget converted from the Widgy widget 'Usefull Widget' by @bayy27: 6-day forecast, month calendar and agenda, tap-to-switch tabs, transparent background.",
+          "dir": "scripts-store/jickdddd/scripting-/projects/UsefullWidget",
+          "entry": "index.tsx",
+          "files": 4,
+          "icon": "rectangle.3.group.fill",
+          "source": "tree"
         }
       ]
     },
@@ -1203,7 +1403,7 @@
         },
         {
           "name": "有思 Yours",
-          "version": "1.0.4",
+          "version": "1.0.15",
           "description": "离线优先的原生 Liquid Glass 力量训练记录应用：四入口、卡组翻页训练、休息计时、五种心情天气与海报导出、yours-backup v1 / Vault v1 / 自托管同步 v2。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Yours",
           "entry": "index.tsx",
@@ -1314,26 +1514,6 @@
       ]
     },
     {
-      "repo": "w526433357/scripting",
-      "url": "https://github.com/w526433357/scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "记得",
-          "version": "1.0.0",
-          "description": "从文字、截图和 PDF 提取事项，联动系统日历和提醒事项，支持桌面小组件。",
-          "dir": "scripts-store/w526433357/scripting/projects/scripts_记得",
-          "entry": "index.tsx",
-          "files": 51,
-          "icon": "note.text",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Wangsc1/ai-usage",
       "url": "https://github.com/Wangsc1/ai-usage",
       "stars": 0,
@@ -1343,7 +1523,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.77",
+          "version": "2.81",
           "description": "在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1434,21 +1614,21 @@
       ]
     },
     {
-      "repo": "YePiXpert/scripting-scripts",
-      "url": "https://github.com/YePiXpert/scripting-scripts",
+      "repo": "xzzshiyi/FitnessWidgetStudio",
+      "url": "https://github.com/xzzshiyi/FitnessWidgetStudio",
       "stars": 0,
       "language": "JavaScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
-          "name": "国网电费",
-          "version": "1.0.7",
-          "description": "网上国网余额、用电和阶梯小组件。只在本机直连国网接口，不经过任何第三方服务器。",
-          "dir": "scripts-store/YePiXpert/scripting-scripts/projects/scripts_GridBill",
+          "name": "健身小组件 Studio",
+          "version": "1.6.9",
+          "description": "看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。",
+          "dir": "scripts-store/xzzshiyi/FitnessWidgetStudio/projects/FitnessWidgetStudio",
           "entry": "index.tsx",
-          "files": 20,
-          "icon": "bolt.circle.fill",
+          "files": 65,
+          "icon": "figure.run",
           "source": "tree"
         }
       ]
@@ -1487,7 +1667,7 @@
           "description": "自动识别相邻截图的重叠内容，预览、微调并保存为一张长图。",
           "dir": "scripts-store/YunXi-X/CapturePro_for_Scripting/projects/CapturePro",
           "entry": "index.tsx",
-          "files": 16,
+          "files": 19,
           "icon": "rectangle.stack.fill",
           "source": "tree"
         }

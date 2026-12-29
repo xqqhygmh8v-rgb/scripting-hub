@@ -28,6 +28,7 @@ import {
   normalizeDanmuApiBaseUrl,
   resolveDanmuApiComments,
 } from "../core/danmakuApi"
+import { decodeTransformedPlaylist } from "../core/mediaTransform"
 import { moduleManager } from "../core/moduleManager"
 import { playbackAttemptOrder } from "../core/playback"
 import { validateExternalHttpUrl } from "../core/security"
@@ -95,6 +96,7 @@ function buildMediaCandidates(media: MediaResult): MediaResult[] {
       credentials: item.credentials ?? media.credentials,
       hlsKey: item.hlsKey ?? media.hlsKey,
       cencKey: item.cencKey ?? media.cencKey,
+      mediaTransform: item.mediaTransform ?? media.mediaTransform,
     })
   }
   add(media)
@@ -165,7 +167,12 @@ async function probeMediaCandidate(
     if (isHls) {
       const resp = await probeFetchWithRedirects(candidate.url, "GET", headers, 5)
       if (resp.status !== 200) return null
-      const text = (await resp.text()).replace(/^\ufeff/, "").trim()
+      let text = ""
+      if (candidate.mediaTransform?.playlist) {
+        text = decodeTransformedPlaylist(new Uint8Array(await resp.arrayBuffer()), candidate.mediaTransform.playlist)
+      } else {
+        text = (await resp.text()).replace(/^\ufeff/, "").trim()
+      }
       if (!text.startsWith("#EXTM3U")) return null
       const finalUrl = resp.url || candidate.url
       validateExternalHttpUrl(finalUrl, false)
@@ -627,6 +634,7 @@ export function PlayerView({
 
   useEffect(() => {
     let cancelled = false
+    let usedCached = false
     async function openWithConfiguredDecoder(
       playUrl: string,
       headers: Record<string, string> | undefined,
@@ -731,6 +739,7 @@ export function PlayerView({
         const cached = resolvedCacheRef.current
         if (cached && cached.chapterId === currentChapter.id && cached.candidates.length > 0) {
           candidates = cached.candidates
+          usedCached = true
         } else {
           const media = await moduleManager.resolveMedia(
             sourceId,
@@ -859,6 +868,12 @@ export function PlayerView({
         saveProgress(currentChapter, currentIndex, startAt, controller.duration || 0)
       } catch (err) {
         if (!cancelled) {
+          if (usedCached) {
+            resolvedCacheRef.current = null
+            appStore.addDiagnostic("warn", sourceId, "切集起播失败，丢弃已缓存线路并重新获取地址")
+            setReloadNonce((n) => n + 1)
+            return
+          }
           const msg = err instanceof Error ? err.message : String(err)
           const needLogin =
             Boolean((err as { loginRequired?: boolean } | null)?.loginRequired) ||

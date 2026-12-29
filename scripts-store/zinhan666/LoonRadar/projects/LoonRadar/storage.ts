@@ -1,7 +1,7 @@
 // 设置、按请求口径隔离的缓存与启动记录编解码
 import { vault } from './client'
 
-export const radarVersion='8.0.7'
+export const radarVersion='8.0.15'
 export const radarLabel='v'+radarVersion.replace(/\.0$/,'')
 export const hour=3600000, prefix='loon.radar.share.470.'
 const storage504=(key:string)=>prefix+(/^(?:access521|part520|env520|partial520|quick451|post452|diag452|next454|regularLog474|regular474|manual451|wake500|boot500|lastIssue451|nodeBoard510|upgrade5300|sync5300|peer5300|budget5300|basic451|reset523)/.test(key)?'instance504.':'')+key
@@ -66,7 +66,7 @@ export const epoch525=()=>choice525()?.epoch||'initial'
 // can still read their own object history. Never compact unknown rows.
 export const wakeKey=(key:string,legacy=false)=>(legacy?'manual451.wake533.':'manual451.wake534.')+key.slice(7)
 
-const wakeVersions=new Set([radarVersion,'8.0.6','8.0.5','8.0.4','8.0.3','8.0.2','8.0.1','8.0.0','7.9.2','7.9.1','7.9.0','7.8.0','7.7.0','7.6.0','7.5.0','7.4.0','7.3.0','7.2.0','7.1.0','7.0.0','6.9.0','6.8.0','6.7.0','6.6.0','6.5.0','6.4.0','6.3.0','6.2.0','6.1.0','6.0.0','5.9.0','5.8.0','5.7.0','5.6.0','5.5.1','5.5.0','5.4.2','5.4.1','5.4.0','5.3.5','5.3.4'])
+const wakeVersions=new Set([radarVersion,'8.0.14','8.0.13','8.0.12','8.0.11','8.0.10','8.0.9','8.0.8','8.0.7','8.0.6','8.0.5','8.0.4','8.0.3','8.0.2','8.0.1','8.0.0','7.9.2','7.9.1','7.9.0','7.8.0','7.7.0','7.6.0','7.5.0','7.4.0','7.3.0','7.2.0','7.1.0','7.0.0','6.9.0','6.8.0','6.7.0','6.6.0','6.5.0','6.4.0','6.3.0','6.2.0','6.1.0','6.0.0','5.9.0','5.8.0','5.7.0','5.6.0','5.5.1','5.5.0','5.4.2','5.4.1','5.4.0','5.3.5','5.3.4'])
 export function packWake(w:any,anchor:number){
  if(!wakeVersions.has(w?.version)||!Number.isSafeInteger(w.at)||typeof w.tag!=='string'||!w.tag.startsWith(w.at+'-'))return w
  const flags=(w.fast?1:0)|(w.peer?2:0)|(w.auto535?4:0)|(w.returned?8:0)|
@@ -196,6 +196,79 @@ export function versioned(key:string){
 export const sizes501=['小','中','大','竖屏']
 export const stamp451=(n:number)=>n?new Date(n).toLocaleString('zh-CN'):'暂无'
 export const modes527=['标准','稳定','诊断']
+
+// A render choice belongs to the standard map only. The lightweight
+// preference, widget parameter, network controls and scheduler are independent.
+export const atlasModes813=['定幅 PNG','原 SVG','原生路径'] as const
+export function atlasMode813(){
+ const v=get('manual451.atlasMode813')
+ return v===1||v===2?v:0
+}
+export function selectAtlas813(v:number){
+ return Number.isInteger(v)&&v>=0&&v<atlasModes813.length&&
+   (v===atlasMode813()||memo('manual451.atlasMode813',v)&&atlasMode813()===v)
+}
+
+// Only the standard portrait timer participates. A sampled display
+// expires without a wake, write, background task or change to other slots.
+export const clockModes813=['实时计时','定格对照','区间计时'] as const
+// Keep the last live selection across a temporary reference. R2 records
+// without an explicit return target resume the prior default for that trial.
+function clockValue813(c:any):number{
+ if(c?.mode===2||c?.mode===0)return c.mode
+ if(c?.mode===1&&Number.isSafeInteger(c.at)&&c.at>0){
+   const elapsed=Date.now()-c.at
+   if(elapsed>=0&&elapsed<1800000)return 1
+   return c.previous===2?2:0
+ }
+ return 0
+}
+// One read for independent standard portrait settings. This reuses
+// the existing preference, never a per-tick read, timer, or new file.
+// R2 records may lack both previous and motion. Do not renew a hold
+// when toggling content transitions, even across a script upgrade.
+const clockKey813='manual451.clock813'
+export const motionModes813=['系统过渡','关闭内容过渡'] as const
+export const iconModes813=['文件图标','预读图标'] as const
+// This only controls the renderer for a full portrait. Never rewrite a
+// saved per-instance layout or start a comparison timer on reading.
+export const renderModes814=['原标准','分区标准','分区合成'] as const
+function renderChoice814(c:any):number{
+ return typeof c?.render814==='number'&&Number.isInteger(c.render814)&&
+   c.render814>=0&&c.render814<renderModes814.length?c.render814:0
+}
+export function selectRender814(mode:number){
+ if(!Number.isInteger(mode)||mode<0||mode>=renderModes814.length)return false
+ const prior=get(clockKey813)
+ if(renderChoice814(prior)===mode)return true
+ const c=prior&&typeof prior==='object'&&!Array.isArray(prior)?prior:{}
+ return memo(clockKey813,{...c,render814:mode})&&presentation813().render814===mode
+}
+export function presentation813(){
+ const c=get(clockKey813)
+ const render814=renderChoice814(c)
+ return {render814,renderSaved814:c?.render814===render814,clock:clockValue813(c),icons:c?.icons===1?1:0,motion:c?.motion===0||c?.motion===1?Number(c.motion):1}
+}
+export function clockMode813():number{return presentation813().clock}
+export function selectClock813(mode:number){
+ if(!Number.isInteger(mode)||mode<0||mode>=clockModes813.length)return false
+ const {clock:previous,motion,icons,render814,renderSaved814}=presentation813()
+ return previous===mode||memo(clockKey813,{mode,at:Date.now(),motion,...(renderSaved814?{render814}:{}),...(icons?{icons}:{}),...(mode===1?{previous}:{})})&&clockMode813()===mode
+}
+export function selectIcons813(icons:number){
+ if(icons!==0&&icons!==1)return false
+ const prior=get(clockKey813)
+ if((prior?.icons===1?1:0)===icons)return true
+ const c=prior&&typeof prior==='object'&&!Array.isArray(prior)?prior:{}
+ return memo(clockKey813,{...c,icons})&&presentation813().icons===icons
+}
+export function selectMotion813(motion:number){
+ if(motion!==0&&motion!==1)return false
+ const prior=get(clockKey813)
+ if(prior?.motion===motion)return true
+ const c=prior&&typeof prior==='object'&&!Array.isArray(prior)?prior:{}
+ return memo(clockKey813,{...c,motion})&&presentation813().motion===motion
+}
 
 export function portraitMode527(){
  const n=get('portrait527.mode')

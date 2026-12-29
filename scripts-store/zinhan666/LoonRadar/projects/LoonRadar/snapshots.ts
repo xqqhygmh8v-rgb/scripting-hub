@@ -31,7 +31,7 @@ export async function capture532(){
 // Only merge a coherent set of module snapshots, never promote it to a complete sample.
 export function peer521(b:any,fromCard620=false){
   const p=get('partial520')
-  if(!p?.times||p.version!==radarVersion&&!(fromCard620&&['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6'].includes(p.version))||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
+  if(!p?.times||p.version!==radarVersion&&!(fromCard620&&['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6','8.0.7','8.0.14'].includes(p.version))||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
   const data:any={},times={...p.times}
   for(const k of ['st','rows','stats','mm']){
     if(!times[k])continue
@@ -291,7 +291,11 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
       ...(shortSingle750?{shortSingle750:true}:{})})
   }
   const issue=!writeOK||complete&&!saved?'快照写入失败':complete?'':reason||Object.keys(names).filter(k=>errors[k]).map(k=>names[k]+errors[k]).join('、')
-  return merge551({...parts,started,owner,when,writtenV53:writeTimeV53,partAt:times.stats||times.st||times.mm||times.rows||0,times,complete,reused:false,fresh:!!(st&&rows),issue})
+  // Only total transport loss can use display-only historical counters.
+  // Denials, schema errors, a known tunnel switch and partial replies stay separate.
+  const outage812=!manual&&!complete&&!restart&&!blocked&&writeOK&&!st&&!rows&&!stats&&!mm&&
+    !got.st&&!got.rows&&!got.stats&&!got.mm&&Object.values(errors).every(x=>x==='读取超时'||x==='读取异常')
+  return merge551({...parts,...(outage812?{outage812:true}:{}),started,owner,when,writtenV53:writeTimeV53,partAt:times.stats||times.st||times.mm||times.rows||0,times,complete,reused:false,fresh:!!(st&&rows),issue})
 }
 
 export async function force470(){

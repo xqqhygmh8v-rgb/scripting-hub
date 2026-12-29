@@ -15,6 +15,7 @@ import {
 } from "scripting"
 import { appStore } from "../core/store"
 import type {
+  CardSize,
   CoverBlurMode,
   DiagnosticEntry,
   DockMaterial,
@@ -101,6 +102,42 @@ export function SettingsView() {
     }
   }
 
+  const sanitizeDiagnosticText = (text: string): string =>
+    String(text ?? "")
+      .replace(/https?:\/\/\S+/gi, "[地址]")
+      .replace(/\b(authorization|cookie|token|key|password)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[已隐藏]")
+
+  const exportDiagnostics = async () => {
+    try {
+      const now = new Date()
+      const stamp = now.toISOString().replace(/[:.]/g, "-")
+      const lines = diagnostics.map(
+        (d) =>
+          `[${new Date(d.time).toISOString()}] [${d.level.toUpperCase()}] ${sanitizeDiagnosticText(d.source)}: ${sanitizeDiagnosticText(d.message)}`
+      )
+      const content = [
+        "小果影视诊断日志",
+        `导出时间: ${now.toISOString()}`,
+        `记录数: ${diagnostics.length}`,
+        "",
+        ...lines,
+      ].join("\n")
+      await DocumentPicker.exportFiles({
+        files: [
+          {
+            data: Data.fromString(content)!,
+            name: `guoapp-diagnostics-${stamp}.txt`,
+          },
+        ],
+      })
+    } catch (err) {
+      await Dialog.alert({
+        title: "导出失败",
+        message: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
+
   return (
     <List navigationTitle="设置与同步" navigationBarTitleDisplayMode="inline">
       <Section header={<Text>外观与隐私</Text>}>
@@ -112,6 +149,16 @@ export function SettingsView() {
           <Text tag="off">关闭</Text>
           <Text tag="adult">仅限制级站源</Text>
           <Text tag="all">全部封面</Text>
+        </Picker>
+        <Picker
+          title="视频卡片大小"
+          value={settings.cardSize || "default"}
+          onChanged={(v: string) => appStore.updateSettings({ cardSize: v as CardSize })}
+        >
+          <Text tag="small">小</Text>
+          <Text tag="default">默认</Text>
+          <Text tag="large">大</Text>
+          <Text tag="xlarge">特大</Text>
         </Picker>
         <Picker
           title="无痕浏览"
@@ -392,14 +439,21 @@ export function SettingsView() {
             暂无诊断记录
           </Text>
         ) : (
-          diagnostics.slice(0, 30).map((d) => (
-            <VStack key={d.id} alignment="leading" spacing={2}>
-              <Text font={11} foregroundStyle={d.level === "error" ? "systemRed" : "secondaryLabel"}>
-                {`[${d.level.toUpperCase()}] ${d.source} · ${new Date(d.time).toLocaleTimeString()}`}
-              </Text>
-              <Text font={12}>{d.message}</Text>
-            </VStack>
-          ))
+          <>
+            <Button
+              title="导出诊断日志"
+              systemImage="square.and.arrow.up"
+              action={() => void exportDiagnostics()}
+            />
+            {diagnostics.slice(0, 30).map((d) => (
+              <VStack key={d.id} alignment="leading" spacing={2}>
+                <Text font={11} foregroundStyle={d.level === "error" ? "systemRed" : "secondaryLabel"}>
+                  {`[${d.level.toUpperCase()}] ${d.source} · ${new Date(d.time).toLocaleTimeString()}`}
+                </Text>
+                <Text font={12}>{d.message}</Text>
+              </VStack>
+            ))}
+          </>
         )}
       </Section>
     </List>

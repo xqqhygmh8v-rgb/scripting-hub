@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer"
+import * as crypto from "node:crypto"
 import { AppEvents, fetch } from "scripting"
 import { moduleManager } from "./moduleManager"
 import { streamProxy } from "./streamProxy"
@@ -22,6 +23,8 @@ const HISTORY_KEY = "guoapp.history.v1"
 const WEBDAV_CFG_KEY = "guoapp.webdav.config.v1"
 const WEBDAV_PW_KEYCHAIN_KEY = "guoapp.webdav.password"
 const WEBDAV_SYNC_CACHE_KEY = "guoapp.webdav.sync.v1"
+const WEBDAV_STAGING_KEY = "guoapp.webdav.staging.v1"
+const WEBDAV_TEMP_PATTERN = /^guoapp-[0-9a-f]{32}\.tmp$/
 const BACKUP_VERSION = 2
 const EDIT_SYNC_DELAY_MS = 3000
 const PROGRESS_SYNC_DELAY_MS = 5 * 60 * 1000
@@ -68,6 +71,20 @@ function isPreconditionFailed(err: unknown): boolean {
   return Boolean((err as { preconditionFailed?: boolean } | null)?.preconditionFailed)
 }
 
+export class WebDavDamagedError extends Error {
+  damaged = true
+  empty: boolean
+  constructor(empty: boolean) {
+    super(
+      empty
+        ? "云端同步文件为空。请在记录完整的设备上选择「上传」用本机覆盖云端。"
+        : "云端同步文件损坏。请在记录完整的设备上选择「上传」用本机覆盖云端。"
+    )
+    this.name = "WebDavDamagedError"
+    this.empty = empty
+  }
+}
+
 const DEFAULT_SETTINGS: AppSettings = {
   coverBlurMode: "adult",
   showAdultModulesInStore: false,
@@ -101,6 +118,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   dockMaterial: "frosted",
   dockOpacity: 0.85,
   dockAutoCollapse: true,
+  cardSize: "default",
   termsAcceptedVersion: 0,
   activeSourceId: "hongguo",
   recentSearches: [],
@@ -124,6 +142,10 @@ export class AppStore {
   private autoSyncTimer: ReturnType<typeof setTimeout> | null = null
   private progressSyncTimer: ReturnType<typeof setTimeout> | null = null
   private syncCache: { profile: string; etag: string; fingerprint: string } | null = null
+  private webDavDamaged = false
+  private webDavMoveUnsupported = false
+  private webDavConditionalMove: boolean | null = null
+  private webDavPendingChecked = false
 
   constructor() {
     this.load()
@@ -152,6 +174,7 @@ export class AppStore {
   }
 
   private scheduleAutoSync(): void {
+    if (this.webDavDamaged) return
     if (!this.webdav.autoSync || !this.webdav.url.trim()) return
     if (this.autoSyncTimer) clearTimeout(this.autoSyncTimer)
     this.autoSyncTimer = setTimeout(() => {
@@ -162,6 +185,7 @@ export class AppStore {
 
   /** 播放进度变更：5 分钟窗口内合并，避免每 5 秒保存就触发一次上传 */
   private scheduleProgressSync(): void {
+    if (this.webDavDamaged) return
     if (!this.webdav.autoSync || !this.webdav.url.trim()) return
     if (this.progressSyncTimer) return
     this.progressSyncTimer = setTimeout(() => {
@@ -171,6 +195,7 @@ export class AppStore {
   }
 
   private flushProgressSync(): void {
+    if (this.webDavDamaged) return
     if (!this.webdav.autoSync || !this.webdav.url.trim()) return
     if (!this.progressSyncTimer) return
     clearTimeout(this.progressSyncTimer)
@@ -179,6 +204,7 @@ export class AppStore {
   }
 
   private async autoSyncNow(kind: "edit" | "progress"): Promise<void> {
+    if (this.webDavDamaged) return
     try {
       await this.syncWebDav()
     } catch (err) {
@@ -226,6 +252,7 @@ export class AppStore {
       const merged: AppSettings = { ...DEFAULT_SETTINGS, ...savedSettings }
       merged.dramaSkips = sanitizeDramaSkips(merged.dramaSkips)
       merged.danmakuBlockEnabled = merged.danmakuBlockEnabled !== false
+      if (!["small", "default", "large", "xlarge"].includes(merged.cardSize)) merged.cardSize = "default"
       // 旧版本默认源是 jsexample，升级后迁移到内置红果默认源；用户手动选择的其他源保持不变
       if (merged.activeSourceId === "jsexample") merged.activeSourceId = "hongguo"
       this.settings = merged
@@ -650,7 +677,12 @@ export class AppStore {
   }
 
   saveWebDavConfig(cfg: WebDavConfig, password?: string): void {
-    this.webdav = { ...cfg, url: cfg.url.trim(), directory: cfg.directory.trim() || "guoapp" }
+    const next = { ...cfg, url: cfg.url.trim(), directory: cfg.directory.trim() || "guoapp" }
+    const profileChanged =
+      next.url !== this.webdav.url ||
+      next.directory !== this.webdav.directory ||
+      next.username !== this.webdav.username
+    this.webdav = next
     Storage.set(WEBDAV_CFG_KEY, this.webdav)
     if (password !== undefined) {
       if (password === "") {
@@ -659,10 +691,16 @@ export class AppStore {
         Keychain.set(WEBDAV_PW_KEYCHAIN_KEY, password)
       }
     }
+    this.webDavDamaged = false
+    if (profileChanged) {
+      this.webDavMoveUnsupported = false
+      this.webDavConditionalMove = null
+      this.webDavPendingChecked = false
+    }
     this.emit()
   }
 
-  private webDavFileUrl(): string {
+  private webDavUrlFor(name: string): string {
     const raw = this.webdav.url.trim()
     if (!raw) throw new Error("请先配置 WebDAV 服务器地址")
     const parsed = new URL(raw)
@@ -671,9 +709,95 @@ export class AppStore {
     }
     const dir = this.webdav.directory.trim().replace(/^\/+|\/+$/g, "")
     const basePath = parsed.pathname.replace(/\/+$/, "")
-    const fullPath = dir ? `${basePath}/${dir}/guoapp-backup.json` : `${basePath}/guoapp-backup.json`
-    parsed.pathname = fullPath
+    parsed.pathname = dir ? `${basePath}/${dir}/${name}` : `${basePath}/${name}`
     return parsed.href
+  }
+
+  private webDavFileUrl(): string {
+    return this.webDavUrlFor("guoapp-backup.json")
+  }
+
+  private newWebDavTempName(): string {
+    return `guoapp-${crypto.randomBytes(16).toString("hex")}.tmp`
+  }
+
+  private webDavStagingMap(): Record<string, string[]> {
+    const raw = Storage.get<Record<string, string[]>>(WEBDAV_STAGING_KEY)
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}
+  }
+
+  private webDavPendingTemps(): string[] {
+    const map = this.webDavStagingMap()
+    const key = this.webDavProfileKey()
+    const list = Array.isArray(map[key]) ? map[key] : []
+    return list.filter((name) => WEBDAV_TEMP_PATTERN.test(name))
+  }
+
+  private trackWebDavTemp(name: string, add: boolean): void {
+    if (!WEBDAV_TEMP_PATTERN.test(name)) return
+    const map = this.webDavStagingMap()
+    const key = this.webDavProfileKey()
+    const set = new Set(Array.isArray(map[key]) ? map[key] : [])
+    if (add) set.add(name)
+    else set.delete(name)
+    if (set.size === 0) delete map[key]
+    else map[key] = Array.from(set)
+    if (Object.keys(map).length === 0) Storage.remove(WEBDAV_STAGING_KEY)
+    else Storage.set(WEBDAV_STAGING_KEY, map)
+  }
+
+  private async removeWebDavTemp(name: string): Promise<void> {
+    if (!WEBDAV_TEMP_PATTERN.test(name)) return
+    try {
+      const res = await this.webDavFetch(this.webDavUrlFor(name), "DELETE", {}, undefined, false)
+      if ([200, 204, 404, 410].includes(res.status)) this.trackWebDavTemp(name, false)
+    } catch {}
+  }
+
+  private async cleanupPendingWebDavTemps(): Promise<void> {
+    if (this.webDavPendingChecked) return
+    this.webDavPendingChecked = true
+    for (const name of this.webDavPendingTemps().slice(0, 4)) {
+      await this.removeWebDavTemp(name)
+    }
+  }
+
+  private async moveWebDav(
+    sourceUrl: string,
+    destUrl: string,
+    etag?: string,
+    createOnly = false
+  ): Promise<Awaited<ReturnType<typeof fetch>>> {
+    const headers: Record<string, string> = {
+      Destination: destUrl,
+      Overwrite: createOnly ? "F" : "T",
+    }
+    if (etag) headers["If"] = `<${destUrl}> ([${this.normalizeIfMatch(etag)}])`
+    return await this.webDavFetch(sourceUrl, "MOVE", headers, undefined, false)
+  }
+
+  private async probeWebDavConditionalMove(sourceUrl: string): Promise<boolean> {
+    const probe = this.newWebDavTempName()
+    this.trackWebDavTemp(probe, true)
+    const res = await this.moveWebDav(sourceUrl, this.webDavUrlFor(probe), '"missing"', true)
+    if (res.status === 201 || res.status === 204) {
+      await this.removeWebDavTemp(probe)
+      return false
+    }
+    this.trackWebDavTemp(probe, false)
+    if (res.status === 405 || res.status === 501) this.webDavMoveUnsupported = true
+    if (![400, 405, 412, 501].includes(res.status)) {
+      throw new Error(`WebDAV 条件移动检查失败: HTTP ${res.status}`)
+    }
+    return res.status === 412
+  }
+
+  private markWebDavDamaged(empty: boolean): WebDavDamagedError {
+    this.webDavDamaged = true
+    this.syncCache = null
+    Storage.remove(WEBDAV_SYNC_CACHE_KEY)
+    this.addDiagnostic("error", "webdav", empty ? "云端同步文件为空，已暂停自动同步" : "云端同步文件损坏，已暂停自动同步")
+    return new WebDavDamagedError(empty)
   }
 
   private webDavHeaders(): Record<string, string> {
@@ -690,7 +814,8 @@ export class AppStore {
     rawUrl: string,
     method: string,
     extraHeaders: Record<string, string> = {},
-    body?: string | Data
+    body?: string | Data,
+    followRedirects = true
   ): Promise<Awaited<ReturnType<typeof fetch>>> {
     let currentUrl = rawUrl
     let currentMethod = method.toUpperCase()
@@ -717,6 +842,7 @@ export class AppStore {
       })
       const loc = res.headers.get("location")
       if (res.status >= 300 && res.status < 400 && loc) {
+        if (!followRedirects) return res
         if (hop >= 5) throw new Error("WebDAV 重定向次数过多")
         const nextUrl = new URL(loc, currentUrl)
         if (nextUrl.protocol !== "http:" && nextUrl.protocol !== "https:") {
@@ -775,6 +901,7 @@ export class AppStore {
   }
 
   private saveSyncCache(etag: string, fingerprint: string): void {
+    this.webDavDamaged = false
     this.syncCache = {
       profile: this.webDavProfileKey(),
       etag: etag || "",
@@ -866,17 +993,24 @@ export class AppStore {
     if (!res.ok) throw new Error(`WebDAV 下载失败: HTTP ${res.status}`)
     const etag = res.headers.get("etag") || ""
     const buffer = await res.arrayBuffer()
+    if (!buffer || buffer.byteLength === 0) throw this.markWebDavDamaged(true)
     const data = Data.fromArrayBuffer(buffer)
-    if (!data) throw new Error("WebDAV 备份内容为空")
-    const raw = this.decodeSyncData(data)
+    if (!data || data.size === 0) throw this.markWebDavDamaged(true)
+    let raw = ""
+    try {
+      raw = this.decodeSyncData(data)
+    } catch {
+      throw this.markWebDavDamaged(false)
+    }
+    if (!raw.trim()) throw this.markWebDavDamaged(true)
     let parsed: Record<string, any>
     try {
       parsed = JSON.parse(raw) as Record<string, any>
     } catch {
-      throw new Error("云端备份不是有效 JSON")
+      throw this.markWebDavDamaged(false)
     }
     if (!parsed || typeof parsed !== "object" || (parsed.version !== 1 && parsed.version !== 2)) {
-      throw new Error("云端备份格式不受支持")
+      throw this.markWebDavDamaged(false)
     }
     return { status: 200, etag, parsed }
   }
@@ -886,19 +1020,75 @@ export class AppStore {
     await this.webDavFetch(dirUrl, "MKCOL").catch(() => {})
     const json = JSON.stringify(obj, null, 2)
     const encoded = this.encodeSyncBody(json)
-    const headers: Record<string, string> = { "Content-Type": encoded.contentType }
+    const contentType = encoded.contentType
     const normalized = ifMatch ? this.normalizeIfMatch(ifMatch) : ""
-    if (normalized) headers["If-Match"] = normalized
-    const res = await this.webDavFetch(url, "PUT", headers, encoded.body)
-    if (res.status === 412) {
+    const put = async (target: string, staging: boolean): Promise<{ status: number; etag: string }> => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const headers: Record<string, string> = { "Content-Type": contentType }
+        if (!staging && normalized) headers["If-Match"] = normalized
+        if (staging) headers["If-None-Match"] = "*"
+        const res = await this.webDavFetch(target, "PUT", headers, encoded.body, !staging)
+        if (attempt === 0 && (res.status === 404 || res.status === 409)) {
+          await this.webDavFetch(dirUrl, "MKCOL").catch(() => {})
+          continue
+        }
+        return { status: res.status, etag: res.headers.get("etag") || "" }
+      }
+      return { status: 0, etag: "" }
+    }
+    const conflict = (): Error => {
       const err = new Error("WebDAV 并发写入冲突") as Error & { preconditionFailed?: boolean }
       err.preconditionFailed = true
-      throw err
+      return err
     }
-    if (![200, 201, 204].includes(res.status)) {
-      throw new Error(`WebDAV 上传失败: HTTP ${res.status}`)
+    const direct = async (): Promise<{ etag: string }> => {
+      const res = await put(url, false)
+      if (res.status === 412) throw conflict()
+      if (![200, 201, 204].includes(res.status)) {
+        throw new Error(`WebDAV 上传失败: HTTP ${res.status}`)
+      }
+      return { etag: res.etag }
     }
-    return { etag: res.headers.get("etag") || "" }
+
+    await this.cleanupPendingWebDavTemps()
+    if (this.webDavMoveUnsupported || (normalized && this.webDavConditionalMove === false)) {
+      return await direct()
+    }
+    const name = this.newWebDavTempName()
+    const sourceUrl = this.webDavUrlFor(name)
+    this.trackWebDavTemp(name, true)
+    let cleanup = true
+    try {
+      const staged = await put(sourceUrl, true)
+      if (staged.status === 412) {
+        cleanup = false
+        this.trackWebDavTemp(name, false)
+        throw conflict()
+      }
+      if (![200, 201, 204].includes(staged.status)) {
+        throw new Error(`WebDAV 临时文件上传失败: HTTP ${staged.status}`)
+      }
+      if (normalized && this.webDavConditionalMove === null) {
+        this.webDavConditionalMove = await this.probeWebDavConditionalMove(sourceUrl)
+      }
+      if (!normalized || this.webDavConditionalMove === true) {
+        const moved = await this.moveWebDav(sourceUrl, url, normalized || undefined, false)
+        if (moved.status === 405 || moved.status === 501) {
+          this.webDavMoveUnsupported = true
+        } else if (moved.status === 412) {
+          throw conflict()
+        } else if (moved.status === 201 || moved.status === 204) {
+          cleanup = false
+          this.trackWebDavTemp(name, false)
+          return { etag: moved.headers.get("etag") || staged.etag || "" }
+        } else {
+          throw new Error(`WebDAV 移动失败: HTTP ${moved.status}`)
+        }
+      }
+    } finally {
+      if (cleanup) await this.removeWebDavTemp(name)
+    }
+    return await direct()
   }
 
   /** 双向自动同步：ETag 条件请求 + 指纹比对 + 冲突重拉合并一次 */
@@ -990,10 +1180,21 @@ export class AppStore {
     if (!res.ok) throw new Error(`WebDAV 下载失败: HTTP ${res.status}`)
     const etag = res.headers.get("etag") || ""
     const buffer = await res.arrayBuffer()
+    if (!buffer || buffer.byteLength === 0) throw this.markWebDavDamaged(true)
     const data = Data.fromArrayBuffer(buffer)
-    if (!data) throw new Error("WebDAV 备份内容为空")
-    const text = this.decodeSyncData(data)
-    this.importBackupJson(text)
+    if (!data || data.size === 0) throw this.markWebDavDamaged(true)
+    let text = ""
+    try {
+      text = this.decodeSyncData(data)
+    } catch {
+      throw this.markWebDavDamaged(false)
+    }
+    if (!text.trim()) throw this.markWebDavDamaged(true)
+    try {
+      this.importBackupJson(text)
+    } catch {
+      throw this.markWebDavDamaged(false)
+    }
     this.saveSyncCache(etag, this.localSyncFingerprint())
     this.addDiagnostic("info", "webdav", "已从 WebDAV 恢复备份")
   }
@@ -1011,6 +1212,7 @@ export class AppStore {
       const merged: AppSettings = { ...DEFAULT_SETTINGS, ...parsed.settings }
       merged.dramaSkips = sanitizeDramaSkips(merged.dramaSkips)
       merged.danmakuBlockEnabled = merged.danmakuBlockEnabled !== false
+      if (!["small", "default", "large", "xlarge"].includes(merged.cardSize)) merged.cardSize = "default"
       this.settings = merged
       Storage.set(SETTINGS_KEY, this.settings)
       streamProxy.setFilterHlsAds(this.settings.filterHlsAds !== false)

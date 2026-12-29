@@ -14,7 +14,13 @@ export interface MovementSpeed {
   metresPerSecond: number;
 }
 
-export interface MovementModeInfo {
+export interface MovementSelection {
+  mode: MovementMode;
+  speed: MovementSpeed;
+  lapPlan: LapPlan;
+}
+
+interface MovementModeInfo {
   key: MovementMode;
   label: string;
   systemImage: string;
@@ -81,7 +87,7 @@ export function defaultSpeed(mode: MovementMode): MovementSpeed {
   return speeds[Math.min(1, speeds.length - 1)];
 }
 
-export const CUSTOM_SPEED_TITLE = "自定义";
+const CUSTOM_SPEED_TITLE = "自定义";
 
 export function isCustomSpeed(speed: MovementSpeed): boolean {
   return speed.title === CUSTOM_SPEED_TITLE;
@@ -171,7 +177,7 @@ export class PathWalker {
 
   constructor(
     private readonly path: Coordinate[],
-    private speedMps: number,
+    private readonly speedMps: number,
     private readonly plan: LapPlan = "oneWay",
   ) {
     if (path.length < 2) throw new Error("路径至少需要两个点");
@@ -203,15 +209,6 @@ export class PathWalker {
 
   get isPaused(): boolean {
     return this.paused;
-  }
-
-  /** 单程全长（米）。 */
-  get singleLegLength(): number {
-    return this.length;
-  }
-
-  setSpeed(metresPerSecond: number): void {
-    if (metresPerSecond > 0) this.speedMps = metresPerSecond;
   }
 
   /** 立即调头，当前位置不变。 */

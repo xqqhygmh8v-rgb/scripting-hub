@@ -94,10 +94,14 @@ export function compare(ids: string[], regions: Region[], results: Results, home
     }
   }
 
+  return { ...rankPrices(rows, home), unavailable, notListed }
+}
+
+export function rankPrices(rows: Row[], home: Region): Pick<Comparison, "rows" | "home"> {
   const homeRow = rows.find((row) => row.region.code === home.code)
   if (homeRow) rows.forEach((row) => (row.difference = row.converted / homeRow.converted - 1))
   rows.sort((a, b) => a.converted - b.converted)
-  return { rows, home: homeRow, unavailable, notListed }
+  return { rows, home: homeRow }
 }
 
 export function formatMoney(amount: number, currency: string): string {

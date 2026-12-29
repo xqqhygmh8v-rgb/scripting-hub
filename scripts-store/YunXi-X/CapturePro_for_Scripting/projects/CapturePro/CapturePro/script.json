@@ -1,0 +1,14 @@
+{
+  "name": "CapturePro",
+  "version": "1.11.1",
+  "description": "Align overlapping screenshots and save a single vertical PNG.",
+  "localizedDescriptions": {
+    "zh": "自动识别相邻截图的重叠内容，预览、微调并保存为一张长图。"
+  },
+  "entry": "index.tsx",
+  "icon": "rectangle.stack.fill",
+  "color": "#167C80",
+  "runInApp": true,
+  "intentInputTypes": ["Images"],
+  "permissions": ["photos"]
+}

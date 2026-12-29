@@ -1,4 +1,9 @@
-import {fetch as request} from 'scripting'
+import {fetch as request, AbortSignal as Signal811} from 'scripting'
+// Match the fetch module's token. Older hosts only provided the global constructor.
+const requestSignal811={timeout:(ms:number)=>typeof Signal811?.timeout==='function'?Signal811.timeout(ms):AbortSignal.timeout(ms) as unknown as Signal811}
+// Scripting uses handleRedirect. Preserve the existing flags for web-compatible hosts.
+const policy811={credentials:'omit',redirect:'manual',handleRedirect:async()=>null} as const
+
 export const targets=[
   "https://www.netflix.com/title/81215567",
   "https://www.disneyplus.com/",
@@ -176,9 +181,9 @@ export async function probe(i:number,auto:boolean,follow:(k:number,url:string)=>
       const started=Date.now()
       const shortened=auto&&deadline-started<cap
       let received=0
-      const signal=AbortSignal.timeout(auto?Math.max(1,Math.min(cap,deadline-started)):8500)
+      const signal=requestSignal811.timeout(auto?Math.max(1,Math.min(cap,deadline-started)):8500)
       try{
-        const r=await request(url,{method:'GET',credentials:'omit',redirect:'manual',signal,headers:{'Cache-Control':'no-cache'}})
+        const r=await request(url,{method:'GET',...policy811,signal,headers:{'Cache-Control':'no-cache'}})
         received=r.status
         const headers:Record<string,string>={}
         for(const h of ['location','cf-ipcountry','x-vercel-ip-country','cloudfront-viewer-country','x-country-code','cf-mitigated','retry-after'])headers[h]=r.headers?.get?.(h)||''
@@ -207,7 +212,7 @@ export async function stability(){
     for(let j=0;j<3;j++){
       const start=Date.now()
       try{
-        const r=await request(url,{credentials:'omit',redirect:'manual',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(4200)})
+        const r=await request(url,{...policy811,headers:{'Cache-Control':'no-cache'},signal:requestSignal811.timeout(4200)})
         if(i?r.status===200&&/^colo=/m.test(await r.text()):r.status===204)samples.push((Date.now()-start)+' ms')
         else samples.push('HTTP '+r.status)
         if(r.status===429)break

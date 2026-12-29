@@ -15,7 +15,7 @@ export function About() {
           查看所参考版本的说明原文
         </Link>
       </Section>
-      <Section header={<Text>Loon Panel Plus · v1.0.1</Text>}>
+      <Section header={<Text>Loon Panel Plus · v1.0.2</Text>}>
         <Text>
           © 2026 Fanbuz · MIT License。面向 Loon 本机 MCP 与 Scripting 原生能力全新独立设计与实现，未包含 Stash Panel 的源码、图标、图片或安装包。MIT 许可仅适用于本项目原创代码。
         </Text>

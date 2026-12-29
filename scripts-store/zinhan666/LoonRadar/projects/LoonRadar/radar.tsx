@@ -1,12 +1,13 @@
 import {Base532Intent,MediaIntent,AIIntent,DownloadIntent,IPRefreshIntent,RefreshIntent} from './app_intents'
 import { lightHint549 } from './lifecycle'
 import { sites } from './platforms'
-import { radarLabel, controls531, maintenanceOn, openTap, period523, tunnelBadge } from './storage'
+import { get, memo as save812, radarLabel, controls531, maintenanceOn, openTap, period523, tunnelBadge } from './storage'
 import * as Runtime from 'scripting'
 import { PathShape,HStack,VStack,ZStack,Text,Spacer,Image,Button,Link,Capsule,RoundedRectangle,Path,Script } from 'scripting'
 import { currentGroup, groupLabel, display500, relative491, measurement, speedReading } from './client'
 import { success } from './probes'
-export const theme500={
+type Tone811={light:`#${string}`,dark:`#${string}`}
+export const theme500:Record<'canvas'|'card'|'tile'|'blue'|'purple'|'green'|'amber'|'ink'|'muted'|'line'|'soft'|'lavender'|'down'|'up',Tone811>={
  canvas:{light:'#F1F5FA',dark:'#0D1522'},card:{light:'#FFFFFF',dark:'#172233'},tile:{light:'#F3F6FB',dark:'#202F43'},
  blue:{light:'#1468C5',dark:'#78B9FF'},purple:{light:'#6752B1',dark:'#BEB0FF'},green:{light:'#097E63',dark:'#4BDBAD'},
  amber:{light:'#945513',dark:'#FFC479'},ink:{light:'#15263D',dark:'#F0F5FC'},muted:{light:'#586C85',dark:'#A3B4CA'},
@@ -19,7 +20,7 @@ const column={minWidth:0,maxWidth:'infinity' as const,alignment:'center' as cons
 function divider(height:number) {
   return <Capsule frame={{width:0.5,height}} fill={theme500.line}/>
 }
-const red={light:'#B42A3D',dark:'#FF898E'}
+const red:Tone811={light:'#B42A3D',dark:'#FF898E'}
 function severity(state:string){
   if(['验证','部分','待登录','跳转'].includes(state))return 1
   if(['受限','不可用','拒绝','超时','连接失败','异常','限流','失败','分流差异'].includes(state))return 2
@@ -54,19 +55,38 @@ function shortISP(ip:any) {
   const words=full.replace(/\b(Limited|Ltd|Inc|LLC|Corporation|Company|Co)\b[.,]?/gi,'').trim().split(/\s+/)
   return words.length>1 ? words.map((w:string)=>w[0]).join('').slice(0,8).toUpperCase() : full
 }
+// Native shape styles do not require a background view. All foreground
+// children, dynamic colors, spacing and hit rectangles are preserved.
+export function plate814(){
+ return {style:theme500.card,shape:{type:'rect' as const,style:'continuous' as const,cornerRadius:ui542.radius}}
+}
+export function pill814(style:Tone811){
+ return {style,shape:'capsule' as const}
+}
 function panel() {
   return <RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={theme500.card}/>
 }
-function bar(ratio:number,tint:any,width:number,height=2){
+function bar(ratio:number,tint:any,width:number,height=2,compact814=false){
   const v=Math.max(0,Math.min(1,ratio))
+  if(compact814&&v>0){
+    // Same two rounded caps. Supplying the track as a native background
+    // removes the ZStack and keeps the loaded length, including 100%.
+    return <Capsule fill={tint} frame={{width:width*v,height}}
+      padding={{trailing:width*(1-v)}} background={{style:theme500.line,shape:'capsule'}}/>
+  }
   return <ZStack alignment="leading" frame={{width,height}}>
    <Capsule fill={theme500.line} frame={{width,height}}/>
    {v>0?<Capsule fill={tint} frame={{width:width*v,height}}/>:null}
   </ZStack>
 }
-function metric(gap:number,name:string,value:string,ratio?:number,color=blue,flat=false) {
+function metric(gap:number,name:string,value:string,ratio?:number,color=blue,flat=false,compact814=false) {
   const m=/^([0-9.,]+)\s+([A-Za-z]+)$/.exec(String(value))
-  const number=<HStack spacing={2} frame={{height:13}} {...(flat&&ratio==null?{padding:{top:0.5,bottom:3.5}}:{})}>
+  // A plain counter has no unit. Retain the 17 pt baseline without a
+  // one-child stack or a clear progress placeholder.
+  const number=flat&&!m&&ratio==null?
+    <Text font={ui542.value} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.67}
+      frame={{height:13}} padding={{top:.5,bottom:3.5}}>{value}</Text>:
+    <HStack spacing={2} frame={{height:13}} {...(flat&&ratio==null?{padding:{top:0.5,bottom:3.5}}:{})}>
        <Text font={ui542.value} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.67}>{m?m[1]:value}</Text>
        {m?<Text font={8.5} fontWeight="medium" foregroundStyle={muted} lineLimit={1} minScaleFactor={0.7}>{m[2]}</Text>:null}
       </HStack>
@@ -74,16 +94,19 @@ function metric(gap:number,name:string,value:string,ratio?:number,color=blue,fla
     <Text font={ui542.label} fontWeight="medium" foregroundStyle={muted} frame={{height:13}} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
     {flat&&ratio==null?number:<VStack spacing={1} frame={{height:17}}>
       {number}
-      {ratio!=null?bar(ratio,color,Math.max(28,Math.min(48,(((Number((Runtime as any).Widget?.displaySize?.width)||340)-50)/5)*.68)),2):<Capsule fill="clear" frame={{width:4,height:2}}/>}
+      {ratio!=null?bar(ratio,color,Math.max(28,Math.min(48,(((Number((Runtime as any).Widget?.displaySize?.width)||340)-50)/5)*.68)),2,compact814):<Capsule fill="clear" frame={{width:4,height:2}}/>}
     </VStack>}
   </VStack>
 }
 // Keep the same five column widths across sizes.
-export function statistics558(p:{aggregate:boolean,connected:boolean,download:string,upload:string,count?:number,active?:number,memory:string,memRatio?:number,portrait?:boolean},vertical=7){
+export function statistics558(p:{counterAt680?:number,aggregate:boolean,connected:boolean,download:string,upload:string,count?:number,active?:number,memory:string,memRatio?:number,portrait?:boolean,compact814?:boolean},vertical=7){
   const gap=vertical>=8?5:3
-  const cell=(label:string,value:string)=>metric(gap,label,value,undefined,blue,p.portrait===true)
+  const cell=(label:string,value:string)=>metric(gap,label,value,undefined,blue,p.portrait!=null)
   const pct = Math.round(Math.min(1,Math.max(0,p.memRatio ?? 0))*100)
-  return <HStack spacing={3} padding={{horizontal:6,vertical}} background={panel()}>
+  // Only the changing statistics strip follows the true sample generation.
+  // Repeated calls on the same snapshot leave the interactive root untouched.
+  const identity812=p.portrait&&p.counterAt680?String(p.counterAt680):undefined
+  return <HStack {...(identity812?{key:identity812}:{})} spacing={3} padding={{horizontal:6,vertical}} background={p.compact814?plate814():panel()}>
       {cell(p.aggregate?'会话流量':'累计下载',p.download)}
       {divider(24)}
       {cell('累计上传',p.upload)}
@@ -92,10 +115,10 @@ export function statistics558(p:{aggregate:boolean,connected:boolean,download:st
       {divider(24)}
       {cell('活跃请求',p.active==null?'—':Number(p.active).toLocaleString('en-US'))}
       {divider(24)}
-      {metric(gap,p.memRatio==null?'内存':'内存 '+pct+'%',p.memory,p.memRatio,pct>=75?red:pct>=60?amber:blue)}
+      {metric(gap,p.memRatio==null?'内存':'内存 '+pct+'%',p.memory,p.memRatio,pct>=75?red:pct>=60?amber:blue,false,p.compact814)}
     </HStack>
 }
-export function purityTint558(score:number|null|undefined,old:boolean){
+export function purityTint558(score:number|null|undefined,old:boolean):Tone811{
   return old||score==null?muted:score<50?red:score<70?amber:score<90?{light:'#107383',dark:'#63CFDC'}:green
 }
 function gauge(score:number|null|undefined,old=false,light=false) {
@@ -157,7 +180,284 @@ function atlasEntry550(ip:any,region:boolean){
 // Offline world overview. No exit marker, city labels or atlas file when the region is unknown.
 const world780={key:'@world',land:">,`@#XB;SC\\*D4!F<$FCUE+UD[JG+EFK3E[<EC3DCVB[8CSJC;QB+<?CTB*SC\"^E\"JCRHCZ7C*VAJNC:*F:1E*2F\"=FJ.IZ/J!`JB5JI`KR)K9^N1POIVNI`XJ-Y2AW:IWC'VJQW:BTJLT\"ZU+#U#ZS3GT<-T$BRDHS5'RM0QU!RMGOT?N%2L\\DH\\*JTDH5#F,+H-'IM*FNZD'=BE>AE6?E>>,`{6X:5.H3%_3M22U2/LP.L$.\\B.<2.2K+ZL,BE*JW)ZZ+2L*:7,:%2B52Z-4*44B#5236*,3RM53'6:A8Z_8S%73)5[87;,7[95#N3T:3D*1\\+0TC1,Q2DF2]/4U#4U/5%$6=)8->7]Q:]]6X:{V/5S'=SFUW60X6EY&.YV^W7KV/5{;YA:Y??9D>1G>\"'=\"(>\"):RJ:*$7AO;YA{5J#7Z'7ZD6::72/5J#{9)A69U59T7)F5)D9)A{Z6.WEYW5NYEXZ6.{U5;U5IT=YSEFU5;{3J*1Z.12$3!_3J*{H6_H>@I63H6_{H[UHK4H+5H[U{Q-:S%UR]_Q-:{@*NA+&@#*@*N{U;^V3SV3FVSZU;^{)*-*26)B<(R9)*-{=R5?\":=R==R5{1Y^0R&0:#0Q[1Y^{5)O5!D6!K5)O",
  urban:'',lakes:'',water:'',roads:'',rail:'',divisions:'',relief:'',depth:'',names:'',level:'全球示意'}
-function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h:number,skin:string,focus=false,caption='',history=0,textEnd=0,half=false,simplifyNative807=false){
+// One passive atlas layer. Decode exactly the same clipped paths as the native
+// renderer. Palette indices are shared across both appearances. There are no
+// labels, identifiers, user measurements or external images in this layer.
+type Pen813={move:(p:Point813)=>void,addLine:(p:Point813)=>void,addQuadCurve:(p:Point813,c:Point813)=>void}
+type Point813={x:number,y:number}
+type Color813=string|{light:string,dark:string}
+type Paint813=(path:(p:Pen813)=>void,fill:Color813,stroke:Color813,width:number)=>void
+function tile813(w:number,h:number,dx:number,dy:number,sea:Color813,draw:(paint:Paint813)=>void){
+  const width=Math.round(w*2),height=Math.round(h*2)
+  if(!(width>=80&&height>=80&&width<=540&&height<=260&&width*height<=123000))return
+  // 2x2 coverage at 2 pixels/point. Max 492000 bytes. A separate output has
+  // only one byte per pixel. The atlas is never redrawn
+  // on a cache hit. No asynchronous image renderer or JS timer is needed.
+  const W=width*2,H=height*2,kx=W/w,ky=H/h,start=Date.now()
+  const mask=new Uint8Array(W*H)
+  const colors:Color813[]=[sea]
+  const index=(c:Color813)=>{
+    if(c==='clear')return -1
+    let n=colors.indexOf(c)
+    if(n<0)n=colors.push(c)-1
+    if(n>=16)throw Error('色板')
+    return n
+  }
+  let edges=0
+  draw((path,fill,stroke,size)=>{
+    if(Date.now()-start>100)throw Error('地形时间')
+    const f=index(fill),s=index(stroke),r=size*(kx+ky)*.25
+    // Use half-open scanline intersections and the nonzero winding rule.
+    const bins:number[][]=[],lines:number[]=[]
+    let x=0,y=0,ox=0,oy=0,open=false
+    function line(u:number,v:number,close=false){
+      if(++edges>12000)throw Error('地形容量')
+      if(!close&&s>=0)lines.push(x,y,u,v)
+      if(f>=0&&y!==v){
+        const lo=Math.max(0,Math.ceil(Math.min(y,v)-.5)),hi=Math.min(H,Math.ceil(Math.max(y,v)-.5))
+        const m=(u-x)/(v-y)
+        for(let j=lo;j<hi;++j){
+          const a=Math.min(W,Math.max(0,Math.ceil(x+(j+.5-y)*m-.5)))
+          ;(bins[j]||(bins[j]=[])).push(2*a+(v>y?1:0))
+        }
+      }
+      x=u;y=v
+    }
+    const end=()=>{if(open&&f>=0&&(x!==ox||y!==oy))line(ox,oy,true)}
+    path({
+      move(p){end();x=ox=kx*(p.x+dx);y=oy=ky*(p.y+dy);open=true},
+      addLine(p){line(kx*(p.x+dx),ky*(p.y+dy))},
+      addQuadCurve(p,c){
+        const a=x,b=y,u=kx*(p.x+dx),v=ky*(p.y+dy)
+        const cx=kx*(c.x+dx),cy=ky*(c.y+dy)
+        const n=Math.min(32,Math.ceil(Math.sqrt(Math.max(Math.abs(a-2*cx+u),Math.abs(b-2*cy+v)))))
+        for(let j=1;j<n;++j){
+          const t=j/n,q=1-t
+          line(q*q*a+2*q*t*cx+t*t*u,q*q*b+2*q*t*cy+t*t*v)
+        }
+        line(u,v)
+      }
+    })
+    end()
+    if(f>=0)bins.forEach((xs,j)=>{
+      xs.sort((a,b)=>a-b)
+      let winding=0,last=0
+      for(const edge of xs){
+        const i=edge>>1
+        if(winding&&i>last)mask.fill(f,j*W+last,j*W+i)
+        winding+=edge&1?1:-1
+        last=i
+      }
+    })
+    // Each segment is a capsule. The union gives round caps and joins.
+    for(let i=0;i<lines.length;i+=4){
+      const a=lines[i],b=lines[i+1],u=lines[i+2],v=lines[i+3]
+      const lo=Math.max(0,Math.ceil(Math.min(a,u)-r-.5)),hi=Math.min(W-1,Math.floor(Math.max(a,u)+r-.5))
+      const top=Math.max(0,Math.ceil(Math.min(b,v)-r-.5)),bottom=Math.min(H-1,Math.floor(Math.max(b,v)+r-.5))
+      const vx=u-a,vy=v-b,R=r*r,d=vx*vx+vy*vy
+      for(let j=top;j<=bottom;j++){
+        const py=j+.5-b
+        for(let m=lo;m<=hi;m++){
+          const px=m+.5-a,t=d?Math.max(0,Math.min(1,(px*vx+py*vy)/d)):0
+          const ex=px-t*vx,ey=py-t*vy
+          if(ex*ex+ey*ey<=R)mask[j*W+m]=s
+        }
+      }
+    }
+  })
+  if(colors.length<=1)return
+  // The common solid colors stay at their own indices. Mix only boundary
+  // pixels and reuse palette entries for all permutations of four samples.
+  const codes:number[]=colors.map((_,i)=>i*0x1111)
+  const blends=new Map<number,number>()
+  // Reuse the coverage mask. Each result is stored after reading its four
+  // source samples. The output index never exceeds the second source byte.
+  const scan=mask.subarray(0,(width+1)*height)
+  for(let j=0;j<height;j++){
+    for(let i=0,p=j*W*2,o=j*(width+1)+1;i<width;i++,p+=2,o++){
+      let a=mask[p],b=mask[p+1],c=mask[p+W],d=mask[p+W+1]
+      if(a===b&&a===c&&a===d){scan[o]=a;continue}
+      let t:number
+      if(a>b){t=a;a=b;b=t}
+      if(c>d){t=c;c=d;d=t}
+      if(a>c){t=a;a=c;c=t}
+      if(b>d){t=b;b=d;d=t}
+      if(b>c){t=b;b=c;c=t}
+      const key=(a<<12)|(b<<8)|(c<<4)|d
+      let id=blends.get(key)
+      if(id==null){
+        if(codes.length===256)id=b===c||a===b?b:c
+        else{ id=codes.push(key)-1;blends.set(key,id) }
+      }
+      scan[o]=id
+    }
+    // The first filter byte overlaps the top-left source sample.
+    scan[j*(width+1)]=0
+  }
+  const palette=(dark:boolean)=>{
+    const rgb=colors.map(v=>parseInt((typeof v==='string'?v:dark?v.dark:v.light).slice(1),16))
+    const out=new Uint8Array(3*codes.length)
+    codes.forEach((q,i)=>{
+      for(let j=0;j<3;j++){
+        const ch=(k:number)=>(rgb[(q>>k)&15]>>((2-j)*8))&255
+        out[i*3+j]=(ch(0)+ch(4)+ch(8)+ch(12)+2)>>2
+      }
+    })
+    return out
+  }
+  return png813(width,height,scan,palette(false),palette(true),mask)
+}
+// An indexed PNG with at most two stored DEFLATE blocks. Bounded memory,
+// no dependency on the host's compression wrapper. The second appearance
+// differs only in PLTE. The pixel stream and all other chunks are identical.
+function png813(w:number,h:number,scan:Uint8Array,light:Uint8Array,dark:Uint8Array,work:Uint8Array){
+  const size=scan.length
+  // Raw blocks use the disjoint tail of the same mask. Keep each final
+  // PNG on its own exact-length buffer when crossing the native boundary.
+  const limit=size*2+6+5*Math.ceil(size/65535)
+  if(limit>work.length)throw Error('地形尺寸')
+  const raw=work.subarray(size,limit)
+  raw[0]=120;raw[1]=1
+  let p=2,a=1,b=0
+  for(let i=0;i<size;){
+    const n=Math.min(size-i,65535)
+    raw[p++]=i+n===size?1:0
+    raw[p++]=n;raw[p++]=n>>8;raw[p++]=~n;raw[p++]=~n>>8
+    raw.set(scan.subarray(i,i+n),p);p+=n
+    for(const end=i+n;i<end;i++){
+      a+=scan[i];if(a>=65521)a-=65521
+      b+=a;if(b>=65521)b-=65521
+    }
+  }
+  raw[p++]=b>>8;raw[p++]=b;raw[p++]=a>>8;raw[p++]=a
+  const table=new Uint32Array(256)
+  for(let i=0;i<256;i++){
+    let c=i
+    for(let j=0;j<8;j++)c=(c>>>1)^(c&1?0xedb88320:0)
+    table[i]=c
+  }
+  let out=new Uint8Array(8+4*12+13+light.length+raw.length)
+  out.set([137,80,78,71,13,10,26,10]);p=8
+  const u32=(v:number)=>{out[p++]=v>>>24;out[p++]=v>>>16;out[p++]=v>>>8;out[p++]=v}
+  const chunk=(name:string,body:Uint8Array)=>{
+    u32(body.length)
+    const start=p
+    for(let i=0;i<4;i++)out[p++]=name.charCodeAt(i)
+    out.set(body,p);p+=body.length
+    let c=-1
+    for(let i=start;i<p;i++)c=(c>>>8)^table[(c^out[i])&255]
+    u32(~c)
+  }
+  chunk('IHDR',new Uint8Array([0,0,w>>8,w,0,0,h>>8,h,8,3,0,0,0]))
+  const pos=p
+  chunk('PLTE',light);chunk('IDAT',raw);chunk('IEND',new Uint8Array(0))
+  const first=out
+  out=first.slice();p=pos;chunk('PLTE',dark)
+  return {light:first,dark:out}
+}
+// Static terrain only. No text, link, user data or interaction in these files.
+// A failed load can be diagnosed without recording a system path or error text.
+function plate813(key:string,skin:string,make:()=>ReturnType<typeof tile813>,note?:any){
+  const retrySlot='manual451.tileBackoff813'
+  let failed='',stage='接口'
+  try{
+    const fm=typeof FileManager==='undefined'?(Runtime as any).FileManager:FileManager
+    const root=fm?.appGroupDocumentsDirectory
+    const dataIO=!!(fm?.writeAsDataSync&&fm?.readAsDataSync&&typeof Data!=='undefined'&&Data.fromUint8Array)
+    const byteIO=!!(fm?.writeAsBytesSync&&fm?.readAsBytesSync)
+    if(!root||!fm.isLinkSync||!fm.isFileSync||!fm.readDirectorySync||!(dataIO||byteIO))return
+    stage='目录'
+    const dir=Path.join(root,'LoonRadar504-Tiles813')
+    // Some runtimes cannot stat an object before it is created.
+    if(!fm.existsSync(dir))fm.createDirectorySync(dir,false)
+    if(fm.isLinkSync(dir)||!fm.isDirectorySync(dir))return
+    stage='标识'
+    const name=key.replace('.svg:','-')
+    if(!/^[a-f0-9]{1,8}-\d{1,5}-[a-f0-9]{1,8}$/.test(name))return
+    const light=Path.join(dir,name+'-l.png'),dark=Path.join(dir,name+'-d.png')
+    const paths=skin==='light'?light:skin==='dark'?dark:{light,dark}
+    const slot='manual451.tiles813'
+    const records=()=>{const a=get(slot);return Array.isArray(a)?a.slice(0,6):[]}
+    stage='记录'
+    const old=records().find((x:any)=>x?.name===name)
+    const meta=(p:string)=>{
+      if(!fm.existsSync(p)||fm.isLinkSync(p)||!fm.isFileSync(p))return
+      if(!fm.statSync)return 'local'
+      const x=fm.statSync(p)
+      // isFileSync already checked the file kind. Do not compare native enum names.
+      const size=Number(x.size),time=Number(x.modificationDate)
+      if(Number.isInteger(size)&&size>0&&size<125000)return size+'@'+(Number.isFinite(time)?time:0)
+    }
+    stage='索引'
+    if(old&&old.l&&old.d&&meta(light)===old.l&&meta(dark)===old.d){
+      stage=''
+      return {paths,warm:true}
+    }
+    const retry=get(retrySlot)
+    if(retry?.v===2&&retry.name===name&&retry.at<=Date.now()&&Date.now()-retry.at<1800000){
+      stage='退避'+(['尺寸','地形','耗时','写入','复读','校验','索引','转换','存档'].includes(retry.step)?'·'+retry.step:'')
+      return
+    }
+    stage='容量'
+    const files=fm.readDirectorySync(dir,false)
+    const missing=Number(!fm.existsSync(light))+Number(!fm.existsSync(dark))
+    if(files.length+missing>12)return
+    // A warm read is cheap. Only defer building a *new* pair when the
+    // extension reports very little headroom. Zero can mean unavailable.
+    try{
+      const room=Device.availableMemory
+      if(Number.isSafeInteger(room)&&room>0&&room<2*1024*1024){
+        stage='余量有限'
+        return
+      }
+    }catch{}
+    stage='地形'
+    failed=name
+    const pair=make()
+    if(!pair){stage='尺寸';return}
+    function commit(path:string,bytes:Uint8Array){
+      stage='写入'
+      if(!fm.existsSync(path)){
+        // Do not follow an unresolved directory entry or replace a cached widget asset.
+        if(files.some((entry:string)=>entry===path||entry===path.slice(dir.length+1)))return
+        let value:Data|null=null
+        if(dataIO){
+          stage='转换'
+          try{value=Data.fromUint8Array(bytes)}catch{}
+        }
+        if(!value&&!byteIO)return
+        stage='写入'
+        if(value)fm.writeAsDataSync(path,value)
+        else fm.writeAsBytesSync(path,bytes)
+      }else if(!fm.statSync)return
+      stage='索引'
+      const m=meta(path)
+      if(!m||m!=='local'&&Number(m.split('@')[0])!==bytes.length)return
+      stage='复读'
+      const got=dataIO?fm.readAsDataSync(path).toUint8Array():fm.readAsBytesSync(path)
+      stage='校验'
+      if(!got||got.length!==bytes.length)return
+      for(let i=0;i<got.length;i++)if(got[i]!==bytes[i])return
+      return m
+    }
+    const l=commit(light,pair.light),d=l&&commit(dark,pair.dark)
+    if(l&&d){
+      stage='存档'
+      if(save812(slot,[{name,l,d},...records().filter((x:any)=>x?.name!==name).slice(0,5)])!==false){
+        failed=''
+        stage=''
+      }
+      return {paths,warm:false}
+    }
+  }catch(e){
+    if(stage==='地形'&&e instanceof Error&&e.message==='地形时间')stage='耗时'
+  }finally{
+    if(note&&stage)note.stage813=stage
+    if(failed)save812(retrySlot,{v:2,name:failed,at:Date.now(),step:stage})
+  }
+}
+
+function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h:number,skin:string,focus=false,caption='',history=0,textEnd=0,half=false,simplifyNative807=false,flat810=false,track810?:any,atlas813=1){
  const ink=(light:string,dark:string):any=>skin==='light'?light:skin==='dark'?dark:{light,dark}
  const land=ink('#D4E9D4','#224140'),town=ink('#F4F1E9','#33475B'),sea=ink('#ABD8F4','#0D263D')
  const coast=ink('#78B4D1','#4A8297'),road=ink('#FFFFFF','#91AFC4'),casing=ink('#BC945A','#172E41')
@@ -197,6 +497,9 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
  }
  let NativePath:any
  try{if(typeof Runtime!=='undefined')NativePath=(Runtime as any).Path2D}catch{}
+ let paint813:Paint813|undefined
+ let collecting810=false
+ const vectors810:{d:string,fill:any,stroke:any,lineWidth:number}[]=[]
  const paths=new Map<string,any>()
  const layer=(path:string,fill:any,stroke:any,lineWidth:number)=>{
   if(!path)return null
@@ -206,7 +509,37 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
    // Replace only near-straight quadratic arcs in both native half-maps.
    // Keep endpoints and drawing order, including closed contours. A control
    // within 0.64 pt of the chord bounds the arc deviation to 0.32 pt.
-   const slim=simplifyNative807&&half&&!neutral&&curves&&typeof NativePath==='function'&&p instanceof NativePath
+   const slim=simplifyNative807&&half&&!neutral&&curves
+   // Bound the precision of the native half-map command stream only.
+   // Compute clipping and the quadratic/line decision on full precision.
+   const emit=(v:{x:number,y:number})=>slim?
+     {x:Math.round(v.x*1000)/1000,y:Math.round(v.y*1000)/1000}:v
+   // Pair only neighbouring segments within a single contour. Control
+   // points inside this strip bound both Béziers by the convex hull rule.
+   let anchor:any,tail:any,control:any
+   const flush809=()=>{
+     if(!tail)return
+     if(control)p.addQuadCurve(tail,control);else p.addLine(tail)
+     anchor=tail;tail=control=undefined
+   }
+   const segment809=(to:any,c?:any)=>{
+     if(!slim){if(c)p.addQuadCurve(to,c);else p.addLine(to);return}
+     if(tail){
+       const dx=to.x-anchor.x,dy=to.y-anchor.y,len=dx*dx+dy*dy
+       let previous=0
+       const inside=(q:any)=>{
+         if(!q)return true
+         const u=q.x-anchor.x,v=q.y-anchor.y,s=u*dx+v*dy,d=u*dy-v*dx
+         if(s<previous||s>len||d*d>.1225*len)return false
+         previous=s;return true
+       }
+       if(len>0&&inside(control)&&inside(tail)&&inside(c)){
+         p.addLine(to);anchor=to;tail=control=undefined;return
+       }
+       flush809()
+     }
+     tail=to;control=c
+   }
    let start:any
    for(const raw of path.split('{')){
     const run=neutral?raw:trim(raw)
@@ -215,7 +548,7 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
     const a=run.charCodeAt(j)-33,b=run.charCodeAt(j+1)-33
     const x=((a<<3)|(b>>3))/511,y=(((b&7)<<6)|(run.charCodeAt(j+2)-33))/511
     const v={x:x*dw,y:y*dh}
-    if(!prev){p.move(v);start=v}
+    if(!prev){anchor=emit(v);p.move(anchor);start=v}
     else if(!curves)p.addLine(v)
     else {
       // One quadratic per vertex. Leave the clipped edges and long segments straight.
@@ -230,15 +563,25 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
           const len=dx*dx+dy*dy,cross=vx*dy-vy*dx,dot=vx*dx+vy*dy
           line=len>0&&dot>=0&&dot<=len&&cross*cross<=.4096*len
         }
-        if(line)p.addLine(end)
-        else p.addQuadCurve(end,prev)
+        segment809(emit(end),line?undefined:emit(prev))
         start=end
-      }else if(j>step){p.addLine(prev);start=prev}
-      if(j+step===run.length)p.addLine(v)
+      }else if(j>step){segment809(emit(prev));start=prev}
+      if(j+step===run.length)segment809(emit(v))
     }
     prev=v
     }
+    flush809()
    }
+  }
+  if(paint813){paint813(draw,fill,stroke,lineWidth);return null}
+  if(collecting810){
+    let d=''
+    const point=(v:any)=>Math.round((v.x+(canvas-dw)/2+offset.x)*10)+' '+Math.round((v.y+(h-dh)/2+offset.y)*10)
+    if(path===data.roads&&stroke===road&&vectors810.length&&vectors810[vectors810.length-1].stroke===casing)d=vectors810[vectors810.length-1].d
+    else draw({move:(p:any)=>{d+='M'+point(p)},addLine:(p:any)=>{d+='L'+point(p)},
+      addQuadCurve:(p:any,c:any)=>{d+='Q'+point(c)+' '+point(p)}})
+    if(d)vectors810.push({d,fill,stroke,lineWidth})
+    return null
   }
   let shape=paths.get(path)
   if(!shape&&typeof NativePath==='function'){
@@ -308,18 +651,138 @@ function region550(data:NonNullable<ReturnType<typeof atlasEntry550>>,w:number,h
   }
   return text
  }
+ // Draw only the fixed atlas in a tightly bounded local image. Keep labels,
+ // tap targets, annotation, dynamic clock and gradient in their native views.
+ const terrain810=()=>[
+   layer(data.depth,ink('#99CEEE','#0A2035'),'clear',0),
+   layer(data.land,land,coast,focus?.8:.58),
+   layer(data.relief,ink('#B7DCBD','#2D504A'),'clear',0),
+   layer(data.urban,town,ink('#E2E4D6','#394F5C'),.31),
+   layer(data.lakes,sea,coast,focus?.65:.4),
+   layer(data.water,'clear',ink('#79BFEB','#437D9E'),focus?1.35:.9),
+   layer(data.divisions,'clear',ink('#B2BEAE','#506667'),focus?.75:.45),
+   layer(data.rail,'clear',ink('#ACA6A0','#62798E'),focus?.75:.51),
+   layer(data.roads,'clear',casing,focus?1.85:1.38),
+   layer(data.roads,'clear',road,focus?1.05:.74)
+ ]
+ // Reuse immutable local atlas fragments. No IP, label, node, timestamp or
+ // user text is encoded. Keep at most six light/dark pairs. If space is
+ // unavailable use the identical inline graphic, never replace another tile.
+ // Only cache the last immutable atlas pair. Never cache the view, labels,
+ // marker, actions or user data. Verify both files before reusing their paths.
+ const head='<svg xmlns="http://www.w3.org/2000/svg" width="'+Math.round(canvas*2)+'" height="'+Math.round(h*2)+'" viewBox="0 0 '+Math.round(canvas*10)+' '+Math.round(h*10)+'" preserveAspectRatio="none">'
+ const stamp812=(s:string)=>{
+   let a=2166136261,b=5381
+   for(let i=0;i<s.length;i++){
+     const n=s.charCodeAt(i)
+     a=Math.imul(a^n,16777619);b=Math.imul(b,33)^n
+   }
+   return (a>>>0).toString(16)+'-'+s.length+'.svg:'+(b>>>0).toString(16)
+ }
+ const key812='manual451.atlas812'
+ const local810=(key:string,source?:string|{light:string,dark:string})=>{
+   try{
+     const fm=typeof FileManager==='undefined'?(Runtime as any).FileManager:FileManager
+     const root=fm?.appGroupDocumentsDirectory
+     if(!root||!fm.isLinkSync||!fm.readDirectorySync)return
+     const dir=Path.join(root,'LoonRadar504-Atlas810')
+     if(!fm.existsSync(dir))fm.createDirectorySync(dir,false)
+     if(fm.isLinkSync(dir)||!fm.isDirectorySync(dir))return
+     if(!source){
+       const old=get(key812)
+       if(old?.key!==key)return
+       const check=(tag:string)=>{
+         if(typeof tag!=='string'||!/^[a-f0-9]{1,8}-[1-9]\d{0,4}\.svg:[a-f0-9]{1,8}$/.test(tag))return
+         const path=Path.join(dir,tag.split(':')[0])
+         if(!fm.existsSync(path)||fm.isLinkSync(path)||!fm.isFileSync(path))return
+         const value=fm.readAsStringSync(path)
+         if(value&&value.length<=32768&&value.startsWith(head)&&stamp812(value)===tag&&/^(<path d="[MLQZ0-9., -]+" fill="(none|#[a-fA-F0-9]{6})" stroke="(none|#[a-fA-F0-9]{6})" stroke-width="[0-9]+" stroke-linecap="round" stroke-linejoin="round"\/>)+<\/svg>$/.test(value.slice(head.length)))return path
+       }
+       const light=check(old.light),dark=light&&check(old.dark)
+       if(light&&dark)return {light,dark}
+       return
+     }
+     const file=(value:string,tag:string)=>{
+       const name=tag.split(':')[0]
+       const path=Path.join(dir,name)
+       if(!fm.existsSync(path)){
+         if(fm.readDirectorySync(dir,false).length>=12)return
+         fm.writeAsStringSync(path,value)
+       }
+       if(!fm.isLinkSync(path)&&fm.isFileSync(path)&&fm.readAsStringSync(path)===value)return path
+     }
+     if(typeof source==='string')return file(source,stamp812(source))
+     const l=stamp812(source.light),d=stamp812(source.dark)
+     const light=file(source.light,l),dark=light&&file(source.dark,d)
+     if(light&&dark){
+       const old=get(key812)
+       if(key&&(!old?.at||old.at>Date.now()||old.at<Date.now()-60000)&&
+          (old?.key!==key||old.light!==l||old.dark!==d))save812(key812,{key,light:l,dark:d,at:Date.now()})
+       return {light,dark}
+     }
+   }catch{}
+ }
+ const background810=()=>{
+   if(flat810&&half&&!focus&&canvas>0&&h>0&&canvas<=360&&h<=260){
+     try{
+       if(track810)track810.path813=true
+       if(atlas813===2)return terrain810()
+       const crop=[1,canvas,h,dw,dh,offset.x,offset.y,simplifyNative807,
+         data.land,data.urban,data.lakes,data.water,data.roads,data.rail,data.divisions,data.relief,data.depth]
+       if(atlas813===0){
+         // Keep labels, gradients, time, controls and measured counts native.
+         // Reuse a tile only across identical projections and appearances.
+         const before=Date.now()
+         const tile=plate813(stamp812(JSON.stringify([...crop,skin])),skin,()=>
+           tile813(canvas,h,(canvas-dw)/2+offset.x,(h-dh)/2+offset.y,sea,paint=>{
+             paint813=paint
+             try{terrain810()}finally{paint813=undefined}
+           }),track810)
+         if(track810)track810.tileMs813=Math.max(0,Date.now()-before)
+         if(tile){
+           const image=<Image filePath={tile.paths} renderingMode="original" resizable frame={{width:canvas,height:h}}/>
+           if(image){
+             if(track810){track810.tile813=true;track810.warm813=tile.warm}
+             return image
+           }
+         }
+       }
+       const SVG=(Runtime as any).SVG
+       if(SVG){
+         const key=skin==='light'||skin==='dark'?'':stamp812(JSON.stringify(crop))
+         const warm=key?local810(key):undefined
+         if(warm){
+           const image=<SVG filePath={warm} renderingMode="original" resizable frame={{width:canvas,height:h}}/>
+           if(image){
+             if(track810){track810.warm812=true;track810.local810=true;track810.svg810=true}
+             return image
+           }
+         }
+         if(track810?.stage813==='余量有限')return terrain810()
+         collecting810=true
+         terrain810()
+         const code=(mode:'light'|'dark')=>{
+           const color=(v:any)=>v==='clear'?'none':typeof v==='string'?v:v[mode]
+           const tags=vectors810.map(({d,fill,stroke,lineWidth})=>
+             '<path d="'+d+'" fill="'+color(fill)+'" stroke="'+color(stroke)+'" stroke-width="'+Math.round(lineWidth*10)+'" stroke-linecap="round" stroke-linejoin="round"/>').join('')
+           return head+tags+'</svg>'
+         }
+         const light=code('light')
+         if(vectors810.length&&light.length<=32768&&!/NaN|Infinity/.test(light)){
+           const source=skin==='light'?light:skin==='dark'?code('dark'):{light,dark:code('dark')}
+           const filePath=local810(key,source)
+           if(track810)track810.local810=!!filePath
+           const image=<SVG {...(filePath?{filePath}:{code:source})} renderingMode="original" resizable frame={{width:canvas,height:h}}/>
+           if(image){if(track810)track810.svg810=true;return image}
+         }
+       }
+     }catch{}finally{collecting810=false}
+   }
+   return terrain810()
+ }
  return <ZStack frame={{width:canvas,height:h}} clipShape={{type:'rect',cornerRadius:0}}>
   <RoundedRectangle cornerRadius={0} fill={sea} frame={{width:canvas,height:h}}/>
-  {layer(data.depth,ink('#99CEEE','#0A2035'),'clear',0)}
-  {layer(data.land,land,coast,focus?.8:.58)}
-  {layer(data.relief,ink('#B7DCBD','#2D504A'),'clear',0)}
-  {layer(data.urban,town,ink('#E2E4D6','#394F5C'),.31)}
-  {layer(data.lakes,sea,coast,focus?.65:.4)}
-  {layer(data.water,'clear',ink('#79BFEB','#437D9E'),focus?1.35:.9)}
-  {layer(data.divisions,'clear',ink('#B2BEAE','#506667'),focus?.75:.45)}
-  {layer(data.rail,'clear',ink('#ACA6A0','#62798E'),focus?.75:.51)}
-  {layer(data.roads,'clear',casing,focus?1.85:1.38)}
-  {layer(data.roads,'clear',road,focus?1.05:.74)}
+  {background810()}
   <RoundedRectangle cornerRadius={0} fill={gradient} frame={{width:canvas,height:h}}/>
   {labels()}
   {focus?null:<Capsule offset={offset} fill={glow} opacity={.11} frame={{width:25,height:25}}/>}
@@ -341,7 +804,7 @@ function snapshotStyle556(stamp:number,health:number){
   const stale=!valid||health>=2||age>=3600000||overdue
   const delayed=stale||health===1||age>=1200000
   const color=!valid?red:delayed?amber:blue
-  const fill=!valid?{light:'#FDE8EB',dark:'#48262E'}:delayed?{light:'#FFF1E1',dark:'#483226'}:theme500.soft
+  const fill:Tone811=!valid?{light:'#FDE8EB',dark:'#48262E'}:delayed?{light:'#FFF1E1',dark:'#483226'}:theme500.soft
   return {valid,color,fill,warning:stale?(extOn?'待触发':'待刷新'):''}
 }
 function modeTint556(mode:string){
@@ -372,7 +835,15 @@ function headerLayout556(small:boolean){
 function dateLabel770(){
   try{return (Runtime as any).DateLabel}catch{return undefined}
 }
-export function TunnelClock(p:{startedAt?:number,seconds?:number,stamp:number,health:number,compact?:boolean,layout?:ReturnType<typeof headerLayout556>}){
+// Both moving clocks are native labels. The optional one-shot reference
+// replaces exactly one label, never the header, hit targets or timeline.
+function sampledClock813(start:number){
+  const total=Math.max(0,Math.floor((Date.now()-start)/1000))
+  const m=Math.floor(total/60),h=Math.floor(m/60)
+  const two=(n:number)=>String(n).padStart(2,'0')
+  return (h?h+':'+two(m%60):String(m))+':'+two(total%60)
+}
+export function TunnelClock(p:{evidence813?:{leaf813?:number},clock813?:number,startedAt?:number,seconds?:number,stamp:number,health:number,compact?:boolean,layout?:ReturnType<typeof headerLayout556>}){
   const Timer=dateLabel770()
   const start=Number(p.startedAt)
   const valid=start>=1000000000000&&start<=p.stamp&&p.stamp<=Date.now()&&Number.isFinite(start)
@@ -383,9 +854,16 @@ export function TunnelClock(p:{startedAt?:number,seconds?:number,stamp:number,he
   const s=p.layout||headerLayout556(!!p.compact)
   const font=s.tiny?8:s.narrow?8.8:s.wide?11:s.roomy?9.8:9.3
   const icon=s.tiny?8:s.narrow?9:s.roomy?11:10
+  let Interval:any
+  if(live&&p.clock813===2)try{Interval=(Runtime as any).TimerIntervalLabel}catch{}
+  // Record the leaf that was actually assembled, even when an older
+  // runtime falls back or a stale tunnel suppresses live time.
+  if(p.evidence813)p.evidence813.leaf813=!live?3:p.clock813===1?1:Interval?2:0
   return <HStack spacing={s.roomy?3:2}>
     <Image systemName={live?'clock':'clock.badge.exclamationmark'} font={icon} frame={{width:icon,height:12}} foregroundStyle={color}/>
-    {live?<Timer date={new Date(start)} style="timer" font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}/>:
+    {live&&p.clock813===1?<Text font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}>{sampledClock813(start)}</Text>:
+     live&&Interval?<Interval from={new Date(start)} to={new Date(Math.max(Date.now()+7*86400000,start+365*86400000))} countsDown={false} showsHours font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}/>:
+     live?<Timer date={new Date(start)} style="timer" font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}/>:
       <Text font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.75} frame={{width:s.timer}}>{label}</Text>}
   </HStack>
 }
@@ -410,7 +888,7 @@ export function Fresh491(p:any){
   const caption=showTime&&valid&&!!p.source&&!s.narrow&&(!moving||s.roomy)&&!readOnly
   const pad=caption&&moving?3:s.narrow?4:s.roomy&&!moving?6:5
   const timerWidth=mini?s.tiny?30:33:s.tight?34:s.narrow?36:s.roomy?38:37
-  return <HStack spacing={dot?1:s.narrow||caption&&moving?2:3} frame={button?(showTime?{height:22}:{width:22,height:22}):undefined} padding={button&&showTime?{horizontal:pad}:undefined} background={button&&!readOnly?<Capsule fill={fill}/>:undefined}>
+  return <HStack spacing={dot?1:s.narrow||caption&&moving?2:3} frame={button?(showTime?{height:22}:{width:22,height:22}):undefined} padding={button&&showTime?{horizontal:pad}:undefined} background={button&&!readOnly?(p.compact814?pill814(fill):<Capsule fill={fill}/>):undefined}>
     {readOnly?<Text font={8} lineLimit={1} foregroundStyle={muted}>只读</Text>:null}
     {caption?<Text font={moving?8:8.5} fontWeight="medium" foregroundStyle={color} lineLimit={1} minScaleFactor={.75}>{p.source}</Text>:null}
     {showIcon?<Image systemName={glyph} font={symbolSize} foregroundStyle={color} frame={{width:symbolSize,height:button?14:10}}/>:null}
@@ -436,9 +914,9 @@ export function PanelHeader(p:any){
       <Text font={s.tiny?6.5:7.5} fontWeight="semibold" lineLimit={1} minScaleFactor={.76} foregroundStyle={state.color}>{state.warning}</Text>
     </VStack>:version}
   </HStack>
-  const refresh=()=><Fresh491 action={mode531} layout={s} options={options} state={state} health={health} stamp={shown} source={counters?(p.counterAt680?'统计':'快照'):''}/>
+  const refresh=()=><Fresh491 compact814={p.compact814} action={mode531} layout={s} options={options} state={state} health={health} stamp={shown} source={counters?(p.counterAt680?'统计':'快照'):''}/>
   const snapshot=tapControl('base',()=><Button intent={Base532Intent({family:String((Runtime as any).Widget?.family||'systemLarge'),slot:p.slot||'默认',stamp:Number(p.stamp)||0,frame:Number(p.frame532)||0})} buttonStyle="plain">{refresh()}</Button>,refresh)
-  const clock=<TunnelClock layout={s} startedAt={p.startedAt} seconds={p.uptime} stamp={p.tunnelStamp??p.stamp} health={p.tunnelHealth??health}/>
+  const clock=p.preparedClock813??<TunnelClock clock813={p.clock813} layout={s} startedAt={p.startedAt} seconds={p.uptime} stamp={p.tunnelStamp??p.stamp} health={p.tunnelHealth??health}/>
   const modeColor=modeTint556(p.mode)
   const label=<Text font={s.micro?7.2:s.tiny?8:mini?8.6:s.narrow?9:s.wide?11:9.6} fontWeight="medium" foregroundStyle={modeColor} lineLimit={1} minScaleFactor={0.75} frame={{width:s.mode}}>{p.mode}</Text>
   if(mini){
@@ -461,6 +939,17 @@ export function PanelHeader(p:any){
     {mode531!==3?<Link url={p.setupURL}><Image systemName="gearshape" font={s.narrow?12:13} foregroundStyle={muted} frame={{width:s.roomy?22:20,height:22}}/></Link>:null}
   </HStack>
 }
+// Root policy shared with the p1 data card. Preserve the native modifier
+// order and direct child list of each layout, including the live clock.
+export function portraitColumn814(canvas:JSX.Element,spacing:number,inset:number,standard?:{instant:boolean}){
+  const frame={maxWidth:'infinity' as const,maxHeight:'infinity' as const}
+  if(!standard)return {spacing,padding:inset,frame,background:canvas}
+  return {...(standard.instant?{contentTransition:'identity' as const}:{}),
+    spacing,padding:{horizontal:12,vertical:inset},background:canvas,frame:{...frame,alignment:'center' as const}}
+}
+
+export function Radar(p:{block620?:undefined} & Record<string,unknown>):JSX.Element
+export function Radar(p:Record<string,unknown>):JSX.Element|(()=>JSX.Element)
 export function Radar(p:any) {
   const block=p.block620||((_:string,_w:number,v:any)=>()=>v)
   const last = p.report
@@ -472,6 +961,7 @@ export function Radar(p:any) {
   const tileY=short||tall?3:3.5
   const edge=short?4:tall?height>=590?9:6:height>=371?7:5
   const halfMap=p.display550?.style==='map'&&!p.mini550
+  const sections814=tall&&halfMap&&p.render814>=1&&typeof p.composeTraffic814==='function'
   const rawIP=last?.ip
   const ipAt=Number(last?.ipWhen),now=Date.now()
   const validIP=Number.isFinite(ipAt)&&ipAt>0&&ipAt<=now
@@ -497,11 +987,11 @@ export function Radar(p:any) {
   const delay=reading.value==='点刷新'?'待测速':reading.value
   const tested=reading.time
   const ms=/^\d+ ms$/.test(delay)?parseInt(delay,10):null
-  const delayInk=reading.age>=3&&tested?muted:reading.age>=1&&tested?{light:'#54758A',dark:'#A0B7C9'}:ms==null?(/超时|失败/.test(delay)?red:muted):ms<=100?green:ms<=200?blue:ms<=400?amber:red
+  const delayInk:Tone811=reading.age>=3&&tested?muted:reading.age>=1&&tested?{light:'#54758A',dark:'#A0B7C9'}:ms==null?(/超时|失败/.test(delay)?red:muted):ms<=100?green:ms<=200?blue:ms<=400?amber:red
   const downStamp559=speed.time&&speed.deep&&speed.ok?speed.time+' · 深测值':speed.time
   const downloadLabel559=controlMode()===3?downStamp559||'暂无记录':lightHint||
     ((speed.time?speed.deep&&speed.ok?downStamp559:speed.time+' · 轻测':'轻测 ≤4 MiB')+' ›')
-  const speedInk=speed.old||speed.age>=3?muted:speed.age>=1?{light:'#54758A',dark:'#A0B7C9'}:speed.ok?blue:speed.time?red:blue
+  const speedInk:Tone811=speed.old||speed.age>=3?muted:speed.age>=1?{light:'#54758A',dark:'#A0B7C9'}:speed.ok?blue:speed.time?red:blue
   // Inset the value and caption inside the full native hit area.
   const actionNote=(label:string,color:typeof blue,width:number)=>
     <Text font={ui542.caption} fontWeight="medium" monospacedDigit foregroundStyle={color} lineLimit={1}
@@ -539,9 +1029,10 @@ export function Radar(p:any) {
   // survive a same-run rebuild. The detail link and intents always rebind.
   const mapView700=(entry:NonNullable<typeof info>,w:number,h:number,skin:string,focus=false,caption='',state=0,end=0,half=false)=>{
     const memo=p.mapFrame700
-    const key=JSON.stringify([entry.key,w,h,skin,focus,caption,state,end,half])
+    const key=JSON.stringify([entry.key,w,h,skin,focus,caption,state,end,half,!!p.flat810,p.atlas813])
     if(memo?.key===key)return memo.view
-    const view=region550(entry,w,h,skin,focus,caption,state,end,half,half)
+    if(memo){memo.svg810=false;memo.local810=false;memo.warm812=false;memo.tile813=false;memo.warm813=false;memo.tileMs813=undefined;memo.stage813=undefined;memo.path813=false}
+    const view=region550(entry,w,h,skin,focus,caption,state,end,half,half,!!p.flat810,memo,p.atlas813)
     if(memo){memo.key=key;memo.view=view;memo.bitmap=undefined}
     return view
   }
@@ -637,7 +1128,7 @@ export function Radar(p:any) {
     const routeName=groupName.replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*/u,'')||groupName
     const compact=(s:string,n:number)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join('')+'…':s
     const safe=!shade&&ip?.risk==='低风险'
-    const badge=safe?{light:'#E0F5ED',dark:'#173E39'}:!shade&&ip?.risk==='高风险'?{light:'#FDE8EB',dark:'#48262E'}:
+    const badge:Tone811=safe?{light:'#E0F5ED',dark:'#173E39'}:!shade&&ip?.risk==='高风险'?{light:'#FDE8EB',dark:'#48262E'}:
       !shade&&ip?.risk==='中风险'?{light:'#FFF1E1',dark:'#483226'}:theme500.tile
     // Layout follows the chosen mode even if the map file or detail URL is unavailable.
     if(halfMap){
@@ -666,7 +1157,7 @@ export function Radar(p:any) {
       const ipRow=()=> <HStack spacing={3} frame={{width:inner,height:topH}}>
         <Text font={narrow?16:19} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={.55}>{title}</Text>
         <Spacer minLength={0}/>
-        <HStack spacing={3} padding={{horizontal:narrow?4:6,vertical:3}} background={<Capsule fill={expired?theme500.tile:theme500.soft}/>}>
+        <HStack spacing={3} padding={{horizontal:narrow?4:6,vertical:3}} background={sections814?pill814(expired?theme500.tile:theme500.soft):<Capsule fill={expired?theme500.tile:theme500.soft}/>}>
           {controlMode()===3?null:<Image systemName="arrow.clockwise" font={9} foregroundStyle={expired?amber:blue}/>}
           {text('IP '+sampleTime,tag,expired?amber:blue,true)}
         </HStack>
@@ -676,7 +1167,7 @@ export function Radar(p:any) {
       const warning=last?.dnsOld?'DNS 缓存':dnsFault?'DNS '+dns(dnsFault):''
       const caution=expired&&(ip?.risk==='高风险'||ip?.risk==='中风险')
       const summary=block('出口',inner,<HStack spacing={3} frame={{width:inner,height:summaryH}}>
-        <HStack spacing={2} padding={{horizontal:5,vertical:2}} background={<Capsule fill={badge}/>}>
+        <HStack spacing={2} padding={{horizontal:5,vertical:2}} background={sections814?pill814(badge):<Capsule fill={badge}/>}>
           {safe?<Image systemName="checkmark.shield" font={tag} foregroundStyle={tint}/>:null}
           {text(pending?status:caution?'旧'+ip?.risk:mapState||risk,tag+.5,caution?amber:expired?confirmTint:tint,true)}
         </HStack>
@@ -689,12 +1180,11 @@ export function Radar(p:any) {
       // Draw once behind both halves. Keep the link and all three intents outside static layers.
       const view=mapView700(info||world780,mapW,h,profile.skin,false,info?city:'',info?history:0,0,true)
       const map=info?block('地图',bleed,view,h):()=>view
-      const backdrop=()=> <HStack spacing={0} frame={{width:w,height:h}} background={panel()} clipShape={{type:'rect',cornerRadius:ui542.radius}}>
-        <Spacer minLength={0}/>{map()}
+      const backdrop=()=> <HStack spacing={0} frame={{width:w,height:h,alignment:'trailing'}} background={sections814?plate814():panel()} clipShape={{type:'rect',cornerRadius:ui542.radius}}>
+        {map()}
       </HStack>
       return ()=> <HStack spacing={0} frame={{width:w,height:h}} background={backdrop()}>
-        <RoundedRectangle cornerRadius={0} frame={{width:leading,height:1}} fill="clear"/>
-        <VStack spacing={tight?2:3} alignment="leading" frame={{width:inner}}>
+        <VStack spacing={tight?2:3} alignment="leading" frame={{width:inner}} padding={{leading}}>
           {tapControl('ip',()=><Button intent={IPRefreshIntent(lightTap)} buttonStyle="plain">{ipRow()}</Button>,ipRow)}
           {summary()}
           <Capsule frame={{width:inner,height:.6}} fill={theme500.line}/>
@@ -739,7 +1229,7 @@ export function Radar(p:any) {
     const details=hero?<VStack alignment="leading" spacing={tight?1:2} frame={{width:body,alignment:'leading'}}>
       <HStack spacing={5} frame={{height:first}}>
         <Text font={smallText?14:17} fontWeight="bold" lineLimit={1} minScaleFactor={.6} foregroundStyle={ink}>{place}</Text>
-        <HStack spacing={2} padding={{horizontal:5,vertical:2}} background={<Capsule fill={badge}/>}>
+        <HStack spacing={2} padding={{horizontal:5,vertical:2}} background={sections814?pill814(badge):<Capsule fill={badge}/>}>
           {safe?<Image systemName="checkmark.shield" font={tag} foregroundStyle={tint}/>:null}
           {text(ip.risk||'未知',tag-.5,tint,true)}
         </HStack>
@@ -815,7 +1305,13 @@ export function Radar(p:any) {
       {hasMini?null:<Spacer minLength={0}/>}
     </HStack>
   }
-  const top=<PanelHeader counterAt680={mini||focusPanel&&info?undefined:p.counterAt680} instanceCode={p.instanceCode} tunnelStamp={p.tunnelStamp} tunnelHealth={p.tunnelHealth} frame532={p.frame532} slot={p.slot} mark={p.mark} startedAt={p.startedAt} uptime={p.uptime} mode={p.mode} setupURL={p.setupURL} health={p.health} stamp={p.stamp}/>
+  // Only resolve the standard portrait clock once. Leave p1 and other
+  // families on their existing paths. No clock state persists across wakes.
+  const preparedClock813=tall&&p.clock813!=null&&p.mapFrame700?TunnelClock({
+    evidence813:p.mapFrame700,clock813:p.clock813,layout:headerLayout556(false),
+    startedAt:p.startedAt,seconds:p.uptime,stamp:p.tunnelStamp??p.stamp,health:p.tunnelHealth??p.health??0
+  }):undefined
+  const top=<PanelHeader compact814={sections814} preparedClock813={preparedClock813} clock813={p.clock813} counterAt680={mini||focusPanel&&info?undefined:p.counterAt680} instanceCode={p.instanceCode} tunnelStamp={p.tunnelStamp} tunnelHealth={p.tunnelHealth} frame532={p.frame532} slot={p.slot} mark={p.mark} startedAt={p.startedAt} uptime={p.uptime} mode={p.mode} setupURL={p.setupURL} health={p.health} stamp={p.stamp}/>
   if(mini)return <VStack spacing={height>=153?5:2} padding={{horizontal:12,vertical:2}} frame={{maxWidth:'infinity',maxHeight:'infinity'}}>{top}{networkCard()()}</VStack>
   if(focusPanel){
    const masked=profile.masked&&ip&&!shade&&/^(?:\d{1,3}\.\*\.\*\.\d{1,3}|[a-f0-9]{1,4}:\*:\*:[a-f0-9]{1,4})$/i.test(ip.mask550||'')
@@ -859,9 +1355,39 @@ export function Radar(p:any) {
   const second=tall?null:sectionStatus(checks,last?.old,6)
   const wide=tall&&width>=320
   const roomy=width>=340
-  const secondary={light:muted.light,dark:'#B3C3D8'}
+  const secondary:Tone811={light:muted.light,dark:'#B3C3D8'}
   const iconDir=(Script as any).directoryPath ?? (Script as any).directory
   const iconSize=wide?20:ui542.icon
+  // Only the full portrait's six small, packaged service glyphs participate.
+  // Keep decoded objects local to one widget call, including alignment retries.
+  const icons813=tall&&p.flat810&&p.icons813===1?p.mapFrame700:undefined
+  if(icons813){
+    icons813.triedIcons813=0
+    icons813.loadedIcons813=0
+  }
+  const serviceIcon813=(id:string|number)=>{
+    const filePath=Path.join(iconDir,'assets',id+'.jpg')
+    if(!icons813)return {filePath}
+    icons813.triedIcons813++
+    try{
+      if(!icons813.iconMap813){
+        icons813.iconMap813=new Map<string,UIImage|null>()
+        try{
+          const room=Device.availableMemory
+          icons813.skipIcons813=Number.isSafeInteger(room)&&room>0&&room<2*1024*1024
+        }catch{}
+      }
+      const images:Map<string,UIImage|null>=icons813.iconMap813
+      if(!images.has(filePath)&&images.size<6&&!icons813.skipIcons813&&typeof UIImage!=='undefined'){
+        images.set(filePath,null)
+        const loaded=UIImage.fromFile(filePath)
+        if(loaded&&loaded.width>0&&loaded.height>0&&loaded.width<=100&&loaded.height<=100)images.set(filePath,loaded)
+      }
+      const image=images.get(filePath)
+      if(image){icons813.loadedIcons813++;return {image}}
+    }catch{}
+    return {filePath}
+  }
   const tile=(i:number)=>{
     const [name,,appID]=sites[i]
     const reason=last?.why?.[i]
@@ -876,10 +1402,10 @@ export function Radar(p:any) {
       <Text font={9} lineLimit={1} minScaleFactor={0.65} foregroundStyle={tint}>{detail?detail+' · '+state:state}</Text>
     </VStack>
     return <HStack spacing={wide?5:roomy?4:3} padding={{vertical:tileY,horizontal:wide?2:0}} frame={{...flex,minWidth:0}}>
-      {p.light?<Text font={10} fontWeight="bold" frame={{width:iconSize,height:iconSize}} foregroundStyle={i<6?blue:purple}>{name.slice(0,2)}</Text>:<Image filePath={Path.join(iconDir,'assets',appID+'.jpg')} resizable frame={{width:iconSize,height:iconSize}} clipShape={{type:'rect',cornerRadius:4}}/>}
+      {p.light?<Text font={10} fontWeight="bold" frame={{width:iconSize,height:iconSize}} foregroundStyle={i<6?blue:purple}>{name.slice(0,2)}</Text>:<Image {...serviceIcon813(appID)} resizable frame={{width:iconSize,height:iconSize}} clipShape={{type:'rect',cornerRadius:4}}/>}
       <VStack alignment="leading" spacing={2} frame={flex}>
         <Text font={wide?10:ui542.label} frame={{height:12}} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
-        {p.compactRetry?<Text font={ui542.caption} lineLimit={1} minScaleFactor={.65} frame={{height:10}} foregroundStyle={tint}>{detail?detail+' · '+state:state}</Text>:
+        {p.compactRetry||tall&&detail&&tint===secondary?<Text font={ui542.caption} lineLimit={1} minScaleFactor={.65} frame={{height:10}} foregroundStyle={tint}>{detail?detail+' · '+state:state}</Text>:
         !detail?<Text font={ui542.caption} fontWeight="medium" foregroundStyle={tint} frame={{height:10}} lineLimit={1} minScaleFactor={0.65}>{state}</Text>:
         <HStack spacing={2} frame={{height:10}}>
           {detail?<Text font={ui542.caption} foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.7}>{detail}</Text>:null}
@@ -896,13 +1422,13 @@ export function Radar(p:any) {
       <Image systemName={start?'sparkles':'play.rectangle.fill'} foregroundStyle={color} font={10}/>
       <Text font={ui542.title} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.78}>{start?'AI 服务':'流媒体'}</Text>
       {missing&&!tall?<VStack spacing={1}>{count}{bar(done/6,color,16,1.5)}</VStack>:count}
-      {missing&&tall?bar(done/6,color,wide?(width>=360?44:30):20):null}
+      {missing&&tall?bar(done/6,color,wide?(width>=360?44:30):20,2,sections814):null}
       {review&&wide?<Text font={ui542.caption} foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.72}>{'含 '+review+' 项待核'}</Text>:null}
       <Spacer minLength={0}/>
       {failed?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={red} lineLimit={1} minScaleFactor={0.72}>{'异常 '+failed}</Text>:null}
       {missing&&(wide||!failed)?<Text font={ui542.caption} fontWeight="medium" foregroundStyle={secondary} lineLimit={1} minScaleFactor={0.72}>{'待补 '+missing}</Text>:null}
       {review&&!wide&&!failed&&!missing?<Text font={ui542.caption} fontWeight="medium" foregroundStyle={amber} lineLimit={1} minScaleFactor={0.72}>{'待核 '+review}</Text>:null}
-      {controlMode()!==3?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.78} padding={{horizontal:4,vertical:2}} background={<Capsule fill={start?theme500.lavender:theme500.soft}/>}>↻ 检测</Text>:null}
+      {controlMode()!==3?<Text font={ui542.caption} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.78} padding={{horizontal:4,vertical:2}} background={sections814?pill814(start?theme500.lavender:theme500.soft):<Capsule fill={start?theme500.lavender:theme500.soft}/>}>↻ 检测</Text>:null}
     </HStack>
     return tapControl(start?'ai':'media',()=><Button buttonStyle="plain" intent={start?AIIntent(undefined):MediaIntent(undefined)}>{label()}</Button>,label)
   }
@@ -913,20 +1439,43 @@ export function Radar(p:any) {
     {header(info)}
     {serviceRow(info.start)}{serviceRow(info.start+2)}{serviceRow(info.start+4)}
   </VStack>
+  // Match p1's single column. In the standard profile each section
+  // owns its own visible children and hit areas. Keep the clock live.
+  if(sections814){
+    // Freeze the inputs before the optional local draw. The map, live
+    // header, all service labels and controls keep their original views.
+    const statsGap=short?4:height>=590?8:7
+    const statsView=statistics558({...p,portrait:true,compact814:true},statsGap)
+    const counters=p.capture814?p.capture814(width-24,statsView,2*statsGap+30+(statsGap>=8?5:3)):()=>statsView
+    const net=networkCard()()
+    const traffic=p.composeTraffic814()
+    const services=<VStack spacing={tileGap} padding={inset} frame={flex} background={plate814()}>
+      {header(first)}{serviceRow(first.start)}{serviceRow(first.start+3)}
+    </VStack>
+    const emit=()=> <VStack {...portraitColumn814(p.canvas640,rowGap,edge,{instant:p.motion813===1})}>
+      {top}{net}{counters()}{traffic()}{services}
+    </VStack>
+    return p.capture814?emit:emit()
+  }
   // Only the two passive rows can be composited. Keep the entire header interactive.
-  const tiles=tall?block(first.start?'AI':'流媒体',width-24-2*inset,<VStack spacing={tileGap}>
+  const tiles=tall&&!p.flat810?block(first.start?'AI':'流媒体',width-24-2*inset,<VStack spacing={tileGap}>
     {serviceRow(first.start)}{serviceRow(first.start+3)}
   </VStack>):null
-  const totals=block('统计',width-24,statistics558(p,short?4:tall&&height>=590?8:7))
+  const totals=block('统计',width-24,statistics558({...p,portrait:tall},short?4:tall&&height>=590?8:7))
   const network=profile.style==='map'?networkCard():overview
-  const assemble=()=> <VStack spacing={rowGap} padding={{horizontal:12,vertical:edge}} background={p.canvas640} frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
+  // Keep a stable root like the data page. Do not force the host to
+  // replace the entire tree, clock and controls for each sample.
+  // A single SwiftUI content-transition setting on the portrait root.
+  // The view tree, snapshot identity, controls and live label stay native.
+  const instant813=tall&&halfMap&&p.motion813===1
+  const assemble=()=> <VStack {...(instant813?{contentTransition:'identity' as const}:{})} spacing={rowGap} padding={{horizontal:12,vertical:edge}} background={p.canvas640} frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
     {top}
     {network()}
     {profile.style==='map'?null:speedRow()}
     {totals()}
     {tall?(typeof p.chart==='function'?p.chart():p.chart):null}
     {second?<HStack spacing={rowGap}>{section(first)}{section(second)}</HStack>:
-      <VStack spacing={tileGap} padding={inset} frame={flex} background={panel()}>{header(first)}{tiles()}</VStack>}
+      <VStack spacing={tileGap} padding={inset} frame={flex} background={panel()}>{header(first)}{p.flat810?serviceRow(first.start):tiles()}{p.flat810?serviceRow(first.start+3):null}</VStack>}
   </VStack>
   return p.block620?assemble:assemble()
 }

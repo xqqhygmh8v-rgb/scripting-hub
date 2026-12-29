@@ -308,7 +308,7 @@ export async function maintain518(manual=false,foreground=false){
   if(runBoard)ledger.board=Date.now()
   const flow=runBoard?within(widgetBoard526(b.stats,Math.min(end,Date.now()+2350),scope,'维护'),end):Promise.resolve(board)
   const [traffic]=await Promise.all([flow,network551,latency551])
-  ledger.boardOK=!!(traffic?.at===b.stats.at510&&!traffic.partial&&!traffic.retryMissing)
+  ledger.boardOK=!!(traffic&&traffic.at===b.stats.at510&&!traffic.partial&&!traffic.retryMissing)
   store551(b,false)
   const written=batch.filter(i=>{const v=get('site'+i);return v?.collector==='维护'&&v.collectedVersion===radarVersion&&v.when>=now})
   const count=written.length

@@ -1,6 +1,7 @@
-import { Capsule, HStack, Image, RoundedRectangle, Text, VStack } from "scripting"
+import { Capsule, HStack, Image, RoundedRectangle, Spacer, Text, VStack } from "scripting"
 import { AppSummary } from "../api"
-import { t } from "../i18n"
+import { regionName, t } from "../i18n"
+import { currencyHint, formatDifference, formatMoney, Row } from "../pricing"
 import { Region } from "../regions"
 
 // The system green is too light for small text on white.
@@ -64,5 +65,36 @@ export function ReferenceTag() {
     <Text font="caption" fontWeight="semibold" foregroundStyle="accentColor" padding={{ horizontal: 7, vertical: 2 }} background={<Capsule fill={HOME_FILL} />}>
       {t.reference}
     </Text>
+  )
+}
+
+export function PriceRowContent({ row, home, note }: { row: Omit<Row, "converted"> & { converted?: number }; home: Region; note?: string }) {
+  const isHome = row.region.code === home.code
+  const hint = currencyHint(row.price, row.region.currency)
+  return (
+    <>
+      <RegionBadge region={row.region} isHome={isHome} />
+      <VStack alignment="leading" spacing={2}>
+        <Text lineLimit={2}>{regionName(row.region)}</Text>
+        <HStack alignment="firstTextBaseline" spacing={4}>
+          <Text font="subheadline" foregroundStyle="secondaryLabel" monospacedDigit>{row.price}</Text>
+          {hint ? <Text font="caption" foregroundStyle="secondaryLabel">{hint}</Text> : null}
+        </HStack>
+        {note ? <Text font="caption" foregroundStyle="secondaryLabel">{note}</Text> : null}
+      </VStack>
+      <Spacer />
+      <VStack alignment="trailing" spacing={2} layoutPriority={1}>
+        {row.converted !== undefined ? (
+          <Text fontWeight="semibold" monospacedDigit lineLimit={1}>{formatMoney(row.converted, home.currency)}</Text>
+        ) : null}
+        {isHome ? (
+          <ReferenceTag />
+        ) : row.difference !== undefined ? (
+          <Text font="subheadline" fontWeight="medium" foregroundStyle={row.difference <= -0.005 ? SAVING_COLOR : "secondaryLabel"} monospacedDigit>
+            {formatDifference(row.difference)}
+          </Text>
+        ) : null}
+      </VStack>
+    </>
   )
 }

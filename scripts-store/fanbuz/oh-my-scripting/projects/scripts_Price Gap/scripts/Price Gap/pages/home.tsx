@@ -1,21 +1,22 @@
-import { Button, ContentUnavailableView, HStack, Image, List, Menu, Navigation, NavigationLink, NavigationStack, ProgressView, Section, Spacer, Text, useEffect, useState, VStack, Widget } from "scripting"
-import { AppSummary, lookupApp, parseAppLink, searchApps } from "../api"
+import { Button, ContentUnavailableView, HStack, Image, List, Menu, Navigation, NavigationLink, NavigationStack, ProgressView, Section, Spacer, Text, useEffect, useRef, useState, VStack, Widget } from "scripting"
+import { AppSummary, lookupApp, parseAppLink, parseAppStoreUrl, searchApps } from "../api"
 import { regionName, t } from "../i18n"
 import { findRegion, Region } from "../regions"
-import { addRecent, clearRecents, loadRecents, loadSettings, removeRecent, selectedRegions } from "../store"
+import { addRecent, clearRecents, loadRecents, loadSettings, removeRecent, selectedRegions, Settings } from "../store"
 import { loadWatches, refreshWatches, removeWatch, shortName, Watch } from "../watch"
 import { formatMoney, formatPercent } from "../pricing"
 import { ComparePage } from "./compare"
 import { AppIcon, AppRow, SAVING_COLOR } from "./components"
 import { SettingsPage } from "./settings"
+import { SubscriptionsPage } from "./subscriptions"
 
 type Search = { status: "idle" | "loading" | "failed" } | { status: "done"; apps: AppSummary[] }
-
-const SEARCH_DELAY = 400
 
 export function HomePage({ initialQuery = "" }: { initialQuery?: string }) {
   const dismiss = Navigation.useDismiss()
   const [query, setQuery] = useState(initialQuery)
+  const latestQuery = useRef(initialQuery)
+  const [term, setTerm] = useState(initialQuery.trim())
   const [search, setSearch] = useState<Search>({ status: "idle" })
   const [recents, setRecents] = useState(loadRecents)
   const [watches, setWatches] = useState(loadWatches)
@@ -25,8 +26,15 @@ export function HomePage({ initialQuery = "" }: { initialQuery?: string }) {
   const [attempt, setAttempt] = useState(0)
 
   const searchRegion = findRegion(searchCode) ?? findRegion(settings.home)!
-  const term = query.trim()
   const link = parseAppLink(term)
+
+  function changeQuery(value: string) {
+    latestQuery.current = value
+    setQuery(value)
+    const trimmed = value.trim()
+    // The native search binding also reports text that an input method is still composing.
+    if (!trimmed || parseAppStoreUrl(trimmed)) setTerm(trimmed)
+  }
 
   useEffect(() => {
     if (!term) {
@@ -35,23 +43,26 @@ export function HomePage({ initialQuery = "" }: { initialQuery?: string }) {
     }
     let active = true
     setSearch({ status: "loading" })
-    const timer = setTimeout(async () => {
+    async function runSearch() {
       try {
         const apps = link ? [await lookupApp(link.id, [searchRegion.code, link.region, "us"])].filter((app) => app !== undefined) : await searchApps(term, searchRegion.code)
         if (active) setSearch({ status: "done", apps })
       } catch {
         if (active) setSearch({ status: "failed" })
       }
-    }, SEARCH_DELAY)
+    }
+    runSearch()
     return () => {
       active = false
-      clearTimeout(timer)
     }
   }, [term, searchRegion.code, attempt])
 
   async function openSettings() {
     await Navigation.present(<SettingsPage />)
-    const next = loadSettings()
+    updateSettings(loadSettings())
+  }
+
+  function updateSettings(next: Settings) {
     setSettings(next)
     // Saved prices belong to the previous reference region and selection.
     if (JSON.stringify(next) !== JSON.stringify(settings)) refreshWatched()
@@ -96,16 +107,13 @@ export function HomePage({ initialQuery = "" }: { initialQuery?: string }) {
     if (search.status === "done" && !search.apps.length) {
       return <ContentUnavailableView title={t.noResults} systemImage="magnifyingglass" description={t.noResultsMessage} />
     }
-    if (search.status === "idle" && !recents.length && !watches.length) {
-      return <ContentUnavailableView title={t.emptyTitle} systemImage="globe" description={t.emptyMessage} />
-    }
   }
 
   return (
-    <NavigationStack>
+    <NavigationStack onSubmit={{ triggers: "search", action: () => setTerm(latestQuery.current.trim()) }}>
       <List
         navigationTitle={t.title}
-        searchable={{ value: query, onChanged: setQuery, prompt: t.searchPrompt, placement: "navigationBarDrawerAlwaysDisplay" }}
+        searchable={{ value: query, onChanged: changeQuery, prompt: t.searchPrompt, placement: "navigationBarDrawerAlwaysDisplay" }}
         overlay={overlay()}
         refreshable={!term && watches.length ? refreshWatched : undefined}
         toolbar={{
@@ -123,6 +131,16 @@ export function HomePage({ initialQuery = "" }: { initialQuery?: string }) {
         {term ? (
           <Section header={link ? <Text>{t.results}</Text> : <SearchHeader region={searchRegion} regions={selectedRegions(settings)} onSelect={setSearchCode} />}>
             {search.status === "done" ? search.apps.map((app) => appLink(app)) : null}
+          </Section>
+        ) : null}
+        {!term ? (
+          <Section footer={!watches.length && !recents.length ? <Text>{t.searchHelp}</Text> : undefined}>
+            <NavigationLink destination={<SubscriptionsPage onSettingsChanged={updateSettings} />}>
+              <HStack spacing={12} accessibilityElement="combine">
+                <Image systemName="apple.logo" foregroundStyle="accentColor" frame={{ width: 24 }} accessibilityHidden />
+                <Text>{t.subscriptions}</Text>
+              </HStack>
+            </NavigationLink>
           </Section>
         ) : null}
         {!term && watches.length ? (

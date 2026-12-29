@@ -3,14 +3,25 @@ import * as crypto from "node:crypto"
 import { Buffer } from "node:buffer"
 import { fetch } from "scripting"
 import { clearCfSession, getCfSession, isCloudflareChallenge } from "./cfSession"
+import {
+  HLS_PLAYLIST_LIMIT,
+  HLS_SEGMENT_LIMIT,
+  HlsTransformState,
+  WRAPPED_MEDIA_ERROR,
+  decodeTransformedPlaylist,
+  decodeTransformedSegment,
+  normalizeMediaTransform,
+  validateMediaTransforms,
+} from "./mediaTransform"
 import { moduleManager } from "./moduleManager"
 import { validateExternalHttpUrl } from "./security"
-import type { CoverDecryptRule, MediaResult } from "./types"
+import type { CoverDecryptRule, MediaResult, MediaTransform } from "./types"
 
 interface StreamAsset {
   kind: "entry_playlist" | "child_playlist" | "key" | "map" | "segment" | "media"
   address: string
   contentType: string
+  transform?: string
   data?: Uint8Array
   rewritten?: string
   rewrittenAds?: boolean
@@ -23,6 +34,7 @@ interface StreamSession {
   headers: Record<string, string>
   hlsKey?: Uint8Array
   cencKey?: Uint8Array
+  transform: MediaTransform
   cencLayout?: CencLayout
   cencLayoutAddress?: string
   assets: Map<string, StreamAsset>
@@ -896,6 +908,7 @@ export class LocalStreamProxy {
 
   needsProxy(media: MediaResult, hasMediaAuth: boolean): boolean {
     if (media.playlist && media.playlist.trim()) return true
+    if (media.mediaTransform) return true
     if (media.hlsKey) return true
     if (media.cencKey) return true
     if (hasMediaAuth) return true
@@ -917,6 +930,8 @@ export class LocalStreamProxy {
   ): Promise<{ url: string; token: string }> {
     const origin = await this.ensureStarted()
     validateExternalHttpUrl(media.url, false)
+    validateMediaTransforms(media)
+    const transform = normalizeMediaTransform(media.mediaTransform) || {}
 
     // Evict expired (> 15 min) or excess (> 8) sessions
     const now = Date.now()
@@ -959,6 +974,7 @@ export class LocalStreamProxy {
       headers,
       hlsKey: decodeKeyBytes(media.hlsKey),
       cencKey: decodeKeyBytes(media.cencKey),
+      transform,
       assets: new Map(),
       lastUsed: now,
       mediaAuthProvider,
@@ -966,12 +982,15 @@ export class LocalStreamProxy {
     this.sessions.set(token, session)
 
     const isHls =
+      !!transform.playlist ||
+      !!transform.segment ||
       !!media.playlist ||
       /\.(m3u8|hls)$/i.test(new URL(media.url).pathname)
     const asset: StreamAsset = {
       kind: isHls ? "entry_playlist" : "media",
       address: media.url,
       contentType: isHls ? "application/vnd.apple.mpegurl" : "video/mp4",
+      transform: isHls ? transform.playlist : undefined,
       data: media.playlist ? new Uint8Array(Buffer.from(media.playlist, "utf8")) : undefined,
     }
     const url = this.registerAsset(origin, session, asset)
@@ -997,7 +1016,7 @@ export class LocalStreamProxy {
   private registerAsset(origin: string, session: StreamSession, asset: StreamAsset): string {
     const hash = crypto
       .createHash("sha256")
-      .update(`${asset.address}\0${asset.contentType}`)
+      .update(`${asset.address}\0${asset.contentType}\0${asset.transform || ""}`)
       .digest("hex")
       .slice(0, 24)
     let ext = ".ts"
@@ -1027,8 +1046,14 @@ export class LocalStreamProxy {
     const lines = body.replace(/\r\n/g, "\n").split("\n")
     const out: string[] = []
     let nextIsPlaylist = false
+    const transformState = session.transform.segment ? new HlsTransformState() : null
 
-    const rewriteUri = (ref: string, isKey: boolean, contentType: string): string => {
+    const rewriteUri = (
+      ref: string,
+      isKey: boolean,
+      contentType: string,
+      segmentTransform = ""
+    ): string => {
       if (ref.startsWith("data:")) return ref
       const resolved = new URL(ref, baseUrl).href
       validateExternalHttpUrl(resolved, false)
@@ -1037,6 +1062,8 @@ export class LocalStreamProxy {
       else if (contentType === "application/octet-stream") kind = "key"
       else if (contentType === "video/mp4") kind = "map"
       const asset: StreamAsset = { kind, address: resolved, contentType }
+      if (kind === "child_playlist") asset.transform = session.transform.playlist
+      else if (kind === "segment" && segmentTransform) asset.transform = segmentTransform
       if (isKey && session.hlsKey && session.hlsKey.length === 16) {
         asset.data = session.hlsKey
         asset.contentType = "application/octet-stream"
@@ -1046,9 +1073,15 @@ export class LocalStreamProxy {
 
     for (let line of lines) {
       const text = line.trim()
+      if (transformState) transformState.observe(text)
       if (text && !text.startsWith("#")) {
-        const ct = nextIsPlaylist ? "application/vnd.apple.mpegurl" : ""
-        line = rewriteUri(text, false, ct)
+        const isPlaylist = nextIsPlaylist
+        const ct = isPlaylist ? "application/vnd.apple.mpegurl" : ""
+        let segmentTransform = ""
+        if (!isPlaylist && session.transform.segment && transformState) {
+          segmentTransform = transformState.segmentRule(session.transform.segment, text)
+        }
+        line = rewriteUri(text, false, ct, segmentTransform)
         nextIsPlaylist = false
       } else if (text.includes("URI=")) {
         const isKey = text.startsWith("#EXT-X-KEY:") || text.startsWith("#EXT-X-SESSION-KEY:")
@@ -1300,6 +1333,11 @@ export class LocalStreamProxy {
         return
       }
 
+      if (asset.transform) {
+        await this.handleTransformedRequest(req, res, session, asset, method)
+        return
+      }
+
       validateExternalHttpUrl(asset.address, false)
       const upHeaders: Record<string, string> = { ...session.headers }
       // 避免上游返回 gzip 压缩体导致代理透传 Content-Encoding 后客户端无法解码
@@ -1429,6 +1467,85 @@ export class LocalStreamProxy {
         res.end()
       }
     }
+  }
+
+  private async handleTransformedRequest(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    session: StreamSession,
+    asset: StreamAsset,
+    method: string
+  ): Promise<void> {
+    const isPlaylist =
+      asset.kind === "entry_playlist" || asset.kind === "child_playlist"
+    const rule = asset.transform || ""
+    if (isPlaylist && method === "HEAD") {
+      res.statusCode = 200
+      res.setHeader("Content-Type", "application/vnd.apple.mpegurl")
+      res.end()
+      return
+    }
+    validateExternalHttpUrl(asset.address, false)
+    const upHeaders: Record<string, string> = { ...session.headers, "Accept-Encoding": "identity" }
+    if (session.mediaAuthProvider) {
+      const auth = await session.mediaAuthProvider(asset.address, session.referer)
+      if (auth && auth.header && auth.value) upHeaders[auth.header] = auth.value
+    }
+    const upstream = await fetchSafeWithRedirects(asset.address, "GET", upHeaders, 45)
+    if (upstream.url) validateExternalHttpUrl(upstream.url, false)
+    if (upstream.status !== 200 || upstream.headers.get("content-range")) {
+      const host = new URL(upstream.url || asset.address).hostname
+      this.onLog?.(
+        "warn",
+        session.sourceId,
+        `HLS 变换上游返回 HTTP ${upstream.status}: ${host}`
+      )
+      res.statusCode = upstream.status === 200 ? 502 : upstream.status
+      res.end(WRAPPED_MEDIA_ERROR)
+      return
+    }
+    const limit = isPlaylist ? HLS_PLAYLIST_LIMIT : HLS_SEGMENT_LIMIT
+    const contentLength = Number(upstream.headers.get("content-length") || "0")
+    if (Number.isFinite(contentLength) && contentLength > limit) {
+      throw new Error(WRAPPED_MEDIA_ERROR)
+    }
+    const raw = new Uint8Array(await upstream.arrayBuffer())
+    if (raw.length > limit) throw new Error(WRAPPED_MEDIA_ERROR)
+    if (isPlaylist) {
+      const text = decodeTransformedPlaylist(raw, rule)
+      const rewritten = this.rewritePlaylist(session, text, upstream.url || asset.address)
+      const buf = Buffer.from(rewritten, "utf8")
+      res.statusCode = 200
+      res.setHeader("Content-Type", "application/vnd.apple.mpegurl")
+      res.setHeader("Content-Length", String(buf.length))
+      res.end(buf)
+      return
+    }
+    const body = decodeTransformedSegment(raw, rule)
+    const total = body.length
+    const rangeHeader =
+      typeof req.headers["range"] === "string" ? req.headers["range"] : ""
+    const range = rangeHeader ? parseCencRange(rangeHeader, total) : null
+    res.setHeader("Content-Type", "video/mp2t")
+    res.setHeader("Accept-Ranges", "bytes")
+    if (rangeHeader && !range) {
+      res.statusCode = 416
+      res.setHeader("Content-Range", `bytes */${total}`)
+      res.end()
+      return
+    }
+    if (range) {
+      const [start, end] = range
+      const chunk = Buffer.from(body.subarray(start, end + 1))
+      res.statusCode = 206
+      res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`)
+      res.setHeader("Content-Length", String(chunk.length))
+      res.end(method === "HEAD" ? undefined : chunk)
+      return
+    }
+    res.statusCode = 200
+    res.setHeader("Content-Length", String(total))
+    res.end(method === "HEAD" ? undefined : Buffer.from(body))
   }
 
   private async handleImageRequest(

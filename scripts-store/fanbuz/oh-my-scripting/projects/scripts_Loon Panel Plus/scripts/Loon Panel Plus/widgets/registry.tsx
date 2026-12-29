@@ -27,7 +27,7 @@ export const KINDS: WidgetKind[] = [
   {
     id: "overview",
     name: "总览",
-    about: "延迟越低，气球飞得越高。轻点数字重新测速，轻点策略组切换节点。",
+    about: "延迟和流量，颜色表示线路好坏。轻点延迟重新测速，轻点策略组切换节点。",
     needsLoon: true,
     needsActivity: true,
     views: { systemSmall: OverviewSmall, systemMedium: OverviewMedium, systemLarge: OverviewLarge },
@@ -146,7 +146,7 @@ type RenderOptions = {
 
 export function renderWidget(kind: WidgetKind, family: Family, { look, ...options }: RenderOptions) {
   const isClear = !options.inApp && Boolean(Widget.isTransparentMode || Widget.isBlurMode || Widget.isTransparentBackground)
-  const { height } = (!options.inApp && Widget.displaySize) || WIDGET_SIZE[family]
+  const size = (!options.inApp && Widget.displaySize) || WIDGET_SIZE[family]
   const View = kind.views[family]!
-  return <View ctx={{ ...options, family, innerHeight: height - MARGIN * 2, palette: paletteOf(look, isClear), overview: aggregatePlans(options.plans) }} />
+  return <View ctx={{ ...options, family, size, innerHeight: size.height - MARGIN * 2, palette: paletteOf(look, isClear), overview: aggregatePlans(options.plans) }} />
 }

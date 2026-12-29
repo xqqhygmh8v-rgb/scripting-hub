@@ -5,6 +5,7 @@ import { fetch } from "scripting"
 import { transformSyncModuleToAsync } from "./asyncifier"
 import { ModuleHostRuntime } from "./hostBridge"
 import { dynamicHostPolicyFingerprint, validateDynamicHostsManifest } from "./dynamicHosts"
+import { normalizeMediaTransform, validateMediaTransforms } from "./mediaTransform"
 import { hostMatchesAllowlist, isValidModuleId, isValidSha256Hex, validateExternalHttpUrl } from "./security"
 import { BUNDLED_HONGGUO_CODE, BUNDLED_HONGGUO_MANIFEST } from "./bundledHongguo"
 import type {
@@ -60,6 +61,47 @@ function compareModuleVersions(left: string, right: string): number {
     if (a[i] !== b[i]) return a[i] - b[i]
   }
   return 0
+}
+
+function validCategoryId(id: string, strictTrim: boolean): boolean {
+  if (typeof id !== "string" || !id) return false
+  if (Buffer.byteLength(id, "utf8") > 128) return false
+  if (strictTrim && id.trim() !== id) return false
+  return !/[|/\\\x00\r\n]/.test(id)
+}
+
+/** 规范化站源分类树：过滤非法/重复分类，子分类只保留一层（上游 #385） */
+export function normalizeCategories(raw: Category[]): Category[] {
+  const parents: Category[] = []
+  const ids = new Set<string>()
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (!item || typeof item.id !== "string") continue
+    if (!validCategoryId(item.id, false) || ids.has(item.id)) continue
+    const name = String(item.name ?? "").trim()
+    if (!name) continue
+    ids.add(item.id)
+    const children = Array.isArray(item.children) ? item.children : []
+    parents.push({ id: item.id, name, children })
+  }
+  for (const parent of parents) {
+    const rawChildren = parent.children || []
+    if (rawChildren.length === 0) {
+      delete parent.children
+      continue
+    }
+    const children: Category[] = []
+    for (const child of rawChildren) {
+      if (!child || typeof child.id !== "string" || typeof child.name !== "string") continue
+      const name = child.name.trim()
+      if (!name || !validCategoryId(child.id, true)) continue
+      if (ids.has(child.id) || child.id.startsWith("app:") || child.id.startsWith("local:")) continue
+      ids.add(child.id)
+      children.push({ id: child.id, name })
+    }
+    if (children.length > 0) parent.children = children
+    else delete parent.children
+  }
+  return parents
 }
 
 const BUNDLED_JSEXAMPLE_MANIFEST: ModuleManifest = {
@@ -161,6 +203,7 @@ interface LoadedModuleInstance {
 
 export class ModuleManager {
   private readonly loaded = new Map<string, LoadedModuleInstance>()
+  private readonly dramaCache = new Map<string, Map<string, Drama>>()
   private onLog?: (level: DiagnosticEntry["level"], source: string, message: string) => void
   private onChanged?: () => void
 
@@ -452,6 +495,7 @@ export class ModuleManager {
 
   async reloadAll(): Promise<InstalledModuleInfo[]> {
     this.loaded.clear()
+    this.dramaCache.clear()
     const root = this.modulesRoot()
     if (!(await FileManager.exists(root))) return []
     const entries = await FileManager.readDirectory(root, false)
@@ -555,6 +599,7 @@ export class ModuleManager {
     }
     await this.removeStoredDynamicHosts(id)
     this.loaded.delete(id)
+    this.dramaCache.delete(id)
     const disabled = this.disabledSet()
     disabled.delete(id)
     this.saveDisabledSet(disabled)
@@ -836,21 +881,50 @@ export class ModuleManager {
     return this.loaded.get(id)?.hostRuntime.activeDynamicHosts() ?? []
   }
 
+  private rememberDramas(sourceId: string, items: Drama[] | undefined | null): void {
+    if (!sourceId || !Array.isArray(items) || items.length === 0) return
+    let map = this.dramaCache.get(sourceId)
+    if (!map) {
+      map = new Map()
+      this.dramaCache.set(sourceId, map)
+    }
+    for (const drama of items) {
+      if (!drama || typeof drama.id !== "string" || !drama.id) continue
+      map.delete(drama.id)
+      map.set(drama.id, drama)
+    }
+    while (map.size > 3000) {
+      const first = map.keys().next().value
+      if (first === undefined) break
+      map.delete(first)
+    }
+  }
+
+  /** 同站源已加载剧集缓存（供标签搜索补查当前剧集与其他分类缓存） */
+  cachedDramas(id: string): Drama[] {
+    const map = this.dramaCache.get(id)
+    return map ? Array.from(map.values()) : []
+  }
+
   async categories(id: string, force = false): Promise<Category[]> {
     const raw = await this.invoke<Category[] | { items: Category[]; incomplete?: boolean }>(id, "categories", force)
-    if (Array.isArray(raw)) return raw
-    if (raw && Array.isArray(raw.items)) return raw.items
-    return []
+    const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.items) ? raw.items : []
+    return normalizeCategories(list)
   }
 
   async catalogPage(id: string, page: number, category: string): Promise<DramaPage> {
-    return await this.invoke<DramaPage>(id, "catalogPage", page, category)
+    const res = await this.invoke<DramaPage>(id, "catalogPage", page, category)
+    this.rememberDramas(id, res?.items)
+    return res
   }
 
   async search(id: string, page: number, query: string, category?: string): Promise<DramaPage> {
     const cat = (category ?? "").trim()
-    if (cat) return await this.invoke<DramaPage>(id, "search", page, query, cat)
-    return await this.invoke<DramaPage>(id, "search", page, query)
+    const res = cat
+      ? await this.invoke<DramaPage>(id, "search", page, query, cat)
+      : await this.invoke<DramaPage>(id, "search", page, query)
+    this.rememberDramas(id, res?.items)
+    return res
   }
 
   async suggestions(id: string, query: string): Promise<string[]> {
@@ -860,15 +934,17 @@ export class ModuleManager {
   }
 
   async detail(id: string, sourceId: string): Promise<DramaDetailResult> {
-    return await this.invoke<DramaDetailResult>(id, "detail", sourceId)
+    const res = await this.invoke<DramaDetailResult>(id, "detail", sourceId)
+    if (res?.drama) this.rememberDramas(id, [res.drama])
+    return res
   }
 
   async seasons(id: string, sourceId: string): Promise<DramaSeason[]> {
     if (!this.hasCapability(id, "seasons")) return []
     const raw = await this.invoke<DramaSeason[] | { items: DramaSeason[] }>(id, "seasons", sourceId)
-    if (Array.isArray(raw)) return raw
-    if (raw && Array.isArray(raw.items)) return raw.items
-    return []
+    const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.items) ? raw.items : []
+    this.rememberDramas(id, list.map((s) => s?.drama).filter((d): d is Drama => !!d))
+    return list
   }
 
   /**
@@ -942,7 +1018,21 @@ export class ModuleManager {
   }
 
   async rankingPage(id: string, boardId: string, page: number): Promise<RankingPage> {
-    return await this.invoke<RankingPage>(id, "rankingPage", boardId, page)
+    const res = await this.invoke<RankingPage>(id, "rankingPage", boardId, page)
+    this.rememberDramas(id, (res?.items || []).map((item) => item?.drama).filter((d): d is Drama => !!d))
+    return res
+  }
+
+  private normalizeMediaResult(media: MediaResult): MediaResult {
+    if (!media || typeof media !== "object") return media
+    const copy: MediaResult = { ...media }
+    const transform = normalizeMediaTransform(copy.mediaTransform)
+    if (transform) copy.mediaTransform = transform
+    else delete copy.mediaTransform
+    if (Array.isArray(copy.variants)) {
+      copy.variants = copy.variants.map((variant) => this.normalizeMediaResult(variant))
+    }
+    return copy
   }
 
   async resolveMedia(
@@ -962,7 +1052,9 @@ export class ModuleManager {
       releaseStatus: drama.releaseStatus || "",
       downloadQuality: 0,
     }
-    return await this.invoke<MediaResult>(id, "resolveMedia", task)
+    const media = await this.invoke<MediaResult>(id, "resolveMedia", task)
+    validateMediaTransforms(media)
+    return this.normalizeMediaResult(media)
   }
 
   async accountCommand<T = any>(id: string, command: string, input?: unknown): Promise<T> {

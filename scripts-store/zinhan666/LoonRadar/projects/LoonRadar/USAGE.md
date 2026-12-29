@@ -2,7 +2,7 @@
 
 **[一键导入最新版](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Flatest%2Fdownload%2FLoonRadar-Share.scripting%22%5D)**　·　[下载最新版 .scripting](https://github.com/zinhan666/LoonRadar/releases/latest/download/LoonRadar-Share.scripting)　·　[历史版本](https://github.com/zinhan666/LoonRadar/releases)
 
-**v8.0.7 通用分享版**　脚本名沿用 **Loon Radar Share 504**。首次使用请先[安装并连接 Loon](#1安装)。已有小组件可直接[核对升级结果](#更新后检查桌面)。
+**v8.0.15 通用分享版**　脚本名沿用 **Loon Radar Share 504**。首次使用请先[安装并连接 Loon](#1安装)。已有小组件可直接[核对升级结果](#更新后检查桌面)。
 
 [出口 IP 与地图](#出口-ip-与地图)　·　[顶部时间](#如何看顶部的两个时间)　·　[定时维护](#可选定时维护)　·　[提交后桌面仍旧](#提交返回后桌面仍旧)　·　[版本校验](#6版本与校验)
 
@@ -18,13 +18,13 @@
 
 需要指定版本时，请按标签选择安装包。各版附件同名，请根据发布页和 SHA-256 辨别。回退前请备份当前脚本，旧版可能无法读取新版缓存和新选项。
 
-[v8.0.7 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v8.0.7)　·　[仅导入 v8.0.7](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.0.7%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v8.0.7](https://github.com/zinhan666/LoonRadar/releases/download/v8.0.7/LoonRadar-Share.scripting)
+[v8.0.15 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v8.0.15)　·　[仅导入 v8.0.15](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.0.15%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v8.0.15](https://github.com/zinhan666/LoonRadar/releases/download/v8.0.15/LoonRadar-Share.scripting)
 
 [v5.4.1 R2 发布页](https://github.com/zinhan666/LoonRadar/releases/tag/v5.4.1)　·　[仅导入 v5.4.1](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv5.4.1%2FLoonRadar-Share.scripting%22%5D)　·　[下载 v5.4.1](https://github.com/zinhan666/LoonRadar/releases/download/v5.4.1/LoonRadar-Share.scripting)
 
 ## 更新后检查桌面
 
-1. 在 Scripting 中打开 **Loon Radar Share 504**，在「诊断 → Loon 环境检查」核对版本 **8.0.7**。确认「概览 → 基础快照」有近期数据。
+1. 在 Scripting 中打开 **Loon Radar Share 504**，在「诊断 → Loon 环境检查」核对版本 **8.0.15**。确认「概览 → 基础快照」有近期数据。
 2. 长按每块组件，选「编辑小组件」，核对脚本名。参数留空即可跟随全局设置。要单独指定地图或排行布局，请看[参数示例](#出口-ip-与地图)。
 3. 在「概览 → 桌面绑定与刷新」点「重读提交记录」。逐个尺寸对照启动版本、提交版本和桌面时间。大号与竖屏超大号各有自己的记录。
 4. 某个尺寸还没有新版启动时，可点一次「请求刷新所有尺寸」。已有新版提交但仍显示旧数据时，请先[核对实例和画面码](#提交返回后桌面仍旧)，避免连续重载干扰下一轮判断。
@@ -117,6 +117,14 @@
 底图使用 Natural Earth 的[陆地](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/)、[道路](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/)、[行政区](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/)和[城市](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/)数据。地形与海深色带由 NOAA ETOPO1 离线概化。平台名称与图标用于识别对应服务。
 
 ### 竖屏节点流量
+
+**顶部统计比排行新时**，先看「节点流量」下面的采样时间。顶部请求总数和排行各自计时。标准卡和轻量卡共用同一范围的排行，切换布局无需重新配置采集。
+
+- 当前隧道、今日和近 24 小时分别跟踪缺少的排行。有效主统计持续更新时，会保留最早发现缺榜的时间。组件再次获准运行且时间充足时会尝试补采，无需另设快捷指令。
+- 新主统计不会专门等待这次补采。常规补采最多使用 1.2 秒，按剩余时间缩短。只有同一实例先前已返回同一份主统计时，才可能在余下时间内短暂等待。
+- 时间不足或核对失败时保留仍有效的旧榜和原时间。先拿到分组小计时仍会提示总量待核。若需要立即重算，点「节点流量」右侧的「刷新」。
+
+**如何读排行**
 
 - 默认使用分色总条。按列表顺序，圆点和色块对应同一节点。条长按当前范围的流量占比计算。超过 12 个节点时，若前 12 项已核对、上下行各自对平且未归属不足 5%，仍可显示分色总条和「部分」提示。排除直连后，若总量仍待复核，但已核对节点的下载和上传分别与小计一致，分色条就按列表小计绘制，并显示「小计·总量待核」。上下行对不上时暂不绘制总条。
 - 「概览 → 节点流量 → 节点流量计入直连」默认关闭。排行、合计、百分比和两种布局同步扣除 DIRECT，顶部累计不变。开启后恢复含直连的口径。无法准确扣除直连时仅列已核对节点小计，保留原采样时间。
@@ -227,6 +235,8 @@ C 至 F 的界面对照仅作用于大号和竖屏。E 和 F 不自行采集，�
 
 ### 按实例追踪刷新
 
+在「诊断 → 刷新诊断 → 按实例追踪刷新」点「复制竖屏对照」，可将各竖屏实例最近提交的统计时间、请求数和渲染方式放在一起比较。先记下桌面读数，再打开脚本核对。接口返回时间只能说明脚本完成了调用。
+
 大号记录会标明原生、地图合成或退避回退等提交路径。若同一实例在 10 秒内多次返回同一份统计，报告会汇总保留记录中的次数。出现异步拒绝时，先核对图层名称及退避截止时间。保留原卡，等下一轮自然刷新后比较桌面版本和统计时间。接口返回只说明脚本完成了提交，无法证实桌面已经换图。
 
 1. 长按桌面组件，选「编辑小组件」。同尺寸多个组件可分别填 `p1`、`p2`、`p3`、`p4`。例如大号填 `p1`，竖屏填 `p2 summary` 或 `p2 classic`。同尺寸同标记共用记录，留空仍用默认记录。
@@ -247,9 +257,9 @@ C 至 F 的界面对照仅作用于大号和竖屏。E 和 F 不自行采集，�
 
 ## 6　版本与校验
 
-- 通用分享版 **v8.0.7**，脚本名 **Loon Radar Share 504**。
-- 安装包 [LoonRadar-Share.scripting](https://github.com/zinhan666/LoonRadar/releases/download/v8.0.7/LoonRadar-Share.scripting)，共 688,795 字节。
-- SHA-256 为 `175094280fa6eb6a741d3cb5d0d5b5b647aeb70f4d1c9e4aebaf777b21df5cda`。
+- 通用分享版 **v8.0.15**，脚本名 **Loon Radar Share 504**。
+- 安装包 [LoonRadar-Share.scripting](https://github.com/zinhan666/LoonRadar/releases/download/v8.0.15/LoonRadar-Share.scripting)，共 720,970 字节。
+- SHA-256 为 `94ae53af86641bec2772be39e7aa1a57b733558e5c518517df7e9cc1d12351e1`。
 - [查看本版说明与验证范围](REVIEW.md)　·　[返回仓库首页](README.md)　·　[回退到 v5.1.9](https://github.com/zinhan666/LoonRadar/releases/tag/v5.1.9)
 
 ## 超大号仍显示旧版本

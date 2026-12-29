@@ -5,6 +5,7 @@ import {
   Image,
   LazyVGrid,
   Navigation,
+  NavigationLink,
   ProgressView,
   ScrollView,
   Spacer,
@@ -26,6 +27,7 @@ import {
   type Drama,
 } from "../core/types"
 import { PlayerView } from "./PlayerView"
+import { SearchView } from "./SearchView"
 
 const EPISODES_PER_GROUP = 30
 
@@ -155,9 +157,20 @@ export function DetailView({ initialDrama }: { initialDrama: Drama }) {
               </Text>
             ) : null}
             {drama.tags && drama.tags.length > 0 ? (
-              <Text font={12} foregroundStyle="systemBlue" lineLimit={2}>
-                {drama.tags.slice(0, 6).join(" · ")}
-              </Text>
+              <ScrollView axes="horizontal" scrollIndicator="hidden">
+                <HStack spacing={10}>
+                  {drama.tags.slice(0, 12).map((tag, idx) => (
+                    <NavigationLink
+                      key={`${tag}_${idx}`}
+                      destination={<SearchView sourceId={modId} initialTag={tag} seedDrama={drama} />}
+                    >
+                      <Text font={12} foregroundStyle="systemBlue">
+                        {`#${tag}`}
+                      </Text>
+                    </NavigationLink>
+                  ))}
+                </HStack>
+              </ScrollView>
             ) : null}
             <Spacer />
             <HStack spacing={10}>

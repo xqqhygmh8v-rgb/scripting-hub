@@ -28,9 +28,14 @@ const RATES_KEY = "rates"
 
 const listings = new Map<string, { at: number; listing: Listing }>()
 
-export function parseAppLink(text: string): { id: string; region?: string } | undefined {
+export function parseAppStoreUrl(text: string): { id: string; region?: string } | undefined {
   const link = text.match(/apps\.apple\.com\/(?:([a-z]{2})\/)?\S*?\bid(\d{6,})/i)
-  if (link) return { id: link[2], region: link[1]?.toLowerCase() }
+  return link ? { id: link[2], region: link[1]?.toLowerCase() } : undefined
+}
+
+export function parseAppLink(text: string): { id: string; region?: string } | undefined {
+  const link = parseAppStoreUrl(text)
+  if (link) return link
   const id = text.trim().match(/^(?:id)?(\d{8,})$/i)
   return id ? { id: id[1] } : undefined
 }

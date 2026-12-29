@@ -1,0 +1,26 @@
+{
+  "name": "Script Hub",
+  "localizedNames": {
+    "en": "Script Hub",
+    "zh": "脚本集市"
+  },
+  "description": "Browse official, community and custom script sources, check local installed versions for updates, and install via Scripting URL Scheme.",
+  "localizedDescriptions": {
+    "en": "Browse official, community and custom script sources, check local installed versions for updates, and install via Scripting URL Scheme.",
+    "zh": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。"
+  },
+  "version": "1.0.0",
+  "entry": "index.tsx",
+  "icon": "storefront.fill",
+  "color": "rgba(76, 91, 212, 1)",
+  "author": {
+    "name": "Fanbuz",
+    "github": "fanbuz"
+  },
+  "permissions": [],
+  "remoteResource": {
+    "url": "https://github.com/fanbuz/oh-my-scripting/tree/main/scripts/Script%20Hub",
+    "hash": "",
+    "autoUpdateInterval": 86400
+  }
+}

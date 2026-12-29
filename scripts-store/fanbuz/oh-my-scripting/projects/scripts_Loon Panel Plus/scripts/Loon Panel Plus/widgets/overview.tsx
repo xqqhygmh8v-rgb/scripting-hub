@@ -1,19 +1,17 @@
-import { Capsule, HStack, Image, RoundedRectangle, Spacer, Text, VStack, ZStack } from "scripting"
+import { HStack, Image, RoundedRectangle, Spacer, Text, VStack, ZStack } from "scripting"
 import { RefreshPanelIntent, SwitchModeIntent, TestNodeIntent } from "../app_intents"
 import { loonIcon } from "../icon"
 import { LoonData, measurable, MODE_META } from "../loon"
 import { fmtBytes, fmtTime } from "../settings"
 import { Paint, SkyState, SLOW_MS } from "../theme"
-import { onScale, planAmount, planAmountLabel, PlanMeter } from "../kit"
+import { planAmount, planAmountLabel, PlanMeter } from "../kit"
 import { Canvas, currentRoute, FILL, groupsInUse, isLive, MARGIN, nodeName, NotConnected, Route, Tap, WidgetCtx } from "./frame"
 import { GroupGrid, MemberPicker } from "./policies"
 import { NO_ROUTE } from "./route"
 
-// Loon's icon is a hot-air balloon, so here it flies: the lower the latency, the higher it is.
-
 function Logo({ ctx, size }: { ctx: WidgetCtx; size: number }) {
   const path = loonIcon()
-  if (!path) return <Image systemName="balloon.fill" font={size * 0.8} foregroundStyle={ctx.palette.brand} frame={{ width: size, height: size }} widgetAccentable accessibilityHidden />
+  if (!path) return <Image systemName="balloon.fill" font={size * 0.8} foregroundStyle={ctx.palette.skyInk} frame={{ width: size, height: size }} widgetAccentable accessibilityHidden />
   return (
     <Image
       filePath={path}
@@ -27,50 +25,32 @@ function Logo({ ctx, size }: { ctx: WidgetCtx; size: number }) {
   )
 }
 
-const RUNGS = 15
-
-/** The balloon beside a scale of its height. */
-function Altitude({ ctx, route, height }: { ctx: WidgetCtx; route: Route; height: number }) {
-  const { palette } = ctx
-  const size = 28
-  const { result } = route
-  const altitude = route.isDirect ? 1 : result?.ok ? 1 - onScale(result.ms) : 0
-  const top = Math.round((height - size) * (1 - altitude))
-  const level = Math.round(((height - top - size / 2) / height) * RUNGS)
-  return (
-    <HStack alignment="top" spacing={5} frame={{ height }} accessibilityHidden>
-      <VStack spacing={0} padding={{ top }}>
-        <Logo ctx={ctx} size={size} />
-      </VStack>
-      <VStack alignment="trailing" spacing={0} frame={{ width: 10, height }}>
-        {Array.from({ length: RUNGS }, (_, index) => {
-          const rung = RUNGS - index
-          return (
-            <VStack key={index} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "trailing" }}>
-              <Capsule fill={palette.skyInk} opacity={rung <= level ? 1 : 0.35} frame={{ width: index % 7 ? 6 : 10, height: 1.5 }} />
-            </VStack>
-          )
-        })}
-      </VStack>
-    </HStack>
-  )
-}
-
 const skyState = (route: Route, loon: LoonData): SkyState =>
   loon.stale ? "idle" : route.isDirect ? "clear" : !route.result ? "idle" : !route.result.ok ? "failed" : route.result.ms >= SLOW_MS ? "slow" : "clear"
 
-/** Tapping it moves on to the next mode. */
-function Mode({ ctx, loon }: { ctx: WidgetCtx; loon: LoonData }) {
+const LOGO = 38
+
+/** Loon and its mode. Tapping them moves on to the next mode. */
+function Header({ ctx, loon }: { ctx: WidgetCtx; loon: LoonData }) {
   const { palette } = ctx
   const mode = MODE_META.find((item) => item.id === loon.mode)
-  if (!mode) return null
   return (
-    <Tap ctx={ctx} intent={isLive(ctx) && loon.canMode ? SwitchModeIntent({ mode: (mode.id + 1) % MODE_META.length }) : undefined}>
-      <HStack spacing={4} frame={{ height: 24 }} contentShape="rect" accessibilityElement="combine">
-        <Image systemName={mode.icon} font="caption" fontWeight="semibold" foregroundStyle={palette.skyInk} accessibilityHidden />
-        <Text font="footnote" fontWeight="semibold" foregroundStyle={palette.skyInk} lineLimit={1} fixedSize>
-          {mode.short}
-        </Text>
+    <Tap ctx={ctx} intent={mode && isLive(ctx) && loon.canMode ? SwitchModeIntent({ mode: (mode.id + 1) % MODE_META.length }) : undefined}>
+      <HStack spacing={9} frame={{ height: LOGO }} contentShape="rect" accessibilityElement="combine">
+        <Logo ctx={ctx} size={LOGO} />
+        <VStack alignment="leading" spacing={1}>
+          <Text font="headline" fontWeight="bold" foregroundStyle={palette.skyInk} lineLimit={1}>
+            Loon
+          </Text>
+          {mode ? (
+            <HStack spacing={3}>
+              <Image systemName={mode.icon} font="caption2" fontWeight="semibold" foregroundStyle={palette.skyInkSecondary} accessibilityHidden />
+              <Text font="caption" fontWeight="semibold" foregroundStyle={palette.skyInkSecondary} lineLimit={1}>
+                {mode.short}
+              </Text>
+            </HStack>
+          ) : null}
+        </VStack>
       </HStack>
     </Tap>
   )
@@ -84,20 +64,13 @@ function Sky({ ctx, loon, height, children }: { ctx: WidgetCtx; loon: LoonData; 
   const canTest = isLive(ctx) && loon.canTest && measurable(route.node)
   const value = route.isDirect ? "直连" : result ? (result.ok ? String(result.ms) : "超时") : "--"
   const status = note ? note.text : loon.stale ? `${fmtTime(loon.t, Date.now() - loon.t > 12 * 3_600_000)} 的数据` : route.isDirect && !route.group ? "不经过代理" : nodeName(route.node)
-  const inner = height - MARGIN * 2
   const paint = palette.sky[skyState(route, loon)]
   const background = inApp ? { background: paint } : { widgetBackground: paint }
-  // The number and the name under it take 66 points, and the balloon has the rest.
-  const air = inner - 66 - (children ? 18 : 0)
   return (
     <ZStack alignment="topLeading" padding={MARGIN} frame={{ maxWidth: "infinity", minHeight: height, maxHeight: height }} {...background}>
       <Tap ctx={ctx} intent={canTest ? TestNodeIntent({ node: route.node }) : RefreshPanelIntent(undefined)}>
         <VStack spacing={0} frame={FILL} contentShape="rect" accessibilityElement="combine">
-          <HStack spacing={0}>
-            <Spacer minLength={0} />
-            <Altitude ctx={ctx} route={route} height={air} />
-          </HStack>
-          <Spacer minLength={0} />
+          <Spacer minLength={LOGO} />
           <HStack alignment="firstTextBaseline" spacing={3}>
             <Text font={/^\d|^-/.test(value) ? 44 : 36} fontWeight="bold" monospacedDigit foregroundStyle={palette.skyInk} lineLimit={1} minScaleFactor={0.6} widgetAccentable>
               {value}
@@ -123,7 +96,7 @@ function Sky({ ctx, loon, height, children }: { ctx: WidgetCtx; loon: LoonData; 
           {children}
         </VStack>
       </Tap>
-      <Mode ctx={ctx} loon={loon} />
+      <Header ctx={ctx} loon={loon} />
     </ZStack>
   )
 }
@@ -190,10 +163,12 @@ function Flows({ ctx, loon, size }: { ctx: WidgetCtx; loon: LoonData; size: numb
   )
 }
 
-function details({ prefs }: WidgetCtx, loon: LoonData): string[] {
+const isMonitored = ({ prefs }: WidgetCtx, loon: LoonData) => Boolean(prefs.monitor) && loon.policy?.bytes !== undefined
+
+function details(ctx: WidgetCtx, loon: LoonData): string[] {
   return [
     loon.activeConns === undefined ? "" : `${loon.activeConns} 个连接`,
-    prefs.monitor && loon.policy?.bytes !== undefined ? `${prefs.monitor} ${amount(loon.policy.bytes)}` : loon.usedMemory === undefined ? "" : `内存 ${amount(loon.usedMemory)}`,
+    isMonitored(ctx, loon) ? `${ctx.prefs.monitor} ${amount(loon.policy!.bytes)}` : loon.usedMemory === undefined ? "" : `内存 ${amount(loon.usedMemory)}`,
   ].filter(Boolean)
 }
 
@@ -209,16 +184,48 @@ function Details({ ctx, loon }: { ctx: WidgetCtx; loon: LoonData }) {
   )
 }
 
+const shortCount = (count: number) => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 9950 ? 1 : 0)}k`)
+
+/** Connections and memory by their symbols, as the narrow panel has no room for words. A policy being watched takes their place. */
+function Vitals({ ctx, loon }: { ctx: WidgetCtx; loon: LoonData }) {
+  if (isMonitored(ctx, loon)) return <SkyNote ctx={ctx} text={`${ctx.prefs.monitor} ${fmtBytes(loon.policy!.bytes, true)}`} />
+  const items = [
+    { icon: "link", label: "连接", value: loon.activeConns === undefined ? "" : shortCount(loon.activeConns) },
+    { icon: "memorychip", label: "内存", value: loon.usedMemory === undefined ? "" : fmtBytes(loon.usedMemory, true) },
+  ].filter((item) => item.value)
+  return (
+    <HStack font="caption" fontWeight="medium" spacing={8} foregroundStyle={ctx.palette.skyInkSecondary} padding={{ top: 2 }} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+      {items.map(({ icon, label, value }) => (
+        <HStack key={icon} spacing={3} accessibilityElement="ignore" accessibilityLabel={`${label} ${value}`}>
+          <Image systemName={icon} font="caption2" fontWeight="semibold" />
+          <Text monospacedDigit lineLimit={1} fixedSize>
+            {value}
+          </Text>
+        </HStack>
+      ))}
+    </HStack>
+  )
+}
+
+/** A line under the node's name. */
+function SkyNote({ ctx, text }: { ctx: WidgetCtx; text: string }) {
+  return (
+    <HStack padding={{ top: 2 }}>
+      <Text font="caption" fontWeight="medium" monospacedDigit foregroundStyle={ctx.palette.skyInkSecondary} lineLimit={1} minScaleFactor={0.85}>
+        {text}
+      </Text>
+      <Spacer minLength={0} />
+    </HStack>
+  )
+}
+
 export function OverviewSmall({ ctx }: { ctx: WidgetCtx }) {
-  const { loon, palette } = ctx
+  const { loon } = ctx
   if (!loon) return <NotConnected ctx={ctx} />
   return (
     <Canvas ctx={ctx} page="home" isBleed>
       <Sky ctx={ctx} loon={loon} height={ctx.innerHeight + MARGIN * 2}>
-        <HStack font="caption" fontWeight="medium" monospacedDigit foregroundStyle={palette.skyInkSecondary} padding={{ top: 3 }}>
-          <Text lineLimit={1} minScaleFactor={0.8}>{`↓${fmtBytes(loon.download, true)}  ↑${fmtBytes(loon.upload, true)}`}</Text>
-          <Spacer minLength={0} />
-        </HStack>
+        <SkyNote ctx={ctx} text={`↓${fmtBytes(loon.download, true)}  ↑${fmtBytes(loon.upload, true)}`} />
       </Sky>
     </Canvas>
   )
@@ -234,7 +241,10 @@ export function OverviewMedium({ ctx }: { ctx: WidgetCtx }) {
     <Canvas ctx={ctx} page="home" isBleed>
       <HStack spacing={0} frame={FILL}>
         <VStack frame={{ width: 130 }}>
-          <Sky ctx={ctx} loon={loon} height={innerHeight + MARGIN * 2} />
+          <Sky ctx={ctx} loon={loon} height={innerHeight + MARGIN * 2}>
+            {/* The smallest phones have no room for it. */}
+            {groups.length && innerHeight >= 122 ? <Vitals ctx={ctx} loon={loon} /> : null}
+          </Sky>
         </VStack>
         <VStack spacing={0} padding={MARGIN} frame={FILL}>
           <Flows ctx={ctx} loon={loon} size={19} />

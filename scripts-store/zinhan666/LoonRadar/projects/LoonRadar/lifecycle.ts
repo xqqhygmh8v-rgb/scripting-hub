@@ -275,6 +275,24 @@ export function noteForeground562(){
  return true
 }
 
+// A short check belongs to this slot, snapshot and layout. Use only an
+// actual script return. Neither a submitted view nor a peer can claim it.
+function deadlineOwner814(x:any,size:string){
+ if(!x||x.v!==radarVersion||!x.card||x.failed||x.fallback||x.trial||x.tap||
+    x.outage812||x.failures||x.chart?.error||!(x.basic>0&&x.stat>0&&x.stat<=x.basic)||
+    !(x.post>=x.at&&x.bridge>=x.post&&x.end>=x.bridge&&x.next>x.post&&x.next-x.post<=301000)||
+    !['待测补齐','预算补测','检测复查'].includes(x.why))return ''
+ if(x.source==='维护同步'){
+   if(!x.batch||x.expected!==x.basic||x.aligned)return ''
+ }else if(x.source!=='常规'||x.batch)return ''
+ if(size==='大'&&!x.render760?.used&&!x.chart&&x.layout)return '大'
+ if(size!=='竖屏')return ''
+ const chart=x.chart
+ if(chart?.layout811==='标准布局'&&chart.route630==='原生')return '标准布局'
+ if(chart?.layout811==='轻量数据'&&!chart.route630&&x.layout==='轻量数据')return '轻量数据'
+ return ''
+}
+
 export function startWidget(family='systemLarge',slot='默认'){
   const size=family==='safe'?'精简':family535(family)||'中'
   slot=slot527(slot)
@@ -366,7 +384,9 @@ export function startWidget(family='systemLarge',slot='默认'){
   const ipStart560=source==='IP 检测'&&recent(q?.ipStart560,150000)?q.ipStart560:0
   const trial=trial540()
   const run={trial:trial==='B'?undefined:trial,slot,tapKey,foreground562,ipStart560,lightRev551,staleTap:!!click?.stale||!!latencyFrame,tapAt:click?.when||0,cold,interrupted,targetAt,version:radarVersion,begin,tag,source,size,id:direct?q.id:automatic?linked.id:peer?reload.id:handoff546?.id||explicit531?.id||duplicate531?.id||'',handoff546}
-  if(heavy531&&!priorCard?.trial&&priorCard?.key===key531)Object.defineProperty(run,'priorView760',{value:{
+  if(sizes501.includes(size)&&!priorCard?.trial&&priorCard?.key===key531)Object.defineProperty(run,'priorView760',{value:{
+    holdSheet814:priorCard.chart?.holdSheet814,
+    owner814:priorCard===prior531?deadlineOwner814(priorCard,size):'',
     batch805:priorCard===prior531&&priorCard.source==='维护同步'&&priorCard.batch,
     sameTap805:priorCard===prior531&&source==='基础按钮'&&!!run.tapAt&&priorCard.tap===run.tapAt&&
       priorCard.source===source&&priorCard.end>=priorCard.bridge&&priorCard.end<=begin&&begin-priorCard.end<=2000,
@@ -523,7 +543,7 @@ export function rescueState610(slot:string,activeOnly=false){
  if(activeOnly&&(!x.first||x.failed||x.confirmed||!recent(Math.max(x.first,x.seen||0,x.retry||0,x.reissued||0),1200000)))return null
  if(x.version===radarVersion)return x
  // Only import a previously rendered, well-formed older card for this slot.
- if(!['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6'].includes(x.version)||x.failed||!Number.isSafeInteger(x.at)||typeof x.id!=='string'||
+ if(!['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6','8.0.7','8.0.8','8.0.9','8.0.10','8.0.11','8.0.12','8.0.13','8.0.14'].includes(x.version)||x.failed||!Number.isSafeInteger(x.at)||typeof x.id!=='string'||
     !x.id.startsWith(x.at+'-')||!/^\d{4}$/.test(x.code)||!(x.first>=x.at&&x.posted>=x.first)||
     !recent(x.posted,172800000))return null
  if(x.seen!=null&&!(x.seen>=x.first&&recent(x.seen,172800000)))return null
@@ -571,10 +591,32 @@ function repeated630(slot:string,at:number,after:number){
 // Only an explicit choice in settings can select the separate text view.
 const layoutKey620=(slot:string)=>'manual451.data620.'+slot
 const returnKey620=(slot:string)=>'manual451.dataReturn620.'+slot
-function choice620(slot:string){
+// A slot name is not a layout. Keep both explicit states (including off).
+// A receipt describes a past view and is never consulted as a preference.
+const shadow811=(slot:string)=>'manual451.layout811.'+slot
+export function layout811(slot:string,seed=false){
+ const valid=(x:any)=>x?.slot===slot&&slot527(slot)===slot&&typeof x.enabled==='boolean'&&
+   typeof x.id==='string'&&x.id.length>0&&Number.isSafeInteger(x.at)&&x.at>0&&x.at<=Date.now()
  const x=get(layoutKey620(slot))
- return x?.slot===slot&&slot527(slot)===slot&&typeof x.enabled==='boolean'&&
-   typeof x.id==='string'&&Number.isSafeInteger(x.at)&&x.at<=Date.now()?x:null
+ if(valid(x)){
+   // Migrate a verified pre-8.0.11 selection once, without inferring it
+   // from a stale visible card. A later user action always wins.
+   if(seed&&!x.via811&&get(shadow811(slot))?.id!==x.id&&get(layoutKey620(slot))?.id===x.id)
+     memo(shadow811(slot),x)
+   return {choice:x,via:'已保存'}
+ }
+ const copy=get(shadow811(slot))
+ return valid(copy)?{choice:copy,via:'备用记录'}:{choice:null,via:x||copy?'记录无效':'未单独设置'}
+}
+const choice620=(slot:string)=>layout811(slot).choice
+function writeChoice811(x:any){
+ const key=layoutKey620(x.slot)
+ if(!memo(key,x)||get(key)?.id!==x.id)return false
+ // Settings writes only. Do not duplicate any samples or touch peer slots.
+ if(!memo(shadow811(x.slot),x)||get(shadow811(x.slot))?.id!==x.id){
+   if(get(key)?.id===x.id)memo(shadow811(x.slot),null)
+ }
+ return get(key)?.id===x.id
 }
 export function dataMode620(slot:string){
  const x=choice620(slot)
@@ -596,6 +638,26 @@ export function noteData620(slot:string,mode:any,frame:number,code:string,base:a
  memo(returnKey620(slot),{id:mode.id,frame,built,code,at:Date.now(),stamp,state,stat,
     kind:base?.complete?'完整':state||stat?'分项':'无数据'})
 }
+// Only an explicit settings action changes both slots. Do not guess from a
+// slot name or a previously displayed frame, and never fan out two reloads.
+export async function restorePair812(reload:()=>any){
+ if(portraitMode527()!==0||trial540()!=='B')return '请先选择标准模式和对照 B'
+ const main=choice620('默认'),light=choice620('p1')
+ if(!main?.enabled&&light?.enabled)return '默认标准、p1 轻量已设置'
+ const at=Date.now()
+ const set=(slot:string,enabled:boolean)=>({slot,enabled,via811:'设置',at,id:at+'-'+Math.random()})
+ const p=set('p1',true),a=set('默认',false)
+ if(!light?.enabled&&!writeChoice811(p))return 'p1 保存失败，请核对布局'
+ if(main?.enabled&&(choice620('默认')?.id!==main.id||!writeChoice811(a))){
+   if(!light?.enabled&&choice620('p1')?.id===p.id){
+     if(light)writeChoice811(light)
+     else {memo(layoutKey620('p1'),null);memo(shadow811('p1'),null)}
+   }
+   return '默认布局未保存，请核对两项选择'
+ }
+ if(dataMode620('默认')||!dataMode620('p1'))return '选择已变化，请核对两项布局'
+ try{await reload();return '已选择默认标准、p1 轻量，请核对桌面'}catch{return '布局已保存，等待系统启动'}
+}
 export async function chooseData620(slot:string,on:boolean,reload:()=>any,expected?:string){
  if(slot527(slot)!==slot)return '竖屏编号无效'
  if(on&&(portraitMode527()!==0||trial540()!=='B'))return '请选择标准模式和对照 B 后再试'
@@ -605,12 +667,12 @@ export async function chooseData620(slot:string,on:boolean,reload:()=>any,expect
  const retry=!!expected&&!on&&prev&&!prev.enabled&&prev.from===expected
  if(expected&&!retry&&(!prev?.enabled||prev.id!==expected))return '布局已变更'
  if(retry&&!prev.failed&&at-prev.at<45000)return '已申请标准页，请稍后核对'
- const choice={slot,at,id,enabled:on,from:on?undefined:prev?.enabled?prev.id:prev?.from}
- if(!memo(layoutKey620(slot),choice)||choice620(slot)?.id!==id)return '保存失败，未请求重载'
+ const choice={slot,at,id,enabled:on,via811:expected?'卡片':'设置',from:on?undefined:prev?.enabled?prev.id:prev?.from}
+ if(!writeChoice811(choice))return '保存失败，未请求重载'
  if(retry)repeated630(slot,at,prev.at)
  const msg='竖屏.'+slot+(on?' 已选择轻量数据':' 已申请标准页')
  try{await reload();return msg+'，请核对桌面'}catch{
-   if(choice620(slot)?.id===id)memo(layoutKey620(slot),{...choice,failed:true})
+   if(choice620(slot)?.id===id)writeChoice811({...choice,failed:true})
    return msg+'，重载请求异常'
  }
 }

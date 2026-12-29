@@ -1,6 +1,6 @@
 import { fetch, Path } from "scripting"
 
-// Loon's own icon belongs to its developer, so it isn't part of this repository. It is read from the App Store once
+// Loon's own icon belongs to its developer, so the script doesn't include it. It is read from the App Store once
 // and kept on the device, where the widgets can find it too.
 const LOOKUP = "https://itunes.apple.com/lookup?id=1373567447&country=us"
 
