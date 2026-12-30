@@ -95,7 +95,7 @@ const zh = {
 
 const en: typeof zh = {
   title: "Price Gap",
-  searchPrompt: "Search apps or paste an App Store link",
+  searchPrompt: "Search apps or paste a link",
   searchHelp: "Enter an app name and tap Search, or paste an App Store link.",
   subscriptions: "Apple Subscriptions",
   creatorStudio: "Apple Creator Studio",

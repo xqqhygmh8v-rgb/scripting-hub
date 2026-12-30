@@ -1,16 +1,20 @@
-import { Button, Device, HStack, Image, List, Rectangle, RoundedRectangle, ScrollView, Spacer, Text, useState, VStack, ZStack } from "scripting"
+import { Button, Device, HStack, Image, List, Rectangle, RoundedRectangle, ScrollView, ScrollViewReader, Spacer, Text, useEffect, useRef, useState, VStack, ZStack } from "scripting"
 import { authorName } from "../actions"
+import { dailyFeatured, heat } from "../featured"
 import { isChinese, localized, t } from "../i18n"
-import type { Hub } from "../index"
+import type { Hub } from "../hub"
 import { OFFICIAL_ID, preferredEntry } from "../registry"
 import type { Entry, Filter } from "../types"
 import { CatalogPage, compareEntries, matchesSearch, useCatalogSearch } from "./catalog"
 import type { CatalogOptions } from "./catalog"
 import { ActionPill, CatalogRow, CloseButton, EmptyView, entryName, ErrorView, flushInsets, IconTile, LoadingView, matchForEntry, RowButton, ShelfRow, StatsLine } from "./components"
 import { DetailPage } from "./detail"
-import { CARD_SHADOW, easeAnimation, formatRelativeDate, GLASS_SHADOW, glassOrMaterial, heroGradient, versionLabel } from "./theme"
+import { InstalledPage } from "./installed"
+import { SourcesPage } from "./sources"
+import { animate, CARD_SHADOW, easeAnimation, formatRelativeDate, GLASS_SHADOW, glassOrMaterial, heroGradient, versionLabel, WARNING_FILL, WARNING_INK } from "./theme"
 
-type Destination = { entry: Entry } | { catalog: CatalogOptions }
+type Destination = { entry: Entry } | { catalog: CatalogOptions } | { page: "installed" | "sources" }
+type HomeNavigation = { reselect: { current: (() => void) | undefined }; onOpenInstalled: () => void }
 type OpenEntry = (entry: Entry) => void
 const categories: { title: string; icon: string; tint: string; filter: Filter }[] = [
   { title: t.allScripts, icon: "square.grid.2x2.fill", tint: "systemBlue", filter: "all" },
@@ -33,31 +37,55 @@ function limitByRepo(entries: Entry[], perRepo: number, limit: number) {
   return selected
 }
 
-function heat(entry: Entry) {
-  return Math.log1p(entry.downloadCount) * 2 + Math.log1p(entry.stars)
-}
-
 function widgetScore(entry: Entry, now: number) {
   const updated = Date.parse(entry.versionUpdatedAt ?? entry.updatedAt ?? "") || 0
   const days = (now - updated) / 86400000
   return heat(entry) + 3 * Math.max(0, 1 - Math.max(0, days) / 60)
 }
 
-export function DiscoverPage({ app }: { app: Hub }) {
+export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation }) {
   const { term, searchable, onSubmit } = useCatalogSearch()
+  const [presented, setPresented] = useState(false)
   const [destination, setDestination] = useState<Destination>()
-  const { entries, refreshing, errors } = app.data.value
+  const scrollToTop = useRef<(() => void) | undefined>(undefined)
+  const { entries, refreshing, errors, matches, settings, needsReload } = app.data.value
   const error = errors[OFFICIAL_ID]
-  const open: OpenEntry = (entry) => setDestination({ entry })
-  const browse = (catalog: CatalogOptions) => setDestination({ catalog })
+  function push(target: Destination) {
+    setDestination(target)
+    setPresented(true)
+  }
+  const open: OpenEntry = (entry) => push({ entry })
+  const browse = (catalog: CatalogOptions) => push({ catalog })
+  function openInstalled() {
+    push({ page: "installed" })
+    home?.onOpenInstalled()
+  }
+  const updatesCount = home ? matches.filter((match) => "status" in match && match.status === "updateAvailable").length : 0
+  const pendingCount = settings.fileAccessEnabled ? settings.pending.length : 0
+  const counts = home ? [
+    updatesCount ? t.homeUpdates(updatesCount) : "",
+    pendingCount ? t.homePending(pendingCount) : "",
+  ].filter(Boolean).join(" · ") : ""
+  const showNotices = !!home && !term
+  const showReload = showNotices && needsReload
+  const showCounts = showNotices && !!counts
+  const hasNotices = showReload || showCounts
   const rows = term ? entries.filter((entry) => matchesSearch(entry, term)).sort((a, b) => compareEntries(a, b, "updated")) : []
+  const topRow = showReload ? "reload" : showCounts ? "activity" : error && entries.length ? "cache-error"
+    : term ? rows[0]?.canonicalId : entries.length ? "categories" : undefined
+  const homeReselect = home?.reselect
+  useEffect(() => {
+    if (!homeReselect) return
+    homeReselect.current = () => {
+      if (presented) setPresented(false)
+      else scrollToTop.current?.()
+    }
+    return () => { homeReselect.current = undefined }
+  }, [homeReselect, presented])
   const columnWidth = Math.min(Math.max(276, Device.screen.width - 50), 348)
   const byHeat = (a: Entry, b: Entry) => heat(b) - heat(a) || compareEntries(a, b, "updated")
-  const featureScore = (entry: Entry) => heat(entry) + (entry.trust === "official" ? 3 : 0)
   const now = Date.now()
-  const featured = term ? [] : limitByRepo(entries.filter((entry) => localized(entry.summary) &&
-    (entry.trust === "official" || entry.downloadCount >= 100 || entry.stars >= 30))
-    .sort((a, b) => featureScore(b) - featureScore(a) || compareEntries(a, b, "updated")), 1, 3)
+  const featured = term ? [] : dailyFeatured(entries, new Date(now))
   const shelves = term ? [] : [
     {
       title: t.updated, options: { title: t.updated, initialSort: "updated" } as const,
@@ -66,7 +94,7 @@ export function DiscoverPage({ app }: { app: Hub }) {
     },
     {
       title: t.popular, options: { title: t.popular, initialSort: "downloads" } as const,
-      entries: limitByRepo(entries.filter((entry) => entry.downloadScope === "release" && entry.downloadCount > 0)
+      entries: limitByRepo(entries.filter((entry) => entry.downloadCount > 0)
         .sort((a, b) => compareEntries(a, b, "downloads")), 3, 9),
     },
     {
@@ -80,21 +108,39 @@ export function DiscoverPage({ app }: { app: Hub }) {
     },
   ]
 
-  return (
-    <List listStyle="plain" navigationTitle={t.title} searchable={searchable} onSubmit={onSubmit} refreshable={app.refreshAll}
-      toolbar={{ cancellationAction: <CloseButton action={app.close} /> }}
+  const destinationContent = destination && (
+    "entry" in destination ? <DetailPage app={app} entry={destination.entry} />
+      : "catalog" in destination ? <CatalogPage app={app} {...destination.catalog} />
+      : destination.page === "installed" ? <InstalledPage app={app} /> : <SourcesPage app={app} />
+  )
+  const empty = !entries.length ? refreshing.length ? <LoadingView /> : error ? <ErrorView message={error} retry={app.refreshAll} />
+    : <EmptyView title={t.noIndex} description={t.noIndexHint} />
+    : term && !rows.length ? <EmptyView title={t.noResults} description={t.noResultsHint} icon="magnifyingglass" /> : undefined
+  const list = (
+    <List listStyle="plain" navigationTitle={t.title}
+      searchable={searchable}
+      onSubmit={onSubmit} refreshable={app.refreshAll}
+      toolbar={home ? { topBarTrailing: [
+        <Button key="installed" title={t.installed}
+          systemImage={counts ? "tray.2.fill" : "tray.2"}
+          accessibilityLabel={counts ? `${t.installed} · ${counts}` : t.installed} action={openInstalled} />,
+        <Button key="settings" title={t.settings} systemImage="gearshape" action={() => push({ page: "sources" })} />,
+      ] } : app.close ? { cancellationAction: <CloseButton action={app.close} /> } : undefined}
       navigationDestination={{
-        isPresented: !!destination, onChanged: (presented) => { if (!presented) setDestination(undefined) },
-        content: destination ? "entry" in destination ? <DetailPage app={app} entry={destination.entry} />
-          : <CatalogPage app={app} {...destination.catalog} /> : <Text> </Text>,
+        isPresented: presented, onChanged: setPresented,
+        content: destinationContent ?? <VStack />,
       }}
-      overlay={!entries.length ? refreshing.length ? <LoadingView /> : error ? <ErrorView message={error} retry={app.refreshAll} />
-        : <EmptyView title={t.noIndex} description={t.noIndexHint} />
-        : term && !rows.length ? <EmptyView title={t.noResults} description={t.noResultsHint} icon="magnifyingglass" /> : undefined}>
-      {error && entries.length ? <Text font="footnote" foregroundStyle="secondaryLabel">{error + " " + t.cached}</Text> : null}
+      overlay={hasNotices ? undefined : empty}>
+      {showReload ? <HomeNotice key="reload" text={t.homeReload} /> : null}
+      {showCounts ? <HomeNotice key="activity" text={counts} onOpen={openInstalled} /> : null}
+      {hasNotices && empty ? (
+        <VStack listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden"
+          frame={{ maxWidth: "infinity", minHeight: 280 }}>{empty}</VStack>
+      ) : null}
+      {error && entries.length ? <Text key="cache-error" font="footnote" foregroundStyle="secondaryLabel">{error + " " + t.cached}</Text> : null}
       {term ? rows.map((entry) => <CatalogRow key={entry.canonicalId} app={app} entry={entry} onOpen={() => open(entry)} />) : null}
       {!term && entries.length ? (
-        <ScrollView axes="horizontal" scrollIndicator="never" listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden">
+        <ScrollView key="categories" axes="horizontal" scrollIndicator="never" listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden">
           <HStack spacing={9} padding={{ horizontal: 20, vertical: 6 }}>
             {categories.map(({ title, icon, tint, filter }) => (
               <Button key={filter} buttonStyle="plain" action={() => { HapticFeedback.selection(); browse({ title, initialFilter: filter }) }}>
@@ -132,6 +178,39 @@ export function DiscoverPage({ app }: { app: Hub }) {
         </VStack>
       ) : null}
     </List>
+  )
+  if (!home || typeof ScrollViewReader !== "function") return list
+  return <ScrollViewReader>
+    {(proxy) => {
+      scrollToTop.current = topRow && typeof proxy?.scrollTo === "function"
+        ? () => animate(() => proxy.scrollTo(topRow, "top"), false) : undefined
+      return list
+    }}
+  </ScrollViewReader>
+}
+
+function HomeNotice({ text, onOpen }: { text: string; onOpen?: () => void }) {
+  return (
+    <VStack padding={{ horizontal: 20, vertical: 4 }} listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden"
+      {...easeAnimation(text)}>
+      {onOpen ? (
+        <RowButton onOpen={() => { HapticFeedback.selection(); onOpen() }}>
+          <HStack spacing={10} padding={{ horizontal: 16, vertical: 10 }} frame={{ minHeight: 44, maxWidth: "infinity", alignment: "leading" }}
+            {...glassOrMaterial({ type: "rect", cornerRadius: 16, style: "continuous" })} shadow={GLASS_SHADOW}>
+            <Image systemName="arrow.triangle.2.circlepath" font="subheadline" foregroundStyle="accentColor" accessibilityHidden />
+            <Text font="subheadline" fontWeight="semibold" fixedSize={{ horizontal: false, vertical: true }}>{text}</Text>
+            <Spacer minLength={0} />
+            <Image systemName="chevron.right" font="footnote" fontWeight="semibold" foregroundStyle="secondaryLabel" accessibilityHidden />
+          </HStack>
+        </RowButton>
+      ) : (
+        <HStack spacing={10} padding={{ horizontal: 16, vertical: 8 }} frame={{ maxWidth: "infinity", alignment: "leading" }}
+          background={<RoundedRectangle cornerRadius={12} style="continuous" fill={WARNING_FILL} />}>
+          <Image systemName="arrow.clockwise.circle.fill" font="subheadline" foregroundStyle={WARNING_INK} accessibilityHidden />
+          <Text font="footnote" fontWeight="regular" foregroundStyle={WARNING_INK} fixedSize={{ horizontal: false, vertical: true }}>{text}</Text>
+        </HStack>
+      )}
+    </VStack>
   )
 }
 

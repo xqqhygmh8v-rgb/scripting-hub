@@ -1,4 +1,4 @@
-import { Button, Navigation, NavigationStack, Script, Tab, TabView, useEffect, useObservable, useState, Widget } from "scripting"
+import { Button, Device, Label, Navigation, NavigationStack, Script, Tab, TabView, useEffect, useObservable, useState, VStack, Widget } from "scripting"
 import { readLoonIcon } from "./icon"
 import { cachedLoon, loadLoon, LoonData, modeLabel, switchMember, switchMode, testNode } from "./loon"
 import { listPlanViews, syncDuePlans } from "./plans"
@@ -8,6 +8,15 @@ import { PoliciesPage } from "./pages/policies"
 import { SettingsPage } from "./pages/settings"
 import { AppState } from "./pages/shared"
 import { UsagePage } from "./pages/usage"
+
+const hasTabs = parseInt(Device.systemVersion, 10) >= 18
+
+// iOS 17 shows a blank page for Tab, so the page carries its own label there.
+function tabPage(title: string, systemImage: string, value: number, content: JSX.Element) {
+  return hasTabs
+    ? <Tab title={title} systemImage={systemImage} value={value}>{content}</Tab>
+    : <VStack tag={value} tabItem={<Label title={title} systemImage={systemImage} />} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>{content}</VStack>
+}
 
 // Which tab a widget opens. Some of these names come from widgets made by earlier versions.
 const TABS: Record<string, number> = { home: 0, connection: 0, activity: 0, policies: 1, routes: 1, usage: 2, plans: 2, studio: 3 }
@@ -114,26 +123,10 @@ function App() {
 
   return (
     <TabView selection={tab} preferredColorScheme="dark">
-      <Tab title="概览" systemImage="gauge.with.dots.needle.67percent" value={0}>
-        <NavigationStack>
-          <HomePage app={app} isConnecting={page === "connection"} showsActivity={page === "activity"} />
-        </NavigationStack>
-      </Tab>
-      <Tab title="策略组" systemImage="arrow.triangle.branch" value={1}>
-        <NavigationStack>
-          <PoliciesPage app={app} initialGroup={group} />
-        </NavigationStack>
-      </Tab>
-      <Tab title="用量" systemImage="chart.bar.fill" value={2}>
-        <NavigationStack>
-          <UsagePage app={app} />
-        </NavigationStack>
-      </Tab>
-      <Tab title="设置" systemImage="gearshape.fill" value={3}>
-        <NavigationStack>
-          <SettingsPage app={app} />
-        </NavigationStack>
-      </Tab>
+      {tabPage("概览", "gauge.with.dots.needle.67percent", 0, <NavigationStack><HomePage app={app} isConnecting={page === "connection"} showsActivity={page === "activity"} /></NavigationStack>)}
+      {tabPage("策略组", "arrow.triangle.branch", 1, <NavigationStack><PoliciesPage app={app} initialGroup={group} /></NavigationStack>)}
+      {tabPage("用量", "chart.bar.fill", 2, <NavigationStack><UsagePage app={app} /></NavigationStack>)}
+      {tabPage("设置", "gearshape.fill", 3, <NavigationStack><SettingsPage app={app} /></NavigationStack>)}
     </TabView>
   )
 }

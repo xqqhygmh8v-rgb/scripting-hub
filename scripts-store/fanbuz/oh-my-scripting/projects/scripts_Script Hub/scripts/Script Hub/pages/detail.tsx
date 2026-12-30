@@ -1,17 +1,16 @@
 import { Button, EmptyView, HStack, Image, List, Markdown, Menu, NavigationStack, Rectangle, RoundedRectangle, ScrollView, Section, Spacer, Text, useEffect, useState, VStack } from "scripting"
 import { authorName, editLocal, installUrl, openExternal, permissionLabel, permissionsText } from "../actions"
 import { isChinese, locale, localized, t } from "../i18n"
-import type { Hub } from "../index"
-import { HUB_NAME } from "../installed"
+import type { Hub } from "../hub"
+import { currentHubName } from "../installed"
 import { detailEntry, OFFICIAL_ID } from "../registry"
 import { loadChangelog, loadReadme, sanitizeMarkdown } from "../readme"
 import { stripMarkdown } from "../safe"
 import type { Entry, InstallRecord, LocalScript } from "../types"
 import { ActionPill, buildMetrics, CloseButton, entryName, ErrorView, IconTile, LoadingView, localName, matchForEntry, MetricStrip, RowButton, statusText, TrustBadge } from "./components"
-import { animate, buildCommitNoiseSet, capabilityMeta, detailHeroTint, formatBytes, formatCount, formatRelativeDate, GLASS_SHADOW, glassOrMaterial, pickUpdateSummary, springAnimation, versionLabel } from "./theme"
+import { animate, buildCommitNoiseSet, capabilityMeta, detailHeroTint, formatBytes, formatCount, formatRelativeDate, GLASS_SHADOW, glassOrMaterial, pickUpdateSummary, springAnimation, versionLabel, WARNING_FILL, WARNING_INK } from "./theme"
 
-const WARNING_INK = { light: "#994300", dark: "#FFBA74" } as const
-const WARNING_FILL = { light: "rgba(255,149,0,0.13)", dark: "rgba(255,159,10,0.16)" } as const
+type DetailSheet = { kind: "readme" | "versions"; entry: Entry; session: number }
 
 export function recordSummary(record: InstallRecord) {
   const from = versionLabel(record.fromVersion)
@@ -21,8 +20,10 @@ export function recordSummary(record: InstallRecord) {
 }
 
 export function DetailPage({ app, entry: initial, local: selected }: { app: Hub; entry: Entry; local?: LocalScript }) {
-  const [sheet, setSheet] = useState<"readme" | "versions">()
+  const [sheet, setSheet] = useState<DetailSheet>()
+  const [sheetPresented, setSheetPresented] = useState(false)
   const [choosing, setChoosing] = useState(false)
+  const [chosenEntry, setChosenEntry] = useState<Entry>()
   const [toast, setToast] = useState("")
   const { entries, settings, snapshots, matches, locals, history } = app.data.value
   const requested = snapshots[initial.sourceId]?.entries.find((item) => item.canonicalId === initial.canonicalId) ?? initial
@@ -57,7 +58,11 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
     [t.capabilitiesAdded, entry.capabilitiesAdded.map((key) => isChinese ? capabilityMeta(key).zh : capabilityMeta(key).en)],
     [t.capabilitiesRemoved, entry.capabilitiesRemoved.map((key) => isChinese ? capabilityMeta(key).zh : capabilityMeta(key).en)],
   ] as const
-  const closeSheet = () => setSheet(undefined)
+  function openSheet(kind: DetailSheet["kind"]) {
+    setSheet((previous) => ({ kind, entry, session: (previous?.session ?? 0) + 1 }))
+    setSheetPresented(true)
+  }
+  const closeSheet = () => setSheetPresented(false)
   const metrics = buildMetrics(entry, match, method)
   const homepageHost = (() => {
     if (!entry.homepage) return ""
@@ -78,12 +83,12 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
       ) } : undefined}
       navigationDestination={{
         isPresented: choosing, onChanged: setChoosing,
-        content: choosing ? <ChooseLocal app={app} entry={entry} close={() => setChoosing(false)} /> : <Text> </Text>,
+        content: chosenEntry ? <ChooseLocal app={app} entry={chosenEntry} close={() => setChoosing(false)} /> : <VStack />,
       }}
       sheet={{
-        isPresented: !!sheet, onChanged: (presented) => { if (!presented) closeSheet() },
-        content: sheet === "readme" ? <ReadmeSheet entry={entry} close={closeSheet} />
-          : sheet === "versions" ? <VersionHistorySheet entry={entry} close={closeSheet} /> : <EmptyView />,
+        isPresented: sheetPresented, onChanged: setSheetPresented,
+        content: sheet?.kind === "readme" ? <ReadmeSheet key={sheet.session} entry={sheet.entry} close={closeSheet} />
+          : sheet?.kind === "versions" ? <VersionHistorySheet key={sheet.session} entry={sheet.entry} close={closeSheet} /> : <EmptyView />,
       }}>
       <Section>
         <VStack alignment="leading" spacing={12} padding={{ vertical: 8 }}
@@ -99,13 +104,13 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
           <HStack spacing={10}>
             <ActionPill app={app} entry={requested} match={match} variant="prominent" />
             <Button buttonStyle="borderless" accessibilityLabel={favorite ? t.unfavorite : t.favorite}
-              action={() => { HapticFeedback.selection(); animate(() => app.favorite(requested)) }}>
+              action={() => { HapticFeedback.selection(); animate(() => app.favorite(requested, !favorite)) }}>
               <VStack frame={{ minWidth: 44, minHeight: 44 }} contentShape="rect" {...springAnimation(favorite)}>
                 <Image systemName={favorite ? "bookmark.fill" : "bookmark"} foregroundStyle={favorite ? "systemOrange" : "accentColor"}
                   font="body" frame={{ width: 36, height: 36 }} {...glassOrMaterial("capsule")} shadow={GLASS_SHADOW} />
               </VStack>
             </Button>
-            {local && local.name !== HUB_NAME ? (
+            {local && local.name !== currentHubName() ? (
               <Button buttonStyle="borderless" accessibilityLabel={t.edit} action={() => { HapticFeedback.selection(); void editLocal(local) }}>
                 <VStack frame={{ minWidth: 44, minHeight: 44 }} contentShape="rect">
                   <Image systemName="pencil" foregroundStyle="accentColor"
@@ -136,7 +141,7 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
             <HStack spacing={12}>
               <Text font="title3" fontWeight="bold" lineLimit={1}>{t.whatsNew}</Text>
               <Spacer />
-              {hasVersions ? <Button title={t.versionHistory} buttonStyle="borderless" action={() => setSheet("versions")} /> : null}
+              {hasVersions ? <Button title={t.versionHistory} buttonStyle="borderless" action={() => openSheet("versions")} /> : null}
             </HStack>
             {version || updated ? (
               <HStack spacing={12}>
@@ -173,7 +178,7 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
             ) : null}
             {entry.tags.length ? <Text font="footnote" foregroundStyle="secondaryLabel">{entry.tags.join(" · ")}</Text> : null}
           </VStack>
-          {hasReadme ? <Button title={t.readReadme} systemImage="doc.text" action={() => setSheet("readme")} /> : null}
+          {hasReadme ? <Button title={t.readReadme} systemImage="doc.text" action={() => openSheet("readme")} /> : null}
         </Section>
       ) : null}
 
@@ -191,7 +196,10 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
         {last ? <InfoRow label={t.lastOperation} value={[recordSummary(last), formatRelativeDate(last.at, isChinese), t[last.status]].join(" · ")} /> : null}
         {local && linked ? <Button title={t.unlink} role="destructive" systemImage="link.badge.minus" action={() => app.unbind(local)} /> : null}
         {!local && weakLocal ? <Button title={t.link} systemImage="link" action={() => app.bind(entry, weakLocal)} /> : null}
-        {!local && !weakLocal && locals.length ? <Button title={t.link} systemImage="link" action={() => setChoosing(true)} /> : null}
+        {!local && !weakLocal && locals.length ? <Button title={t.link} systemImage="link" action={() => {
+          setChosenEntry(entry)
+          setChoosing(true)
+        }} /> : null}
         {weakLocal ? <Text font="footnote" foregroundStyle="secondaryLabel">{t.weakHint}</Text> : null}
       </Section>
     </List>

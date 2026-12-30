@@ -9,7 +9,7 @@
     "en": "Loon dashboard, policy switcher and data usage tracker, with instrument-style widgets for the Home Screen, Lock Screen and Control Center. Inspired by your98k’s Stash Panel.",
     "zh": "Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。"
   },
-  "version": "1.0.4",
+  "version": "1.0.5",
   "entry": "index.tsx",
   "icon": "gauge.with.dots.needle.67percent",
   "color": "rgba(28, 28, 30, 1)",

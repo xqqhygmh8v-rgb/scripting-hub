@@ -77,15 +77,15 @@ export function PriceRowContent({ row, home, note }: { row: Omit<Row, "converted
       <VStack alignment="leading" spacing={2}>
         <Text lineLimit={2}>{regionName(row.region)}</Text>
         <HStack alignment="firstTextBaseline" spacing={4}>
-          <Text font="subheadline" foregroundStyle="secondaryLabel" monospacedDigit>{row.price}</Text>
+          <Text font="subheadline" foregroundStyle="secondaryLabel" monospacedDigit lineLimit={1} minScaleFactor={0.8}>{row.price}</Text>
           {hint ? <Text font="caption" foregroundStyle="secondaryLabel">{hint}</Text> : null}
         </HStack>
         {note ? <Text font="caption" foregroundStyle="secondaryLabel">{note}</Text> : null}
       </VStack>
-      <Spacer />
+      <Spacer minLength={0} />
       <VStack alignment="trailing" spacing={2} layoutPriority={1}>
         {row.converted !== undefined ? (
-          <Text fontWeight="semibold" monospacedDigit lineLimit={1}>{formatMoney(row.converted, home.currency)}</Text>
+          <Text fontWeight="semibold" monospacedDigit lineLimit={1} minScaleFactor={0.8}>{formatMoney(row.converted, home.currency)}</Text>
         ) : null}
         {isHome ? (
           <ReferenceTag />

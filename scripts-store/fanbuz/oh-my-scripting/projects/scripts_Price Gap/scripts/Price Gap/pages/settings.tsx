@@ -1,10 +1,30 @@
-import { Button, HStack, Image, List, Navigation, NavigationStack, Picker, Section, Spacer, Text, useState } from "scripting"
+import { Button, HStack, Image, List, Navigation, NavigationStack, Picker, Script, Section, Spacer, Text, useState } from "scripting"
 import { regionName, t } from "../i18n"
 import { DEFAULT_REGIONS, Region, REGION_GROUPS, REGIONS } from "../regions"
 import { loadSettings, saveSettings, Settings, withHome } from "../store"
 import { ReferenceTag, RegionBadge } from "./components"
 
-export function SettingsPage() {
+// Sheet is a view modifier with no standalone export to probe. Home Screen support
+// identifies new hosts, while an embedded Home view already knows its host supports sheets.
+export function hasHomeTabEvents(script: typeof Script): script is typeof Script & {
+  onHomeTabEvent: (listener: (event: "selected" | "reselected" | "deselected") => void) => () => void
+} {
+  return "onHomeTabEvent" in script && typeof script.onHomeTabEvent === "function"
+}
+
+export const usesSettingsSheet = (isHome: boolean) => isHome || hasHomeTabEvents(Script)
+
+export async function presentLegacySettings(onClose: () => void) {
+  if (typeof Navigation.present !== "function") return
+  try {
+    await Navigation.present(<SettingsPage />)
+  } catch {
+    // The calling view may have closed while presentation was pending.
+  }
+  onClose()
+}
+
+export function SettingsPage({ onClose }: { onClose?: () => void }) {
   const dismiss = Navigation.useDismiss()
   const [settings, setSettings] = useState(loadSettings)
   const [query, setQuery] = useState("")
@@ -14,16 +34,21 @@ export function SettingsPage() {
   const term = query.trim().toLowerCase()
   const matches = (region: Region) => [region.code, region.currency, region.zh, region.en].some((text) => text.toLowerCase().includes(term))
 
-  function update(next: Settings) {
-    saveSettings(next)
-    setSettings(next)
+  function update(edit: (current: Settings) => Settings) {
+    setSettings(saveSettings(edit))
   }
 
-  const setRegions = (codes: string[]) => update({ ...settings, regions: withHome(codes, settings.home) })
+  const setRegions = (codes: string[]) => update((current) => ({ ...current, regions: withHome(codes, current.home) }))
 
   function toggle(region: Region) {
     HapticFeedback.selection()
-    setRegions(isSelected(region) ? settings.regions.filter((code) => code !== region.code) : [...settings.regions, region.code])
+    update((current) => ({
+      ...current,
+      regions: withHome(
+        current.regions.includes(region.code) ? current.regions.filter((code) => code !== region.code) : [...current.regions, region.code],
+        current.home,
+      ),
+    }))
   }
 
   return (
@@ -31,13 +56,14 @@ export function SettingsPage() {
       <List
         navigationTitle={t.settingsTitle}
         navigationBarTitleDisplayMode="inline"
+        onAppear={() => setSettings(loadSettings())}
         searchable={{ value: query, onChanged: setQuery, prompt: t.regionPrompt, placement: "navigationBarDrawerAlwaysDisplay" }}
-        toolbar={{ confirmationAction: <Button title={t.done} action={() => dismiss()} /> }}
+        toolbar={{ confirmationAction: <Button title={t.done} action={onClose ?? (() => dismiss())} /> }}
       >
         {term ? null : (
           <>
             <Section footer={<Text>{t.homeNote}</Text>}>
-              <Picker title={t.home} pickerStyle="navigationLink" value={settings.home} onChanged={(home: string) => update({ home, regions: withHome(settings.regions, home) })}>
+              <Picker title={t.home} pickerStyle="navigationLink" value={settings.home} onChanged={(home: string) => update((current) => ({ ...current, home, regions: withHome(current.regions, home) }))}>
                 {REGIONS.map((region) => (
                   <Text key={region.code} tag={region.code}>
                     {regionName(region)}
@@ -45,15 +71,9 @@ export function SettingsPage() {
                 ))}
               </Picker>
             </Section>
-            <Section header={<Text>{t.compared}</Text>}>
-              <HStack spacing={20}>
-                <Text foregroundStyle="secondaryLabel" monospacedDigit>
-                  {t.selected(settings.regions.length, REGIONS.length)}
-                </Text>
-                <Spacer />
-                <Button title={t.restore} buttonStyle="borderless" action={() => setRegions(DEFAULT_REGIONS)} />
-                <Button title={allSelected ? t.deselectAll : t.selectAll} buttonStyle="borderless" action={() => setRegions(allSelected ? [] : REGIONS.map((region) => region.code))} />
-              </HStack>
+            <Section header={<Text>{t.compared}</Text>} footer={<Text>{t.selected(settings.regions.length, REGIONS.length)}</Text>}>
+              <Button title={t.restore} action={() => setRegions(DEFAULT_REGIONS)} />
+              <Button title={allSelected ? t.deselectAll : t.selectAll} action={() => setRegions(allSelected ? [] : REGIONS.map((region) => region.code))} />
             </Section>
           </>
         )}
@@ -78,7 +98,7 @@ function RegionRow({ region, isHome, isSelected, onToggle }: { region: Region; i
   const content = (
     <HStack spacing={10} contentShape="rect" accessibilityElement="combine">
       <RegionBadge region={region} isHome={isHome} />
-      <Text>{regionName(region)}</Text>
+      <Text fixedSize={{ horizontal: false, vertical: true }}>{regionName(region)}</Text>
       <Spacer />
       {isHome ? <ReferenceTag /> : null}
       <Text foregroundStyle="secondaryLabel">{region.currency}</Text>

@@ -1,4 +1,6 @@
-# Wall Gallery · 壁纸画廊
+# Wall Gallery | 壁纸画廊
+
+[![Downloads · 下载次数](https://img.shields.io/github/downloads/fanbuz/oh-my-scripting/wall-gallery.scripting?label=downloads&color=6236FF)](https://github.com/fanbuz/oh-my-scripting/releases)
 
 Daily Bing photography and Wallhaven wallpapers for iPhone and iPad. Browse the gallery, swipe through a deck, or preview a photo on a simulated Lock Screen or Home Screen.
 
@@ -8,7 +10,7 @@ Daily Bing photography and Wallhaven wallpapers for iPhone and iPad. Browse the 
 
 > Images are rendered from the script's own code. The pictures shown are generated samples, not Bing or Wallhaven images.<br>图片由脚本代码生成。图中画面为生成的示例，并非必应或 Wallhaven 的图片。
 
-[Import into Scripting · 导入 Scripting](https://scripting.fun/import_scripts?urls=%5B%22https%3A%2F%2Fgithub.com%2Ffanbuz%2Foh-my-scripting%2Freleases%2Fdownload%2Fwall-gallery-v1.0.1%2Fwall-gallery.scripting%22%5D) · [Download package · 下载包](https://github.com/fanbuz/oh-my-scripting/releases/download/wall-gallery-v1.0.1/wall-gallery.scripting)
+**[Import · 导入](https://scripting.fun/import_scripts?urls=%5B%22https%3A%2F%2Fgithub.com%2Ffanbuz%2Foh-my-scripting%2Freleases%2Flatest%2Fdownload%2Fwall-gallery.scripting%22%5D)** | [All scripts · 全部脚本](../../README.md)
 
 ## Gallery and widget | 画廊与小组件
 

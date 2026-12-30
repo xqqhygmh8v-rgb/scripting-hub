@@ -18,6 +18,7 @@ Compare app and in-app purchase prices across 49 regions, converted to your curr
 - **Apple subscriptions.** Open Apple Subscriptions to compare iCloud+, Apple Music, Apple TV, Apple Arcade, Apple Fitness+, Apple News+, Apple One, and Apple Creator Studio. Each plan shows verified regional prices, the date they were checked, and links to Apple’s offers.<br>**Apple 订阅比价。** 在首页比较 iCloud+、Apple Music、Apple TV、Apple Arcade、Apple Fitness+、Apple News+、Apple One 和 Apple 创作坊。每个方案都会列出已核实的地区价格、核对日期和 Apple 官方方案入口。
 - **Same item, every region.** Purchases are matched by ID, so different names in different regions don't matter.<br>**同一项目，逐区对比。** 内购按编号匹配，各地区名称不同也不影响。
 - **Watch in widgets.** Tap the star to show an item on the home page and in Home Screen and Lock Screen widgets. A small widget shows the first item. Enter a number as its parameter to pick another.<br>**小组件关注。** 点星标后，项目会显示在首页以及桌面、锁屏小组件中。小号小组件默认显示第一项，在参数中填写数字可切换。
+- **Scripting Home tab.** Requires Scripting PRO and version 3.2.1+. Enable **Show Home Tab** in Scripting Settings and pick Price Gap to keep your watchlist and search pinned directly on the bottom tab bar. Everything else works in the free version.<br>**Scripting 首页标签页。** 需 Scripting PRO，版本 3.2.1+。开启「显示 Home 标签页」并选择价差，即可将关注列表和比价搜索常驻在底栏首页。其他功能用免费版即可。
 
 ## Widgets | 小组件
 

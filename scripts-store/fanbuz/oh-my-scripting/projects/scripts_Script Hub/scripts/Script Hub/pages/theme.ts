@@ -1,3 +1,4 @@
+import { Device } from "scripting"
 import { sanitizeDisplayText, stripMarkdown } from "../safe"
 import type { systemColorNames } from "../safe"
 import type { Entry } from "../types"
@@ -66,6 +67,8 @@ function whiteContrast(rgb: RGB) {
 }
 
 export const VERIFIED_COLOR = { light: "#1B7F37", dark: "systemGreen" } as const
+export const WARNING_INK = { light: "#994300", dark: "#FFBA74" } as const
+export const WARNING_FILL = { light: "rgba(255,149,0,0.13)", dark: "rgba(255,159,10,0.16)" } as const
 export const ICON_BORDER = { light: "rgba(0,0,0,0.08)", dark: "rgba(255,255,255,0.16)" } as const
 export const CARD_SHADOW = { color: "rgba(0,0,0,0.14)", radius: 14, x: 0, y: 7 } as const
 export const GLASS_SHADOW = { color: "rgba(0,0,0,0.08)", radius: 6, x: 0, y: 2 } as const
@@ -81,7 +84,7 @@ type RuntimeAnimation = {
 }
 
 export function supportsGlass(): boolean {
-  return typeof (globalThis as unknown as RuntimeGlass).UIGlass?.regular === "function"
+  return parseInt(Device.systemVersion, 10) >= 26 && typeof (globalThis as unknown as RuntimeGlass).UIGlass?.regular === "function"
 }
 
 export function glassOrMaterial(shape: GlassShape): Record<string, unknown> {
@@ -219,7 +222,7 @@ const capabilityNames: Record<string, { en: string; zh: string; icon: string }> 
   app_intents: shortcuts,
   intent: shortcuts,
   keyboard: { en: "Keyboard", zh: "键盘", icon: "keyboard" },
-  home_screen: { en: "Home Screen", zh: "主屏幕", icon: "house" },
+  home_screen: { en: "Home Tab", zh: "首页标签", icon: "house" },
   notification: { en: "Notifications", zh: "通知", icon: "bell" },
   alarm_live_activity: { en: "Alarm Activity", zh: "闹钟实时活动", icon: "alarm" },
   translation_ui_provider: { en: "Translation", zh: "翻译", icon: "character.bubble" },

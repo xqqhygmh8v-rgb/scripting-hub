@@ -3,8 +3,8 @@ import { locale, regionName, t } from "./i18n"
 import { SAVING_COLOR } from "./pages/components"
 import { formatMoney, formatPercent } from "./pricing"
 import { findRegion } from "./regions"
-import { loadSettings } from "./store"
-import { loadWatches, refreshWatch, RegionPrice, shortName, updateWatch, Watch } from "./watch"
+import { loadSettings, settingsKey } from "./store"
+import { loadWatches, refreshWatch, RegionPrice, shortName, updateWatch, Watch, watchNeedsRefresh } from "./watch"
 
 const HOUR = 60 * 60 * 1000
 const MAX_AGE = 12 * HOUR
@@ -114,6 +114,7 @@ function RegionRow({ row, watch }: { row: RegionPrice; watch: Watch }) {
 }
 
 function Summary({ watch }: { watch: Watch }) {
+  const saved = saving(watch)
   return (
     <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>
       <Text font="subheadline" fontWeight="semibold" lineLimit={2}>
@@ -129,9 +130,9 @@ function Summary({ watch }: { watch: Watch }) {
       <Text font="title2" fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.6} widgetAccentable>
         {price(watch)}
       </Text>
-      {saving(watch) ? (
+      {saved ? (
         <Text font="caption" fontWeight="semibold" foregroundStyle={savingColor} lineLimit={1}>
-          {saving(watch)}
+          {saved}
         </Text>
       ) : null}
     </VStack>
@@ -170,20 +171,20 @@ function Several({ watches, total }: { watches: Watch[]; total: number }) {
   const rows = watches.flatMap((watch, index) => [index ? <Divider key={`divider-${index}`} /> : null, <Row key={index} watch={watch} spacing={spacing} />])
   return (
     <VStack spacing={0} padding={{ horizontal: 16, vertical: isLarge ? 14 : 9 }} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: isLarge ? "top" : "center" }}>
-      {isLarge ? <Header watches={watches} hidden={total - watches.length} /> : null}
+      {isLarge ? <Header watches={watches} remaining={total - watches.length} /> : null}
       {rows}
     </VStack>
   )
 }
 
-function Header({ watches, hidden }: { watches: Watch[]; hidden: number }) {
+function Header({ watches, remaining }: { watches: Watch[]; remaining: number }) {
   const oldest = new Date(Math.min(...watches.map((watch) => watch.updatedAt)))
   const updated = t.updated(oldest.toLocaleDateString(locale, { month: "long", day: "numeric" }))
   return (
     <HStack font="caption" foregroundStyle="secondaryLabel" padding={{ bottom: 6 }}>
       <Text fontWeight="semibold">{`${t.title} · ${findRegion(watches[0].home)!.currency}`}</Text>
       <Spacer />
-      <Text>{hidden > 0 ? t.moreItems(hidden) : updated}</Text>
+      <Text>{remaining > 0 ? t.moreItems(remaining) : updated}</Text>
     </HStack>
   )
 }
@@ -196,13 +197,13 @@ function visibleWatches(watches: Watch[]): Watch[] {
 
 // Checking every region takes a while, so each update refreshes only the item that is most out of date.
 async function refreshOldest(watches: Watch[]) {
-  const { home } = loadSettings()
-  // Prices saved for another reference region, or by version 1.0, are out of date right away.
-  const age = (watch: Watch) => (watch.home === home && watch.next ? Date.now() - watch.updatedAt : Infinity)
-  const [oldest] = [...watches].sort((a, b) => age(b) - age(a) || 0)
-  if (!oldest || age(oldest) < MAX_AGE) return
-  const fresh = await Promise.race([refreshWatch(oldest), new Promise<undefined>((resolve) => setTimeout(resolve, TIME_LIMIT))])
-  if (fresh) updateWatch(fresh)
+  const settings = loadSettings()
+  const key = settingsKey(settings)
+  const age = (watch: Watch) => watchNeedsRefresh(watch, settings, key, Infinity) ? Infinity : Date.now() - watch.updatedAt
+  const [oldest] = watches.filter((watch) => age(watch) >= MAX_AGE).sort((a, b) => age(b) - age(a) || a.updatedAt - b.updatedAt)
+  if (!oldest) return
+  const fresh = await Promise.race([refreshWatch(oldest, settings), new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), TIME_LIMIT))])
+  if (fresh) updateWatch(fresh, oldest)
 }
 
 async function run() {

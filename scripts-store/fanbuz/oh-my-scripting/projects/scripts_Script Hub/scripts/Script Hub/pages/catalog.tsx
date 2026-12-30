@@ -1,6 +1,6 @@
-import { Button, List, Menu, Section, Text, useRef, useState } from "scripting"
+import { Button, List, Menu, Section, Text, useRef, useState, VStack } from "scripting"
 import { t } from "../i18n"
-import type { Hub } from "../index"
+import type { Hub } from "../hub"
 import { OFFICIAL_ID, preferredEntry } from "../registry"
 import type { Entry, Filter, Sort, Source } from "../types"
 import { CatalogRow, EmptyView, entryName, ErrorView, LoadingView } from "./components"
@@ -61,6 +61,7 @@ export function useCatalogSearch() {
 export function CatalogPage({ app, title, source, initialFilter = "all", initialSort = "updated", initialTag = "" }: CatalogOptions & { app: Hub }) {
   const { term, searchable, onSubmit } = useCatalogSearch()
   const [opened, setOpened] = useState<Entry>()
+  const [presented, setPresented] = useState(false)
   const [filter, setFilter] = useState<Filter>(initialFilter)
   const [sort, setSort] = useState<Sort>(initialSort)
   const [tag, setTag] = useState(initialTag)
@@ -97,8 +98,8 @@ export function CatalogPage({ app, title, source, initialFilter = "all", initial
     <List listStyle="plain" navigationTitle={pageTitle} navigationBarTitleDisplayMode="inline"
       searchable={searchable} onSubmit={onSubmit} refreshable={refresh}
       navigationDestination={{
-        isPresented: !!opened, onChanged: (presented) => { if (!presented) setOpened(undefined) },
-        content: opened ? <DetailPage app={app} entry={opened} /> : <Text> </Text>,
+        isPresented: presented, onChanged: setPresented,
+        content: opened ? <DetailPage app={app} entry={opened} /> : <VStack />,
       }}
       toolbar={{ topBarTrailing: (
         <Menu title={t.filters} systemImage="line.3.horizontal.decrease.circle">
@@ -124,7 +125,10 @@ export function CatalogPage({ app, title, source, initialFilter = "all", initial
         : <EmptyView title={t.noIndex} description={t.noIndexHint} />
         : !rows.length ? <EmptyView title={t.noResults} description={t.noResultsHint} icon="magnifyingglass" /> : undefined}>
       {error && available.length ? <Text font="footnote" foregroundStyle="secondaryLabel">{error + " " + t.cached}</Text> : null}
-      {rows.map((entry) => <CatalogRow key={entry.canonicalId} app={app} entry={entry} onOpen={() => setOpened(entry)} />)}
+      {rows.map((entry) => <CatalogRow key={entry.canonicalId} app={app} entry={entry} onOpen={() => {
+        setOpened(entry)
+        setPresented(true)
+      }} />)}
     </List>
   )
 }

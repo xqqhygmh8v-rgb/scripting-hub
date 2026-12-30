@@ -3,5 +3,16 @@
   "icon": "film",
   "color": "#7A3938",
   "version": "0.3.5",
-  "description": "查豆瓣影视、图书和音乐，浏览评论，把喜欢的海报或封面放上主屏幕。"
+  "description": "查豆瓣影视、图书和音乐，浏览评论，把喜欢的海报或封面放上主屏幕。",
+  "localizedNames": {
+    "en": "Douban Movies, Books & Music",
+    "zh": "豆瓣书影音"
+  },
+  "localizedDescriptions": {
+    "en": "Look up movies, books and music on Douban, read reviews and display posters or covers in Home Screen widgets.",
+    "zh": "查豆瓣影视、图书和音乐，浏览评论，把喜欢的海报或封面放上主屏幕。"
+  },
+  "platforms": [
+    "ios"
+  ]
 }

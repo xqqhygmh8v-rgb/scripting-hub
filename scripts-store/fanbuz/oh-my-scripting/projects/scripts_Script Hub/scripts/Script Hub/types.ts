@@ -2,6 +2,7 @@ export type Trust = "official" | "community" | "unverified" | "custom"
 export type Localized = { en?: string; zh?: string }
 export type Author = { name?: string; github?: string; url?: string }
 export type ReleaseRecord = { tag: string; downloads: number; publishedAt?: string; notes?: string; size?: number }
+export const OFFICIAL_ID = "official-registry"
 
 export type Source =
   | { id: string; kind: "registry"; url: string }
@@ -48,7 +49,7 @@ export type Entry = {
   hasChangelog?: boolean
   lastCommitMessage?: string
   lastCommitUrl?: string
-  downloadScope?: "release" | "cumulative"
+  downloadScope?: "release" | "peak"
   releaseHistory?: ReleaseRecord[]
   permissions: string[]
   permissionsAdded: string[]
@@ -105,7 +106,7 @@ export type InstallRecord = {
   fromVersion?: string
   targetVersion?: string
   at: number
-  status: "launched" | "verified"
+  status: "launched" | "verified" | "abandoned"
 }
 
 export type Settings = {

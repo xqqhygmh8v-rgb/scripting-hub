@@ -1,5 +1,5 @@
 import {
-  EmptyView, Navigation, Script, Tab, TabView, VStack, Widget,
+  EmptyView, Label, Navigation, Script, Tab, TabView, VStack, Widget,
   useCallback, useEffect, useMemo, useObservable, useRef, useState,
 } from "scripting"
 import { t } from "./i18n"
@@ -20,6 +20,18 @@ import {
   undoAddedFavorite, validScope,
 } from "./store"
 import type { Favorite, GalleryActions, Settings, Source, Variant, ViewerSnapshot, Wallpaper } from "./types"
+
+const TODAY = 0
+const EXPLORE = 1
+const LIBRARY = 2
+const hasTabs = parseInt(Device.systemVersion, 10) >= 18
+
+// iOS 17 shows a blank page for Tab, so the page carries its own label there.
+function tabPage(title: string, systemImage: string, value: number, content: JSX.Element) {
+  return hasTabs
+    ? <Tab title={title} systemImage={systemImage} value={value}>{content}</Tab>
+    : <VStack tag={value} tabItem={<Label title={title} systemImage={systemImage} />} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>{content}</VStack>
+}
 
 type Launch = { tab?: "explore"; id?: string; source?: Source; variant?: Variant; scope?: string; query?: string }
 type ViewSession = { snapshot: ViewerSnapshot; key: number }
@@ -51,7 +63,7 @@ export function viewerSnapshot(wallpaper: Wallpaper, items: Wallpaper[], variant
 
 function App({ initial }: { initial: Launch }) {
   const dismiss = Navigation.useDismiss()
-  const tab = useObservable<string>(initial.tab ?? "today")
+  const tab = useObservable<number>(initial.tab === "explore" ? EXPLORE : TODAY)
   const [settings, setSettings] = useState(loadSettings)
   const [favorites, setFavorites] = useState<Favorite[]>([])
   const favoritesLoaded = useRef(false)
@@ -231,22 +243,19 @@ function App({ initial }: { initial: Launch }) {
       content: session ? <Viewer key={session.key} snapshot={session.snapshot} actions={actions}
         favoritesRevision={revision} close={closeViewer} explore={(color) => {
           setJump({ color, sequence: ++version.current })
-          tab.setValue("explore")
+          tab.setValue(EXPLORE)
           closeViewer()
         }} /> : <EmptyView />,
     }}>
     <TabView selection={tab}>
-      <Tab title={t.today} systemImage="photo.on.rectangle.angled" value="today">
-        <VStack frame={FILL} background={INK}><Today settings={settings} actions={actions} active={active === "today" && !presented} /></VStack>
-      </Tab>
-      <Tab title={t.explore} systemImage="safari" value="explore">
+      {tabPage(t.today, "photo.on.rectangle.angled", TODAY,
+        <VStack frame={FILL} background={INK}><Today settings={settings} actions={actions} active={active === TODAY && !presented} /></VStack>)}
+      {tabPage(t.explore, "safari", EXPLORE,
         <VStack frame={FILL} background={INK}><Explore canvas={settings.canvas} initialQuery={initial.query ?? ""}
-          actions={actions} active={active === "explore" && !presented} jump={jump} /></VStack>
-      </Tab>
-      <Tab title={t.library} systemImage="heart.text.square" value="library">
+          actions={actions} active={active === EXPLORE && !presented} jump={jump} /></VStack>)}
+      {tabPage(t.library, "heart.text.square", LIBRARY,
         <VStack frame={FILL} background={INK}><Library settings={settings} favorites={favorites} actions={actions} save={save}
-          active={active === "library" && !presented} /></VStack>
-      </Tab>
+          active={active === LIBRARY && !presented} /></VStack>)}
     </TabView>
   </VStack>
 }

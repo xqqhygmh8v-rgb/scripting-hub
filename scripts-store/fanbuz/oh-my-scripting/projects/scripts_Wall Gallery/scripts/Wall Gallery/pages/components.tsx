@@ -25,7 +25,7 @@ export const displayFont = (size: number) => ({ name: "HiraginoSansGB-W6", size 
 export const numberFont = (size: number) => ({ name: "DINCondensed-Bold", size }) as const
 
 export function supportsGlass(): boolean {
-  return typeof (globalThis as unknown as { UIGlass?: { regular?: () => unknown } }).UIGlass?.regular === "function"
+  return parseInt(Device.systemVersion, 10) >= 26 && typeof (globalThis as unknown as { UIGlass?: { regular?: () => unknown } }).UIGlass?.regular === "function"
 }
 
 export function glassOrMaterial(shape: "capsule" | typeof CORNERS) {

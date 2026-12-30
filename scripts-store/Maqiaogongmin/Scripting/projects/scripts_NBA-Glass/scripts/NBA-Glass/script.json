@@ -3,5 +3,16 @@
   "icon": "basketball.fill",
   "color": "#245AA6",
   "version": "0.7.1",
-  "description": "NBA 赛程、赛果、排行、球员资料、英文资讯与虎扑评分，支持桌面组件。"
+  "description": "NBA 赛程、赛果、排行、球员资料、英文资讯与虎扑评分，支持桌面组件。",
+  "localizedNames": {
+    "en": "NBA Schedule",
+    "zh": "NBA赛程"
+  },
+  "localizedDescriptions": {
+    "en": "Follow NBA games, scores, standings, player profiles, news and Hupu ratings. Includes Home Screen widgets.",
+    "zh": "NBA 赛程、赛果、排行、球员资料、英文资讯与虎扑评分，支持桌面组件。"
+  },
+  "platforms": [
+    "ios"
+  ]
 }

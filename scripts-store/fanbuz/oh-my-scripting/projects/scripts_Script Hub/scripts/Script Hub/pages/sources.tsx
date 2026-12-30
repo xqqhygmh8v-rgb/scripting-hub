@@ -1,11 +1,11 @@
 import { Button, EmptyView, HStack, Script, List, Menu, NavigationStack, Section, Spacer, Text, TextField, useRef, useState, VStack } from "scripting"
 import { openExternal } from "../actions"
 import { locale, t } from "../i18n"
-import type { Hub } from "../index"
+import type { Hub } from "../hub"
 import { OFFICIAL_ID, parseSource } from "../registry"
 import { HttpError } from "../safe"
 import type { Snapshot, Source } from "../types"
-import { CloseButton, entryName, RowButton } from "./components"
+import { CloseButton, entryName, RowButton, WarningRow } from "./components"
 import { CatalogPage } from "./catalog"
 
 const PROJECT = "https://github.com/fanbuz/oh-my-scripting"
@@ -13,8 +13,15 @@ const sourceName = (source: Source) => source.kind === "registry" ? source.url :
 
 export function SourcesPage({ app }: { app: Hub }) {
   const [adding, setAdding] = useState(false)
+  const [addSession, setAddSession] = useState(0)
   const [opened, setOpened] = useState<Source>()
-  const { settings, snapshots, refreshing, errors } = app.data.value
+  const [presented, setPresented] = useState(false)
+  const { settings, snapshots, refreshing, errors, cacheError, scanError, verificationError } = app.data.value
+
+  function open(source: Source) {
+    setOpened(source)
+    setPresented(true)
+  }
 
   async function clear() {
     if (await Dialog.confirm({ title: t.clearCache, message: t.clearCacheMessage, cancelLabel: t.cancel, confirmLabel: t.clearCache })) app.clear()
@@ -22,13 +29,17 @@ export function SourcesPage({ app }: { app: Hub }) {
 
   return (
     <List listStyle="insetGroup" listSectionSpacing="compact"
-      navigationTitle={t.sources}
-      toolbar={{ cancellationAction: <CloseButton action={app.close} /> }}
+      navigationTitle={t.settings}
+      navigationBarTitleDisplayMode={app.close ? "automatic" : "inline"}
+      toolbar={app.close ? { cancellationAction: <CloseButton action={app.close} /> } : undefined}
       navigationDestination={{
-        isPresented: !!opened, onChanged: (presented) => { if (!presented) setOpened(undefined) },
-        content: opened ? <CatalogPage app={app} source={opened} /> : <Text> </Text>,
+        isPresented: presented, onChanged: setPresented,
+        content: opened ? <CatalogPage app={app} source={opened} /> : <EmptyView />,
       }}
-      sheet={{ isPresented: adding, onChanged: setAdding, content: adding ? <AddSource app={app} close={() => setAdding(false)} /> : <EmptyView /> }}
+      sheet={{
+        isPresented: adding, onChanged: setAdding,
+        content: addSession ? <AddSource key={addSession} app={app} close={() => setAdding(false)} /> : <EmptyView />,
+      }}
     >
       <Section header={<Text>{t.officialRegistry}</Text>}>
         <SourceSummary data={snapshots[OFFICIAL_ID]} error={errors[OFFICIAL_ID]} />
@@ -41,11 +52,11 @@ export function SourcesPage({ app }: { app: Hub }) {
           <HStack key={source.id} spacing={8} trailingSwipeActions={{ allowsFullSwipe: false, actions: [
             <Button title={t.remove} role="destructive" action={() => app.removeSource(source)} />,
           ] }}>
-            <RowButton onOpen={() => setOpened(source)}>
+            <RowButton onOpen={() => open(source)}>
               <SourceSummary title={sourceName(source)} data={snapshots[source.id]} error={errors[source.id]} />
             </RowButton>
             <Menu title={t.refresh} systemImage="ellipsis.circle">
-              <Button title={t.viewSource} systemImage="list.bullet" action={() => setOpened(source)} />
+              <Button title={t.viewSource} systemImage="list.bullet" action={() => open(source)} />
               <Button title={refreshing.includes(source.id) ? t.refreshing : t.refresh} systemImage="arrow.clockwise"
                 disabled={refreshing.includes(source.id)} action={() => app.refresh(source.id)} />
               {source.kind === "github" ? <Button title={t.pullRepository} systemImage="arrow.down.to.line"
@@ -53,10 +64,16 @@ export function SourcesPage({ app }: { app: Hub }) {
             </Menu>
           </HStack>
         ))}
-        <Button title={t.addSource} systemImage="plus" action={() => setAdding(true)} />
+        <Button title={t.addSource} systemImage="plus" action={() => {
+          setAddSession((session) => session + 1)
+          setAdding(true)
+        }} />
       </Section>
 
       <Section header={<Text>{t.dataAbout}</Text>} footer={<Text>{t.permissionNote}</Text>}>
+        {cacheError ? <WarningRow text={cacheError} /> : null}
+        {scanError ? <WarningRow text={t.scanFailed} /> : null}
+        {verificationError ? <WarningRow text={verificationError} /> : null}
         <HStack spacing={16}>
           <Text lineLimit={1} fixedSize={{ horizontal: true, vertical: false }} layoutPriority={1}>{t.version}</Text>
           <Spacer />

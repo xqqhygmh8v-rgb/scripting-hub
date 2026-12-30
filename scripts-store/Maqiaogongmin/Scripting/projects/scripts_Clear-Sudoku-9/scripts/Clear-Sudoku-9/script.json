@@ -5,7 +5,7 @@
   "version": "1.2.1",
   "description": "极简 9×9 数独，支持每日挑战、笔记、提示、统计、成就与多主题切换。",
   "localizedNames": {
-    "en": "数独之美",
+    "en": "Clear Sudoku",
     "zh": "数独之美"
   },
   "localizedDescriptions": {
@@ -15,5 +15,8 @@
   "contributors": [],
   "intentInputTypes": [],
   "remoteResource": null,
-  "author": null
+  "author": null,
+  "platforms": [
+    "ios"
+  ]
 }

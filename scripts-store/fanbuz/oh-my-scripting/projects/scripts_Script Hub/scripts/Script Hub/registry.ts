@@ -3,16 +3,20 @@ import {
   HttpError, INDEX_LIMIT, METADATA_LIMIT, object, readAuthor, readLabels, readLocalized, repoPath,
   repository, sameOriginUrl, sanitizeDisplayText, sanitizeMultilineText, stableId, systemColorNames,
 } from "./safe"
-import { loadCooldown, loadReleaseCache, saveCooldown, saveReleaseCache } from "./store"
+import { loadCooldown, loadReleaseCache, recentTimestamp, saveCooldown, saveReleaseCache } from "./store"
 import type { Asset } from "./store"
+import { OFFICIAL_ID } from "./types"
 import type { Entry, ReleaseRecord, Snapshot, Source, Trust } from "./types"
 
-export const OFFICIAL_ID = "official-registry"
+export { OFFICIAL_ID }
 const OFFICIAL_URLS = [
   "https://raw.githubusercontent.com/ScriptingApp/scripts/registry/registry.json",
   "https://github.com/ScriptingApp/scripts/releases/latest/download/registry.json",
 ]
 const RELEASE_TTL = 4 * 60 * 60 * 1000
+const MAX_COOLDOWN = 60 * 60 * 1000
+// GitHub allows 60 anonymous requests an hour, shared with the user’s own sources.
+const PEAK_REPO_LIMIT = 30
 const officialHosts = new Set(["raw.githubusercontent.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"])
 
 export function parseSource(input: string): Source | undefined {
@@ -167,7 +171,7 @@ export async function loadOfficial(): Promise<Snapshot> {
         maxBytes: INDEX_LIMIT,
         allowUrl: (target) => !target.port && officialHosts.has(target.hostname),
       })
-      return snapshot(registryEntries(value, OFFICIAL_ID))
+      return withCachedPeaks(snapshot(registryEntries(value, OFFICIAL_ID)))
     } catch (error) {
       lastError = error
     }
@@ -206,10 +210,13 @@ function releasesFor(repo: string) {
 }
 
 async function loadReleases(repo: string, key: string): Promise<Releases> {
+  const now = Date.now()
   const old = loadReleaseCache()[key]
-  if (old && Date.now() - old.fetchedAt < RELEASE_TTL) return old
+  const fetchedAt = recentTimestamp(old?.fetchedAt, now)
+  if (old && fetchedAt !== undefined && now - fetchedAt < RELEASE_TTL) return old
   const cached = { assets: old?.assets ?? [], notesByTag: old?.notesByTag ?? {} }
-  if (Date.now() < Math.max(githubCooldown, loadCooldown())) return { ...cached, notice: "rateLimited" }
+  const cooldown = Math.max(githubCooldown <= now + MAX_COOLDOWN ? githubCooldown : 0, loadCooldown() <= now + MAX_COOLDOWN ? loadCooldown() : 0)
+  if (now < cooldown) return { ...cached, notice: "rateLimited" }
   const endpoint = new URL(`https://api.github.com/repos/${repo}/releases?per_page=20`)
   try {
     const body = await fetchJsonSafe(endpoint.href, {
@@ -245,7 +252,8 @@ async function loadReleases(repo: string, key: string): Promise<Releases> {
     return { ...result, notice: saved ? undefined : "releaseUnavailable" }
   } catch (error) {
     if (error instanceof HttpError && (error.status === 403 || error.status === 429)) {
-      githubCooldown = Math.max(Date.now() + 60_000, (error.rateLimitReset ?? 0) * 1000)
+      const failNow = Date.now()
+      githubCooldown = Math.min(Math.max(failNow + 60_000, (error.rateLimitReset ?? 0) * 1000), failNow + MAX_COOLDOWN)
       saveCooldown(githubCooldown)
       return { ...cached, notice: "rateLimited" }
     }
@@ -281,7 +289,9 @@ export function addReleaseAssets(entries: Entry[], assets: Asset[], notesByTag: 
       if (!byTag.has(choice.tag)) byTag.set(choice.tag, choice)
     }
     const releases = [...byTag.values()].sort(byPublishedAt)
-    const downloadCount = releases.reduce((total, release) => total + release.downloads, 0)
+    // GitHub counts downloads, not people, so adding releases up would count everyone who updates again
+    // and favor frequent releases. The busiest release comes closest to how many use the script.
+    const downloadCount = Math.max(...releases.map((release) => release.downloads))
     const releaseHistory = releases.slice(0, 10).map((release) => ({
       tag: release.tag, downloads: release.downloads, publishedAt: release.publishedAt,
       size: release.size, notes: notesFor(release),
@@ -289,11 +299,52 @@ export function addReleaseAssets(entries: Entry[], assets: Asset[], notesByTag: 
     return {
       ...entry, downloadUrl: asset.url, releaseTag: asset.tag, releasePublishedAt: asset.publishedAt,
       packageSize: asset.size ?? entry.packageSize, releaseNotes: notesFor(asset) ?? entry.releaseNotes, installMethod: "release",
-      downloadCount, downloadScope: releases.length > 1 && downloadCount > 0 ? "cumulative" : "release",
+      downloadCount, downloadScope: releases.length > 1 && downloadCount > 0 ? "peak" : "release",
       releaseHistory,
       updatedAt: entry.updatedAt ?? asset.publishedAt,
     }
   })
+}
+
+// The registry only counts the release it links to, so every new version starts again from zero.
+function addPeaks(official: Snapshot, assetsByRepo: Map<string, Asset[]>): Snapshot {
+  const peaks = new Map<string, number>()
+  for (const [repo, assets] of assetsByRepo) {
+    const entries = official.entries.filter((entry) => entry.repo?.toLowerCase() === repo)
+    for (const { canonicalId, downloadCount } of addReleaseAssets(entries, assets)) peaks.set(canonicalId, downloadCount)
+  }
+  let changed = false
+  const entries = official.entries.map((entry) => {
+    const downloadCount = peaks.get(entry.canonicalId) ?? 0
+    if (downloadCount <= entry.downloadCount) return entry
+    changed = true
+    return { ...entry, downloadCount, downloadScope: "peak" as const }
+  })
+  return changed ? { ...official, entries } : official
+}
+
+// Repositories the registry found a release for come first, in case GitHub cuts the rest off.
+// The others can still have releases, for example when the source is newer than the last package.
+const releaseRepos = (official: Snapshot) =>
+  [...new Set([...official.entries.filter((entry) => entry.releaseTag), ...official.entries]
+    .flatMap(({ repo }) => repo ? [repo.toLowerCase()] : []))].slice(0, PEAK_REPO_LIMIT)
+
+function withCachedPeaks(official: Snapshot): Snapshot {
+  try {
+    const cache = loadReleaseCache()
+    return addPeaks(official, new Map(releaseRepos(official).flatMap((repo) =>
+      Object.hasOwn(cache, repo) ? [[repo, cache[repo].assets] as const] : [])))
+  } catch {
+    return official
+  }
+}
+
+/** Counts the busiest of the recent releases. Returns the same snapshot when there is nothing to change. */
+export async function withReleasePeaks(official: Snapshot): Promise<Snapshot> {
+  const results = await inGroups(releaseRepos(official), async (repo) => [repo, (await releasesFor(repo)).assets] as const)
+  const updated = addPeaks(official, new Map(results.flatMap((result) => result.status === "fulfilled" ? [result.value] : [])))
+  // The index cache keeps the newer snapshot, so this one has to count as newer than the one it replaces.
+  return updated === official ? official : { ...updated, refreshedAt: official.refreshedAt + 1 }
 }
 
 async function loadGitHub(source: Extract<Source, { kind: "github" }>, official: Entry[], force: boolean, previous?: Snapshot): Promise<Snapshot> {
@@ -379,7 +430,7 @@ export function preferredEntry(entry: Entry, official: Entry[]): Entry {
 
 export function detailEntry(requested: Entry, official: Entry[]): Entry {
   const entry = preferredEntry(requested, official)
-  if (entry === requested || (requested.downloadScope !== "cumulative" && !requested.releaseHistory?.length)) return entry
+  if (entry === requested || (requested.downloadScope !== "peak" && !requested.releaseHistory?.length)) return entry
   return {
     ...entry,
     downloadCount: requested.downloadCount,

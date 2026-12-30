@@ -1,6 +1,6 @@
 import { Script } from "scripting"
 import { isChinese, t } from "./i18n"
-import { HUB_NAME } from "./installed"
+import { currentHubName } from "./installed"
 import { OFFICIAL_ID, githubTreeUrl } from "./registry"
 import { cleanUrl, githubInstallUrl, isSafeExternalUrl, sameOriginUrl, sanitizeDisplayText } from "./safe"
 import type { Entry, LocalScript } from "./types"
@@ -53,13 +53,22 @@ async function showOpenFailure(address: string) {
   if (copy) await Pasteboard.setString(address)
 }
 
-async function openAddress(address: string, copyAddress = address) {
+async function openAddress(address: string, copyAddress = address, timeout?: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    if (await Safari.openURL(address)) return true
+    const opening = Safari.openURL(address)
+    const result = timeout === undefined ? await opening : await Promise.race([
+      opening,
+      new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(true), timeout) }),
+    ])
+    if (result) return true
   } catch {
     // The platform may reject a URL scheme instead of returning false.
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
   }
-  await showOpenFailure(copyAddress)
+  if (timeout === undefined) await showOpenFailure(copyAddress)
+  else void showOpenFailure(copyAddress).catch(() => {})
   return false
 }
 
@@ -72,9 +81,10 @@ type ImportOptions = {
   strong?: boolean
   fromCustomSource?: boolean
   beforeOpen?: () => void
+  openTimeout?: number
 }
 
-export async function importEntry(entry: Entry, { update, strong, fromCustomSource, beforeOpen }: ImportOptions = {}): Promise<boolean> {
+export async function importEntry(entry: Entry, { update, strong, fromCustomSource, beforeOpen, openTimeout }: ImportOptions = {}): Promise<boolean> {
   const address = installUrl(entry)
   const url = cleanUrl(address)
   if (!address || !url) {
@@ -98,18 +108,20 @@ export async function importEntry(entry: Entry, { update, strong, fromCustomSour
   }
   const scheme = Script.createImportScriptsURLScheme([address])
   beforeOpen?.()
-  return openAddress(scheme, address)
+  return openAddress(scheme, address, openTimeout)
 }
 
 export async function runLocal(local: LocalScript) {
-  if (local.name === HUB_NAME) return
+  if (local.name === currentHubName()) return
   try {
     await Script.run({ name: local.name })
-  } catch {
+  } catch (error) {
+    const details = error as { code?: unknown; message?: unknown } | null
+    if ([error, details?.code, details?.message].some((value) => String(value).includes("SCRIPT_INVOCATION_BLOCKED"))) return
     await openAddress(Script.createRunURLScheme(local.name))
   }
 }
 
 export async function editLocal(local: LocalScript) {
-  if (local.name !== HUB_NAME) await openAddress(Script.createOpenURLScheme(local.name))
+  if (local.name !== currentHubName()) await openAddress(Script.createOpenURLScheme(local.name))
 }

@@ -3,5 +3,16 @@
   "version": "0.8.4",
   "icon": "flame.fill",
   "color": "#1C2A30",
-  "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹、归家柳府，斩妖破局。"
+  "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹、归家柳府，斩妖破局。",
+  "localizedNames": {
+    "en": "The Scholar’s Lantern",
+    "zh": "青灯考途"
+  },
+  "localizedDescriptions": {
+    "en": "A deck-building adventure inspired by Strange Tales from a Chinese Studio. Battle spirits in Lanruo Temple and uncover the secrets of the Liu household.",
+    "zh": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹、归家柳府，斩妖破局。"
+  },
+  "platforms": [
+    "ios"
+  ]
 }

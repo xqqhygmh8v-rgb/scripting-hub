@@ -1,15 +1,17 @@
 import { Button, ContentUnavailableView, DisclosureGroup, HStack, Image, Link, List, Menu, Navigation, NavigationStack, ProgressView, Rectangle, Section, Spacer, Text, useEffect, useRef, useState, VStack, Widget } from "scripting"
 import { APP_PRODUCT_ID, AppSummary, fetchListings, fetchRates, lookupApp, Rates } from "../api"
+import { CLOCK_SKEW } from "../clock"
 import { locale, regionName, t } from "../i18n"
-import { compare, Comparison, convert, formatMoney, formatPercent, Item, listingOf, localPrice, mergeProducts, Results, Row, sortItems } from "../pricing"
+import { compare, Comparison, comparisonFetchedAt, convert, formatMoney, formatPercent, Item, listingOf, localPrice, mergeProducts, Results, Row, sortItems } from "../pricing"
 import { findRegion, Region } from "../regions"
-import { loadSettings, selectedRegions } from "../store"
+import { addRecent, loadSettings, selectedRegions, Settings, settingsKey } from "../store"
 import { addWatch, createWatch, isWatching, loadWatches, removeWatch, shortName, updateWatch, Watch } from "../watch"
 import { AppRow, PriceRowContent, SAVING_COLOR } from "./components"
-import { SettingsPage } from "./settings"
+import { presentLegacySettings, SettingsPage, usesSettingsSheet } from "./settings"
 
 // Show what has arrived if a few regions are slow.
 const MAX_PLACEHOLDER_TIME = 4000
+const PRICE_MAX_AGE = 60 * 60_000
 const PLACEHOLDER_ROWS = 6
 const SEARCHABLE_ITEMS = 8
 
@@ -26,51 +28,87 @@ type Props = {
   itemId?: string
   // Presented on its own from the share sheet, so it needs a close button.
   isRoot?: boolean
+  isHome?: boolean
+  resumed?: number
+  settings?: Settings
+  watches?: Watch[]
   onOpen?: () => void
   onWatchesChanged?: (watches: Watch[]) => void
+  onSettingsChanged?: (settings: Settings) => void
 }
 
-export function ComparePage({ appId, summary, linkRegion, itemId, isRoot, onOpen, onWatchesChanged }: Props) {
+export function ComparePage({
+  appId, summary, linkRegion, itemId, isRoot, isHome = false, resumed = 0, settings: sharedSettings, watches: sharedWatches,
+  onOpen, onWatchesChanged, onSettingsChanged,
+}: Props) {
   const dismiss = Navigation.useDismiss()
-  const [settings, setSettings] = useState(loadSettings)
+  const [settings, setSettings] = useState(() => sharedSettings ?? loadSettings())
+  const key = settingsKey(settings)
   const [app, setApp] = useState(summary)
   const [rates, setRates] = useState<Rates>()
   const [ratesFailed, setRatesFailed] = useState(false)
   const [results, setResults] = useState<Results>({})
+  const [loadingPrices, setLoadingPrices] = useState(false)
   // Once results are on screen they stay there while more regions load.
   const [canShowPartial, setCanShowPartial] = useState(false)
   const [selected, setSelected] = useState(itemId)
-  const [watches, setWatches] = useState(loadWatches)
-  const [isChoosingItem, setIsChoosingItem] = useState(false)
+  const [watches, setWatches] = useState(() => sharedWatches ?? loadWatches())
+  const [activeSheet, setActiveSheet] = useState<"item" | "settings">("item")
+  const [sheetPresented, setSheetPresented] = useState(false)
+  const [settingsSession, setSettingsSession] = useState(0)
   const [toast, setToast] = useState("")
   const latestRun = useRef(0)
+  const mounted = useRef(false)
+  const savedRecent = useRef(false)
 
   const home = findRegion(settings.home)!
   const regions = selectedRegions(settings)
 
+  useEffect(() => {
+    if (sharedSettings) setSettings(sharedSettings)
+  }, [sharedSettings && settingsKey(sharedSettings)])
+  useEffect(() => {
+    if (sharedWatches) setWatches(sharedWatches)
+  }, [sharedWatches])
+
   async function loadRates() {
     try {
       setRatesFailed(false)
-      setRates(await fetchRates())
+      const next = await fetchRates()
+      if (mounted.current) setRates(next)
     } catch {
-      setRatesFailed(true)
+      if (mounted.current) setRatesFailed(true)
     }
   }
 
-  async function loadPrices(targets: Region[], refresh = false) {
+  async function loadPrices(targets: Region[], refresh = false, keepOnError = false) {
     const run = ++latestRun.current
     // A newer load can start at any time, for example after changing regions.
-    const isActive = () => run === latestRun.current
-    await fetchListings(appId, targets, (region, result) => setResults((current) => ({ ...current, [region.code]: result })), { refresh, isActive })
-    if (isActive()) setCanShowPartial(true)
+    const isActive = () => mounted.current && run === latestRun.current
+    setLoadingPrices(true)
+    await fetchListings(appId, targets, (region, result) => setResults((current) => {
+      if (keepOnError && "error" in result && listingOf(current[region.code])) return current
+      return { ...current, [region.code]: result }
+    }), { refresh, isActive })
+    if (isActive()) {
+      setCanShowPartial(true)
+      setLoadingPrices(false)
+    }
   }
 
   useEffect(() => {
+    mounted.current = true
     onOpen?.()
     loadRates()
-    if (!summary) lookupApp(appId, [settings.home, linkRegion, "us"]).then(setApp, () => {})
+    if (!summary) lookupApp(appId, [settings.home, linkRegion, "us"]).then((next) => {
+      if (mounted.current) setApp(next)
+    }, () => {})
     const timer = setTimeout(() => setCanShowPartial(true), MAX_PLACEHOLDER_TIME)
-    return () => clearTimeout(timer)
+    return () => {
+      mounted.current = false
+      latestRun.current += 1
+      clearTimeout(timer)
+    }
   }, [])
 
   useEffect(() => {
@@ -86,26 +124,63 @@ export function ComparePage({ appId, summary, linkRegion, itemId, isRoot, onOpen
     loadPrices(targets, true)
   }
 
-  async function openSettings() {
-    await Navigation.present(<SettingsPage />)
-    setSettings(loadSettings())
+  function applySettings() {
+    const next = loadSettings()
+    setSettings(next)
+    onSettingsChanged?.(next)
+  }
+
+  function changeSheet(isPresented: boolean) {
+    setSheetPresented(isPresented)
+    if (!isPresented && activeSheet === "settings") applySettings()
+  }
+
+  function openSheet(sheet: "item" | "settings") {
+    if (sheet === "settings") setSettingsSession((session) => session + 1)
+    setActiveSheet(sheet)
+    setSheetPresented(true)
+  }
+
+  function openSettings() {
+    if (usesSettingsSheet(isHome)) openSheet("settings")
+    else return presentLegacySettings(applySettings)
   }
 
   async function copy(text: string, message: string) {
-    await Pasteboard.setString(text)
-    HapticFeedback.notificationSuccess()
-    setToast(message)
+    try {
+      await Pasteboard.setString(text)
+      HapticFeedback.notificationSuccess()
+      if (mounted.current) setToast(message)
+    } catch {
+      // Copy is optional in embedded and extension hosts.
+    }
   }
 
   const items = mergeProducts(regions, results, settings.home)
-  const item = items.find((candidate) => candidate.ids.includes(selected ?? "")) ?? items[0]
+  const selectedWatch = selected ? watches.find((candidate) => isWatching(candidate, appId, [selected])) : undefined
+  const replacement = selectedWatch && items.find((candidate) => isWatching(selectedWatch, appId, candidate.ids))
+  const item = items.find((candidate) => candidate.ids.includes(selected ?? "")) ?? replacement ?? items[0]
   const info = app ?? regions.map((region) => listingOf(results[region.code])?.app).find(Boolean)
+  useEffect(() => {
+    if (isRoot && (linkRegion || !itemId) && info && !savedRecent.current) {
+      savedRecent.current = true
+      addRecent(info)
+    }
+  }, [info?.id])
   const loaded = regions.filter((region) => results[region.code]).length
   const errorOf = (region: Region) => {
     const result = results[region.code]
     return result && "error" in result ? result.error : undefined
   }
   const failed = regions.filter((region) => errorOf(region) !== undefined)
+  const fetchedAt = comparisonFetchedAt(regions, results)
+  useEffect(() => {
+    const now = Date.now()
+    if (!resumed || loadingPrices || fetchedAt === undefined ||
+        (fetchedAt <= now + CLOCK_SKEW && now - fetchedAt < PRICE_MAX_AGE)) return
+    loadRates()
+    loadPrices(regions, false, true)
+  }, [resumed])
   // With every region failing, the reason is more useful than the list of regions.
   const failureDetail = failed.length === regions.length ? errorOf(failed[0]) : failed.map(regionName).join(t.separator)
   const isLoading = loaded < regions.length || (!rates && !ratesFailed)
@@ -115,7 +190,12 @@ export function ComparePage({ appId, summary, linkRegion, itemId, isRoot, onOpen
   const isUnavailable = isEmpty && regions.every((region) => !listingOf(results[region.code]))
 
   const watch = item && watches.find((candidate) => isWatching(candidate, appId, item.ids))
-  const canWatch = Boolean(info && ranking && !isLoading)
+  const canWatch = Boolean(info && ranking && !isLoading && !loadingPrices && fetchedAt !== undefined)
+  useEffect(() => {
+    if (replacement && replacement.id === item?.id && !isLoading && !loadingPrices && !failed.length && !replacement.ids.includes(selected ?? "")) {
+      setSelected(replacement.id)
+    }
+  }, [isLoading, loadingPrices, failed.length, replacement?.id, item?.id, selected])
 
   function changeWatches(next: Watch[]) {
     setWatches(next)
@@ -124,16 +204,25 @@ export function ComparePage({ appId, summary, linkRegion, itemId, isRoot, onOpen
   }
 
   function toggleWatch() {
+    if (!item || (!watch && !canWatch)) return
+    if (!watch && key !== settingsKey(loadSettings())) {
+      applySettings()
+      return
+    }
     HapticFeedback.selection()
-    changeWatches(watch ? removeWatch(appId, item.ids) : addWatch(createWatch(info!, item, ranking!, home.code)))
-    setToast(watch ? t.unwatched : t.watched(item.id === APP_PRODUCT_ID ? shortName(info!) : item.name))
+    const next = watch ? removeWatch(appId, item.ids) : addWatch(createWatch(info!, item, ranking!, settings, fetchedAt))
+    changeWatches(next)
+    if (next.some((candidate) => isWatching(candidate, appId, item.ids)) === !watch) {
+      setToast(watch ? t.unwatched : t.watched(item.id === APP_PRODUCT_ID ? shortName(info!) : item.name))
+    }
   }
 
   // Prices just loaded are newer than the ones saved for the widget. Incomplete results don't replace them.
   const lowest = ranking?.rows[0]
   useEffect(() => {
-    if (watch && canWatch && !failed.length) changeWatches(updateWatch(createWatch(info!, item, ranking!, home.code)))
-  }, [canWatch, failed.length, item?.id, home.code, lowest?.region.code, lowest?.converted, ranking?.home?.converted])
+    if (watch && item && info && ranking && canWatch && !failed.length &&
+        updateWatch(createWatch(info, item, ranking, settings, fetchedAt), watch)) changeWatches(loadWatches())
+  }, [canWatch, failed.length, fetchedAt, item?.ids.join(), key, lowest?.region.code, lowest?.converted, ranking?.home?.converted])
 
   const copyAll = () => {
     const lines = ranking!.rows.map((row) => `${regionName(row.region)}  ${localPrice(row.price, row.region)}  ≈ ${formatMoney(row.converted, home.currency)}`)
@@ -149,18 +238,18 @@ export function ComparePage({ appId, summary, linkRegion, itemId, isRoot, onOpen
       refreshable={refresh}
       toast={{ isPresented: Boolean(toast), onChanged: (isPresented: boolean) => !isPresented && setToast(""), message: toast }}
       sheet={{
-        isPresented: isChoosingItem,
-        onChanged: setIsChoosingItem,
-        content: (
+        isPresented: sheetPresented,
+        onChanged: changeSheet,
+        content: activeSheet === "settings" ? <SettingsPage key={settingsSession} onClose={() => changeSheet(false)} /> : (
           <ItemSheet
             items={rates ? sortItems(items, rates) : items}
             selected={item?.id}
             priceOf={(candidate) => itemPrice(candidate, home, rates)}
             onSelect={(id) => {
               setSelected(id)
-              setIsChoosingItem(false)
+              changeSheet(false)
             }}
-            onClose={() => setIsChoosingItem(false)}
+            onClose={() => changeSheet(false)}
           />
         ),
       }}
@@ -187,7 +276,7 @@ export function ComparePage({ appId, summary, linkRegion, itemId, isRoot, onOpen
           </HStack>
         )}
         {item && (items.length > 1 || item.id !== APP_PRODUCT_ID) ? (
-          <Button buttonStyle="plain" listRowInsets={ROW_INSETS} action={() => setIsChoosingItem(true)}>
+          <Button buttonStyle="plain" listRowInsets={ROW_INSETS} action={() => openSheet("item")}>
             <ItemRow item={item} count={items.length} price={itemPrice(item, home, rates)} />
           </Button>
         ) : null}
@@ -241,8 +330,8 @@ function ItemRow({ item, count, price }: { item: Item; count: number; price: str
           {itemName(item)}
         </Text>
       </VStack>
-      <Spacer />
-      <Text font="subheadline" foregroundStyle="secondaryLabel" monospacedDigit lineLimit={1} layoutPriority={1}>
+      <Spacer minLength={0} />
+      <Text font="subheadline" foregroundStyle="secondaryLabel" monospacedDigit lineLimit={1} minScaleFactor={0.8} layoutPriority={1}>
         {price}
       </Text>
       <Image systemName="chevron.up.chevron.down" font="footnote" foregroundStyle="tertiaryLabel" accessibilityHidden />
@@ -272,8 +361,8 @@ function Conclusion({ comparison, home }: { comparison: Comparison; home: Region
           {summary}
         </Text>
       </VStack>
-      <Spacer />
-      <Text font="title2" fontWeight="bold" monospacedDigit lineLimit={1} layoutPriority={1}>
+      <Spacer minLength={0} />
+      <Text font="title2" fontWeight="bold" monospacedDigit lineLimit={1} minScaleFactor={0.8} layoutPriority={1}>
         {formatMoney(lowest.converted, home.currency)}
       </Text>
     </HStack>

@@ -2,7 +2,7 @@ import { Path, Script } from "scripting"
 import { cleanUrl, githubLocation, object, readAuthor, readLocalized, sanitizeDisplayText } from "./safe"
 import type { Author, Entry, JsonObject, LocalScript, Match } from "./types"
 
-export const HUB_NAME = "Script Hub"
+export const currentHubName = () => Script.name || "Script Hub"
 
 function parseVersion(value?: string) {
   if (!value || value.length > 80) return
@@ -102,6 +102,23 @@ export function matchInstalled(local: LocalScript, entries: Entry[], bindings: R
 
 const safeName = (value: string) => value !== "." && value !== ".." && !!value && !/[\/\\\u0000-\u001f\u007f]/.test(value)
 
+const LOCAL_READ_TIMEOUT = 10_000
+
+function withLocalReadTimeout<T>(read: (checkDeadline: () => void) => Promise<T>): Promise<T> {
+  const error = new Error("Local script read timed out")
+  let expired = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      expired = true
+      reject(error)
+    }, LOCAL_READ_TIMEOUT)
+  })
+  return Promise.race([read(() => { if (expired) throw error }), timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer)
+  })
+}
+
 function localScript(name: string, value?: JsonObject, emptyStatus: LocalScript["versionStatus"] = "unreadable"): LocalScript {
   const version = sanitizeDisplayText(value?.version, 80) || undefined
   return {
@@ -135,18 +152,24 @@ async function readScript(directory: string, name: string): Promise<LocalScript 
   }
 }
 
-export async function refreshSingleInstalled(name: string): Promise<LocalScript | undefined> {
+async function readSingleInstalled(name: string, checkDeadline: () => void): Promise<LocalScript | undefined> {
   if (!safeName(name)) return
   for (const directory of scriptDirectories()) {
+    checkDeadline()
     const result = await readScript(directory, name)
     if (result) return result
   }
 }
 
-async function listFromDirectories(): Promise<LocalScript[]> {
+export function refreshSingleInstalled(name: string): Promise<LocalScript | undefined> {
+  return withLocalReadTimeout((checkDeadline) => readSingleInstalled(name, checkDeadline))
+}
+
+async function listFromDirectories(checkDeadline: () => void): Promise<LocalScript[]> {
   const scripts = new Map<string, LocalScript>()
   let confirmed = false
   for (const directory of scriptDirectories()) {
+    checkDeadline()
     let names: string[]
     try {
       if (!FileManager.existsSync(directory)) continue
@@ -156,6 +179,7 @@ async function listFromDirectories(): Promise<LocalScript[]> {
       continue
     }
     for (const item of names) {
+      checkDeadline()
       const name = Path.isAbsolute(item) ? Path.basename(item) : item
       if (!safeName(name) || scripts.has(name)) continue
       const script = await readScript(directory, name)
@@ -167,7 +191,7 @@ async function listFromDirectories(): Promise<LocalScript[]> {
 }
 
 // Script.list is optional and absent from the public API on some runtimes.
-async function listInstalled(): Promise<LocalScript[]> {
+async function listInstalled(checkDeadline: () => void): Promise<LocalScript[]> {
   const list = (Script as unknown as { list?: () => Promise<unknown> }).list
   if (typeof list === "function") {
     try {
@@ -175,11 +199,12 @@ async function listInstalled(): Promise<LocalScript[]> {
       if (Array.isArray(values)) {
         const scripts = new Map<string, LocalScript>()
         for (const value of values) {
+          checkDeadline()
           const item = object(value)
           const metadata = object(item.metadata)
           const name = typeof value === "string" ? value : item.name ?? metadata.name
           if (typeof name !== "string" || !safeName(name)) continue
-          const disk = await refreshSingleInstalled(name).catch(() => undefined)
+          const disk = await readSingleInstalled(name, checkDeadline).catch(() => undefined)
           scripts.set(name, disk ?? localScript(name, { ...item, ...metadata }))
         }
         if (scripts.size || !values.length) return [...scripts.values()]
@@ -188,11 +213,12 @@ async function listInstalled(): Promise<LocalScript[]> {
       // Older runtimes may expose the function without supporting the call.
     }
   }
-  return listFromDirectories()
+  checkDeadline()
+  return listFromDirectories(checkDeadline)
 }
 
 let inProgress: Promise<LocalScript[]> | undefined
 export function refreshInstalled(): Promise<LocalScript[]> {
-  inProgress ??= listInstalled().finally(() => { inProgress = undefined })
+  inProgress ??= withLocalReadTimeout(listInstalled).finally(() => { inProgress = undefined })
   return inProgress
 }

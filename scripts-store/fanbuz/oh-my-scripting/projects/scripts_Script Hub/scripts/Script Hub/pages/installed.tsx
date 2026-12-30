@@ -1,10 +1,10 @@
 import { Button, DisclosureGroup, HStack, Image, List, Section, Spacer, Text, useState, VStack } from "scripting"
 import { authorName, editLocal, runLocal } from "../actions"
 import { isChinese, t } from "../i18n"
-import type { Hub } from "../index"
-import { HUB_NAME } from "../installed"
+import type { Hub } from "../hub"
+import { currentHubName } from "../installed"
 import type { Entry, InstallRecord, LocalScript, Match } from "../types"
-import { ActionPill, CloseButton, entryName, IconTile, LoadingView, localName, RowButton, statusText } from "./components"
+import { ActionPill, CloseButton, entryName, IconTile, LoadingView, localName, RowButton, statusText, WarningRow } from "./components"
 import { DetailPage, PermissionsWarning, recordSummary } from "./detail"
 import { animate, buildCommitNoiseSet, formatRelativeDate, pickUpdateSummary, springAnimation, VERIFIED_COLOR, versionLabel } from "./theme"
 
@@ -15,8 +15,9 @@ const defaultHistoryCount = 8
 
 export function InstalledPage({ app }: { app: Hub }) {
   const [opened, setOpened] = useState<Destination>()
+  const [presented, setPresented] = useState(false)
   const [showAll, setShowAll] = useState(false)
-  const { entries, settings, snapshots, matches, scanning, scanError, history } = app.data.value
+  const { entries, settings, snapshots, matches, scanning, scanError, verificationError, history } = app.data.value
   const sorted = [...matches].sort(byName)
   const matched = sorted.filter((item): item is RemoteMatch => "entry" in item)
   const updates = matched.filter((item) => item.status === "updateAvailable")
@@ -36,14 +37,26 @@ export function InstalledPage({ app }: { app: Hub }) {
     }
   }
 
+  function open(destination: Destination) {
+    setOpened(destination)
+    setPresented(true)
+  }
+
+  async function clearPending() {
+    if (await Dialog.confirm({
+      title: t.abandonAllPending, message: t.abandonAllPendingMessage, cancelLabel: t.cancel, confirmLabel: t.abandonAllPending,
+    })) app.abandonPending()
+  }
+
   return (
     <List listStyle="insetGroup" listSectionSpacing="compact"
-      navigationTitle={updates.length ? t.installedCount(updates.length) : t.installed}
+      navigationTitle={app.close && updates.length ? t.installedCount(updates.length) : t.installed}
+      navigationBarTitleDisplayMode={app.close ? "automatic" : "inline"}
       refreshable={settings.fileAccessEnabled ? app.scan : undefined}
-      toolbar={{ cancellationAction: <CloseButton action={app.close} /> }}
+      toolbar={app.close ? { cancellationAction: <CloseButton action={app.close} /> } : undefined}
       navigationDestination={{
-        isPresented: !!opened, onChanged: (presented) => { if (!presented) setOpened(undefined) },
-        content: opened ? <DetailPage app={app} entry={opened.entry} local={opened.local} /> : <Text> </Text>,
+        isPresented: presented, onChanged: setPresented,
+        content: opened ? <DetailPage app={app} entry={opened.entry} local={opened.local} /> : <VStack />,
       }}>
       {!settings.fileAccessEnabled ? (
         <Section header={<Text>{t.accessTitle}</Text>}>
@@ -53,9 +66,27 @@ export function InstalledPage({ app }: { app: Hub }) {
         </Section>
       ) : null}
       {scanError ? <Section><Text>{t.scanFailed}</Text><Button title={t.retry} action={app.scan} /></Section> : null}
-      {settings.fileAccessEnabled && settings.pending.length ? (
-        <Section footer={<Text>{t.pendingHint}</Text>}>
-          <Button title={t.verify} systemImage="arrow.clockwise" action={() => app.verify()} />
+      {verificationError && !settings.pending.length ? <Section><WarningRow text={verificationError} /></Section> : null}
+      {settings.pending.length ? (
+        <Section header={<Text>{t.homePending(settings.pending.length)}</Text>} footer={<Text>{settings.fileAccessEnabled ? t.pendingHint : t.pendingPermission}</Text>}>
+          {verificationError ? <WarningRow text={verificationError} /> : null}
+          {settings.pending.map((item) => {
+            const entry = byId.get(item.canonicalId)
+            return <HStack key={item.recordId ?? `${item.canonicalId}:${item.localName}`} spacing={10} padding={{ vertical: 3 }}
+              trailingSwipeActions={{ allowsFullSwipe: false, actions: [
+                <Button title={t.abandonPending} systemImage="xmark.circle" role="destructive"
+                  action={() => app.abandonPending(entry ?? item, [item])} />,
+              ] }}>
+              <IconTile entry={entry} size={42} />
+              <Text font="subheadline" fontWeight="semibold" lineLimit={1}>{entry ? entryName(entry) : item.localName}</Text>
+              <Spacer />
+              {entry && settings.fileAccessEnabled ? <Button title={t.check} buttonStyle="borderless"
+                fixedSize={{ horizontal: true, vertical: false }} action={() => app.verify(entry)} /> : null}
+            </HStack>
+          })}
+          {settings.fileAccessEnabled && settings.pending.length > 1
+            ? <Button title={t.verify} systemImage="arrow.clockwise" action={() => app.verify()} /> : null}
+          <Button title={t.abandonAllPending} systemImage="xmark.circle" role="destructive" action={clearPending} />
         </Section>
       ) : null}
       {updates.length ? (
@@ -64,14 +95,14 @@ export function InstalledPage({ app }: { app: Hub }) {
             <MatchedRow key={item.local.name} app={app} match={item} entry={item.entry} title={localName(item.local)}
               subtitle={versionLabel(item.local.version) + " → " + versionLabel(item.entry.version)}
               summary={pickUpdateSummary(item.entry, noise)} permissions={item.entry.permissionsAdded}
-              open={() => setOpened({ entry: item.entry, local: item.local })} />
+              open={() => open({ entry: item.entry, local: item.local })} />
           ))}
         </Section>
       ) : null}
       {weak.length ? (
         <Section header={<Text>{t.needsLink}</Text>} footer={<Text>{t.weakHint}</Text>}>
           {weak.map((item) => (
-            <WeakRow key={item.local.name} app={app} match={item} open={setOpened} />
+            <WeakRow key={item.local.name} app={app} match={item} open={open} />
           ))}
         </Section>
       ) : null}
@@ -80,7 +111,7 @@ export function InstalledPage({ app }: { app: Hub }) {
           {current.map((item) => (
             <MatchedRow key={item.local.name} app={app} match={item} entry={item.entry} title={localName(item.local)}
               subtitle={[versionLabel(item.local.version), statusText(item)].filter(Boolean).join(" · ")}
-              open={() => setOpened({ entry: item.entry, local: item.local })} />
+              open={() => open({ entry: item.entry, local: item.local })} />
           ))}
         </Section>
       ) : null}
@@ -99,7 +130,7 @@ export function InstalledPage({ app }: { app: Hub }) {
         {!history.length ? <Text font="footnote" foregroundStyle="secondaryLabel">{t.historyEmpty}</Text> : null}
         {history.slice(0, showAll ? history.length : defaultHistoryCount).map((record) => {
           const target = byId.get(record.canonicalId)
-          return <HistoryRow key={record.id} record={record} open={target ? () => setOpened({ entry: target }) : undefined} />
+          return <HistoryRow key={record.id} record={record} open={target ? () => open({ entry: target }) : undefined} />
         })}
         {history.length > defaultHistoryCount ? <Button title={showAll ? t.showLess : t.historyMore}
           action={() => { HapticFeedback.selection(); animate(() => setShowAll(!showAll)) }} /> : null}
@@ -175,7 +206,7 @@ function HistoryRow({ record, open }: { record: InstallRecord; open?: () => void
 function LocalRow({ local }: { local: LocalScript }) {
   return (
     <HStack spacing={10} padding={{ vertical: 3 }}
-      contextMenu={local.name !== HUB_NAME ? { menuItems: (
+      contextMenu={local.name !== currentHubName() ? { menuItems: (
         <>
           <Button title={t.run} systemImage="play.fill" action={() => runLocal(local)} />
           <Button title={t.edit} systemImage="pencil" action={() => editLocal(local)} />

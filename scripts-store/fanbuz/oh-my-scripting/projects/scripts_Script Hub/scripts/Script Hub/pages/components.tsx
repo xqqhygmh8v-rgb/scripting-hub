@@ -1,11 +1,11 @@
 import { Button, Capsule, ContentUnavailableView, Group, HStack, Image, ProgressView, Rectangle, RoundedRectangle, ScrollView, Text, VStack, ZStack } from "scripting"
 import { authorName, installUrl, runLocal } from "../actions"
 import { isChinese, localized, t } from "../i18n"
-import type { Hub } from "../index"
-import { HUB_NAME } from "../installed"
+import type { Hub } from "../hub"
+import { currentHubName } from "../installed"
 import { OFFICIAL_ID, preferredEntry } from "../registry"
 import type { Entry, LocalScript, Match, Trust } from "../types"
-import { formatBytes, formatCount, formatRelativeDate, formatShortDate, GLASS_SHADOW, heroGlass, ICON_BORDER, springAnimation, versionLabel } from "./theme"
+import { formatBytes, formatCount, formatRelativeDate, formatShortDate, GLASS_SHADOW, heroGlass, ICON_BORDER, springAnimation, versionLabel, WARNING_INK } from "./theme"
 
 const DEFAULT_COLOR = { light: "systemIndigo", dark: "systemIndigo" } as const
 const TILE_SHADOW = { color: "rgba(0,0,0,0.18)", radius: 6, x: 0, y: 3 } as const
@@ -13,6 +13,15 @@ export const flushInsets = { top: 0, bottom: 0, leading: 0, trailing: 0 }
 
 export const entryName = (entry: Pick<Entry, "name" | "localizedNames">) => localized(entry.localizedNames, entry.name)
 export const localName = (local: LocalScript) => localized(local.localizedNames, local.displayName ?? local.name)
+
+export function WarningRow({ text }: { text: string }) {
+  return (
+    <HStack alignment="top" spacing={8}>
+      <Image systemName="exclamationmark.triangle" font="footnote" foregroundStyle={WARNING_INK} accessibilityHidden />
+      <Text font="footnote" foregroundStyle={WARNING_INK} fixedSize={{ horizontal: false, vertical: true }}>{text}</Text>
+    </HStack>
+  )
+}
 
 function tileFill(color?: string) {
   if (!color) return DEFAULT_COLOR
@@ -80,7 +89,7 @@ function entryAction(app: Hub, requested: Entry, match?: Match) {
   if (confirmed?.status === "updateAvailable") {
     return { title: t.update, action: () => app.install(requested, confirmed), neutral: false }
   }
-  if (confirmed?.local.name === HUB_NAME) {
+  if (confirmed?.local.name === currentHubName()) {
     return { title: t.installed, action: undefined, neutral: true }
   }
   if (confirmed) return { title: t.open, action: () => runLocal(confirmed.local), neutral: true }
@@ -165,7 +174,7 @@ export function CatalogRow({ app, entry, onOpen }: RowProps) {
   const match = matchForEntry(preferred, matches)
   const favorite = settings.favorites.includes(entry.canonicalId) || settings.favorites.includes(preferred.canonicalId)
   const favoriteButton = <Button title={favorite ? t.unfavorite : t.favorite} systemImage={favorite ? "bookmark.slash" : "bookmark"}
-    action={() => app.favorite(entry)} />
+    action={() => app.favorite(entry, !favorite)} />
   const action = entryAction(app, entry, match)
   const note = match && "status" in match && match.status === "updateAvailable" ? t.updateAvailable
     : entry.trust === "official" ? t.official : undefined
@@ -219,7 +228,7 @@ export function buildMetrics(entry: Entry, match?: Match, method?: string) {
   const size = formatBytes(entry.packageSize ?? entry.sourceSize)
   return [
     entry.downloadCount > 0 && { title: t.downloadsLabel, value: formatCount(entry.downloadCount, isChinese),
-      subtitle: entry.downloadScope === "cumulative" ? t.cumulativeDownloads : t.releaseDownloads },
+      subtitle: entry.downloadScope === "peak" ? t.peakDownloads : t.releaseDownloads },
     entry.stars > 0 && { title: t.repositoryStars, value: formatCount(entry.stars, isChinese), subtitle: "GitHub" },
     entry.version && { title: t.version, value: versionLabel(entry.version), subtitle: match ? statusText(match) : method },
     updated && { title: t.updated, value: formatRelativeDate(updated, isChinese), subtitle: formatShortDate(updated, isChinese) },

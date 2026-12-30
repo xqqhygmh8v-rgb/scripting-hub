@@ -1,11 +1,5 @@
 import { Script } from "scripting"
-import { GAME_ASSETS } from "./assets"
-import { GAME_VOICES } from "./voices"
-import { GAME_BGM } from "./bgm"
-import { GAME_SFX } from "./sfx"
-import { GAME_HURT_PORTRAITS } from "./portraits-hurt"
-import { GAME_CLASS_ASSETS } from "./class-assets"
-import { GAME_CHAPTER2_ASSETS } from "./chapter2-assets"
+import { media } from "./media"
 import { GAME_DATA } from "./game-data"
 import { buildGameHtml } from "./game-html"
 
@@ -29,10 +23,21 @@ function savePayload(raw: string | null) {
   }
 }
 
+async function loadAssets() {
+  const bytes = await FileManager.readAsData(Script.directory + "/media.bin")
+  const assets: Record<string, string> = {}
+  let offset = 0
+  for (const [key, prefix, length] of media) {
+    assets[key] = prefix + bytes.slice(offset, offset + length).toBase64String()
+    offset += length
+  }
+  return assets
+}
+
 async function main() {
   const initialSave = loadSavedPayload()
   const html = buildGameHtml({
-    assets: { ...GAME_ASSETS, ...GAME_VOICES, ...GAME_BGM, ...GAME_SFX, ...GAME_HURT_PORTRAITS, ...GAME_CLASS_ASSETS, ...GAME_CHAPTER2_ASSETS },
+    assets: await loadAssets(),
     data: GAME_DATA,
     initialSave,
   })

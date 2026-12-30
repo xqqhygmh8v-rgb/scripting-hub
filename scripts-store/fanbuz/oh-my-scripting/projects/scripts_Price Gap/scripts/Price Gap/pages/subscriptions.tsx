@@ -1,16 +1,16 @@
-import { Button, ContentUnavailableView, DisclosureGroup, HStack, Image, Link, List, Navigation, NavigationLink, Picker, ProgressView, Section, Text, useEffect, useRef, useState, VStack } from "scripting"
+import { Button, ContentUnavailableView, DisclosureGroup, HStack, Image, Link, List, NavigationLink, Picker, ProgressView, Section, Text, useEffect, useRef, useState, VStack } from "scripting"
 import { fetchRates, Rates } from "../api"
 import { locale, regionName, t } from "../i18n"
 import { convert, rankPrices, Row } from "../pricing"
 import { findRegion, Region } from "../regions"
-import { loadSettings, selectedRegions, Settings } from "../store"
+import { loadSettings, selectedRegions, Settings, settingsKey } from "../store"
 import { ARCADE_PRICES, FITNESS_PRICES, ICLOUD_BUNDLE_REGIONS, ICLOUD_BUNDLE_SOURCE, ICLOUD_PRICES, MUSIC_PRICES, NEWS_PRICES, ONE_PRICES, PRICES_CHECKED_ON, STUDIO_PRICES, TV_PRICES } from "../subscription-prices"
 import { PriceRowContent } from "./components"
-import { SettingsPage } from "./settings"
+import { presentLegacySettings, SettingsPage, usesSettingsSheet } from "./settings"
 
 type Plan = { title: string; annual?: boolean; bundled?: boolean }
 type Service = { id: string; title: string; icon: string; plans: Plan[]; prices: typeof ICLOUD_PRICES }
-type SettingsChanged = { onSettingsChanged: (settings: Settings) => void }
+type SettingsProps = { settings: Settings; onSettingsChanged: (settings: Settings) => void; isHome: boolean }
 
 const monthly = { title: t.monthly }
 const annual = { title: t.annual, annual: true }
@@ -56,11 +56,11 @@ function sourceFor(service: Service, planIndex: number, region: Region) {
   return `${base}${service.id}/`
 }
 
-export function SubscriptionsPage({ onSettingsChanged }: SettingsChanged) {
+export function SubscriptionsPage(props: SettingsProps) {
   return (
     <List navigationTitle={t.subscriptions}>
       {SERVICES.map((service) => (
-        <NavigationLink key={service.id} destination={<ServicePage service={service} onSettingsChanged={onSettingsChanged} />}>
+        <NavigationLink key={service.id} destination={<ServicePage service={service} {...props} />}>
           <HStack spacing={12} accessibilityElement="combine">
             <Image systemName={service.icon} foregroundStyle="accentColor" frame={{ width: 24 }} accessibilityHidden />
             <Text>{service.title}</Text>
@@ -71,8 +71,9 @@ export function SubscriptionsPage({ onSettingsChanged }: SettingsChanged) {
   )
 }
 
-function ServicePage({ service, onSettingsChanged }: { service: Service } & SettingsChanged) {
-  const [settings, setSettings] = useState(loadSettings)
+function ServicePage({ service, settings: sharedSettings, onSettingsChanged, isHome }: { service: Service } & SettingsProps) {
+  const [settings, setSettings] = useState(sharedSettings)
+  useEffect(() => setSettings(sharedSettings), [settingsKey(sharedSettings)])
   const home = findRegion(settings.home)!
   const regions = selectedRegions(settings)
   const [planIndex, setPlanIndex] = useState(() => {
@@ -81,6 +82,8 @@ function ServicePage({ service, onSettingsChanged }: { service: Service } & Sett
   })
   const [rates, setRates] = useState<Rates>()
   const [ratesFailed, setRatesFailed] = useState(false)
+  const [settingsPresented, setSettingsPresented] = useState(false)
+  const [settingsSession, setSettingsSession] = useState(0)
   const latestRatesRun = useRef(0)
   const plan = service.plans[planIndex]
 
@@ -100,11 +103,22 @@ function ServicePage({ service, onSettingsChanged }: { service: Service } & Sett
     return () => { latestRatesRun.current += 1 }
   }, [])
 
-  async function openSettings() {
-    await Navigation.present(<SettingsPage />)
+  const nativeSheet = usesSettingsSheet(isHome)
+  function applySettings() {
     const next = loadSettings()
     setSettings(next)
     onSettingsChanged(next)
+  }
+
+  function changeSettingsPresentation(isPresented: boolean) {
+    setSettingsPresented(isPresented)
+    if (!isPresented) applySettings()
+  }
+
+  function openSettings() {
+    if (!nativeSheet) return presentLegacySettings(applySettings)
+    setSettingsSession((session) => session + 1)
+    setSettingsPresented(true)
   }
 
   const convertedRows: Row[] = []
@@ -137,6 +151,11 @@ function ServicePage({ service, onSettingsChanged }: { service: Service } & Sett
       navigationBarTitleDisplayMode="inline"
       listSectionSpacing="compact"
       refreshable={refreshRates}
+      sheet={nativeSheet ? {
+        isPresented: settingsPresented,
+        onChanged: changeSettingsPresentation,
+        content: <SettingsPage key={settingsSession} onClose={() => changeSettingsPresentation(false)} />,
+      } : undefined}
       toolbar={{ topBarTrailing: <Button title={t.regions} systemImage="globe" action={openSettings} /> }}
     >
       {service.plans.length > 1 ? (

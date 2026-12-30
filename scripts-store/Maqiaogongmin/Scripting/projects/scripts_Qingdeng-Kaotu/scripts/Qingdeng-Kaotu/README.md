@@ -24,6 +24,6 @@
 
 - [`script.json`](script.json) 是脚本信息和版本，[`index.tsx`](index.tsx) 是 Scripting 入口，负责本地存档和启动游戏页面。
 - [`game-data.ts`](game-data.ts) 定义卡牌、敌人与道具，[`game-html.ts`](game-html.ts) 构建游戏画面并运行玩法逻辑。
-- 插画、语音、配乐和音效分别内嵌在 `assets.ts`、`voices.ts`、`bgm.ts` 和 `sfx.ts`。数值模拟和配音生成工具分别在 `balance/` 与 `tools/`。
+- 插画、语音、配乐和音效保存在本地 `media.bin`，索引为 `media.ts`。原始资源和数值模拟位于仓库的 `src/Qingdeng-Kaotu/`，更新资源后从仓库根目录运行 `node src/Qingdeng-Kaotu/pack.mjs` 重新打包。
 
 从仓库根目录运行 `python3 tools/package_scripts.py Qingdeng-Kaotu`，生成 `dist/Qingdeng-Kaotu.zip`。

@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-30T05:56:02+00:00",
-  "count": 33,
-  "project_count": 170,
+  "updated_at": "2026-12-30T14:00:22+00:00",
+  "count": 32,
+  "project_count": 162,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,7 +66,7 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 91,
+      "stars": 92,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -393,11 +393,11 @@
         },
         {
           "name": "翻译器",
-          "version": "3.1.7",
-          "description": "一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。",
+          "version": "3.2.0",
+          "description": "支持系统翻译、Apple Intelligence、Google 翻译、DeepL 和自定义 AI 接口。 macOS：直接运行可管理翻译引擎和历史记录。翻译浮窗支持跨应用划词、手动输入、可选的剪贴板自动翻译及流式显示译文。 全局快捷键：右键点击脚本卡片，选择「设置全局快捷键」，录制组合键（如 Option+D），在启动参数中填写以下 JSON： {\"action\":\"translate\"} 保持 Scripting 运行，在其他应用中选中文字后按快捷键即可翻译。留空启动参数…",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Translator",
           "entry": "index.tsx",
-          "files": 56,
+          "files": 66,
           "icon": "translate",
           "source": "tree"
         },
@@ -754,9 +754,69 @@
       ]
     },
     {
+      "repo": "fanbuz/oh-my-scripting",
+      "url": "https://github.com/fanbuz/oh-my-scripting",
+      "stars": 5,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Loon 面板 Plus",
+          "version": "1.0.5",
+          "description": "Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Loon Panel Plus",
+          "entry": "index.tsx",
+          "files": 38,
+          "icon": "gauge.with.dots.needle.67percent",
+          "source": "tree"
+        },
+        {
+          "name": "上班吗",
+          "version": "1.0.1",
+          "description": "明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Day Off",
+          "entry": "index.tsx",
+          "files": 13,
+          "icon": "briefcase.fill",
+          "source": "tree"
+        },
+        {
+          "name": "价差",
+          "version": "1.3.1",
+          "description": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择价差（需 Scripting PRO，版本 3.2.1+）。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Price Gap",
+          "entry": "index.tsx",
+          "files": 20,
+          "icon": "chart.bar.fill",
+          "source": "tree"
+        },
+        {
+          "name": "壁纸画廊",
+          "version": "1.0.3",
+          "description": "浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Wall Gallery",
+          "entry": "index.tsx",
+          "files": 23,
+          "icon": "photo.artframe",
+          "source": "tree"
+        },
+        {
+          "name": "脚本集市",
+          "version": "1.2.4",
+          "description": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。",
+          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Script Hub",
+          "entry": "index.tsx",
+          "files": 23,
+          "icon": "storefront.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "zy5120/BMW-Companion-ScriptingAPP-",
       "url": "https://github.com/zy5120/BMW-Companion-ScriptingAPP-",
-      "stars": 4,
+      "stars": 5,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -789,96 +849,6 @@
           "entry": "index.tsx",
           "files": 14,
           "icon": "moon.stars.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "ckldy/scripting-scripts",
-      "url": "https://github.com/ckldy/scripting-scripts",
-      "stars": 2,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "LocalDNS",
-          "version": "1.15.48",
-          "description": "本地 DNS 与安全服务系统，v1.15.48 修复位置后台保活不生效：守护巡检改按 requestedMode/activeModes/modeStates 判定并支持音频/位置/音频+位置模式与宿主模式采纳，位置模式前台申请定位权限并暴露失败原因；构建号 20261219。",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/LocalDNS",
-          "entry": "index.tsx",
-          "files": 147,
-          "icon": "shield.lefthalf.filled",
-          "source": "tree"
-        },
-        {
-          "name": "ZakoProxy（AI 代理中转）",
-          "version": "1.4.3",
-          "description": "基于 ckldy/ZakoProxyCLI 深度移植的自托管 AI API 中转代理。原生运行于 Scripting，具备 LocalDNS 风格的流光毛玻璃 Web 控制台（支持全屏 WebViewController/Safari/局域网）、OpenAI / Claude / Responses 多协议、36 款针对性提示词预设与 Astra 通用执行策略、多账号优先级故障转移与熔断、AES-256 本地加密存储及原生 iOS 控制台。",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/ZakoProxy",
-          "entry": "index.tsx",
-          "files": 23,
-          "icon": "shield.lefthalf.filled",
-          "source": "tree"
-        },
-        {
-          "name": "台风路径",
-          "version": "2.3.1",
-          "description": "实时台风路径与多机构预报路径地图（数据源: 四创科技）；大号小组件地图需高德 Web服务 Key，可在小组件参数或主程序「更多」中填写",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/台风路径",
-          "entry": "index.tsx",
-          "files": 27,
-          "icon": "tornado",
-          "source": "tree"
-        },
-        {
-          "name": "寒霜注入工具",
-          "version": "1.2.12",
-          "description": "本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/寒霜注入工具 2",
-          "entry": "index.tsx",
-          "files": 38,
-          "icon": "wand.and.stars",
-          "source": "tree"
-        },
-        {
-          "name": "小果影视",
-          "version": "1.0.17",
-          "description": "支持模块化 JS 站源、在线模块商店、站源二级分类与按分类搜索、详情标签搜索、追剧更新、观看记录、按剧跳过片头片尾、站源/弹幕 API 弹幕与屏蔽设置、HLS PNG 包装媒体变换、字幕与音轨切换、4K 硬件解码、防中断压缩 WebDAV 同步与 Keychain 安全存储。",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/小果影视",
-          "entry": "index.tsx",
-          "files": 34,
-          "icon": "play.tv.fill",
-          "source": "tree"
-        },
-        {
-          "name": "网络收音机",
-          "version": "1.6.3",
-          "description": "基于 net-redio 的网络收音机：收录全球上万家公开流媒体电台（同步 radiocast.co 榜单），直接复用 radiocast.co 的 MapLibre 3D 地球（Carto Positron/Dark Matter + 球体投影 + 电台点），radiocast 悬浮玻璃播放面板，支持黑胶唱片旋转、电平示波器与后台锁屏播控。",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/NetRadio",
-          "entry": "index.tsx",
-          "files": 9,
-          "icon": "radio",
-          "source": "tree"
-        },
-        {
-          "name": "音乐大合集",
-          "version": "1.2.3",
-          "description": "多源聚合音乐播放器，支持在线/离线播放与下载管理",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/音乐大合集",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "music.note.house.fill",
-          "source": "tree"
-        },
-        {
-          "name": "黃豆短劇",
-          "version": "1.2.0",
-          "description": "浏览、搜索与收藏黃豆短劇内容，支持播放历史和剧集播放。",
-          "dir": "scripts-store/ckldy/scripting-scripts/projects/黃豆短劇",
-          "entry": "index.tsx",
-          "files": 43,
-          "icon": "play.rectangle.fill",
           "source": "tree"
         }
       ]
@@ -999,66 +969,6 @@
           "entry": "index.tsx",
           "files": 56,
           "icon": "arrow.trianglehead.2.clockwise.rotate.90",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "fanbuz/oh-my-scripting",
-      "url": "https://github.com/fanbuz/oh-my-scripting",
-      "stars": 2,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "Loon 面板 Plus",
-          "version": "1.0.4",
-          "description": "Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Loon Panel Plus",
-          "entry": "index.tsx",
-          "files": 38,
-          "icon": "gauge.with.dots.needle.67percent",
-          "source": "tree"
-        },
-        {
-          "name": "上班吗",
-          "version": "1.0.1",
-          "description": "明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Day Off",
-          "entry": "index.tsx",
-          "files": 13,
-          "icon": "briefcase.fill",
-          "source": "tree"
-        },
-        {
-          "name": "价差",
-          "version": "1.2.0",
-          "description": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Price Gap",
-          "entry": "index.tsx",
-          "files": 18,
-          "icon": "chart.bar.fill",
-          "source": "tree"
-        },
-        {
-          "name": "壁纸画廊",
-          "version": "1.0.1",
-          "description": "浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Wall Gallery",
-          "entry": "index.tsx",
-          "files": 23,
-          "icon": "photo.artframe",
-          "source": "tree"
-        },
-        {
-          "name": "脚本集市",
-          "version": "1.1.3",
-          "description": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。",
-          "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Script Hub",
-          "entry": "index.tsx",
-          "files": 19,
-          "icon": "storefront.fill",
           "source": "tree"
         }
       ]
@@ -1787,7 +1697,7 @@
           "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹、归家柳府，斩妖破局。",
           "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu",
           "entry": "index.tsx",
-          "files": 17,
+          "files": 10,
           "icon": "flame.fill",
           "source": "tree"
         }

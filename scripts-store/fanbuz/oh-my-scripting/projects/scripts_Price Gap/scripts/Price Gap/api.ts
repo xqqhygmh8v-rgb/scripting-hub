@@ -1,4 +1,5 @@
 import { fetch } from "scripting"
+import { CLOCK_SKEW } from "./clock"
 import { findRegion, Region } from "./regions"
 
 export type AppSummary = { id: string; name: string; developer: string; icon: string }
@@ -26,7 +27,8 @@ const TIMEOUT = 15
 const LISTING_TTL = 10 * 60 * 1000
 const RATES_KEY = "rates"
 
-const listings = new Map<string, { at: number; listing: Listing }>()
+type ListingSnapshot = { fetchedAt: number; listing: Listing }
+const listings = new Map<string, ListingSnapshot>()
 
 export function parseAppStoreUrl(text: string): { id: string; region?: string } | undefined {
   const link = text.match(/apps\.apple\.com\/(?:([a-z]{2})\/)?\S*?\bid(\d{6,})/i)
@@ -66,9 +68,14 @@ async function itunes(path: string): Promise<{ app: AppSummary; products: Produc
 }
 
 export async function fetchListing(id: string, region: Region, refresh = false): Promise<Listing> {
+  return (await fetchListingSnapshot(id, region, refresh)).listing
+}
+
+async function fetchListingSnapshot(id: string, region: Region, refresh: boolean): Promise<ListingSnapshot> {
   const key = `${id}-${region.code}`
   const cached = listings.get(key)
-  if (cached && !refresh && Date.now() - cached.at < LISTING_TTL) return cached.listing
+  const now = Date.now()
+  if (cached && !refresh && cached.fetchedAt <= now + CLOCK_SKEW && now - cached.fetchedAt < LISTING_TTL) return cached
 
   // Without the storefront header Apple redirects to the store of the current IP address.
   const response = await fetch(`https://apps.apple.com/${region.code}/app/id${id}`, {
@@ -78,21 +85,19 @@ export async function fetchListing(id: string, region: Region, refresh = false):
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   let listing = parseListing(await response.text(), id)
   if (listing === undefined) listing = (await itunes(`lookup?id=${id}&country=${region.code}`))[0] ?? null
-  listings.set(key, { at: Date.now(), listing })
-  return listing
+  const snapshot = { fetchedAt: Date.now(), listing }
+  listings.set(key, snapshot)
+  return snapshot
 }
 
-export type ListingResult = { listing: Listing } | { error: string }
+export type ListingResult = ListingSnapshot | { error: string }
 
 // Stops early once `isActive` turns false.
 export async function fetchListings(id: string, regions: Region[], onResult: (region: Region, result: ListingResult) => void, { refresh = false, isActive = () => true }: { refresh?: boolean; isActive?: () => boolean } = {}) {
   const queue = [...regions]
   async function worker() {
     for (let region = queue.shift(); region; region = queue.shift()) {
-      const result = await fetchListing(id, region, refresh).then(
-        (listing) => ({ listing }),
-        (error) => ({ error: String(error?.message ?? error) }),
-      )
+      const result = await fetchListingSnapshot(id, region, refresh).catch((error) => ({ error: String(error?.message ?? error) }))
       if (!isActive()) return
       onResult(region, result)
     }
@@ -128,8 +133,10 @@ export function parseListing(body: string, id: string): Listing | undefined {
 }
 
 export async function fetchRates(): Promise<Rates> {
-  const saved = Storage.get<Rates>(RATES_KEY)
-  if (saved && Date.now() < saved.expiresAt) return saved
+  const cached = Storage.get<Rates>(RATES_KEY)
+  const now = Date.now()
+  const saved = cached && cached.updatedAt <= now + CLOCK_SKEW ? cached : undefined
+  if (saved && now < saved.expiresAt) return saved
   try {
     const response = await fetch("https://open.er-api.com/v6/latest/USD", { timeout: TIMEOUT })
     const data = await response.json()

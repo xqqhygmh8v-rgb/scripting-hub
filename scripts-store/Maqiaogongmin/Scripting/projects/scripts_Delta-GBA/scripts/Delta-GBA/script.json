@@ -3,5 +3,16 @@
   "icon": "gamecontroller.fill",
   "color": "#7B2CBF",
   "version": "0.3.3",
-  "description": "离线 GBA 掌机模拟器（Delta 经典紫样式）：内置开源 44VBA/VBA-Next 单线程 WASM 内核，提供离线游戏架、即时存档与断点续玩、游戏内 .sav 管理、快捷快进、手柄和 LCD 滤镜。"
+  "description": "离线 GBA 掌机模拟器（Delta 经典紫样式）：内置开源 44VBA/VBA-Next 单线程 WASM 内核，提供离线游戏架、即时存档与断点续玩、游戏内 .sav 管理、快捷快进、手柄和 LCD 滤镜。",
+  "localizedNames": {
+    "en": "Delta GBA",
+    "zh": "Delta GBA"
+  },
+  "localizedDescriptions": {
+    "en": "Play GBA games offline with save states, .sav management, fast-forward, controller support and LCD filters.",
+    "zh": "离线 GBA 掌机模拟器（Delta 经典紫样式）：内置开源 44VBA/VBA-Next 单线程 WASM 内核，提供离线游戏架、即时存档与断点续玩、游戏内 .sav 管理、快捷快进、手柄和 LCD 滤镜。"
+  },
+  "platforms": [
+    "ios"
+  ]
 }

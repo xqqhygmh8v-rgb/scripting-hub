@@ -1,12 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-30T05:56:02+00:00
+最近同步时间：2026-12-30T14:00:22+00:00
 
-收录 33 个仓库 / 170 个可导入的 Scripting 项目。
+收录 32 个仓库 / 162 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（163）
+### 小组件（155）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -15,7 +15,7 @@
 | Icon Library | 26.1226.1 | 管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Itemory | 26.1226.1 | 为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
-| Loon Radar Share 504 | 8.1.2 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 91 | tree |
+| Loon Radar Share 504 | 8.1.2 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 92 | tree |
 | AI 额度看板 | 2.3.8 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | AudioVolume | 2.3.0 | 通过 Core Audio 进程 Tap 和原生音频引擎在 Mac 上调节系统、应用和网页音量。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
@@ -46,7 +46,7 @@
 | 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 汉典 | 3.0.2 | 汉典 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 睡眠追踪 | 3.1.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
-| 翻译器 | 3.1.7 | 一个支持系统翻译、Apple Intelligence、Google 网页翻译和可配置 AI 接口的翻译脚本。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 翻译器 | 3.2.0 | 支持系统翻译、Apple Intelligence、Google 翻译、DeepL 和自定义 AI 接口。 macOS：直接运行可管理翻译引擎和历史记录。翻译浮窗支持跨应用划词、手动输入、可选的剪贴板自动翻译及流式显示译文。 全局快捷键：右键点击脚本卡片，选择「设置全局快捷键」，录制组合键（如 Option+D），在启动参数中填写以下 JSON： {"action":"translate"} 保持 Scripting 运行，在其他应用中选中文字后按快捷键即可翻译。留空启动参数… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 43 | tree |
@@ -79,16 +79,13 @@
 | 菜鸟驿站 | 1.0.0 | 淘宝 Cookie 直连菜鸟接口（Loon 自动提取 Cookie）：取件码、驿站分组、桌面小组件与灵动岛实时活动。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 选择选项 | 1.0.0 | 用于在 Assistant 工具里让用户进行单选或多选确认。 | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
 | 金价收益 | 1.0.0 | — | [Nanako718/Scripting](https://github.com/Nanako718/Scripting) | 13 | tree |
-| BMW MINI Linker | 0.6.41 | Open to install the latest version from Gitee. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 4 | tree |
+| Loon 面板 Plus | 1.0.5 | Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
+| 上班吗 | 1.0.1 | 明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
+| 价差 | 1.3.1 | App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择价差（需 Scripting PRO，版本 3.2.1+）。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
+| 壁纸画廊 | 1.0.3 | 浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
+| 脚本集市 | 1.2.4 | 浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
+| BMW MINI Linker | 0.6.41 | Open to install the latest version from Gitee. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 5 | tree |
 | 睡眠统计 | 1.1.0 | 打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。 | [andukoo/Sleep-Widget](https://github.com/andukoo/Sleep-Widget) | 2 | tree |
-| LocalDNS | 1.15.48 | 本地 DNS 与安全服务系统，v1.15.48 修复位置后台保活不生效：守护巡检改按 requestedMode/activeModes/modeStates 判定并支持音频/位置/音频+位置模式与宿主模式采纳，位置模式前台申请定位权限并暴露失败原因；构建号 20261219。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
-| ZakoProxy（AI 代理中转） | 1.4.3 | 基于 ckldy/ZakoProxyCLI 深度移植的自托管 AI API 中转代理。原生运行于 Scripting，具备 LocalDNS 风格的流光毛玻璃 Web 控制台（支持全屏 WebViewController/Safari/局域网）、OpenAI / Claude / Responses 多协议、36 款针对性提示词预设与 Astra 通用执行策略、多账号优先级故障转移与熔断、AES-256 本地加密存储及原生 iOS 控制台。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
-| 台风路径 | 2.3.1 | 实时台风路径与多机构预报路径地图（数据源: 四创科技）；大号小组件地图需高德 Web服务 Key，可在小组件参数或主程序「更多」中填写 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
-| 寒霜注入工具 | 1.2.12 | 本地提示词注入与网关代理工具（Scripting 版）：内置完整 WebUI、人物卡管理、提示词库与寒霜预设模板。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
-| 小果影视 | 1.0.17 | 支持模块化 JS 站源、在线模块商店、站源二级分类与按分类搜索、详情标签搜索、追剧更新、观看记录、按剧跳过片头片尾、站源/弹幕 API 弹幕与屏蔽设置、HLS PNG 包装媒体变换、字幕与音轨切换、4K 硬件解码、防中断压缩 WebDAV 同步与 Keychain 安全存储。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
-| 网络收音机 | 1.6.3 | 基于 net-redio 的网络收音机：收录全球上万家公开流媒体电台（同步 radiocast.co 榜单），直接复用 radiocast.co 的 MapLibre 3D 地球（Carto Positron/Dark Matter + 球体投影 + 电台点），radiocast 悬浮玻璃播放面板，支持黑胶唱片旋转、电平示波器与后台锁屏播控。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
-| 音乐大合集 | 1.2.3 | 多源聚合音乐播放器，支持在线/离线播放与下载管理 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
-| 黃豆短劇 | 1.2.0 | 浏览、搜索与收藏黃豆短劇内容，支持播放历史和剧集播放。 | [ckldy/scripting-scripts](https://github.com/ckldy/scripting-scripts) | 2 | tree |
 | Discord Prism | 0.4.0 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | FlipCal | 0.1.0 | 撕历 · 倒数日与节假日（简/繁/英/日）：今天与农历、下一个法定假期倒计时与调休提醒、自定义倒数日与发薪日。深色黑胶翻页钟，浅色红头撕历纸。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | GitHub Pulse | 0.2.4 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
@@ -99,11 +96,6 @@
 | Steam Pulse | 0.1.5 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | TrainBoard | 0.1.3 | 12306 余票大屏：小号 LED 牌显示下一趟车倒计时与余票，中号 3 趟翻牌行，大号站台大屏。数据由主脚本页同步，不登录不下单。 | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
 | RefreshSideStore | 1.0.7 | SideStore 签名倒计时 · 马蹄圈 · RefreshSideStore | [dompling/Scripting](https://github.com/dompling/Scripting) | 2 | tree |
-| Loon 面板 Plus | 1.0.4 | Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
-| 上班吗 | 1.0.1 | 明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
-| 价差 | 1.2.0 | App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
-| 壁纸画廊 | 1.0.1 | 浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
-| 脚本集市 | 1.1.3 | 浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
 | App Store Region | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
 | App多区价格查询 | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
 | CF 用量 | 1.0.0 | 查看 Cloudflare 账号与单个 Worker 的用量，并在接近额度时提醒。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
@@ -188,4 +180,13 @@
 
 ## 清理记录
 
-本次没有需要清理的内容。
+| 时间 | 类型 | 对象 | 原因 |
+|---|---|---|---|
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/balance/v072_sim_results.json | 已不在任何有效项目中 |
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/balance/v073_sim_results.json | 已不在任何有效项目中 |
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/balance/v071_sim_results.json | 已不在任何有效项目中 |
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/voices.ts | 已不在任何有效项目中 |
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/portraits-hurt.ts | 已不在任何有效项目中 |
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/class-assets.ts | 已不在任何有效项目中 |
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/assets.ts | 已不在任何有效项目中 |
+| 2026-12-30T14:00:22+00:00 | file | scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu/scripts/Qingdeng-Kaotu/sfx.ts | 已不在任何有效项目中 |

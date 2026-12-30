@@ -4,12 +4,12 @@
     "en": "Price Gap",
     "zh": "价差"
   },
-  "description": "Compare App Store prices of apps, in-app purchases and subscriptions across regions, converted to your currency and sorted from lowest to highest, with widgets.",
+  "description": "Compare App Store prices of apps, in-app purchases and subscriptions across regions, converted to your currency and sorted from lowest to highest, with widgets. To pin it to Scripting’s Home tab, turn on Show Home Tab in Scripting Settings, then open the Home tab and choose Price Gap (requires Scripting PRO and version 3.2.1+).",
   "localizedDescriptions": {
-    "en": "Compare App Store prices of apps, in-app purchases and subscriptions across regions, converted to your currency and sorted from lowest to highest, with widgets.",
-    "zh": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。"
+    "en": "Compare App Store prices of apps, in-app purchases and subscriptions across regions, converted to your currency and sorted from lowest to highest, with widgets. To pin it to Scripting’s Home tab, turn on Show Home Tab in Scripting Settings, then open the Home tab and choose Price Gap (requires Scripting PRO and version 3.2.1+).",
+    "zh": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择价差（需 Scripting PRO，版本 3.2.1+）。"
   },
-  "version": "1.2.0",
+  "version": "1.3.1",
   "entry": "index.tsx",
   "icon": "chart.bar.fill",
   "color": "rgba(16, 132, 88, 1)",

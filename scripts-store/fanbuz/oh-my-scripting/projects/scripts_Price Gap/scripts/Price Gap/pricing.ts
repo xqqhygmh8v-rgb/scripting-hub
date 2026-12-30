@@ -25,11 +25,21 @@ export type Comparison = {
 
 export const listingOf = (result: Result): Listing => (result && "listing" in result ? result.listing : null)
 
+// Reusing a listing for a new comparison must preserve the age of its prices.
+export function comparisonFetchedAt(regions: Region[], results: Results): number | undefined {
+  let oldest: number | undefined
+  for (const { code } of regions) {
+    const result = results[code]
+    if (result && "listing" in result && (oldest === undefined || result.fetchedAt < oldest)) oldest = result.fetchedAt
+  }
+  return oldest
+}
+
 // Something to compare. Name and price come from `region`, the reference region when it lists the item.
 export type Item = Product & { ids: string[]; region: Region; byRegion: Map<string, Product> }
 
 // Items from every region in Apple's order, the app itself first.
-export function mergeProducts(regions: Region[], results: Results, home: string): Item[] {
+export function mergeProducts(regions: Region[], results: Results, home: string, includeSingleRegion = false): Item[] {
   const ordered = [...regions].sort((a, b) => Number(b.code === home) - Number(a.code === home))
   const merged = new Map<string, Item>()
   for (const region of ordered) {
@@ -51,6 +61,7 @@ export function mergeProducts(regions: Region[], results: Results, home: string)
     }
   }
   items.sort((a, b) => Number(b.id === APP_PRODUCT_ID) - Number(a.id === APP_PRODUCT_ID))
+  if (includeSingleRegion) return items
   // An item listed in a single region has nothing to compare with.
   const comparable = items.filter((item) => item.byRegion.size > 1)
   return comparable.length ? comparable : items
