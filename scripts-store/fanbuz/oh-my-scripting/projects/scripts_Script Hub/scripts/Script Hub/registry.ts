@@ -1,11 +1,11 @@
 import {
   cleanUrl, ENTRY_LIMIT, encodePath, fetchJsonSafe, githubInstallUrl, githubLocation, gitRef,
   HttpError, INDEX_LIMIT, METADATA_LIMIT, object, readAuthor, readLabels, readLocalized, repoPath,
-  repository, sameOriginUrl, sanitizeDisplayText, stableId,
+  repository, sameOriginUrl, sanitizeDisplayText, sanitizeMultilineText, stableId, systemColorNames,
 } from "./safe"
 import { loadCooldown, loadReleaseCache, saveCooldown, saveReleaseCache } from "./store"
 import type { Asset } from "./store"
-import type { Entry, Snapshot, Source, Trust } from "./types"
+import type { Entry, ReleaseRecord, Snapshot, Source, Trust } from "./types"
 
 export const OFFICIAL_ID = "official-registry"
 const OFFICIAL_URLS = [
@@ -38,11 +38,30 @@ export function parseSource(input: string): Source | undefined {
 
 const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0
 const date = (value: unknown) => typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value)) ? value : undefined
+const byPublishedAt = (a: { publishedAt?: string }, b: { publishedAt?: string }) =>
+  (Date.parse(b.publishedAt ?? "") || 0) - (Date.parse(a.publishedAt ?? "") || 0)
+
+function readReleaseHistory(value: unknown): ReleaseRecord[] | undefined {
+  if (!Array.isArray(value)) return
+  const byTag = new Map<string, ReleaseRecord>()
+  for (const raw of value.slice(0, 20)) {
+    const release = object(raw)
+    const tag = sanitizeDisplayText(release.tag)
+    if (!tag || byTag.has(tag)) continue
+    byTag.set(tag, {
+      tag, downloads: count(release.downloads), publishedAt: date(release.publishedAt),
+      size: count(release.size) || undefined, notes: sanitizeMultilineText(release.notes) || undefined,
+    })
+  }
+  if (byTag.size) return [...byTag.values()].sort(byPublishedAt).slice(0, 10)
+}
 
 function readColor(value: unknown) {
   if (typeof value !== "string") return
-  if (/^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i.test(value) ||
-      /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:[01](?:\.\d{1,3})?|\.\d{1,3}))?\s*\)$/.test(value)) return value
+  if (systemColorNames.some((name) => name === value) ||
+      /^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i.test(value)) return value
+  const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0(?:\.\d{1,3})?|1(?:\.0{1,3})?|\.\d{1,3}))?\s*\)$/i.exec(value)
+  if (rgb && rgb.slice(1, 4).every((channel) => Number(channel) <= 255)) return value
 }
 
 function trustOf(value: unknown, sourceId: string): Trust {
@@ -68,6 +87,7 @@ export function normalizeEntry(value: unknown, sourceId: string, github?: { repo
   const icon = object(item.icon)
   const symbol = sanitizeDisplayText(icon.symbol ?? item.icon, 80)
   const changes = object(item.accessChanges)
+  const downloadCount = count(item.downloadCount)
   return {
     canonicalId, sourceId, name, slug, repo, ref, path,
     trust: trustOf(item.trust, sourceId),
@@ -88,14 +108,33 @@ export function normalizeEntry(value: unknown, sourceId: string, github?: { repo
     homepage: cleanUrl(item.homepage ?? item.repoHomepage)?.href,
     hasReadme: typeof item.hasReadme === "boolean" ? item.hasReadme : undefined,
     installMethod: sanitizeDisplayText(item.installMethod, 40) || undefined,
+    capabilities: readLabels(item.capabilities),
+    languages: readLabels(item.languages),
+    license: sanitizeDisplayText(item.license, 80) || undefined,
+    fileCount: count(item.fileCount) || undefined,
+    sourceSize: count(item.sourceSize) || undefined,
+    packageSize: count(item.packageSize ?? object(item.package).size) || undefined,
+    releaseTag: sanitizeDisplayText(item.releaseTag) || undefined,
+    releasePublishedAt: date(item.releasePublishedAt),
+    versionUpdatedAt: date(item.versionUpdatedAt),
+    changeType: sanitizeDisplayText(item.changeType, 40) || undefined,
+    releaseNotes: sanitizeMultilineText(item.releaseNotes) || undefined,
+    changelog: sanitizeMultilineText(item.changelog) || undefined,
+    changelogUrl: cleanUrl(item.changelogUrl)?.href,
+    hasChangelog: typeof item.hasChangelog === "boolean" ? item.hasChangelog : undefined,
+    lastCommitMessage: sanitizeDisplayText(item.lastCommitMessage, 220) || undefined,
+    lastCommitUrl: cleanUrl(item.lastCommitUrl)?.href,
+    releaseHistory: readReleaseHistory(item.releaseHistory),
     permissions: readLabels(item.permissions),
     permissionsAdded: readLabels(changes.permissionsAdded),
     permissionsRemoved: readLabels(changes.permissionsRemoved),
     capabilitiesAdded: readLabels(changes.capabilitiesAdded),
     capabilitiesRemoved: readLabels(changes.capabilitiesRemoved),
     tags: readLabels(item.tags),
-    downloadCount: count(item.downloadCount),
-    stars: count(item.repoStars ?? item.stars),
+    downloadCount,
+    downloadScope: downloadCount > 0 ? "release" : undefined,
+    // Stars are shown as GitHub’s, so ignore counts that don’t belong to a GitHub repository.
+    stars: repo ? count(item.repoStars ?? item.stars) : 0,
     addedAt: date(item.addedAt),
     updatedAt: date(item.updatedAt),
     githubVerified: sourceId === OFFICIAL_ID || !!github,
@@ -153,7 +192,8 @@ async function inGroups<T, U>(values: T[], work: (value: T) => Promise<U>): Prom
   return results
 }
 
-const releaseRequests = new Map<string, Promise<{ assets: Asset[]; notice?: Snapshot["notice"] }>>()
+type Releases = { assets: Asset[]; notesByTag: Record<string, string>; notice?: Snapshot["notice"] }
+const releaseRequests = new Map<string, Promise<Releases>>()
 let githubCooldown = 0
 
 function releasesFor(repo: string) {
@@ -165,10 +205,11 @@ function releasesFor(repo: string) {
   return request
 }
 
-async function loadReleases(repo: string, key: string): Promise<{ assets: Asset[]; notice?: Snapshot["notice"] }> {
+async function loadReleases(repo: string, key: string): Promise<Releases> {
   const old = loadReleaseCache()[key]
   if (old && Date.now() - old.fetchedAt < RELEASE_TTL) return old
-  if (Date.now() < Math.max(githubCooldown, loadCooldown())) return { assets: old?.assets ?? [], notice: "rateLimited" }
+  const cached = { assets: old?.assets ?? [], notesByTag: old?.notesByTag ?? {} }
+  if (Date.now() < Math.max(githubCooldown, loadCooldown())) return { ...cached, notice: "rateLimited" }
   const endpoint = new URL(`https://api.github.com/repos/${repo}/releases?per_page=20`)
   try {
     const body = await fetchJsonSafe(endpoint.href, {
@@ -177,52 +218,79 @@ async function loadReleases(repo: string, key: string): Promise<{ assets: Asset[
       allowRedirect: () => false,
     })
     if (!Array.isArray(body)) throw new Error("Missing releases array")
+    const notes = new Map<string, string>()
+    const packageName = /\.(?:scripting|zip)$/i
     const assets = body.slice(0, 20).flatMap((value) => {
       const release = object(value)
       if (!Array.isArray(release.assets) || release.draft === true) return []
       const tag = sanitizeDisplayText(release.tag_name)
-      return release.assets.slice(0, 1000).flatMap((value) => {
-        const asset = object(value)
+      if (!tag) return []
+      const packages = release.assets.map(object).filter(({ name }) => typeof name === "string" && packageName.test(name))
+      const singleAsset = packages.length === 1
+      const note = sanitizeMultilineText(release.body)
+      if (note && !notes.has(tag)) notes.set(tag, note)
+      return packages.slice(0, 1000).flatMap((asset) => {
         const url = githubInstallUrl(asset.browser_download_url, repo, "asset")
         const name = sanitizeDisplayText(asset.name, 240)
         return url && githubLocation(url)?.asset === name
-          ? [{ name, tag, url: url.href, downloads: count(asset.download_count), publishedAt: date(release.published_at) }]
+          ? [{
+            name, tag, url: url.href, downloads: count(asset.download_count), publishedAt: date(release.published_at),
+            size: count(asset.size) || undefined, singleAsset,
+          }]
           : []
       })
     })
-    const result = { fetchedAt: Date.now(), assets }
+    const result = { fetchedAt: Date.now(), assets, notesByTag: Object.fromEntries(notes) }
     const saved = saveReleaseCache({ ...loadReleaseCache(), [key]: result })
-    return { assets, notice: saved ? undefined : "releaseUnavailable" }
+    return { ...result, notice: saved ? undefined : "releaseUnavailable" }
   } catch (error) {
     if (error instanceof HttpError && (error.status === 403 || error.status === 429)) {
       githubCooldown = Math.max(Date.now() + 60_000, (error.rateLimitReset ?? 0) * 1000)
       saveCooldown(githubCooldown)
-      return { assets: old?.assets ?? [], notice: "rateLimited" }
+      return { ...cached, notice: "rateLimited" }
     }
-    return { assets: old?.assets ?? [], notice: "releaseUnavailable" }
+    return { ...cached, notice: "releaseUnavailable" }
   }
 }
 
 const assetKey = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, "-")
-function addReleaseAssets(entries: Entry[], assets: Asset[]): Entry[] {
+export function addReleaseAssets(entries: Entry[], assets: Asset[], notesByTag: Record<string, string> = {}): Entry[] {
   const keys = entries.map((entry) => new Set([entry.slug, entry.name, entry.path?.split("/").at(-1) ?? ""].map(assetKey)))
   const assigned = new Map<number, Asset[]>()
   for (const asset of assets) {
     const stem = assetKey(asset.name.replace(/\.(?:scripting|zip)$/i, ""))
-    const candidates = keys.flatMap((names, index) => names.has(stem) ? [index] : [])
+    const find = (key: string) => keys.flatMap((names, index) => names.has(key) ? [index] : [])
+    const exact = find(stem)
+    const unversioned = stem.replace(/-v\d+(?:\.\d+)+(?:-[a-z0-9.-]+)?$/, "")
+    const candidates = exact.length || stem === unversioned ? exact : find(unversioned)
     if (candidates.length !== 1) continue
     const index = candidates[0]
     const choices = assigned.get(index) ?? []
     choices.push(asset)
     assigned.set(index, choices)
   }
+  const notesFor = (asset: Asset) => asset.singleAsset && Object.hasOwn(notesByTag, asset.tag) ? notesByTag[asset.tag] : undefined
   return entries.map((entry, index) => {
     const choices = assigned.get(index) ?? []
     const version = entry.version?.replace(/^v/i, "")
     const versioned = version && choices.find((asset) => asset.tag === version || asset.tag === `v${version}` || asset.tag.endsWith(`-v${version}`))
     const asset = versioned || choices[0]
-    return !asset ? entry : {
-      ...entry, downloadUrl: asset.url, downloadCount: asset.downloads, installMethod: "release",
+    if (!asset) return entry
+    const byTag = new Map<string, Asset>()
+    for (const choice of choices) {
+      if (!byTag.has(choice.tag)) byTag.set(choice.tag, choice)
+    }
+    const releases = [...byTag.values()].sort(byPublishedAt)
+    const downloadCount = releases.reduce((total, release) => total + release.downloads, 0)
+    const releaseHistory = releases.slice(0, 10).map((release) => ({
+      tag: release.tag, downloads: release.downloads, publishedAt: release.publishedAt,
+      size: release.size, notes: notesFor(release),
+    }))
+    return {
+      ...entry, downloadUrl: asset.url, releaseTag: asset.tag, releasePublishedAt: asset.publishedAt,
+      packageSize: asset.size ?? entry.packageSize, releaseNotes: notesFor(asset) ?? entry.releaseNotes, installMethod: "release",
+      downloadCount, downloadScope: releases.length > 1 && downloadCount > 0 ? "cumulative" : "release",
+      releaseHistory,
       updatedAt: entry.updatedAt ?? asset.publishedAt,
     }
   })
@@ -249,7 +317,7 @@ async function loadGitHub(source: Extract<Source, { kind: "github" }>, official:
     const entry = normalizeEntry({
       ...meta, slug: slug || stem || "script", tags: tags ?? meta.tags,
       sourceUrl: undefined,
-      package: undefined, downloadUrl: undefined,
+      package: undefined, downloadUrl: undefined, repoStars: undefined, stars: undefined,
     }, id, { repo, ref, path })
     if (!entry) throw new Error("Invalid script metadata")
     return { ...entry, sourceUrl: githubTreeUrl(repo, ref, path) }
@@ -289,8 +357,8 @@ async function loadGitHub(source: Extract<Source, { kind: "github" }>, official:
     partial ||= results.some((result) => result.status === "rejected")
   }
   if (!entries.length) return snapshot(entries)
-  const { assets, notice } = await releasesFor(repo)
-  return snapshot(addReleaseAssets(deduplicate(entries), assets), notice ?? (partial ? "partial" : undefined))
+  const { assets, notesByTag, notice } = await releasesFor(repo)
+  return snapshot(addReleaseAssets(deduplicate(entries), assets, notesByTag), notice ?? (partial ? "partial" : undefined))
 }
 
 export async function loadSource(source: Source, official: Entry[], force = false, previous?: Snapshot): Promise<Snapshot> {
@@ -307,6 +375,19 @@ export function preferredEntry(entry: Entry, official: Entry[]): Entry {
   if (entry.sourceId === OFFICIAL_ID) return entry
   const location = locationKey(entry)
   return official.find((item) => item.canonicalId === entry.canonicalId || (location && locationKey(item) === location)) ?? entry
+}
+
+export function detailEntry(requested: Entry, official: Entry[]): Entry {
+  const entry = preferredEntry(requested, official)
+  if (entry === requested || (requested.downloadScope !== "cumulative" && !requested.releaseHistory?.length)) return entry
+  return {
+    ...entry,
+    downloadCount: requested.downloadCount,
+    downloadScope: requested.downloadScope,
+    releaseHistory: requested.releaseHistory,
+    packageSize: entry.packageSize ?? requested.packageSize,
+    releaseNotes: entry.releaseNotes ?? requested.releaseNotes,
+  }
 }
 
 function deduplicate(entries: Entry[]): Entry[] {

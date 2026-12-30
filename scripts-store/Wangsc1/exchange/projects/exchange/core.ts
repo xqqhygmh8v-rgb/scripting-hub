@@ -305,12 +305,20 @@ export function parseHistory(data:unknown,base:string,quote:string,from:string,t
   return records
 }
 const MONEY_FORMATS = new Map<number,Intl.NumberFormat>()
-export function formatMoney(n:number,decimals:number):string {
+function fixedFormat(decimals:number){
   let fmt=MONEY_FORMATS.get(decimals)
   if(!fmt){
     fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals})
     MONEY_FORMATS.set(decimals,fmt)
   }
+  return fmt
+}
+// statistics.change 已是百分比，不随本金缩放，也不套用小额金额的界限提示。
+export function formatChange(n:number,decimals:number):string {
+  return `${n>=0?'+':''}${fixedFormat(decimals).format(n===0?0:n)}%`
+}
+export function formatMoney(n:number,decimals:number):string {
+  const fmt=fixedFormat(decimals)
   if(n===0)return fmt.format(0)
   const text=fmt.format(n)
   if(text===fmt.format(n<0?-0:0)){
@@ -359,7 +367,7 @@ export async function cached<T>(store:CacheStore,key:string,load:()=>Promise<unk
   }
   catch(e) {try{return {value:validate(store.get(key)),offline:true,warning:`连接失败，使用缓存：${e instanceof Error?e.message:'未知错误'}`}}catch{throw new Error(`无法取得数据且没有可用缓存：${e instanceof Error?e.message:'未知错误'}`)}}
 }
-export const VERSION='1.5.83'
+export const VERSION='1.5.84'
 
 // ---- 24时/7天：日内行情（Yahoo Finance 非官方图表接口），以 USD 为中间腿交叉计算 ----
 export type Point={t:number;v:number}

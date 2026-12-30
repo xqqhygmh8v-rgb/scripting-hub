@@ -1,18 +1,19 @@
-import { Button, EmptyView, HStack, Script, List, Menu, NavigationLink, NavigationStack, Section, Spacer, Text, TextField, useRef, useState, VStack } from "scripting"
+import { Button, EmptyView, HStack, Script, List, Menu, NavigationStack, Section, Spacer, Text, TextField, useRef, useState, VStack } from "scripting"
 import { openExternal } from "../actions"
 import { locale, t } from "../i18n"
 import type { Hub } from "../index"
 import { OFFICIAL_ID, parseSource } from "../registry"
 import { HttpError } from "../safe"
 import type { Snapshot, Source } from "../types"
-import { CloseButton, entryName } from "./components"
-import { DiscoverPage } from "./discover"
+import { CloseButton, entryName, RowButton } from "./components"
+import { CatalogPage } from "./catalog"
 
 const PROJECT = "https://github.com/fanbuz/oh-my-scripting"
 const sourceName = (source: Source) => source.kind === "registry" ? source.url : source.ref === "HEAD" ? source.repo : `${source.repo} · ${source.ref}`
 
 export function SourcesPage({ app }: { app: Hub }) {
   const [adding, setAdding] = useState(false)
+  const [opened, setOpened] = useState<Source>()
   const { settings, snapshots, refreshing, errors } = app.data.value
 
   async function clear() {
@@ -20,9 +21,13 @@ export function SourcesPage({ app }: { app: Hub }) {
   }
 
   return (
-    <List
+    <List listStyle="insetGroup" listSectionSpacing="compact"
       navigationTitle={t.sources}
       toolbar={{ cancellationAction: <CloseButton action={app.close} /> }}
+      navigationDestination={{
+        isPresented: !!opened, onChanged: (presented) => { if (!presented) setOpened(undefined) },
+        content: opened ? <CatalogPage app={app} source={opened} /> : <Text> </Text>,
+      }}
       sheet={{ isPresented: adding, onChanged: setAdding, content: adding ? <AddSource app={app} close={() => setAdding(false)} /> : <EmptyView /> }}
     >
       <Section header={<Text>{t.officialRegistry}</Text>}>
@@ -36,10 +41,11 @@ export function SourcesPage({ app }: { app: Hub }) {
           <HStack key={source.id} spacing={8} trailingSwipeActions={{ allowsFullSwipe: false, actions: [
             <Button title={t.remove} role="destructive" action={() => app.removeSource(source)} />,
           ] }}>
-            <NavigationLink destination={<DiscoverPage app={app} source={source} />}>
+            <RowButton onOpen={() => setOpened(source)}>
               <SourceSummary title={sourceName(source)} data={snapshots[source.id]} error={errors[source.id]} />
-            </NavigationLink>
+            </RowButton>
             <Menu title={t.refresh} systemImage="ellipsis.circle">
+              <Button title={t.viewSource} systemImage="list.bullet" action={() => setOpened(source)} />
               <Button title={refreshing.includes(source.id) ? t.refreshing : t.refresh} systemImage="arrow.clockwise"
                 disabled={refreshing.includes(source.id)} action={() => app.refresh(source.id)} />
               {source.kind === "github" ? <Button title={t.pullRepository} systemImage="arrow.down.to.line"
@@ -51,7 +57,11 @@ export function SourcesPage({ app }: { app: Hub }) {
       </Section>
 
       <Section header={<Text>{t.dataAbout}</Text>} footer={<Text>{t.permissionNote}</Text>}>
-        <HStack><Text>{t.version}</Text><Spacer /><Text foregroundStyle="secondaryLabel">{Script.metadata.version}</Text></HStack>
+        <HStack spacing={16}>
+          <Text lineLimit={1} fixedSize={{ horizontal: true, vertical: false }} layoutPriority={1}>{t.version}</Text>
+          <Spacer />
+          <Text foregroundStyle="secondaryLabel" monospacedDigit>{Script.metadata.version}</Text>
+        </HStack>
         <Button title={t.clearCache} role="destructive" systemImage="trash" disabled={!!refreshing.length} action={clear} />
         <Button title={t.project} systemImage="arrow.up.right.square" action={() => openExternal(PROJECT)} />
       </Section>

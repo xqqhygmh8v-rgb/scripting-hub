@@ -9,6 +9,12 @@ export const ENTRY_LIMIT = 1000
 const secretName = /^(access_?token|token|api_?key|key|secret|sign|sig|auth)$/i
 const urlUnsafe = /[\\\u0000-\u001f\u007f]/
 const displayUnsafe = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g
+const multilineUnsafe = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g
+
+export const systemColorNames = [
+  "systemBlue", "systemIndigo", "systemPurple", "systemPink", "systemRed", "systemOrange", "systemYellow",
+  "systemGreen", "systemTeal", "systemMint", "systemCyan", "systemBrown", "systemGray",
+] as const
 
 export function assertHttpsUrl(raw: string, { rejectQuerySecrets = false } = {}): URL {
   if (!/^https:\/\//i.test(raw) || raw !== raw.trim() || urlUnsafe.test(raw)) throw new Error("HTTPS URL required")
@@ -35,6 +41,32 @@ export function cleanUrl(value: unknown): URL | undefined {
 
 export function sanitizeDisplayText(value: unknown, maxLen = 120): string {
   return typeof value === "string" ? value.slice(0, maxLen * 4).replace(displayUnsafe, " ").replace(/\s+/g, " ").trim().slice(0, maxLen) : ""
+}
+
+export function sanitizeMultilineText(value: unknown, maxLen = 600): string {
+  if (typeof value !== "string") return ""
+  return value.replace(/\r\n?/g, "\n")
+    .replace(multilineUnsafe, "")
+    .replace(/\n(?:[ \t]*\n){2,}/g, "\n\n")
+    .trim()
+    .slice(0, maxLen)
+}
+
+export function stripMarkdown(text: string, maxLen = 220): string {
+  const inlineLink = /!?\[([^\[\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g
+  const plain = text
+    .replace(/^[ \t]*(?:\x60{3,}|~{3,}).*$/gm, "")
+    .replace(/^[ \t]*\[([^\]\n]+)\]:[ \t]*.*$/gm, "")
+    .replace(inlineLink, "$1")
+    .replace(inlineLink, "$1")
+    .replace(/!?\[([^\[\]\n]*)\](?:\[[^\]\n]*\])?/g, "$1")
+    .replace(/^[ \t]*(?:#{1,6}|>|[-*+]|\d+[.)])[ \t]+/gm, "")
+    .replace(/^[ \t]*(?:-{3,}|\*{3,}|={2,})[ \t]*$/gm, "")
+    .replace(/<\/?[a-z][^<>]*>/gi, "")
+    .replace(/[\x60*~]+/g, "")
+    .replace(/(^|\W)_+|_+(?=\W|$)/g, "$1")
+    .replace(/[ \t]+#+$/gm, "")
+  return sanitizeDisplayText(plain, maxLen)
 }
 
 export const object = (value: unknown): JsonObject =>

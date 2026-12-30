@@ -1,5 +1,5 @@
 import { Script } from "scripting"
-import { t } from "./i18n"
+import { isChinese, t } from "./i18n"
 import { HUB_NAME } from "./installed"
 import { OFFICIAL_ID, githubTreeUrl } from "./registry"
 import { cleanUrl, githubInstallUrl, isSafeExternalUrl, sameOriginUrl, sanitizeDisplayText } from "./safe"
@@ -19,8 +19,29 @@ export function installUrl(entry: Entry): string | undefined {
   return entry.sourceId !== OFFICIAL_ID && !entry.repo ? sameOriginUrl(entry.sourceUrl, entry.registryOrigin)?.href : undefined
 }
 
+const permissionNames: Record<string, { en: string; zh: string }> = {
+  fileSystem: { en: "File System", zh: "文件系统" },
+  clipboard: { en: "Clipboard", zh: "剪贴板" },
+  location: { en: "Location", zh: "定位" },
+  photos: { en: "Photos", zh: "相册" },
+  calendar: { en: "Calendar", zh: "日历" },
+  reminders: { en: "Reminders", zh: "提醒事项" },
+  health: { en: "Health", zh: "健康" },
+  cloudSharedData: { en: "iCloud Shared Data", zh: "iCloud 共享数据" },
+  vpn: { en: "VPN", zh: "VPN" },
+  localDevVPN: { en: "Local Dev VPN", zh: "本地开发 VPN" },
+  shellExecution: { en: "Shell Execution", zh: "Shell 执行" },
+  pythonExecution: { en: "Python Execution", zh: "Python 执行" },
+  objcRuntime: { en: "ObjC Runtime", zh: "ObjC 运行时" },
+  cRuntime: { en: "C Runtime", zh: "C 运行时" },
+}
+
+export const permissionLabel = (key: string) =>
+  Object.hasOwn(permissionNames, key) ? (isChinese ? permissionNames[key].zh : permissionNames[key].en) : key
+
 export const authorName = (entry: Entry) => entry.author.name ?? entry.author.github ?? t.unknownAuthor
-export const permissionsText = (entry: Entry) => entry.permissions.length ? entry.permissions.join(", ") : t.noPermissionsDeclared
+export const permissionsText = (entry: Entry) =>
+  entry.permissions.length ? entry.permissions.map(permissionLabel).join(isChinese ? "、" : ", ") : t.noPermissionsDeclared
 
 async function showOpenFailure(address: string) {
   const copy = await Dialog.confirm({
@@ -69,7 +90,7 @@ export async function importEntry(entry: Entry, { update, strong, fromCustomSour
       `${t.installHost} · ${sanitizeDisplayText(url.host, 253)}`,
       `${t.installPath} · ${sanitizeDisplayText(path, 300)}`,
       `${t.permissions} · ${sanitizeDisplayText(permissionsText(entry), 240)}`,
-      entry.permissionsAdded.length ? `${t.permissionsAdded} · ${sanitizeDisplayText(entry.permissionsAdded.join(", "), 240)}` : "",
+      entry.permissionsAdded.length ? `${t.permissionsAdded} · ${sanitizeDisplayText(entry.permissionsAdded.map(permissionLabel).join(isChinese ? "、" : ", "), 240)}` : "",
       strong ? t.confirmStrongUpdate : "",
       update ? t.confirmOverwrite : "",
     ].filter(Boolean).join("\n\n")

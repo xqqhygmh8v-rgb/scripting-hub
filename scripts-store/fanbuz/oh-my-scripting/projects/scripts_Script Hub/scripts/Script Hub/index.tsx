@@ -5,11 +5,11 @@ import { t } from "./i18n"
 import { compareVersions, hasExactOrigin, matchInstalled, refreshInstalled, refreshSingleInstalled, sameAuthor } from "./installed"
 import { loadOfficial, loadSource, mergeEntries, OFFICIAL_ID, preferredEntry } from "./registry"
 import { HttpError, sanitizeDisplayText } from "./safe"
-import { clearIndex, loadIndex, loadLocal, loadSettings, saveIndex, saveLocal, saveSettings } from "./store"
+import { clearHistory, clearIndex, HISTORY_LIMIT, loadHistory, loadIndex, loadLocal, loadSettings, saveHistory, saveIndex, saveLocal, saveSettings } from "./store"
 import { DiscoverPage } from "./pages/discover"
 import { InstalledPage } from "./pages/installed"
 import { SourcesPage } from "./pages/sources"
-import type { Entry, LocalScript, Match, PendingImport, Settings, Snapshot, Source } from "./types"
+import type { Entry, InstallRecord, LocalScript, Match, PendingImport, Settings, Snapshot, Source } from "./types"
 
 type HubData = {
   settings: Settings
@@ -17,6 +17,7 @@ type HubData = {
   entries: Entry[]
   locals: LocalScript[]
   matches: Match[]
+  history: InstallRecord[]
   refreshing: string[]
   errors: Record<string, string>
   scanning: boolean
@@ -34,6 +35,7 @@ export type Hub = {
   addSource: (source: Source, snapshot: Snapshot) => boolean
   removeSource: (source: Source) => void
   clear: () => void
+  clearHistory: () => void
   settings: (value: Partial<Settings>) => boolean
   favorite: (entry: Entry) => void
   install: (entry: Entry, match?: Match) => Promise<void>
@@ -64,7 +66,7 @@ function initialData(): HubData {
   const settings = loadSettings()
   return withMatches({
     settings, snapshots: loadIndex(settings.fileAccessEnabled), entries: [],
-    locals: settings.fileAccessEnabled ? loadLocal() : [], matches: [],
+    locals: settings.fileAccessEnabled ? loadLocal() : [], matches: [], history: loadHistory(),
     refreshing: [], errors: {}, scanning: false, scanError: false,
   })
 }
@@ -82,6 +84,7 @@ function App() {
   const tab = useObservable("discover")
   const data = useObservable(initialData)
   const refreshes = useRef(new Map<string, Promise<void>>())
+  const batchRefresh = useRef<Promise<void> | undefined>(undefined)
   const scanning = useRef<Promise<void> | undefined>(undefined)
   const verifying = useRef<Promise<void> | undefined>(undefined)
   const asking = useRef(false)
@@ -108,24 +111,38 @@ function App() {
     if (!saved) alert(t.cacheError)
   }
 
+  function updateHistory(records: InstallRecord[]) {
+    const history = records.slice(0, HISTORY_LIMIT)
+    if (!saveHistory(history)) {
+      alert(t.historyError)
+      return false
+    }
+    change({ history })
+    return true
+  }
+
+  const sourceIsActive = (source?: Source) => !source || data.value.settings.sources.includes(source)
+
+  async function fetchSnapshot(id: string, source: Source | undefined, force: boolean, official: Entry[]) {
+    try {
+      return source ? await loadSource(source, official, force, data.value.snapshots[id]) : await loadOfficial()
+    } catch (error) {
+      if (sourceIsActive(source)) change({ errors: { ...data.value.errors, [id]: sourceError(error) } })
+      return undefined
+    }
+  }
+
   function refresh(id: string, force = false): Promise<void> {
     const active = refreshes.current.get(id)
     if (active) return active
+    if (batchRefresh.current) return force ? batchRefresh.current.then(() => refresh(id, true)) : batchRefresh.current
     const source = data.value.settings.sources.find((item) => item.id === id)
     if (id !== OFFICIAL_ID && !source) return Promise.resolve()
     change({ refreshing: [...data.value.refreshing, id], errors: { ...data.value.errors, [id]: "" } })
     const request = (async () => {
       try {
-        const previous = data.value.snapshots[id]
-        const next = source
-          ? await loadSource(source, data.value.snapshots[OFFICIAL_ID]?.entries ?? [], force, previous)
-          : await loadOfficial()
-        if (source && !data.value.settings.sources.includes(source)) return
-        updateSnapshots({ ...data.value.snapshots, [id]: next })
-      } catch (error) {
-        if (!source || data.value.settings.sources.includes(source)) {
-          change({ errors: { ...data.value.errors, [id]: sourceError(error) } })
-        }
+        const next = await fetchSnapshot(id, source, force, data.value.snapshots[OFFICIAL_ID]?.entries ?? [])
+        if (next && sourceIsActive(source)) updateSnapshots({ ...data.value.snapshots, [id]: next })
       } finally {
         refreshes.current.delete(id)
         change({ refreshing: data.value.refreshing.filter((item) => item !== id) })
@@ -135,9 +152,32 @@ function App() {
     return request
   }
 
-  async function refreshAll() {
-    await refresh(OFFICIAL_ID)
-    for (const source of data.value.settings.sources) await refresh(source.id)
+  function refreshAll() {
+    if (batchRefresh.current) return batchRefresh.current
+    const request = (async () => {
+      if (refreshes.current.size) await Promise.all(refreshes.current.values())
+      const sources = data.value.settings.sources
+      const ids = [OFFICIAL_ID, ...sources.map((source) => source.id)]
+      change({ refreshing: ids, errors: { ...data.value.errors, ...Object.fromEntries(ids.map((id) => [id, ""])) } })
+      const official = await fetchSnapshot(OFFICIAL_ID, undefined, false, [])
+      const officialEntries = official?.entries ?? data.value.snapshots[OFFICIAL_ID]?.entries ?? []
+      const loaded = new Map<string, Snapshot>()
+      if (official) loaded.set(OFFICIAL_ID, official)
+      for (const source of sources) {
+        if (!sourceIsActive(source)) continue
+        const snapshot = await fetchSnapshot(source.id, source, false, officialEntries)
+        if (snapshot) loaded.set(source.id, snapshot)
+      }
+      for (const source of sources) {
+        if (!sourceIsActive(source)) loaded.delete(source.id)
+      }
+      if (loaded.size) updateSnapshots({ ...data.value.snapshots, ...Object.fromEntries(loaded) })
+    })().finally(() => {
+      batchRefresh.current = undefined
+      change({ refreshing: [] })
+    })
+    batchRefresh.current = request
+    return request
   }
 
   function updateLocal(locals: LocalScript[]) {
@@ -186,21 +226,56 @@ function App() {
       const local = data.value.settings.fileAccessEnabled
         ? await refreshSingleInstalled(localName).catch(() => data.value.locals.find((item) => item.name === localName))
         : undefined
-      const record: PendingImport = {
-        canonicalId: entry.canonicalId, localName, previousVersion: local?.version, existed: !!local,
-      }
-      const launched = await importEntry(entry, {
-        update, strong: update && match?.confidence === "strong", fromCustomSource: requested.sourceId !== OFFICIAL_ID,
-        // Opening the native importer may suspend Script Hub immediately.
-        beforeOpen: () => {
-          settings({ pending: [
-            ...data.value.settings.pending.filter((item) => item.localName !== localName && item.canonicalId !== entry.canonicalId),
-            record,
-          ] })
-        },
-      })
-      if (!launched && data.value.settings.pending.includes(record)) {
-        settings({ pending: data.value.settings.pending.filter((item) => item !== record) })
+      const related = (item: PendingImport) => item.localName === localName || item.canonicalId === entry.canonicalId
+      let record: PendingImport | undefined
+      let previousPending: PendingImport[] = []
+      let insertedId: string | undefined
+      let evicted: InstallRecord | undefined
+      let launched = false
+      try {
+        launched = await importEntry(entry, {
+          update, strong: update && match?.confidence === "strong", fromCustomSource: requested.sourceId !== OFFICIAL_ID,
+          // The native importer may suspend Script Hub immediately.
+          beforeOpen: () => {
+            const { history, settings: current } = data.value
+            const latest = history.at(0)
+            const at = Date.now()
+            const retry = latest?.canonicalId === entry.canonicalId && latest.targetVersion === entry.version && latest.status === "launched"
+            let id = latest?.id
+            if (retry) {
+              updateHistory([{ ...latest, at }, ...history.slice(1)])
+            } else {
+              id = `${Math.max(at, (latest?.at ?? 0) + 1)}:${entry.canonicalId}`
+              while (history.some((item) => item.id === id)) id += ":"
+              const item: InstallRecord = {
+                id, canonicalId: entry.canonicalId, sourceId: requested.sourceId, name: entry.name,
+                localizedNames: entry.localizedNames, icon: entry.icon, color: entry.color, author: entry.author,
+                action: update ? "update" : "install", fromVersion: local?.version ?? (update ? match?.local.version : undefined),
+                targetVersion: entry.version, at, status: "launched",
+              }
+              if (updateHistory([item, ...history])) {
+                insertedId = id
+                evicted = history[HISTORY_LIMIT - 1]
+              } else {
+                id = undefined
+              }
+            }
+            const existing = current.pending.find((item) => id && item.recordId === id && item.localName === localName)
+            previousPending = current.pending.filter(related)
+            record = existing ?? { canonicalId: entry.canonicalId, localName, previousVersion: local?.version, existed: !!local, recordId: id }
+            settings({ pending: [...current.pending.filter((item) => !related(item)), record] })
+          },
+        })
+      } finally {
+        if (!launched) {
+          const { history, settings: current } = data.value
+          if (record && current.pending.includes(record)) {
+            settings({ pending: [...current.pending.filter((item) => item !== record), ...previousPending] })
+          }
+          if (insertedId && history.some((item) => item.id === insertedId)) {
+            updateHistory([...history.filter((item) => item.id !== insertedId), ...(evicted ? [evicted] : [])])
+          }
+        }
       }
     } finally {
       importing.current = false
@@ -212,8 +287,8 @@ function App() {
       if (entry) alert(t.pendingPermission)
       return
     }
-    if (verifying.current) await verifying.current
     if (scanning.current) await scanning.current
+    while (verifying.current) await verifying.current
     async function check() {
       const pending = data.value.settings.pending.filter((item) => !entry || item.canonicalId === entry.canonicalId)
       for (const item of pending) {
@@ -223,7 +298,11 @@ function App() {
         if (!local) continue
         updateLocal([...data.value.locals.filter((script) => script.name !== local.name), local])
         const observed = !item.existed || local.version !== item.previousVersion
-        const comparison = compareVersions(local.version, remote.version, remote.versionSource)
+        const history = data.value.history
+        const launched = history.find((record) => record.id === item.recordId && record.status === "launched")
+          ?? history.find((record) => record.canonicalId === item.canonicalId && record.status === "launched")
+        const target = launched?.targetVersion ?? remote.version
+        const comparison = compareVersions(local.version, target, target === remote.version ? remote.versionSource : undefined)
         const verified = local.versionStatus === "available" && comparison.comparable && comparison.order === 0 &&
           (hasExactOrigin(local, remote) || (observed && sameAuthor(local.author, remote.author)))
         const current = data.value.settings
@@ -233,10 +312,13 @@ function App() {
           if (entry) alert(t.choseDifferentSource)
           continue
         }
-        settings({
+        const saved = settings({
           pending: current.pending.filter((record) => record !== item),
           bindings: { ...current.bindings, [local.name]: remote.canonicalId },
         })
+        if (saved && launched) {
+          updateHistory(data.value.history.map((record) => record.id === launched.id ? { ...record, status: "verified" } : record))
+        }
       }
     }
     const request = check().finally(() => { verifying.current = undefined })
@@ -265,12 +347,18 @@ function App() {
       if (clearIndex(data.value.settings.fileAccessEnabled)) change({ snapshots: {}, errors: {} }, true)
       else alert(t.cacheError)
     },
+    clearHistory() {
+      clearHistory()
+      change({ history: [] })
+    },
     settings,
     favorite(entry) {
-      const { favorites } = data.value.settings
-      settings({ favorites: favorites.includes(entry.canonicalId)
-        ? favorites.filter((id) => id !== entry.canonicalId)
-        : [...favorites, entry.canonicalId] })
+      const { snapshots, settings: current } = data.value
+      const preferred = preferredEntry(entry, snapshots[OFFICIAL_ID]?.entries ?? [])
+      const ids = new Set([entry.canonicalId, preferred.canonicalId])
+      settings({ favorites: current.favorites.some((id) => ids.has(id))
+        ? current.favorites.filter((id) => !ids.has(id))
+        : [...current.favorites, preferred.canonicalId] })
     },
     install, verify,
     async bind(entry, local) {
@@ -322,7 +410,7 @@ function App() {
 }
 
 async function main() {
-  await Navigation.present({ element: <App />, modalPresentationStyle: "fullScreen", swipeBackBehavior: "dismiss" })
+  await Navigation.present({ element: <App />, modalPresentationStyle: "fullScreen", swipeBackBehavior: "disabled" })
   Script.exit()
 }
 

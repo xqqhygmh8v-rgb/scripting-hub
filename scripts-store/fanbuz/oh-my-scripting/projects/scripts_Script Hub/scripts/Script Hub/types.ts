@@ -1,6 +1,7 @@
 export type Trust = "official" | "community" | "unverified" | "custom"
 export type Localized = { en?: string; zh?: string }
 export type Author = { name?: string; github?: string; url?: string }
+export type ReleaseRecord = { tag: string; downloads: number; publishedAt?: string; notes?: string; size?: number }
 
 export type Source =
   | { id: string; kind: "registry"; url: string }
@@ -31,6 +32,24 @@ export type Entry = {
   homepage?: string
   hasReadme?: boolean
   installMethod?: string
+  capabilities: string[]
+  languages: string[]
+  license?: string
+  fileCount?: number
+  sourceSize?: number
+  packageSize?: number
+  releaseTag?: string
+  releasePublishedAt?: string
+  versionUpdatedAt?: string
+  changeType?: string
+  releaseNotes?: string
+  changelog?: string
+  changelogUrl?: string
+  hasChangelog?: boolean
+  lastCommitMessage?: string
+  lastCommitUrl?: string
+  downloadScope?: "release" | "cumulative"
+  releaseHistory?: ReleaseRecord[]
   permissions: string[]
   permissionsAdded: string[]
   permissionsRemoved: string[]
@@ -63,13 +82,30 @@ export type Match = { local: LocalScript } & (
 )
 
 export type Sort = "updated" | "downloads" | "stars" | "added"
-export type Filter = "all" | "official" | "thirdParty" | "custom" | "favorites"
+export type Filter = "all" | "official" | "thirdParty" | "widgets" | "custom" | "favorites"
 
 export type PendingImport = {
   canonicalId: string
   localName: string
   previousVersion?: string
   existed: boolean
+  recordId?: string
+}
+
+export type InstallRecord = {
+  id: string
+  canonicalId: string
+  sourceId: string
+  name: string
+  localizedNames: Localized
+  icon?: string
+  color?: string
+  author: Author
+  action: "install" | "update"
+  fromVersion?: string
+  targetVersion?: string
+  at: number
+  status: "launched" | "verified"
 }
 
 export type Settings = {

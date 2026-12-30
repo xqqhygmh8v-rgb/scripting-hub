@@ -8,7 +8,7 @@ import { loadWidgetData } from "./lib/widgetData"
 import { loadSelectedRenderer } from "./lib/widgetRenderer"
 
 async function main() {
-  const policy={policy:"after" as const,date:new Date(Date.now()+30*60_000)}
+  const policy={policy:"after" as const,date:new Date(Date.now()+15*60_000)}
   let view
   try {
     const selected=loadWidgetSelection()

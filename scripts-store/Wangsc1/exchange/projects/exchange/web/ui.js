@@ -423,7 +423,7 @@ async function loadHistory() {
     const stats = Core.statistics(records), scale = detailAmount, fixed = v => formatted(v * scale);
     $('historyStatus').textContent = [result.offline ? '离线缓存' : '', result.warning || ''].filter(Boolean).join(' · ');
     chart(records, stats); $('chartDates').append(element('span', timeLabel(records[0].date)), element('span', timeLabel(records[records.length - 1].date)));
-    const change=records.length<2?'—':`${stats.change>=0?'+':''}${decimalFormat(settings.decimals).format(stats.change)}%`;
+    const change=records.length<2?'—':Core.formatChange(stats.change,settings.decimals);
     const tone=stats.change>0?'gain':stats.change<0?'loss':'flat';
     for(const [label,value,color] of [['最高',fixed(stats.high)],['最低',fixed(stats.low)],['平均',fixed(stats.average)],['涨跌',change,tone]]){
       const box=element('div');

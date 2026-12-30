@@ -1,12 +1,12 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-29T23:23:59+00:00
+最近同步时间：2026-12-30T05:56:02+00:00
 
-收录 35 个仓库 / 172 个可导入的 Scripting 项目。
+收录 33 个仓库 / 170 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 小组件（165）
+### 小组件（163）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
@@ -102,8 +102,8 @@
 | Loon 面板 Plus | 1.0.4 | Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
 | 上班吗 | 1.0.1 | 明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
 | 价差 | 1.2.0 | App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
-| 壁纸画廊 | 1.0.0 | 浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
-| 脚本集市 | 1.0.0 | 浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
+| 壁纸画廊 | 1.0.1 | 浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
+| 脚本集市 | 1.1.3 | 浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 2 | tree |
 | App Store Region | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
 | App多区价格查询 | 1.0.0 | — | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
 | CF 用量 | 1.0.0 | 查看 Cloudflare 账号与单个 Worker 的用量，并在接近额度时提醒。 | [lzr52o/Scripting-Scripts](https://github.com/lzr52o/Scripting-Scripts) | 2 | tree |
@@ -156,11 +156,9 @@
 | 越南盾人民币汇率 | 1.0.3 | 越南盾与人民币汇率小组件，含常用金额对照，数据每日更新。 | [capbeard/scripting-scripts](https://github.com/capbeard/scripting-scripts) | 1 | tree |
 | 下雨吗？ | 1.1.1 | 只看未来几个小时下不下雨：Apple 天气开箱即用与海外自动切换、和风/彩云分钟级降水、桌面交互刷新与切换地点、原生 SwiftUI 设置页、灵动岛降雨倒计时。 | [Trovoy/will-it-rain](https://github.com/Trovoy/will-it-rain) | 1 | tree |
 | IP 状态 | 1.1.1 | 实时监控当前出口 IP：家宽/机房/手机数据/VPN 判定、质量分、位置与运营商 | [unmime/scripting-ip-status](https://github.com/unmime/scripting-ip-status) | 1 | tree |
-| 记得 | 1.0.0 | 从文字、截图和 PDF 提取事项，联动系统日历和提醒事项，支持桌面小组件。 | [w526433357/scripting](https://github.com/w526433357/scripting) | 1 | tree |
 | 日历 | 1.9.18 | 农历与倒班日历：滑动翻月，查看节气倒计时和法定休班。拖动排序循环排班，实时预览七天班次，支持桌面与锁屏小组件。 | [Wangsc1/calendar](https://github.com/Wangsc1/calendar) | 1 | tree |
 | Konachan 动漫图 | 9.0.2 | Konachan 随机动漫壁纸小组件，支持分级、标签、时段与画幅筛选。 | [a13609y/scripting-widgets](https://github.com/a13609y/scripting-widgets) | 0 | tree |
 | 日程与待办 | 1.0.0 | 八天日历与提醒事项。打开脚本预览尺寸、切换小号样式并设置外观与刷新间隔。 | [andukoo/Agenda-Widget](https://github.com/andukoo/Agenda-Widget) | 0 | tree |
-| 华农表 | 1.6.4 | 华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件 | [condedby/scripting](https://github.com/condedby/scripting) | 0 | tree |
 | AgendaWidget | 1.1.0 | Agenda widget converted from the Widgy widget 'Agenda': date, mini month calendar, upcoming events and reminders with tap-to-switch tabs, transparent background. | [jickdddd/scripting-](https://github.com/jickdddd/scripting-) | 0 | tree |
 | UsefullWidget | 1.4.0 | Weather and calendar widget converted from the Widgy widget 'Usefull Widget' by @bayy27: 6-day forecast, month calendar and agenda, tap-to-switch tabs, transparent background. | [jickdddd/scripting-](https://github.com/jickdddd/scripting-) | 0 | tree |
 | 日历 | 1.2.5 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
@@ -169,10 +167,10 @@
 | Muse 用量面板 | 1.3.0 | 桌面与锁屏小组件显示 Muse 每周额度、追加额度、今日/累计 token、逐时逐日趋势、云存储。首次运行选托管方式（免登录托管或 GitHub secret Gist），复制内置提示词发给自己的 Muse，它会实装每小时数据同步并回给你数据地址，粘贴保存即可。 | [sngxpro3/muse-panel-share](https://github.com/sngxpro3/muse-panel-share) | 0 | tree |
 | AI 用量 | 2.82 | 在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.11.5 | 在桌面和锁屏查看中国电信话费、流量和语音。支持多账号独立展示，桌面区分通用与定向流量，可切换剩余或已用，轻点时间即可刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
-| 汇率 | 1.5.83 | 一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
+| 汇率 | 1.5.84 | 一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
 | scriptgit | 2.103 | 在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。 | [Wangsc1/scriptgit](https://github.com/Wangsc1/scriptgit) | 0 | tree |
 | DeepSeek用量 | 1.2.3 | DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。 | [xiaoxiangzima/deepseek-usage-widget](https://github.com/xiaoxiangzima/deepseek-usage-widget) | 0 | tree |
-| 健身小组件 Studio | 1.6.9 | 看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。 | [xzzshiyi/FitnessWidgetStudio](https://github.com/xzzshiyi/FitnessWidgetStudio) | 0 | tree |
+| 健身小组件 Studio | 1.6.10 | 看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。 | [xzzshiyi/FitnessWidgetStudio](https://github.com/xzzshiyi/FitnessWidgetStudio) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
 | 阿里云 CDT 监控 | 1.8.0 | 阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。 | [ZTTYBB/scripting-aliyun-cdt](https://github.com/ZTTYBB/scripting-aliyun-cdt) | 0 | tree |
 
@@ -190,8 +188,4 @@
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2026-12-29T23:23:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro/Calendar-Pomodoro/components/CloudSync.tsx | 已不在任何有效项目中 |
-| 2026-12-29T23:23:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro/Calendar-Pomodoro/utils/cloudStop.ts | 已不在任何有效项目中 |
-| 2026-12-29T23:23:59+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/Calendar-Pomodoro/Calendar-Pomodoro/utils/cloudSync.ts | 已不在任何有效项目中 |
+本次没有需要清理的内容。

@@ -1,5 +1,5 @@
 import { Button, HStack, Image, RoundedRectangle, Spacer, SVG, Text, VStack, Widget } from 'scripting'
-import { PERIODS, SOURCE_MAP, smoothPath, statistics, convert, formatMoney, Settings } from './core'
+import { PERIODS, SOURCE_MAP, smoothPath, statistics, convert, formatMoney, formatChange, Settings } from './core'
 import { readSettings, readWidget, widgetData, WidgetData as Quote } from './service'
 import { SwapExchangePair, SetExchangePeriod } from './app_intents'
 
@@ -20,7 +20,6 @@ const rose='#ef2c73'
 const highlight=C('#C51D5B','#FF81A2'),line=C('#DEDEE0','#38383A')
 const full={maxWidth:'infinity',maxHeight:'infinity'} as const
 type WidgetData=Quote & {settings:Settings; principal:string; result:string; money:(n:number)=>string}
-function percent(n:number){return `${n>=0?'+':''}${n.toFixed(4)}%`}
 function tint(n:number){return n===0?gray:n>0?gain:loss}
 const shortcuts=[{days:1,label:'24小时'},{days:7,label:'7天'},{days:30,label:'1月'}]
 
@@ -117,7 +116,7 @@ function Metrics({data,large,width}:{data:WidgetData;large:boolean;width:number}
   {cell('最高',stats?scaled(stats.high):'—')}{divider()}
   {cell('最低',stats?scaled(stats.low):'—')}{divider()}
   {cell('平均',stats?scaled(stats.average):'—')}{divider()}
-  {cell('涨跌',change===null?'—':percent(change),tint(change??0))}
+  {cell('涨跌',change===null?'—':formatChange(change,data.settings.decimals),tint(change??0))}
  </HStack>
 }
 

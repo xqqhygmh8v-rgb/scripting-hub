@@ -6,7 +6,7 @@
   "iconImage": "https://raw.githubusercontent.com/Wangsc1/exchange/main/assets/icon-84.png",
   "icon": "arrow.left.arrow.right.circle.fill",
   "color": "#58bfc0",
-  "version": "1.5.83",
+  "version": "1.5.84",
   "description": "一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。",
   "localizedDescriptions": {
     "zh": "一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。"

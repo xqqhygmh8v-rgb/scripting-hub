@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-29T23:23:59+00:00",
-  "count": 35,
-  "project_count": 172,
+  "updated_at": "2026-12-30T05:56:02+00:00",
+  "count": 33,
+  "project_count": 170,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -1017,7 +1017,7 @@
           "description": "Loon 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。灵感来自 your98k 的 Stash Panel。",
           "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Loon Panel Plus",
           "entry": "index.tsx",
-          "files": 37,
+          "files": 38,
           "icon": "gauge.with.dots.needle.67percent",
           "source": "tree"
         },
@@ -1027,7 +1027,7 @@
           "description": "明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。",
           "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Day Off",
           "entry": "index.tsx",
-          "files": 12,
+          "files": 13,
           "icon": "briefcase.fill",
           "source": "tree"
         },
@@ -1037,27 +1037,27 @@
           "description": "App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。",
           "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Price Gap",
           "entry": "index.tsx",
-          "files": 17,
+          "files": 18,
           "icon": "chart.bar.fill",
           "source": "tree"
         },
         {
           "name": "壁纸画廊",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "description": "浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。",
           "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Wall Gallery",
           "entry": "index.tsx",
-          "files": 22,
+          "files": 23,
           "icon": "photo.artframe",
           "source": "tree"
         },
         {
           "name": "脚本集市",
-          "version": "1.0.0",
+          "version": "1.1.3",
           "description": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。",
           "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Script Hub",
           "entry": "index.tsx",
-          "files": 16,
+          "files": 19,
           "icon": "storefront.fill",
           "source": "tree"
         }
@@ -1624,26 +1624,6 @@
       ]
     },
     {
-      "repo": "w526433357/scripting",
-      "url": "https://github.com/w526433357/scripting",
-      "stars": 1,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "记得",
-          "version": "1.0.0",
-          "description": "从文字、截图和 PDF 提取事项，联动系统日历和提醒事项，支持桌面小组件。",
-          "dir": "scripts-store/w526433357/scripting/projects/scripts_记得",
-          "entry": "index.tsx",
-          "files": 59,
-          "icon": "note.text",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "Wangsc1/calendar",
       "url": "https://github.com/Wangsc1/calendar",
       "stars": 1,
@@ -1699,26 +1679,6 @@
           "entry": "index.tsx",
           "files": 9,
           "icon": "calendar.badge.checkmark",
-          "source": "tree"
-        }
-      ]
-    },
-    {
-      "repo": "condedby/scripting",
-      "url": "https://github.com/condedby/scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "华农表",
-          "version": "1.6.4",
-          "description": "华南农业大学课表：登录教务看每周课表；校历放假/调休自动同步（放假不上课、调休按次周上课）；空白课表加课（选周次→点格子→填名字）。支持深色模式、月历校历、学期进度条与主屏小组件",
-          "dir": "scripts-store/condedby/scripting/projects/华农表",
-          "entry": "index.tsx",
-          "files": 28,
-          "icon": "calendar",
           "source": "tree"
         }
       ]
@@ -1963,7 +1923,7 @@
       "projects": [
         {
           "name": "汇率",
-          "version": "1.5.83",
+          "version": "1.5.84",
           "description": "一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。",
           "dir": "scripts-store/Wangsc1/exchange/projects/exchange",
           "entry": "index.tsx",
@@ -2023,7 +1983,7 @@
       "projects": [
         {
           "name": "健身小组件 Studio",
-          "version": "1.6.9",
+          "version": "1.6.10",
           "description": "看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。",
           "dir": "scripts-store/xzzshiyi/FitnessWidgetStudio/projects/FitnessWidgetStudio",
           "entry": "index.tsx",

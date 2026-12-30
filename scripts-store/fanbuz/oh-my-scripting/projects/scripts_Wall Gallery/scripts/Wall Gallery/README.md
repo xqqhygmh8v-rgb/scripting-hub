@@ -4,7 +4,11 @@ Daily Bing photography and Wallhaven wallpapers for iPhone and iPad. Browse the 
 
 适用于 iPhone 和 iPad 的必应每日摄影与 Wallhaven 壁纸画廊。您可以浏览画廊、左右翻牌，或用拟真锁屏与桌面查看壁纸效果。
 
-[Import into Scripting · 导入 Scripting](https://scripting.fun/import_scripts?urls=%5B%22https%3A%2F%2Fgithub.com%2Ffanbuz%2Foh-my-scripting%2Freleases%2Fdownload%2Fwall-gallery-v1.0.0%2Fwall-gallery.scripting%22%5D) · [Download package · 下载包](https://github.com/fanbuz/oh-my-scripting/releases/download/wall-gallery-v1.0.0/wall-gallery.scripting)
+![Today, Lock Screen preview, and widgets | 今日、锁屏预览与小组件](../../images/wall-gallery/app.webp)
+
+> Images are rendered from the script's own code. The pictures shown are generated samples, not Bing or Wallhaven images.<br>图片由脚本代码生成。图中画面为生成的示例，并非必应或 Wallhaven 的图片。
+
+[Import into Scripting · 导入 Scripting](https://scripting.fun/import_scripts?urls=%5B%22https%3A%2F%2Fgithub.com%2Ffanbuz%2Foh-my-scripting%2Freleases%2Fdownload%2Fwall-gallery-v1.0.1%2Fwall-gallery.scripting%22%5D) · [Download package · 下载包](https://github.com/fanbuz/oh-my-scripting/releases/download/wall-gallery-v1.0.1/wall-gallery.scripting)
 
 ## Gallery and widget | 画廊与小组件
 

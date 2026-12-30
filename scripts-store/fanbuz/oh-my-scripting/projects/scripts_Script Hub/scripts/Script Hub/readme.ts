@@ -237,11 +237,21 @@ export function rewriteReadme(markdown: string, context?: ReadmeContext): string
   return blocks.map((block) => block.code ? block.text : rewriteInline(block.text, references, context)).join("")
 }
 
-export async function loadReadme(entry: Entry): Promise<string> {
-  const fallbackPath = entry.path && entry.path !== "." ? `${entry.path}/README.md` : "README.md"
-  const given = cleanUrl(entry.readmeUrl)
+function markdownContext(entry: Entry, file: string): ReadmeContext | undefined {
+  return entry.repo ? {
+    repo: entry.repo, ref: entry.ref ?? "HEAD", file: entry.path && entry.path !== "." ? `${entry.path}/${file}` : file,
+  } : undefined
+}
+
+export function sanitizeMarkdown(markdown: string, entry: Entry): string {
+  return rewriteReadme(markdown, markdownContext(entry, "CHANGELOG.md"))
+}
+
+const onReadmeHost = (target: URL) => !target.port && readmeHosts.has(target.hostname)
+
+async function loadMarkdown(given: URL | undefined, context: ReadmeContext | undefined, trustedHostsOnly = false): Promise<string> {
   const location = given && githubLocation(given)
-  let context: ReadmeContext | undefined = entry.repo ? { repo: entry.repo, ref: entry.ref ?? "HEAD", file: fallbackPath } : undefined
+  if (trustedHostsOnly && (!given || !onReadmeHost(given))) throw new Error("Unsupported changelog URL")
   let url = given?.href
   if (location?.ref && location.path && (location.kind === "blob" || location.kind === "raw")) {
     context = { repo: location.repo, ref: location.ref, file: location.path }
@@ -253,12 +263,20 @@ export async function loadReadme(entry: Entry): Promise<string> {
   const start = url
   const { text, url: final } = await fetchTextSafe(start, {
     maxBytes: README_LIMIT,
-    allowUrl: (target) => target.href === start || (!target.port && readmeHosts.has(target.hostname)),
-    allowRedirect: (target) => !target.port && readmeHosts.has(target.hostname),
+    allowUrl: (target) => onReadmeHost(target) || (!trustedHostsOnly && target.href === start),
+    allowRedirect: onReadmeHost,
   })
   const end = githubLocation(new URL(final))
   if (end?.ref && end.path && (end.kind === "blob" || end.kind === "raw")) {
     context = { repo: end.repo, ref: end.ref, file: end.path }
   }
   return rewriteReadme(text, context)
+}
+
+export function loadReadme(entry: Entry): Promise<string> {
+  return loadMarkdown(cleanUrl(entry.readmeUrl), markdownContext(entry, "README.md"))
+}
+
+export function loadChangelog(entry: Entry): Promise<string> {
+  return loadMarkdown(cleanUrl(entry.changelogUrl), markdownContext(entry, "CHANGELOG.md"), true)
 }

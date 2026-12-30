@@ -16,6 +16,7 @@ exports.calculate = calculate;
 exports.keyInput = keyInput;
 exports.historyRange = historyRange;
 exports.parseHistory = parseHistory;
+exports.formatChange = formatChange;
 exports.formatMoney = formatMoney;
 exports.unitRate = unitRate;
 exports.statistics = statistics;
@@ -379,12 +380,20 @@ function parseHistory(data, base, quote, from, to) {
     return records;
 }
 const MONEY_FORMATS = new Map();
-function formatMoney(n, decimals) {
+function fixedFormat(decimals) {
     let fmt = MONEY_FORMATS.get(decimals);
     if (!fmt) {
         fmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
         MONEY_FORMATS.set(decimals, fmt);
     }
+    return fmt;
+}
+// statistics.change 已是百分比，不随本金缩放，也不套用小额金额的界限提示。
+function formatChange(n, decimals) {
+    return `${n >= 0 ? '+' : ''}${fixedFormat(decimals).format(n === 0 ? 0 : n)}%`;
+}
+function formatMoney(n, decimals) {
+    const fmt = fixedFormat(decimals);
     if (n === 0)
         return fmt.format(0);
     const text = fmt.format(n);
@@ -451,7 +460,7 @@ async function cached(store, key, load, validate, preferExisting) {
         }
     }
 }
-exports.VERSION = '1.5.83';
+exports.VERSION = '1.5.84';
 function parseYahoo(data, code, interval) {
     const r = data?.chart?.result?.[0];
     // 原始响应可能没有 meta，或将 USDCNY=X 规范化为 CNY=X。若明确给出了币对、计价币或粒度，不得与请求冲突。
