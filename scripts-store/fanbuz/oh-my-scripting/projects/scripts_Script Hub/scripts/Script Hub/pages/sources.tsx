@@ -5,7 +5,7 @@ import type { Hub } from "../hub"
 import { OFFICIAL_ID, parseSource } from "../registry"
 import { HttpError } from "../safe"
 import type { Snapshot, Source } from "../types"
-import { CloseButton, entryName, RowButton, WarningRow } from "./components"
+import { CloseButton, entryName, RowButton, useDestination, WarningRow } from "./components"
 import { CatalogPage } from "./catalog"
 
 const PROJECT = "https://github.com/fanbuz/oh-my-scripting"
@@ -14,14 +14,8 @@ const sourceName = (source: Source) => source.kind === "registry" ? source.url :
 export function SourcesPage({ app }: { app: Hub }) {
   const [adding, setAdding] = useState(false)
   const [addSession, setAddSession] = useState(0)
-  const [opened, setOpened] = useState<Source>()
-  const [presented, setPresented] = useState(false)
+  const { page, presented, push: open, onChanged } = useDestination<Source>()
   const { settings, snapshots, refreshing, errors, cacheError, scanError, verificationError } = app.data.value
-
-  function open(source: Source) {
-    setOpened(source)
-    setPresented(true)
-  }
 
   async function clear() {
     if (await Dialog.confirm({ title: t.clearCache, message: t.clearCacheMessage, cancelLabel: t.cancel, confirmLabel: t.clearCache })) app.clear()
@@ -33,8 +27,8 @@ export function SourcesPage({ app }: { app: Hub }) {
       navigationBarTitleDisplayMode={app.close ? "automatic" : "inline"}
       toolbar={app.close ? { cancellationAction: <CloseButton action={app.close} /> } : undefined}
       navigationDestination={{
-        isPresented: presented, onChanged: setPresented,
-        content: opened ? <CatalogPage app={app} source={opened} /> : <EmptyView />,
+        isPresented: presented, onChanged,
+        content: page ? <CatalogPage key={page.id} app={app} source={page.target} /> : <EmptyView />,
       }}
       sheet={{
         isPresented: adding, onChanged: setAdding,

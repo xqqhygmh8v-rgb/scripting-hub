@@ -1,9 +1,9 @@
-import { Button, List, Menu, Section, Text, useRef, useState, VStack } from "scripting"
+import { Button, List, Menu, Section, Text, useMemo, useRef, useState, VStack } from "scripting"
 import { t } from "../i18n"
 import type { Hub } from "../hub"
 import { OFFICIAL_ID, preferredEntry } from "../registry"
 import type { Entry, Filter, Sort, Source } from "../types"
-import { CatalogRow, EmptyView, entryName, ErrorView, LoadingView } from "./components"
+import { CatalogRow, EmptyView, entryName, ErrorView, LoadingView, useDestination } from "./components"
 import { DetailPage } from "./detail"
 import { animate } from "./theme"
 
@@ -44,7 +44,13 @@ export function useCatalogSearch() {
   const [query, setQuery] = useState("")
   const [term, setTerm] = useState("")
   const latestQuery = useRef("")
+  function clearSearch() {
+    latestQuery.current = ""
+    setQuery("")
+    setTerm("")
+  }
   return {
+    clearSearch,
     term,
     searchable: {
       value: query, prompt: t.search, placement: "navigationBarDrawerAlwaysDisplay" as const,
@@ -60,32 +66,34 @@ export function useCatalogSearch() {
 
 export function CatalogPage({ app, title, source, initialFilter = "all", initialSort = "updated", initialTag = "" }: CatalogOptions & { app: Hub }) {
   const { term, searchable, onSubmit } = useCatalogSearch()
-  const [opened, setOpened] = useState<Entry>()
-  const [presented, setPresented] = useState(false)
+  const { page, presented, push, onChanged } = useDestination<Entry>()
   const [filter, setFilter] = useState<Filter>(initialFilter)
   const [sort, setSort] = useState<Sort>(initialSort)
   const [tag, setTag] = useState(initialTag)
   const [filterChanged, setFilterChanged] = useState(false)
   const { entries, settings, snapshots, refreshing, errors } = app.data.value
-  const official = snapshots[OFFICIAL_ID]?.entries ?? []
-  const favorites = new Set(settings.favorites)
   const available = source ? snapshots[source.id]?.entries ?? [] : entries
-  const fromSources = !source && (filter === "custom" || filter === "favorites")
-    ? settings.sources.flatMap((item) => snapshots[item.id]?.entries ?? []) : []
-  const byId = new Map<string, Entry>()
-  for (const entry of [...available, ...fromSources]) {
-    if (!byId.has(entry.canonicalId)) byId.set(entry.canonicalId, entry)
-  }
-  const filtered = [...byId.values()].filter((entry) => inFilter(entry, filter, favorites, official))
-  const tagCounts = new Map<string, number>()
-  for (const entry of filtered) {
-    for (const item of entry.tags) tagCounts.set(item, (tagCounts.get(item) ?? 0) + 1)
-  }
-  const popularTags = [...tagCounts].sort(([a, first], [b, second]) => second - first || a.localeCompare(b))
-    .slice(0, 10).map(([item]) => item)
-  if (tag && !popularTags.includes(tag)) popularTags.push(tag)
-  const rows = filtered.filter((entry) => (!tag || entry.tags.includes(tag)) && matchesSearch(entry, term))
-    .sort((a, b) => compareEntries(a, b, sort))
+  const { rows, popularTags } = useMemo(() => {
+    const official = snapshots[OFFICIAL_ID]?.entries ?? []
+    const favorites = new Set(settings.favorites)
+    const fromSources = !source && (filter === "custom" || filter === "favorites")
+      ? settings.sources.flatMap((item) => snapshots[item.id]?.entries ?? []) : []
+    const byId = new Map<string, Entry>()
+    for (const entry of [...available, ...fromSources]) {
+      if (!byId.has(entry.canonicalId)) byId.set(entry.canonicalId, entry)
+    }
+    const filtered = [...byId.values()].filter((entry) => inFilter(entry, filter, favorites, official))
+    const tagCounts = new Map<string, number>()
+    for (const entry of filtered) {
+      for (const item of entry.tags) tagCounts.set(item, (tagCounts.get(item) ?? 0) + 1)
+    }
+    const popularTags = [...tagCounts].sort(([a, first], [b, second]) => second - first || a.localeCompare(b))
+      .slice(0, 10).map(([item]) => item)
+    if (tag && !popularTags.includes(tag)) popularTags.push(tag)
+    const rows = filtered.filter((entry) => (!tag || entry.tags.includes(tag)) && matchesSearch(entry, term))
+      .sort((a, b) => compareEntries(a, b, sort))
+    return { rows, popularTags }
+  }, [available, source, snapshots, settings, filter, sort, tag, term])
 
   const refresh = () => source ? app.refresh(source.id) : app.refreshAll()
   const error = errors[source?.id ?? OFFICIAL_ID]
@@ -98,8 +106,8 @@ export function CatalogPage({ app, title, source, initialFilter = "all", initial
     <List listStyle="plain" navigationTitle={pageTitle} navigationBarTitleDisplayMode="inline"
       searchable={searchable} onSubmit={onSubmit} refreshable={refresh}
       navigationDestination={{
-        isPresented: presented, onChanged: setPresented,
-        content: opened ? <DetailPage app={app} entry={opened} /> : <VStack />,
+        isPresented: presented, onChanged,
+        content: page ? <DetailPage key={page.id} app={app} entry={page.target} /> : <VStack />,
       }}
       toolbar={{ topBarTrailing: (
         <Menu title={t.filters} systemImage="line.3.horizontal.decrease.circle">
@@ -123,12 +131,14 @@ export function CatalogPage({ app, title, source, initialFilter = "all", initial
       ) }}
       overlay={!available.length && !rows.length ? busy ? <LoadingView /> : error ? <ErrorView message={error} retry={refresh} />
         : <EmptyView title={t.noIndex} description={t.noIndexHint} />
-        : !rows.length ? <EmptyView title={t.noResults} description={t.noResultsHint} icon="magnifyingglass" /> : undefined}>
+        : undefined}>
+      {available.length && !rows.length ? (
+        <VStack key="empty" listRowSeparator="hidden" frame={{ maxWidth: "infinity", minHeight: 280 }}>
+          <EmptyView title={t.noResults} description={t.noResultsHint} icon="magnifyingglass" />
+        </VStack>
+      ) : null}
       {error && available.length ? <Text font="footnote" foregroundStyle="secondaryLabel">{error + " " + t.cached}</Text> : null}
-      {rows.map((entry) => <CatalogRow key={entry.canonicalId} app={app} entry={entry} onOpen={() => {
-        setOpened(entry)
-        setPresented(true)
-      }} />)}
+      {rows.map((entry) => <CatalogRow key={entry.canonicalId} app={app} entry={entry} onOpen={() => push(entry)} />)}
     </List>
   )
 }

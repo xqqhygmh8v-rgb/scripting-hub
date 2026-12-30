@@ -4,7 +4,7 @@ import { isChinese, t } from "../i18n"
 import type { Hub } from "../hub"
 import { currentHubName } from "../installed"
 import type { Entry, InstallRecord, LocalScript, Match } from "../types"
-import { ActionPill, CloseButton, entryName, IconTile, LoadingView, localName, RowButton, statusText, WarningRow } from "./components"
+import { ActionPill, CloseButton, entryName, IconTile, LoadingView, localName, RowButton, statusText, useDestination, WarningRow } from "./components"
 import { DetailPage, PermissionsWarning, recordSummary } from "./detail"
 import { animate, buildCommitNoiseSet, formatRelativeDate, pickUpdateSummary, springAnimation, VERIFIED_COLOR, versionLabel } from "./theme"
 
@@ -14,8 +14,7 @@ const byName = (a: Match, b: Match) => localName(a.local).localeCompare(localNam
 const defaultHistoryCount = 8
 
 export function InstalledPage({ app }: { app: Hub }) {
-  const [opened, setOpened] = useState<Destination>()
-  const [presented, setPresented] = useState(false)
+  const { page, presented, push: open, onChanged } = useDestination<Destination>()
   const [showAll, setShowAll] = useState(false)
   const { entries, settings, snapshots, matches, scanning, scanError, verificationError, history } = app.data.value
   const sorted = [...matches].sort(byName)
@@ -37,11 +36,6 @@ export function InstalledPage({ app }: { app: Hub }) {
     }
   }
 
-  function open(destination: Destination) {
-    setOpened(destination)
-    setPresented(true)
-  }
-
   async function clearPending() {
     if (await Dialog.confirm({
       title: t.abandonAllPending, message: t.abandonAllPendingMessage, cancelLabel: t.cancel, confirmLabel: t.abandonAllPending,
@@ -55,8 +49,8 @@ export function InstalledPage({ app }: { app: Hub }) {
       refreshable={settings.fileAccessEnabled ? app.scan : undefined}
       toolbar={app.close ? { cancellationAction: <CloseButton action={app.close} /> } : undefined}
       navigationDestination={{
-        isPresented: presented, onChanged: setPresented,
-        content: opened ? <DetailPage app={app} entry={opened.entry} local={opened.local} /> : <VStack />,
+        isPresented: presented, onChanged,
+        content: page ? <DetailPage key={page.id} app={app} entry={page.target.entry} local={page.target.local} /> : <VStack />,
       }}>
       {!settings.fileAccessEnabled ? (
         <Section header={<Text>{t.accessTitle}</Text>}>

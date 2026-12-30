@@ -1,4 +1,4 @@
-import { Button, Device, HStack, Image, List, Rectangle, RoundedRectangle, ScrollView, ScrollViewReader, Spacer, Text, useEffect, useRef, useState, VStack, ZStack } from "scripting"
+import { Button, Device, HStack, Image, List, Rectangle, RoundedRectangle, ScrollView, ScrollViewReader, Spacer, Text, useEffect, useMemo, useRef, VStack, ZStack } from "scripting"
 import { authorName } from "../actions"
 import { dailyFeatured, heat } from "../featured"
 import { isChinese, localized, t } from "../i18n"
@@ -7,7 +7,7 @@ import { OFFICIAL_ID, preferredEntry } from "../registry"
 import type { Entry, Filter } from "../types"
 import { CatalogPage, compareEntries, matchesSearch, useCatalogSearch } from "./catalog"
 import type { CatalogOptions } from "./catalog"
-import { ActionPill, CatalogRow, CloseButton, EmptyView, entryName, ErrorView, flushInsets, IconTile, LoadingView, matchForEntry, RowButton, ShelfRow, StatsLine } from "./components"
+import { ActionPill, CatalogRow, CloseButton, EmptyView, entryName, ErrorView, flushInsets, IconTile, LoadingView, matchForEntry, RowButton, ShelfRow, useDestination, StatsLine } from "./components"
 import { DetailPage } from "./detail"
 import { InstalledPage } from "./installed"
 import { SourcesPage } from "./sources"
@@ -43,50 +43,10 @@ function widgetScore(entry: Entry, now: number) {
   return heat(entry) + 3 * Math.max(0, 1 - Math.max(0, days) / 60)
 }
 
-export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation }) {
-  const { term, searchable, onSubmit } = useCatalogSearch()
-  const [presented, setPresented] = useState(false)
-  const [destination, setDestination] = useState<Destination>()
-  const scrollToTop = useRef<(() => void) | undefined>(undefined)
-  const { entries, refreshing, errors, matches, settings, needsReload } = app.data.value
-  const error = errors[OFFICIAL_ID]
-  function push(target: Destination) {
-    setDestination(target)
-    setPresented(true)
-  }
-  const open: OpenEntry = (entry) => push({ entry })
-  const browse = (catalog: CatalogOptions) => push({ catalog })
-  function openInstalled() {
-    push({ page: "installed" })
-    home?.onOpenInstalled()
-  }
-  const updatesCount = home ? matches.filter((match) => "status" in match && match.status === "updateAvailable").length : 0
-  const pendingCount = settings.fileAccessEnabled ? settings.pending.length : 0
-  const counts = home ? [
-    updatesCount ? t.homeUpdates(updatesCount) : "",
-    pendingCount ? t.homePending(pendingCount) : "",
-  ].filter(Boolean).join(" · ") : ""
-  const showNotices = !!home && !term
-  const showReload = showNotices && needsReload
-  const showCounts = showNotices && !!counts
-  const hasNotices = showReload || showCounts
-  const rows = term ? entries.filter((entry) => matchesSearch(entry, term)).sort((a, b) => compareEntries(a, b, "updated")) : []
-  const topRow = showReload ? "reload" : showCounts ? "activity" : error && entries.length ? "cache-error"
-    : term ? rows[0]?.canonicalId : entries.length ? "categories" : undefined
-  const homeReselect = home?.reselect
-  useEffect(() => {
-    if (!homeReselect) return
-    homeReselect.current = () => {
-      if (presented) setPresented(false)
-      else scrollToTop.current?.()
-    }
-    return () => { homeReselect.current = undefined }
-  }, [homeReselect, presented])
-  const columnWidth = Math.min(Math.max(276, Device.screen.width - 50), 348)
+function discoverSections(entries: Entry[], now: number) {
   const byHeat = (a: Entry, b: Entry) => heat(b) - heat(a) || compareEntries(a, b, "updated")
-  const now = Date.now()
-  const featured = term ? [] : dailyFeatured(entries, new Date(now))
-  const shelves = term ? [] : [
+  const featured = dailyFeatured(entries, new Date(now))
+  const shelves = [
     {
       title: t.updated, options: { title: t.updated, initialSort: "updated" } as const,
       entries: entries.filter((entry) => entry.versionUpdatedAt && entry.changeType !== "rollback").sort((a, b) => compareEntries(a, b, "updated")).slice(0, 9),
@@ -107,11 +67,53 @@ export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation })
       entries: entries.filter((entry) => entry.trust === "official").sort(byHeat).slice(0, 9),
     },
   ]
+  return { featured, shelves }
+}
 
-  const destinationContent = destination && (
-    "entry" in destination ? <DetailPage app={app} entry={destination.entry} />
-      : "catalog" in destination ? <CatalogPage app={app} {...destination.catalog} />
-      : destination.page === "installed" ? <InstalledPage app={app} /> : <SourcesPage app={app} />
+export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation }) {
+  const { term, searchable, onSubmit, clearSearch } = useCatalogSearch()
+  const { page, presented, push, dismiss, onChanged } = useDestination<Destination>()
+  const scrollToTop = useRef<(() => void) | undefined>(undefined)
+  const { entries, refreshing, errors, matches, settings, needsReload } = app.data.value
+  const error = errors[OFFICIAL_ID]
+  const open: OpenEntry = (entry) => push({ entry })
+  const browse = (catalog: CatalogOptions) => push({ catalog })
+  function openInstalled() {
+    push({ page: "installed" })
+    home?.onOpenInstalled()
+  }
+  const updatesCount = home ? matches.filter((match) => "status" in match && match.status === "updateAvailable").length : 0
+  const pendingCount = settings.fileAccessEnabled ? settings.pending.length : 0
+  const counts = home ? [
+    updatesCount ? t.homeUpdates(updatesCount) : "",
+    pendingCount ? t.homePending(pendingCount) : "",
+  ].filter(Boolean).join(" · ") : ""
+  const showNotices = !!home && !term
+  const showReload = showNotices && needsReload
+  const showCounts = showNotices && !!counts
+  const rows = useMemo(() => term
+    ? entries.filter((entry) => matchesSearch(entry, term)).sort((a, b) => compareEntries(a, b, "updated"))
+    : [], [entries, term])
+  const topRow = showReload ? "reload" : showCounts ? "activity" : error && entries.length ? "cache-error"
+    : term ? rows[0]?.canonicalId : entries.length ? "categories" : undefined
+  const homeReselect = home?.reselect
+  useEffect(() => {
+    if (!homeReselect) return
+    homeReselect.current = () => {
+      if (presented) dismiss()
+      else if (term || searchable.value) clearSearch()
+      else scrollToTop.current?.()
+    }
+    return () => { homeReselect.current = undefined }
+  }, [homeReselect, presented, term, searchable.value])
+  const columnWidth = Math.min(Math.max(276, Device.screen.width - 50), 348)
+  const day = new Date().toDateString()
+  const { featured, shelves } = useMemo(() => discoverSections(entries, Date.now()), [entries, day])
+
+  const destinationContent = page && (
+    "entry" in page.target ? <DetailPage key={page.id} app={app} entry={page.target.entry} />
+      : "catalog" in page.target ? <CatalogPage key={page.id} app={app} {...page.target.catalog} />
+      : page.target.page === "installed" ? <InstalledPage key={page.id} app={app} /> : <SourcesPage key={page.id} app={app} />
   )
   const empty = !entries.length ? refreshing.length ? <LoadingView /> : error ? <ErrorView message={error} retry={app.refreshAll} />
     : <EmptyView title={t.noIndex} description={t.noIndexHint} />
@@ -127,14 +129,13 @@ export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation })
         <Button key="settings" title={t.settings} systemImage="gearshape" action={() => push({ page: "sources" })} />,
       ] } : app.close ? { cancellationAction: <CloseButton action={app.close} /> } : undefined}
       navigationDestination={{
-        isPresented: presented, onChanged: setPresented,
+        isPresented: presented, onChanged,
         content: destinationContent ?? <VStack />,
-      }}
-      overlay={hasNotices ? undefined : empty}>
+      }}>
       {showReload ? <HomeNotice key="reload" text={t.homeReload} /> : null}
       {showCounts ? <HomeNotice key="activity" text={counts} onOpen={openInstalled} /> : null}
-      {hasNotices && empty ? (
-        <VStack listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden"
+      {empty ? (
+        <VStack key="empty" listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden"
           frame={{ maxWidth: "infinity", minHeight: 280 }}>{empty}</VStack>
       ) : null}
       {error && entries.length ? <Text key="cache-error" font="footnote" foregroundStyle="secondaryLabel">{error + " " + t.cached}</Text> : null}
@@ -155,18 +156,18 @@ export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation })
           </HStack>
         </ScrollView>
       ) : null}
-      {featured.length ? (
-        <ScrollView axes="horizontal" scrollIndicator="never" listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden">
+      {!term && featured.length ? (
+        <ScrollView key="featured" axes="horizontal" scrollIndicator="never" listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden">
           <HStack alignment="top" spacing={10} padding={{ horizontal: 20, top: 6, bottom: 18 }}>
             {featured.map((entry) => <HeroCard key={entry.canonicalId} app={app} entry={entry} width={columnWidth} onOpen={() => open(entry)} />)}
           </HStack>
         </ScrollView>
       ) : null}
-      {shelves.filter((shelf) => shelf.entries.length >= 3).map((shelf) =>
+      {!term ? shelves.filter((shelf) => shelf.entries.length >= 3).map((shelf) =>
         <Shelf key={shelf.title} app={app} title={shelf.title} entries={shelf.entries} width={columnWidth} subtitle={shelf.subtitle}
-          open={open} seeAll={() => browse(shelf.options)} />)}
+          open={open} seeAll={() => browse(shelf.options)} />) : null}
       {!term && entries.length ? (
-        <VStack padding={{ horizontal: 20, top: 10, bottom: 24 }} listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden">
+        <VStack key="all-scripts" padding={{ horizontal: 20, top: 10, bottom: 24 }} listRowInsets={flushInsets} listRowBackground={<VStack />} listRowSeparator="hidden">
           <RowButton onOpen={() => { HapticFeedback.selection(); browse({}) }}>
             <HStack padding={{ horizontal: 16, vertical: 14 }} frame={{ maxWidth: "infinity", alignment: "leading" }}
               {...glassOrMaterial({ type: "rect", cornerRadius: 16, style: "continuous" })} shadow={GLASS_SHADOW}>

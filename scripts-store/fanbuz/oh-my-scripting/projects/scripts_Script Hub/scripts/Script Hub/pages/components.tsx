@@ -1,4 +1,4 @@
-import { Button, Capsule, ContentUnavailableView, Group, HStack, Image, ProgressView, Rectangle, RoundedRectangle, ScrollView, Text, VStack, ZStack } from "scripting"
+import { Button, Capsule, ContentUnavailableView, Group, HStack, Image, ProgressView, Rectangle, RoundedRectangle, ScrollView, Text, useEffect, useRef, useState, VStack, ZStack } from "scripting"
 import { authorName, installUrl, runLocal } from "../actions"
 import { isChinese, localized, t } from "../i18n"
 import type { Hub } from "../hub"
@@ -13,6 +13,71 @@ export const flushInsets = { top: 0, bottom: 0, leading: 0, trailing: 0 }
 
 export const entryName = (entry: Pick<Entry, "name" | "localizedNames">) => localized(entry.localizedNames, entry.name)
 export const localName = (local: LocalScript) => localized(local.localizedNames, local.displayName ?? local.name)
+
+type DestinationState<T> = { id: number; target: T; presented: boolean }
+const PUSH_GUARD_MS = 600
+const RECOVER_DELAY_MS = 50
+
+// Keep the last destination mounted while popping so the slide-out transition stays intact,
+// ignore stale close callbacks and rapid double-taps, and recover with a false -> true cycle
+// if native dropped a prior close.
+export function useDestination<T>() {
+  const serial = useRef(0)
+  const pushedAt = useRef(0)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [state, setState] = useState<DestinationState<T>>()
+  const currentRef = useRef<DestinationState<T> | undefined>(undefined)
+
+  function clearTimer() {
+    if (timer.current !== undefined) {
+      clearTimeout(timer.current)
+      timer.current = undefined
+    }
+  }
+
+  function commit(next: DestinationState<T>) {
+    currentRef.current = next
+    setState(next)
+  }
+
+  function show(target: T) {
+    pushedAt.current = Date.now()
+    commit({ id: ++serial.current, target, presented: true })
+  }
+
+  useEffect(() => clearTimer, [])
+
+  function push(target: T) {
+    if (timer.current !== undefined) return
+    const current = currentRef.current
+    if (!current?.presented) return show(target)
+    const elapsed = Date.now() - pushedAt.current
+    if (elapsed >= 0 && elapsed < PUSH_GUARD_MS) return
+    commit({ ...current, presented: false })
+    timer.current = setTimeout(() => {
+      timer.current = undefined
+      show(target)
+    }, RECOVER_DELAY_MS)
+  }
+
+  function dismiss() {
+    clearTimer()
+    const current = currentRef.current
+    if (!current?.presented) return
+    commit({ ...current, presented: false })
+  }
+
+  const pageId = state?.id
+  function onChanged(visible: boolean) {
+    if (visible) return
+    const current = currentRef.current
+    if (!current?.presented || current.id !== pageId) return
+    clearTimer()
+    commit({ ...current, presented: false })
+  }
+
+  return { page: state, presented: !!state?.presented, push, dismiss, onChanged }
+}
 
 export function WarningRow({ text }: { text: string }) {
   return (

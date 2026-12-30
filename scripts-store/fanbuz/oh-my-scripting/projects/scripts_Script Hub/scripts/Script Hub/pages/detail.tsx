@@ -7,7 +7,7 @@ import { detailEntry, OFFICIAL_ID } from "../registry"
 import { loadChangelog, loadReadme, sanitizeMarkdown } from "../readme"
 import { stripMarkdown } from "../safe"
 import type { Entry, InstallRecord, LocalScript } from "../types"
-import { ActionPill, buildMetrics, CloseButton, entryName, ErrorView, IconTile, LoadingView, localName, matchForEntry, MetricStrip, RowButton, statusText, TrustBadge } from "./components"
+import { ActionPill, buildMetrics, CloseButton, entryName, ErrorView, IconTile, LoadingView, localName, matchForEntry, MetricStrip, RowButton, statusText, TrustBadge, useDestination } from "./components"
 import { animate, buildCommitNoiseSet, capabilityMeta, detailHeroTint, formatBytes, formatCount, formatRelativeDate, GLASS_SHADOW, glassOrMaterial, pickUpdateSummary, springAnimation, versionLabel, WARNING_FILL, WARNING_INK } from "./theme"
 
 type DetailSheet = { kind: "readme" | "versions"; entry: Entry; session: number }
@@ -22,8 +22,7 @@ export function recordSummary(record: InstallRecord) {
 export function DetailPage({ app, entry: initial, local: selected }: { app: Hub; entry: Entry; local?: LocalScript }) {
   const [sheet, setSheet] = useState<DetailSheet>()
   const [sheetPresented, setSheetPresented] = useState(false)
-  const [choosing, setChoosing] = useState(false)
-  const [chosenEntry, setChosenEntry] = useState<Entry>()
+  const { page: chosen, presented: choosing, push: pushChoose, dismiss: closeChoose, onChanged: onChoosingChanged } = useDestination<Entry>()
   const [toast, setToast] = useState("")
   const { entries, settings, snapshots, matches, locals, history } = app.data.value
   const requested = snapshots[initial.sourceId]?.entries.find((item) => item.canonicalId === initial.canonicalId) ?? initial
@@ -82,8 +81,8 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
         </Menu>
       ) } : undefined}
       navigationDestination={{
-        isPresented: choosing, onChanged: setChoosing,
-        content: chosenEntry ? <ChooseLocal app={app} entry={chosenEntry} close={() => setChoosing(false)} /> : <VStack />,
+        isPresented: choosing, onChanged: onChoosingChanged,
+        content: chosen ? <ChooseLocal key={chosen.id} app={app} entry={chosen.target} close={closeChoose} /> : <VStack />,
       }}
       sheet={{
         isPresented: sheetPresented, onChanged: setSheetPresented,
@@ -196,10 +195,7 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
         {last ? <InfoRow label={t.lastOperation} value={[recordSummary(last), formatRelativeDate(last.at, isChinese), t[last.status]].join(" · ")} /> : null}
         {local && linked ? <Button title={t.unlink} role="destructive" systemImage="link.badge.minus" action={() => app.unbind(local)} /> : null}
         {!local && weakLocal ? <Button title={t.link} systemImage="link" action={() => app.bind(entry, weakLocal)} /> : null}
-        {!local && !weakLocal && locals.length ? <Button title={t.link} systemImage="link" action={() => {
-          setChosenEntry(entry)
-          setChoosing(true)
-        }} /> : null}
+        {!local && !weakLocal && locals.length ? <Button title={t.link} systemImage="link" action={() => pushChoose(entry)} /> : null}
         {weakLocal ? <Text font="footnote" foregroundStyle="secondaryLabel">{t.weakHint}</Text> : null}
       </Section>
     </List>

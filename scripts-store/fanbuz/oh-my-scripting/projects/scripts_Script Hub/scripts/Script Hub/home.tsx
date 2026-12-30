@@ -68,11 +68,14 @@ export function HomeHub() {
     }, time - now))
   }
 
-  async function resume() {
+  async function resume(initial: boolean) {
     if (!isVisible()) return
     const id = ++lifecycle.resumeId
     const isCurrent = () => id === lifecycle.resumeId && isVisible()
-    const synced = app.syncFromStorage()
+    // useHub just read the index on mount. Re-sync on every later return from another tab or app.
+    const synced = initial && !app.data.value.cacheError
+      ? { officialRefreshedAt: app.data.value.snapshots[OFFICIAL_ID]?.refreshedAt }
+      : app.syncFromStorage()
     armChecks()
     await checkPending()
     if (!isCurrent()) return
@@ -88,6 +91,7 @@ export function HomeHub() {
     if (shouldAutoRefresh(now, synced?.officialRefreshedAt, attemptedAt)) {
       lifecycle.lastAttempt = now
       saveRefreshAttempt(now)
+      lifecycle.lastDownloads = now
       await app.refreshAll({ silent: true })
       if (app.data.value.errors[OFFICIAL_ID] || app.data.value.cacheError) {
         lifecycle.lastAttempt = Date.now()
@@ -99,11 +103,18 @@ export function HomeHub() {
     }
   }
 
-  function scheduleResume() {
+  function pause() {
+    ++lifecycle.resumeId
+    if (lifecycle.resumeTimer !== undefined) clearTimeout(lifecycle.resumeTimer)
+    lifecycle.resumeTimer = undefined
+    stopChecks()
+  }
+
+  function scheduleResume(initial = false) {
     if (!isVisible() || lifecycle.resumeTimer !== undefined) return
     lifecycle.resumeTimer = setTimeout(() => {
       lifecycle.resumeTimer = undefined
-      void resume()
+      void resume(initial)
     }, 0)
   }
 
@@ -123,7 +134,7 @@ export function HomeHub() {
       } else {
         lifecycle.selected = event === "selected"
         if (lifecycle.selected) scheduleResume()
-        else stopChecks()
+        else pause()
       }
     }) : undefined
 
@@ -134,15 +145,13 @@ export function HomeHub() {
       if (active === lifecycle.active) return
       lifecycle.active = active
       if (active) scheduleResume()
-      else stopChecks()
+      else pause()
     }
     if (hasSceneEvents) scenePhase.addListener(onPhaseChange)
-    scheduleResume()
+    scheduleResume(true)
     return () => {
       lifecycle.mounted = false
-      if (lifecycle.resumeTimer !== undefined) clearTimeout(lifecycle.resumeTimer)
-      lifecycle.resumeTimer = undefined
-      stopChecks()
+      pause()
       lifecycle.checkTimes = []
       app.data.unsubscribe(onPendingChange)
       if (typeof unsubscribe === "function") unsubscribe()

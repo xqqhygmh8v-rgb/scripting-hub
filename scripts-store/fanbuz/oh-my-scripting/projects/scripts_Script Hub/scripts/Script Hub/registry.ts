@@ -200,18 +200,18 @@ type Releases = { assets: Asset[]; notesByTag: Record<string, string>; notice?: 
 const releaseRequests = new Map<string, Promise<Releases>>()
 let githubCooldown = 0
 
-function releasesFor(repo: string) {
+function releasesFor(repo: string, cache?: ReturnType<typeof loadReleaseCache>) {
   const key = repo.toLowerCase()
   const active = releaseRequests.get(key)
   if (active) return active
-  const request = loadReleases(repo, key).finally(() => releaseRequests.delete(key))
+  const request = loadReleases(repo, key, cache).finally(() => releaseRequests.delete(key))
   releaseRequests.set(key, request)
   return request
 }
 
-async function loadReleases(repo: string, key: string): Promise<Releases> {
+async function loadReleases(repo: string, key: string, cache?: ReturnType<typeof loadReleaseCache>): Promise<Releases> {
   const now = Date.now()
-  const old = loadReleaseCache()[key]
+  const old = (cache ?? loadReleaseCache())[key]
   const fetchedAt = recentTimestamp(old?.fetchedAt, now)
   if (old && fetchedAt !== undefined && now - fetchedAt < RELEASE_TTL) return old
   const cached = { assets: old?.assets ?? [], notesByTag: old?.notesByTag ?? {} }
@@ -341,7 +341,9 @@ function withCachedPeaks(official: Snapshot): Snapshot {
 
 /** Counts the busiest of the recent releases. Returns the same snapshot when there is nothing to change. */
 export async function withReleasePeaks(official: Snapshot): Promise<Snapshot> {
-  const results = await inGroups(releaseRepos(official), async (repo) => [repo, (await releasesFor(repo)).assets] as const)
+  // Read the shared cache once per batch. Writes still merge with the latest persisted data.
+  const cache = loadReleaseCache()
+  const results = await inGroups(releaseRepos(official), async (repo) => [repo, (await releasesFor(repo, cache)).assets] as const)
   const updated = addPeaks(official, new Map(results.flatMap((result) => result.status === "fulfilled" ? [result.value] : [])))
   // The index cache keeps the newer snapshot, so this one has to count as newer than the one it replaces.
   return updated === official ? official : { ...updated, refreshedAt: official.refreshedAt + 1 }

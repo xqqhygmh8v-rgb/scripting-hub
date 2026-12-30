@@ -91,9 +91,10 @@ function withMatches(next: HubData): HubData {
   return { ...next, entries, matches }
 }
 
-function initialData(): HubData {
+function initialData(lastIndexClear: { current: number }): HubData {
   const settings = loadSettings()
   const cache = readIndex(settings.fileAccessEnabled, { allowFallback: true })
+  lastIndexClear.current = cache?.clearedAt ?? 0
   return withMatches({
     settings, snapshots: mergeIndex({}, cache?.snapshots ?? {}, settings.sources), entries: [],
     locals: settings.fileAccessEnabled ? loadLocal().scripts : [], matches: [], history: loadHistory(),
@@ -111,7 +112,8 @@ function alert(message: string) {
 }
 
 export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
-  const data = useObservable(initialData)
+  const lastIndexClear = useRef(0)
+  const data = useObservable(() => initialData(lastIndexClear))
   const refreshes = useRef(new Map<string, Promise<void>>())
   const batchRefresh = useRef<Promise<void> | undefined>(undefined)
   const scanning = useRef<Promise<void> | undefined>(undefined)
@@ -119,7 +121,6 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
   const asking = useRef(false)
   const importing = useRef(false)
   const lastLocalSave = useRef(-1)
-  const lastIndexClear = useRef(0)
 
   function change(patch: Partial<HubData>, rematch = false) {
     const next = { ...data.value, ...patch }
