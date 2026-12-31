@@ -1,7 +1,7 @@
 // 节点排行、直连过滤及两种图表布局
 import { rankRead818 as read } from './statistics'
 import { filter525 } from './statistics'
-import { beforeReset, claim526, epoch525, fault520, full525, get, hidden521, hiddenByGate562, hour, memo, priority527, recent, release526, scopeKey, waitForOwner660, within } from './storage'
+import { beforeReset, claim526, epoch525, fault520, full525, get, hidden521, hiddenByGate562, hour, memo, priority527, radarVersion, recent, release526, scopeKey, waitForOwner660, within } from './storage'
 
 export function changedStatus535(b:any){
   const current=get('part520.st')
@@ -413,6 +413,48 @@ export function selectBoard816(scope:number,base:any,live?:Board,lookup=savedBoa
  return {board,normalAt:normal?.at,independentAt:sub?.at,selected:board?.at,liveAt:live?.at,
    floor:guard?.floor,rejected,exclusion:guard?.blocked?'禁止回退':guard?.writeFailed?'下限写入失败':exclusion,
    reason:!board?'无适用榜':board.independent570?'独立小计':board===normal?'常规缓存':'本轮排行'}
+}
+
+// Strictly presentation-only. No writes to the floor, board store, repair
+// queue or receipts. Never infer an identity from an outage or a range total.
+// Display-only identity. A policy group's selected node can change inside
+// a tunnel. Never use it to identify aggregate request counters or an IP.
+export function historicalRef836(base:any,p=get('partial520')){
+ const t=base?.started,st=base?.st
+ if(!t||!st?.startedAt||base.complete||base.stats||base.outage812||base.when||
+    base.times?.st!==t||!recent(t,hour/2)||beforeReset(t)||hidden521(t))return
+ const state=get('part520.st'),part=get('part520.stats'),s=part?.value
+ const at=part?.at,scope=scopeKey(st),tunnel=st.startedAt,epoch=epoch525()
+ const q=p?.sample816
+ if(p?.version!==radarVersion||p.at!==t||p.times?.st!==t||q?.at!==t||q.epoch!==epoch||
+    q.tunnel!==tunnel||q.scope!==scope||p.times.stats!=null&&p.times.stats!==at)return
+ if(!state||state.at!==t||state.tunnel!==tunnel||state.scope!==scope||
+    state.value?.startedAt!==tunnel||scopeKey(state.value)!==scope||
+    !s||part.disabled||part.tunnel!==tunnel||part.scope!==scope||s.at510!==at||
+    !Number.isSafeInteger(at)||at<tunnel||at>=t||!recent(at,2*hour)||beforeReset(at)||hidden521(at)||
+    s.epoch525!==epoch||s.undated525||s.kind525!==(full525()?'all':'regular')||
+    ![s.neId,s.count,s.downloadBytes,s.uploadBytes].every(v=>Number.isSafeInteger(v)&&v>=0))return
+ const latest=get('basic451')
+ if(latest?.started>at)return
+ if(latest?.started===at&&(latest.st?.startedAt!==tunnel||scopeKey(latest.st)!==scope||
+    latest.stats?.undated525||!['at510','epoch525','kind525','neId','count','downloadBytes','uploadBytes'].every(k=>s[k]===latest.stats?.[k])))return
+ return {at,ne:s.neId,kind:s.kind525,epoch,tunnel,scope,down:s.downloadBytes,up:s.uploadBytes,count:s.count}
+}
+
+export function historicalBoard8311(scope:number,base:any,ref?:{at:number,ne:number,kind:string,epoch:string,tunnel:number,scope:string,down:number,up:number}){
+ if(scope!==0||base?.complete||base?.stats||base?.outage812)return
+ ref=ref??historicalRef836(base)
+ if(!ref||ref.tunnel!==base?.st?.startedAt||
+    scopeKey(base.st)!==ref.scope||ref.epoch!==epoch525()||!recent(ref.at,2*hour)||hidden521(ref.at)||beforeReset(ref.at))return
+ const b=savedBoard(scope)
+ if(!b||b.independent570||b.from!==0||b.epoch525!==ref.epoch||b.id!==ref.ne||b.kind525!==ref.kind||
+    b.at<ref.tunnel||b.at>ref.at||!b.rows.length||!validSubtotal818(b)||!Number.isSafeInteger(b.total)||
+    b.total!==b.down+b.up||![b.rawDown??b.down,b.rawUp??b.up].every(Number.isSafeInteger)||
+    (b.rawDown??b.down)<b.down||(b.rawDown??b.down)>ref.down||(b.rawUp??b.up)<b.up||(b.rawUp??b.up)>ref.up||
+    b.rows.reduce((n,r)=>n+r.down,0)>b.down||b.rows.reduce((n,r)=>n+r.up,0)>b.up)return
+ const gate=floor818(scope,base)
+ if(!gate||gate.floor>b.at)return
+ return b
 }
 
 // After a full scan timed out, allow one current-cutoff group read. The

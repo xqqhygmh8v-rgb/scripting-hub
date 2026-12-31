@@ -2,7 +2,7 @@
 import { lightLatency, measurement } from './client'
 import { armDelivery562, fits546, recoveredPart560, type Origin546 } from './delivery'
 import { batchV53, deliveryKey546, rowV53, slotsV53, triggerV53 } from './journal'
-import { autoRefresh, backlog, cachedRoutes, due, ipPlan580 } from './platforms'
+import { type AuxWindow8310, autoRefresh, backlog, cachedRoutes, due, ipPlan580 } from './platforms'
 import { upgradeHeld801, canRequestUpgrade792, hold536, inactive528, overdue535, peerPaused } from './schedule'
 import { peer521, sharedBase562 } from './snapshots'
 import { claim526, selection, priority527, radarVersion, beforeReset, epoch525, get, hidden521, latencyAuto, maintenanceOn, memo, period523, recent, scopeKey, sizes501, versioned, watched527, within } from './storage'
@@ -173,9 +173,10 @@ export async function maintain518(manual=false,foreground=false){
    if(!manual&&!foreground)memo('trigger527',{at:now,note:'未取得执行权，请重试'})
    return false
  }
+ let aux8310:AuxWindow8310|undefined
  const phases:any={total:15000}
  const phasePatch=()=>external?{phases819:{...phases,elapsed:Date.now()-now}}:{}
- const note=(s:string,state='异常')=>{if(get('tick518')?.token!==token)return;if(!manual&&!foreground)event538(now,state);if(state!=='执行中')batchV53(token,now,origin,{event:state,...phasePatch()});recordRun524({at:now,token,note:s,source:manual?'手动维护':foreground?'前台维护':'外部维护'})}
+ const note=(s:string,state='异常')=>{if(get('tick518')?.token!==token)return;if(!manual&&!foreground)event538(now,state);if(state!=='执行中')batchV53(token,now,origin,{event:state,...phasePatch()});recordRun524({at:now,token,note:s,...(aux8310?{aux8310:{...aux8310}}:{}),source:manual?'手动维护':foreground?'前台维护':'外部维护'})}
  note('读取基础信息','执行中')
  try{
   const prior=previousBase()
@@ -237,10 +238,11 @@ export async function maintain518(manual=false,foreground=false){
      ai:batch.filter(i=>i>=6).length,media:batch.filter(i=>i<6).length,idle:idle559})
   }
   const skipped559=()=> '平台及 AI 未派发 · '+(idle559||(Date.now()>=end?'本轮时间已用完':'检测未就绪'))
-  let closed819=false
+  let closed819=false,catchup839=false
   const start551=(st:any,rows:any[],sample:number,partial=false)=>{
     const limit=external?Math.min(end,Date.now()+3400):end
     if(external){
+      aux8310={available:Math.max(0,limit-Date.now())}
       if(end-Date.now()<600||!owned551()||priority527()||hidden521(sample)){phases.extras='让路';return}
       phases.extras='检查到期项'
     }
@@ -257,10 +259,10 @@ export async function maintain518(manual=false,foreground=false){
     const later=Date.now()
     const checkDue=changed||!work||todo?.pending||todo?.missing||ipPlan?.ready||due(work,'dns')
     if(manual||checkDue){
-      network551=within(autoRefresh(st,rows,limit,ids=>batch.push(...ids),partial,'维护',reason=>{idle559=reason},valid).catch(()=>null),limit)
+      network551=within(autoRefresh(st,rows,limit,ids=>batch.push(...ids),partial,'维护',reason=>{idle559=reason},valid,aux8310).catch(()=>null),limit)
     }
     // A failed benchmark has its own cooldown. Only successful values earn the 30 minute hold.
-    if(!repair551&&latencyAuto()&&end-later>=1800&&
+    if(!catchup839&&!repair551&&latencyAuto()&&end-later>=1800&&
        (changed||latencyDue(rows))&&
        !recent(get('manual451.latency551'),changed?60000:300000)&&memo('manual451.latency551',later)){
       const stop=Math.min(end,later+2150)
@@ -331,8 +333,17 @@ export async function maintain518(manual=false,foreground=false){
     if(external){
       phases.rank=uncertain?'本地超时，保留缓存':partialRank?.at===sampled?'独立小计':boardJob?'小计未齐':'主统计未齐，保留缓存'
       phases.rankMs=Date.now()-begin
-      if(!b.reused&&(b.sample816?.streak||0)<3)await auxiliary(b.st,b.rows,sampled,true)
-      else phases.extras='连续失败让路'
+      // Do not starve both lanes for the duration of a stats outage.
+      // Only use the existing post-rank slot after acknowledged timeouts.
+      // No extra benchmark, wake or retry on an in-flight transport.
+      const sustained=(b.sample816?.streak||0)>=3
+      catchup839=sustained&&!uncertain&&!!last&&['查询超时','RPC超时','工具超时'].includes(last.outcome)&&
+        end-Date.now()>=2100&&owns()&&get('partial520')?.at===sampled&&
+        !(get('basic451')?.started>=sampled)&&!(get('manual451.primary818')?.until>Date.now())
+      if(!b.reused&&(!sustained||catchup839)){
+        await auxiliary(b.st,b.rows,sampled,true)
+        if(catchup839&&phases.extras==='检查到期项')phases.extras=idle559||'分项补测 '+batch.length
+      }else phases.extras='连续失败让路'
     }
     if(partialRank?.at===sampled){ledger.board=sampled;ledger.provisional=sampled}
     store551(b,!recoveredStats)

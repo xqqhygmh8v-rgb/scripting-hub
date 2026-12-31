@@ -1,56 +1,56 @@
 import { Button, EmptyView, HStack, Script, List, Menu, NavigationStack, Section, Spacer, Text, TextField, useRef, useState, VStack } from "scripting"
 import { openExternal } from "../actions"
 import { locale, t } from "../i18n"
+import { useChannel } from "../hub"
 import type { Hub } from "../hub"
 import { OFFICIAL_ID, parseSource } from "../registry"
 import { HttpError } from "../safe"
 import type { Snapshot, Source } from "../types"
-import { CloseButton, entryName, RowButton, useDestination, WarningRow } from "./components"
+import { CloseButton, DestinationHost, entryName, RowButton, useDestinationController, useHubToast, WarningRow } from "./components"
+import type { ActiveTab } from "./components"
 import { CatalogPage } from "./catalog"
 
 const PROJECT = "https://github.com/fanbuz/oh-my-scripting"
 const sourceName = (source: Source) => source.kind === "registry" ? source.url : source.ref === "HEAD" ? source.repo : `${source.repo} · ${source.ref}`
 
-export function SourcesPage({ app }: { app: Hub }) {
+export function SourcesPage({ app, activeTab, isVisible }: { app: Hub; activeTab?: ActiveTab; isVisible?: () => boolean }) {
   const [adding, setAdding] = useState(false)
   const [addSession, setAddSession] = useState(0)
-  const { page, presented, push: open, onChanged } = useDestination<Source>()
-  const { settings, snapshots, refreshing, errors, cacheError, scanError, verificationError } = app.data.value
+  const nav = useDestinationController<Source>()
+  const { toast } = useHubToast(app, () => (isVisible ? !isVisible() : false) || nav.isPresented() || (!!activeTab && activeTab.tab.value !== activeTab.value))
+  const { sources, snapshots, refreshing, errors, cacheError, scanError, verificationError } = useChannel(app.channels.sources)
 
   async function clear() {
     if (await Dialog.confirm({ title: t.clearCache, message: t.clearCacheMessage, cancelLabel: t.cancel, confirmLabel: t.clearCache })) app.clear()
   }
 
-  return (
+  const list = (
     <List listStyle="insetGroup" listSectionSpacing="compact"
       navigationTitle={t.settings}
       navigationBarTitleDisplayMode={app.close ? "automatic" : "inline"}
+      toast={toast}
       toolbar={app.close ? { cancellationAction: <CloseButton action={app.close} /> } : undefined}
-      navigationDestination={{
-        isPresented: presented, onChanged,
-        content: page ? <CatalogPage key={page.id} app={app} source={page.target} /> : <EmptyView />,
-      }}
       sheet={{
         isPresented: adding, onChanged: setAdding,
         content: addSession ? <AddSource key={addSession} app={app} close={() => setAdding(false)} /> : <EmptyView />,
       }}
     >
       <Section header={<Text>{t.officialRegistry}</Text>}>
-        <SourceSummary data={snapshots[OFFICIAL_ID]} error={errors[OFFICIAL_ID]} />
+        {sourceSummary(snapshots[OFFICIAL_ID], errors[OFFICIAL_ID])}
         <Button title={refreshing.includes(OFFICIAL_ID) ? t.refreshing : t.refresh} systemImage="arrow.clockwise"
           disabled={refreshing.includes(OFFICIAL_ID)} action={() => app.refresh(OFFICIAL_ID)} />
       </Section>
 
       <Section header={<Text>{t.customSources}</Text>}>
-        {settings.sources.map((source) => (
+        {sources.map((source) => (
           <HStack key={source.id} spacing={8} trailingSwipeActions={{ allowsFullSwipe: false, actions: [
             <Button title={t.remove} role="destructive" action={() => app.removeSource(source)} />,
           ] }}>
-            <RowButton onOpen={() => open(source)}>
-              <SourceSummary title={sourceName(source)} data={snapshots[source.id]} error={errors[source.id]} />
+            <RowButton onOpen={() => nav.push(source)}>
+              {sourceSummary(snapshots[source.id], errors[source.id], sourceName(source))}
             </RowButton>
             <Menu title={t.refresh} systemImage="ellipsis.circle">
-              <Button title={t.viewSource} systemImage="list.bullet" action={() => open(source)} />
+              <Button title={t.viewSource} systemImage="list.bullet" action={() => nav.push(source)} />
               <Button title={refreshing.includes(source.id) ? t.refreshing : t.refresh} systemImage="arrow.clockwise"
                 disabled={refreshing.includes(source.id)} action={() => app.refresh(source.id)} />
               {source.kind === "github" ? <Button title={t.pullRepository} systemImage="arrow.down.to.line"
@@ -78,9 +78,15 @@ export function SourcesPage({ app }: { app: Hub }) {
       </Section>
     </List>
   )
+
+  return (
+    <DestinationHost controller={nav} render={(page, visible) => <CatalogPage key={page.id} app={app} source={page.target} activeTab={activeTab} isVisible={visible} />}>
+      {list}
+    </DestinationHost>
+  )
 }
 
-function SourceSummary({ title, data, error }: { title?: string; data?: Snapshot; error?: string }) {
+function sourceSummary(data?: Snapshot, error?: string, title?: string) {
   const date = data ? new Date(data.refreshedAt).toLocaleString(locale) : t.never
   return (
     <VStack alignment="leading" spacing={4}>
@@ -100,7 +106,7 @@ function AddSource({ app, close }: { app: Hub; close: () => void }) {
   const [sample, setSample] = useState<Snapshot>()
   const request = useRef(0)
   const source = parseSource(input)
-  const added = source && app.data.value.settings.sources.some((item) => item.id === source.id)
+  const added = source && app.channels.sources.value.sources.some((item) => item.id === source.id)
 
   function change(value: string) {
     request.current++

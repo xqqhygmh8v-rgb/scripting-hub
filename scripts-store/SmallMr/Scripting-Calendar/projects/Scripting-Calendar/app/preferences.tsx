@@ -40,7 +40,7 @@ import {
 } from '../core/settings'
 import type { CalendarSettings, WeekStart } from '../core/settings'
 
-const VERSION = '1.2.5'
+const VERSION = '1.2.7'
 
 const AUTO_REFRESH_INTERVAL = 30 * 24 * 60 * 60 * 1000
 
@@ -74,13 +74,26 @@ function isValidColor(value: string) {
   )
 }
 
+function presetValueFor(color: string) {
+  return (
+    PRESETS.find(
+      (preset) => preset.color.toLowerCase() === color.toLowerCase()
+    )?.color ?? CUSTOM_TAG
+  )
+}
+
 export function SettingsScreen() {
   const dismiss = Navigation.useDismiss()
   const thisYear = new Date().getFullYear()
   const [settings, setSettings] = useState<CalendarSettings>(() =>
     readSettings()
   )
-  const [colorDraft, setColorDraft] = useState(settings.background)
+  const [lightColorDraft, setLightColorDraft] = useState(
+    settings.background
+  )
+  const [darkColorDraft, setDarkColorDraft] = useState(
+    settings.darkBackground
+  )
   const [holidayYear, setHolidayYear] = useState(thisYear)
   const [saved, setSaved] = useState<HolidayYearData | null>(() =>
     readHolidayYear(thisYear)
@@ -150,16 +163,20 @@ export function SettingsScreen() {
   const patch = (changes: Partial<CalendarSettings>) =>
     setSettings((previous) => ({ ...previous, ...changes }))
 
-  const presetValue =
-    PRESETS.find(
-      (preset) =>
-        preset.color.toLowerCase() === settings.background.toLowerCase()
-    )?.color ?? CUSTOM_TAG
+  const lightPresetValue = presetValueFor(settings.background)
+  const darkPresetValue = presetValueFor(settings.darkBackground)
 
-  const changeColor = (value: string) => {
-    setColorDraft(value)
+  const changeLightColor = (value: string) => {
+    setLightColorDraft(value)
     if (isValidColor(value)) {
       patch({ background: value.trim() })
+    }
+  }
+
+  const changeDarkColor = (value: string) => {
+    setDarkColorDraft(value)
+    if (isValidColor(value)) {
+      patch({ darkBackground: value.trim() })
     }
   }
 
@@ -239,39 +256,89 @@ export function SettingsScreen() {
           header={<Text>{`外观 · v${VERSION}`}</Text>}
           footer={
             <Text>
-              底色作用于整块小组件，不会给每个日期格单独加背景或边框。开启「跟随系统深色」后，系统深色时自动使用暗黑底色和浅色文字，系统浅色时仍用上面选的颜色。
+              打开「跟随系统深浅色」后，系统浅色时使用浅色背景，系统深色时使用深色背景；关闭后固定使用组件背景色。文字颜色会根据所选背景的明暗自动调整。
             </Text>
           }
         >
-          <Picker
-            title="组件背景色"
-            value={presetValue}
-            onChanged={(value: string) => {
-              if (value !== CUSTOM_TAG) changeColor(value)
-            }}
-          >
-            {PRESETS.map((preset) => (
-              <Text key={preset.color} tag={preset.color}>
-                {preset.label}
-              </Text>
-            ))}
-            <Text tag={CUSTOM_TAG}>自定义</Text>
-          </Picker>
-
-          <TextField
-            title="自定义背景"
-            prompt="#F8F8FA"
-            value={colorDraft}
-            onChanged={changeColor}
-          />
-
           <Toggle
-            title="跟随系统深色"
+            title="跟随系统深浅色"
             value={settings.followSystemDark}
             onChanged={(value: boolean) =>
               patch({ followSystemDark: value })
             }
           />
+
+          {settings.followSystemDark
+            ? [
+                <Picker
+                  key="light-background-preset"
+                  title="浅色模式背景"
+                  value={lightPresetValue}
+                  onChanged={(value: string) => {
+                    if (value !== CUSTOM_TAG) changeLightColor(value)
+                  }}
+                >
+                  {PRESETS.map((preset) => (
+                    <Text key={preset.color} tag={preset.color}>
+                      {preset.label}
+                    </Text>
+                  ))}
+                  <Text tag={CUSTOM_TAG}>自定义</Text>
+                </Picker>,
+                <TextField
+                  key="light-background-color"
+                  title="浅色背景色"
+                  prompt="#F8F8FA"
+                  value={lightColorDraft}
+                  onChanged={changeLightColor}
+                />,
+                <Picker
+                  key="dark-background-preset"
+                  title="深色模式背景"
+                  value={darkPresetValue}
+                  onChanged={(value: string) => {
+                    if (value !== CUSTOM_TAG) changeDarkColor(value)
+                  }}
+                >
+                  {PRESETS.map((preset) => (
+                    <Text key={preset.color} tag={preset.color}>
+                      {preset.label}
+                    </Text>
+                  ))}
+                  <Text tag={CUSTOM_TAG}>自定义</Text>
+                </Picker>,
+                <TextField
+                  key="dark-background-color"
+                  title="深色背景色"
+                  prompt={DARK_BACKGROUND}
+                  value={darkColorDraft}
+                  onChanged={changeDarkColor}
+                />
+              ]
+            : [
+                <Picker
+                  key="fixed-background-preset"
+                  title="组件背景色"
+                  value={lightPresetValue}
+                  onChanged={(value: string) => {
+                    if (value !== CUSTOM_TAG) changeLightColor(value)
+                  }}
+                >
+                  {PRESETS.map((preset) => (
+                    <Text key={preset.color} tag={preset.color}>
+                      {preset.label}
+                    </Text>
+                  ))}
+                  <Text tag={CUSTOM_TAG}>自定义</Text>
+                </Picker>,
+                <TextField
+                  key="fixed-background-color"
+                  title="自定义背景色"
+                  prompt="#F8F8FA"
+                  value={lightColorDraft}
+                  onChanged={changeLightColor}
+                />
+              ]}
         </Section>
 
         <Section

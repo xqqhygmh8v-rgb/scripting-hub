@@ -133,7 +133,36 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
   const retry821=!!(slot813&&regular750&&active816&&prev816.streak>=2&&
     prev816.tunnel===prior?.st?.startedAt&&prev816.scope===scopeKey(prior?.st)&&
     (prev816.chain?.endsWith?.('分组')||prev816.streak>=3&&prev816.streak%3!==2)&&['读取超时','查询超时','预算耗尽'].includes(prev816.outcome))
-  const probe={external,busy818:undefined as string|undefined,split:false,oneShot:!!repair,priorWrite730:prior?.when,confirm740,chain:[] as string[],query:false,recover:recover||retry821}
+  // External misses do not set the widget's slow-scan hint. On an
+  // already eligible routine turn, reuse evidence of a fast grouped
+  // read, never its counters. Keep failed splits and repairs on their
+  // existing paths. This alternate has no same-turn fallback.
+  // A scheduled shortcut can be absent longer than the ordinary hint.
+  // At a stale cutoff only the current failed generation may authorize a
+  // serial recovery. A failed pair or a fresh full sample closes this path.
+  const gap836=!!(active816&&partial816.statsOnly&&prev816.chain==='单查'&&
+    ['读取超时','查询超时','等待响应超时','正文超时','预算耗尽'].includes(prev816.outcome)&&
+    prior?.stats?.kind525==='all'&&prior.stats.epoch525===epoch&&!prior.stats.undated525&&
+    prior.stats.at510===prior.started&&recent(prior.started,2*hour)&&
+    // Only external maintenance may use a stale cache after two actual single
+    // timeouts. Never advance the widget retry or use an unconfirmed generation.
+    (!recent(prior.started,hour/2)||external&&prev816.streak>=2&&!recent(prior.started,hour/4)&&
+      ['读取超时','查询超时'].includes(prev816.outcome)&&get('part520.st')?.at===prev816.at)&&
+    prior.st?.startedAt&&prev816.tunnel===prior.st.startedAt&&prev816.scope===scopeKey(prior.st)&&
+    Number.isSafeInteger(prior.stats.neId)&&get('part520.stats')?.at===prior.started&&
+    !hidden521(prior.started)&&!priority527())
+  const alternate839=slot813&&regular750&&!external&&active816&&partial816.statsOnly&&
+    (prev816.owner==='维护'||gap836)&&prev816.streak%3===2&&prev816.chain==='单查'&&
+    ['读取超时','查询超时','等待响应超时','正文超时','预算耗尽'].includes(prev816.outcome)&&
+    prior?.stats?.split553&&prior.stats.kind525==='all'&&!prior.stats.longSplit740&&
+    prior.stats.epoch525===epoch&&prior.stats.at510===prior.started&&prior.when>=prior.started&&
+    prior.when-prior.started<=1800&&prior.st?.startedAt&&prev816.tunnel===prior.st.startedAt&&
+    prev816.scope===scopeKey(prior.st)&&!priority527()
+      ?{tunnel820:prev816.tunnel,scope820:prev816.scope,guard:()=>!priority527()&&
+         get('partial520')?.at===prev816.at&&get('basic451')?.started===prior.started&&
+         get('part520.stats')?.at===prior.started&&get('part520.st')?.at===prev816.at}
+      :undefined
+  const probe={external,alternate839,gap836:0,busy818:undefined as string|undefined,split:false,oneShot:!!repair,priorWrite730:prior?.when,confirm740,chain:[] as string[],query:false,recover:recover||retry821}
   // Only Shortcuts separates light inputs from the exclusive counter scan.
   if(external){
     await within(Promise.all([...light,memory]),Math.min(end,started+1500))
@@ -142,6 +171,9 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
     external.tunnel820=counter520(got.st?.startedAt)
     external.scope820=scopeKey(got.st)
     external.ne820=prior?.stats?.neId
+    if(gap836&&external.tunnel820===prev816.tunnel&&external.scope820===prev816.scope&&
+       (prev816.streak>=2||prior.stats.split553&&!prior.stats.longSplit740))
+      probe.gap836=prev816.at
   }
   const canScan=!external||Date.now()<end&&got.st?.startedAt&&Array.isArray(got.rows)&&got.mm&&
     (!check||errors.access==='接口不支持'||got.access?.retentionEnabled&&got.access?.accessAllowed)&&epoch===epoch525()&&!beforeReset(started)

@@ -1,205 +1,302 @@
-import { Button, EmptyView, HStack, Image, List, Markdown, Menu, NavigationStack, Rectangle, RoundedRectangle, ScrollView, Section, Spacer, Text, useEffect, useState, VStack } from "scripting"
-import { authorName, editLocal, installUrl, openExternal, permissionLabel, permissionsText } from "../actions"
+import { Button, Device, EmptyView, HStack, Image, List, Markdown, Menu, NavigationStack, Rectangle, RoundedRectangle, ScrollView, Section, Spacer, Text, useEffect, useMemo, useState, VStack, ZStack } from "scripting"
+import { authorName, installUrl, openExternal, permissionLabel, permissionsText } from "../actions"
 import { isChinese, locale, localized, t } from "../i18n"
+import { sameEntry, sameMatch, useSelector } from "../hub"
 import type { Hub } from "../hub"
-import { currentHubName } from "../installed"
-import { detailEntry, OFFICIAL_ID } from "../registry"
+import { canUninstall, hasExactOrigin, matchForEntry, matchForEntryIndexed } from "../installed"
+import { detailEntry, OFFICIAL_ID, sourceTitle } from "../registry"
 import { loadChangelog, loadReadme, sanitizeMarkdown } from "../readme"
-import { stripMarkdown } from "../safe"
-import type { Entry, InstallRecord, LocalScript } from "../types"
-import { ActionPill, buildMetrics, CloseButton, entryName, ErrorView, IconTile, LoadingView, localName, matchForEntry, MetricStrip, RowButton, statusText, TrustBadge, useDestination } from "./components"
-import { animate, buildCommitNoiseSet, capabilityMeta, detailHeroTint, formatBytes, formatCount, formatRelativeDate, GLASS_SHADOW, glassOrMaterial, pickUpdateSummary, springAnimation, versionLabel, WARNING_FILL, WARNING_INK } from "./theme"
+import { cleanUrl, githubLocation, sanitizeDisplayText, stripMarkdown } from "../safe"
+import type { Entry, InstallRecord, LocalScript, Match } from "../types"
+import { ActionPill, buildMetrics, CloseButton, DestinationHost, entryName, ErrorView, FavoriteButton, IconTile, LoadingView, localName, MetricStrip, RowButton, statusText, TrustBadge, uninstallButton, UninstallHud, useDestinationController, useHubToast } from "./components"
+import type { ActiveTab } from "./components"
+import { capabilityMeta, detailHeroTint, formatBytes, formatCount, formatRelativeDate, pickUpdateSummary, versionLabel, WARNING_FILL, WARNING_INK } from "./theme"
 
 type DetailSheet = { kind: "readme" | "versions"; entry: Entry; session: number }
+
+let displayNamesCache: Intl.DisplayNames | undefined
+function getLanguageDisplayNames() {
+  if (!displayNamesCache) displayNamesCache = new Intl.DisplayNames([isChinese ? "zh-CN" : "en"], { type: "language" })
+  return displayNamesCache
+}
+
+// Show a different update location only when we can tell the destinations
+// apart. A release URL and a source URL can refer to the same script.
+function otherUpdateLocation(entry: Entry, local?: LocalScript) {
+  const url = cleanUrl(local?.remoteUrl)
+  if (!local || !url || [entry.sourceUrl, entry.packageUrl, entry.downloadUrl].includes(url.href)) return
+  const location = githubLocation(url)
+  if (!location || !entry.repo) {
+    const source = cleanUrl(entry.sourceUrl)
+    return source && url.host !== source.host ? url.host : undefined
+  }
+  if (entry.repo.toLowerCase() !== location.repo.toLowerCase()) return location.repo
+  if (location.kind !== "tree" && location.kind !== "raw" && location.kind !== "root") return
+  const path = location.path ?? "."
+  if (entry.path && path !== entry.path) return sanitizeDisplayText(location.repo + (path === "." ? "" : "/" + path))
+  if (hasExactOrigin(local, entry) && location.ref && location.ref !== "HEAD" &&
+      entry.ref && entry.ref !== "HEAD" && location.ref !== entry.ref) {
+    return sanitizeDisplayText(location.repo + " · " + location.ref)
+  }
+}
 
 export function recordSummary(record: InstallRecord) {
   const from = versionLabel(record.fromVersion)
   const target = versionLabel(record.targetVersion)
+  if (record.action === "uninstall") return [t.uninstall, from].filter(Boolean).join(" ")
   const change = record.action === "update" && from && target ? from + " → " + target : target
   return [t[record.action], change].filter(Boolean).join(" ")
 }
 
-export function DetailPage({ app, entry: initial, local: selected }: { app: Hub; entry: Entry; local?: LocalScript }) {
+type DetailInstalledState = {
+  match?: Match
+  linked: boolean
+  canUninstallLocal: boolean
+  hasNameConflict: boolean
+  hasLocals: boolean
+}
+
+function sameDetailInstalled(a: DetailInstalledState, b: DetailInstalledState) {
+  return sameMatch(a.match, b.match) &&
+    a.linked === b.linked &&
+    a.canUninstallLocal === b.canUninstallLocal &&
+    a.hasNameConflict === b.hasNameConflict &&
+    a.hasLocals === b.hasLocals
+}
+
+export function DetailPage({ app, entry: initial, local: selected, activeTab, isVisible }: { app: Hub; entry: Entry; local?: LocalScript; activeTab?: ActiveTab; isVisible?: () => boolean }) {
   const [sheet, setSheet] = useState<DetailSheet>()
   const [sheetPresented, setSheetPresented] = useState(false)
-  const { page: chosen, presented: choosing, push: pushChoose, dismiss: closeChoose, onChanged: onChoosingChanged } = useDestination<Entry>()
-  const [toast, setToast] = useState("")
-  const { entries, settings, snapshots, matches, locals, history } = app.data.value
-  const requested = snapshots[initial.sourceId]?.entries.find((item) => item.canonicalId === initial.canonicalId) ?? initial
-  const entry = detailEntry(requested, snapshots[OFFICIAL_ID]?.entries ?? [])
-  const match = matchForEntry(entry, selected ? matches.filter((item) => item.local.name === selected.name) : matches)
+  const nav = useDestinationController<Entry>()
+  const { show: showToast, toast } = useHubToast(app, () => (isVisible ? !isVisible() : false) || nav.isPresented() || (!!activeTab && activeTab.tab.value !== activeTab.value))
+
+  const { requested, entry, commitNoise } = useSelector(
+    app.channels.catalog,
+    (catalog) => {
+      const req = catalog.snapshots[initial.sourceId]?.entries.find((item) => item.canonicalId === initial.canonicalId) ?? initial
+      const resolved = detailEntry(req, catalog.snapshots[OFFICIAL_ID]?.entries ?? [])
+      return { requested: req, entry: resolved, commitNoise: catalog.commitNoise }
+    },
+    (a, b) => sameEntry(a.requested, b.requested) && sameEntry(a.entry, b.entry) && a.commitNoise === b.commitNoise,
+    [initial.sourceId, initial.canonicalId],
+  )
+
+  const installedState = useSelector(
+    app.channels.installed,
+    (slice): DetailInstalledState => {
+      const match = selected
+        ? matchForEntry(entry, slice.matches.filter((item) => item.local.name === selected.name))
+        : matchForEntryIndexed(entry, slice.matchLookup)
+      const local = match && "entry" in match ? match.local : undefined
+      return {
+        match,
+        linked: !!(local && Object.hasOwn(slice.bindings, local.name)),
+        canUninstallLocal: !!(local && slice.fileAccessEnabled && canUninstall(local)),
+        hasNameConflict: slice.locals.some((item) => item.name === entry.name),
+        hasLocals: slice.locals.length > 0,
+      }
+    },
+    sameDetailInstalled,
+    [entry, selected?.name],
+  )
+
+  const { source, hasCustomSources } = useSelector(
+    app.channels.sources,
+    (slice) => ({
+      source: slice.sources.find((item) => item.id === entry.sourceId),
+      hasCustomSources: slice.sources.length > 0,
+    }),
+    (a, b) => a.hasCustomSources === b.hasCustomSources && a.source?.id === b.source?.id &&
+      (a.source?.kind === "github" && b.source?.kind === "github" ? a.source.repo === b.source.repo && a.source.ref === b.source.ref
+        : a.source?.kind === "registry" && b.source?.kind === "registry" ? a.source.url === b.source.url : a.source === b.source),
+    [entry.sourceId],
+  )
+
+  const last = useSelector(
+    app.channels.history,
+    (records) => records.find((record) => record.canonicalId === entry.canonicalId || record.canonicalId === requested.canonicalId),
+    (a, b) => a?.id === b?.id && a?.status === b?.status,
+    [entry.canonicalId, requested.canonicalId],
+  )
+
+  const { match, linked, canUninstallLocal, hasNameConflict, hasLocals } = installedState
   const local = match && "entry" in match ? match.local : undefined
   const weakLocal = match?.confidence === "weak" ? match.local : undefined
-  const favorite = settings.favorites.includes(entry.canonicalId) || settings.favorites.includes(requested.canonicalId)
-  const linked = local && Object.hasOwn(settings.bindings, local.name)
+  const uninstall = canUninstallLocal ? uninstallButton(app, local) : null
   const address = installUrl(entry)
+  const versionSource = source ? sourceTitle(source) : hasCustomSources && entry.sourceId === OFFICIAL_ID ? t.officialRegistry : undefined
+  const updateLocation = otherUpdateLocation(entry, local)
   const method = address ? /\.(?:scripting|zip)(?:\?|$)/i.test(address) ? t.releaseMethod : t.sourceMethod : undefined
   const updated = entry.versionUpdatedAt ?? entry.updatedAt ?? entry.releasePublishedAt
-  const version = entry.previousVersion && entry.version
-    ? versionLabel(entry.previousVersion) + " → " + versionLabel(entry.version) : versionLabel(entry.version)
-  const updateSummary = pickUpdateSummary(entry, buildCommitNoiseSet(entries))
+  const version = match && "status" in match && match.status === "updateAvailable" && local?.version
+    ? versionLabel(local.version) + " → " + versionLabel(entry.version) : versionLabel(entry.version)
+
+  const updateSummary = useMemo(() => pickUpdateSummary(entry, commitNoise), [entry, commitNoise])
+  const heroTint = useMemo(() => detailHeroTint(entry.color, entry.canonicalId), [entry.color, entry.canonicalId])
   const description = localized(entry.summary)
-  const capabilityLabels = [...new Map(entry.capabilities.map((key) => {
+  const capabilityLabels = useMemo(() => [...new Map(entry.capabilities.map((key) => {
     const meta = capabilityMeta(key)
     return [meta.en, meta]
-  })).values()]
+  })).values()], [entry.capabilities])
   const hasReadme = !!(entry.readmeUrl || (entry.repo && entry.hasReadme !== false))
   const hasVersions = !!(entry.changelog || entry.changelogUrl || entry.releaseNotes || entry.releaseHistory?.length)
-  const last = history.find((record) => record.canonicalId === entry.canonicalId || record.canonicalId === requested.canonicalId)
   const sizes = [
     entry.packageSize ? t.packageSize + " " + formatBytes(entry.packageSize) : undefined,
     entry.sourceSize ? t.sourceSize + " " + formatBytes(entry.sourceSize) : undefined,
     entry.fileCount ? t.fileCount(entry.fileCount) : undefined,
   ].filter(Boolean).join(" · ")
-  const changes = [
+  const changes = useMemo(() => [
     [t.permissionsRemoved, entry.permissionsRemoved.map(permissionLabel)],
     [t.capabilitiesAdded, entry.capabilitiesAdded.map((key) => isChinese ? capabilityMeta(key).zh : capabilityMeta(key).en)],
     [t.capabilitiesRemoved, entry.capabilitiesRemoved.map((key) => isChinese ? capabilityMeta(key).zh : capabilityMeta(key).en)],
-  ] as const
+  ] as const, [entry.permissionsRemoved, entry.capabilitiesAdded, entry.capabilitiesRemoved])
+  const metrics = useMemo(() => buildMetrics(entry, match, method), [entry, match, method])
+  const homepageHost = useMemo(() => {
+    if (!entry.homepage) return ""
+    try { return new URL(entry.homepage).hostname } catch { return entry.homepage }
+  }, [entry.homepage])
+  const formattedLanguages = useMemo(() => entry.languages.length ? languageNames(entry.languages) : "", [entry.languages])
+
   function openSheet(kind: DetailSheet["kind"]) {
     setSheet((previous) => ({ kind, entry, session: (previous?.session ?? 0) + 1 }))
     setSheetPresented(true)
   }
   const closeSheet = () => setSheetPresented(false)
-  const metrics = buildMetrics(entry, match, method)
-  const homepageHost = (() => {
-    if (!entry.homepage) return ""
-    try { return new URL(entry.homepage).hostname } catch { return entry.homepage }
-  })()
+
+  const stacked = Device.screen.width < 375
+  const actions = (
+    <HStack spacing={0}>
+      <ActionPill app={app} entry={requested} localFilter={selected?.name} variant="prominent" />
+      <Spacer minLength={8} />
+      <FavoriteButton app={app} requested={requested} canonicalId={entry.canonicalId} />
+    </HStack>
+  )
 
   return (
-    <List listStyle="insetGroup" navigationTitle={entryName(entry)} navigationBarTitleDisplayMode="inline" listSectionSpacing="compact"
-      toast={{ isPresented: !!toast, onChanged: (presented: boolean) => { if (!presented) setToast("") }, message: toast }}
-      toolbar={address ? { topBarTrailing: (
-        <Menu title={t.details} systemImage="ellipsis.circle">
-          <Button title={t.copyLink} systemImage="doc.on.doc" action={() => {
-            void Pasteboard.setString(address)
-            HapticFeedback.notificationSuccess()
-            setToast(t.copiedLink)
-          }} />
-        </Menu>
-      ) } : undefined}
-      navigationDestination={{
-        isPresented: choosing, onChanged: onChoosingChanged,
-        content: chosen ? <ChooseLocal key={chosen.id} app={app} entry={chosen.target} close={closeChoose} /> : <VStack />,
-      }}
-      sheet={{
-        isPresented: sheetPresented, onChanged: setSheetPresented,
-        content: sheet?.kind === "readme" ? <ReadmeSheet key={sheet.session} entry={sheet.entry} close={closeSheet} />
-          : sheet?.kind === "versions" ? <VersionHistorySheet key={sheet.session} entry={sheet.entry} close={closeSheet} /> : <EmptyView />,
-      }}>
-      <Section>
-        <VStack alignment="leading" spacing={12} padding={{ vertical: 8 }}
-          listRowBackground={<Rectangle fill={detailHeroTint(entry.color, entry.canonicalId)} />}>
-          <HStack spacing={14}>
-            <IconTile entry={entry} size={76} elevated />
-            <VStack alignment="leading" spacing={4}>
-              <Text font="title2" fontWeight="bold" lineLimit={2}>{entryName(entry)}</Text>
-              <Text font="subheadline" foregroundStyle="secondaryLabel" lineLimit={2}>{authorName(entry)}</Text>
-              <TrustBadge trust={entry.trust} />
-            </VStack>
-          </HStack>
-          <HStack spacing={10}>
-            <ActionPill app={app} entry={requested} match={match} variant="prominent" />
-            <Button buttonStyle="borderless" accessibilityLabel={favorite ? t.unfavorite : t.favorite}
-              action={() => { HapticFeedback.selection(); animate(() => app.favorite(requested, !favorite)) }}>
-              <VStack frame={{ minWidth: 44, minHeight: 44 }} contentShape="rect" {...springAnimation(favorite)}>
-                <Image systemName={favorite ? "bookmark.fill" : "bookmark"} foregroundStyle={favorite ? "systemOrange" : "accentColor"}
-                  font="body" frame={{ width: 36, height: 36 }} {...glassOrMaterial("capsule")} shadow={GLASS_SHADOW} />
-              </VStack>
-            </Button>
-            {local && local.name !== currentHubName() ? (
-              <Button buttonStyle="borderless" accessibilityLabel={t.edit} action={() => { HapticFeedback.selection(); void editLocal(local) }}>
-                <VStack frame={{ minWidth: 44, minHeight: 44 }} contentShape="rect">
-                  <Image systemName="pencil" foregroundStyle="accentColor"
-                    font="body" frame={{ width: 36, height: 36 }} {...glassOrMaterial("capsule")} shadow={GLASS_SHADOW} />
+    <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <DestinationHost controller={nav} render={(chosen) => (
+        <ChooseLocal key={chosen.id} app={app} entry={chosen.target} close={() => nav.dismiss()} />
+      )}>
+        <List listStyle="insetGroup" navigationTitle={entryName(entry)} navigationBarTitleDisplayMode="inline" listSectionSpacing="compact"
+          toast={toast}
+          toolbar={address || uninstall ? { topBarTrailing: (
+            <Menu title={t.details} systemImage="ellipsis.circle">
+              {address ? <Button title={t.copyLink} systemImage="doc.on.doc" action={() => {
+                void Pasteboard.setString(address)
+                HapticFeedback.notificationSuccess()
+                showToast(t.copiedLink)
+              }} /> : null}
+              {uninstall}
+            </Menu>
+          ) } : undefined}
+          sheet={{
+            isPresented: sheetPresented, onChanged: setSheetPresented,
+            content: sheet?.kind === "readme" ? <ReadmeSheet key={sheet.session} entry={sheet.entry} close={closeSheet} />
+              : sheet?.kind === "versions" ? <VersionHistorySheet key={sheet.session} entry={sheet.entry} close={closeSheet} /> : <EmptyView />,
+          }}>
+          <Section>
+            <VStack alignment="leading" spacing={12} listRowInsets={{ top: 16, bottom: 16, leading: 14, trailing: 14 }}
+              listRowBackground={<Rectangle fill={heroTint} />}>
+              <HStack alignment="top" spacing={12}>
+                <IconTile entry={entry} size={stacked ? 76 : 106} elevated />
+                <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+                  <Text font="title3" fontWeight="bold" lineLimit={2} fixedSize={{ horizontal: false, vertical: true }}>{entryName(entry)}</Text>
+                  <Text font="subheadline" foregroundStyle="secondaryLabel" lineLimit={1}>{authorName(entry)}</Text>
+                  <TrustBadge trust={entry.trust} />
+                  {stacked ? null : actions}
                 </VStack>
-              </Button>
-            ) : null}
-          </HStack>
-          {entry.permissionsAdded.length ? <PermissionsWarning permissions={entry.permissionsAdded} /> : null}
-          {!address ? <Text font="footnote" foregroundStyle="secondaryLabel">{t.noInstallAddress}</Text> : null}
-        </VStack>
-      </Section>
-
-      {metrics.length ? (
-        <Section>
-          <VStack listRowInsets={{ top: 10, bottom: 10, leading: 0, trailing: 0 }}>
-            <MetricStrip entry={entry} match={match} method={method} />
-          </VStack>
-        </Section>
-      ) : null}
-
-      {version || updated || updateSummary || hasVersions || changes.some(([, values]) => values.length) ? (
-        <Section>
-          <VStack alignment="leading" spacing={8} padding={{ vertical: 4 }}>
-            <HStack spacing={12}>
-              <Text font="title3" fontWeight="bold" lineLimit={1}>{t.whatsNew}</Text>
-              <Spacer />
-              {hasVersions ? <Button title={t.versionHistory} buttonStyle="borderless" action={() => openSheet("versions")} /> : null}
-            </HStack>
-            {version || updated ? (
-              <HStack spacing={12}>
-                {version ? <Text font="footnote" foregroundStyle="secondaryLabel" monospacedDigit lineLimit={1}>{version}</Text> : null}
-                <Spacer />
-                {updated ? <Text font="footnote" foregroundStyle="secondaryLabel" lineLimit={1} fixedSize={{ horizontal: true, vertical: false }} layoutPriority={1}>{formatRelativeDate(updated, isChinese)}</Text> : null}
               </HStack>
-            ) : null}
-            {updateSummary ? <ExpandableText text={updateSummary} lines={4} /> : null}
-            {changes.map(([label, values]) => values.length ? (
-              <Text key={label} font="footnote" foregroundStyle="secondaryLabel">{label + " · " + values.join(", ")}</Text>
-            ) : null)}
-          </VStack>
-        </Section>
-      ) : null}
+              {stacked ? actions : null}
+              {weakLocal ? <Text font="footnote" foregroundStyle="secondaryLabel">{weakLocal.name + " · " + t.weakHint}</Text> : null}
+              {entry.permissionsAdded.length ? <PermissionsWarning permissions={entry.permissionsAdded} /> : null}
+              {!address ? <Text font="footnote" foregroundStyle="secondaryLabel">{t.noInstallAddress}</Text> : null}
+            </VStack>
+          </Section>
 
-      {description || capabilityLabels.length || entry.tags.length || hasReadme ? (
-        <Section>
-          <VStack alignment="leading" spacing={9} padding={{ vertical: 4 }}>
-            <Text font="title3" fontWeight="bold">{t.description}</Text>
-            {description ? <ExpandableText text={description} lines={5} /> : null}
-            {capabilityLabels.length ? (
-              <ScrollView axes="horizontal" scrollIndicator="never">
-                <HStack spacing={6}>
-                  {capabilityLabels.map((meta) => (
-                    <HStack key={meta.en} spacing={5} padding={{ horizontal: 9, vertical: 5 }}
-                      background={<RoundedRectangle cornerRadius={9} style="continuous" fill="tertiarySystemFill" />}>
-                      <Image systemName={meta.icon} font="caption" foregroundStyle="accentColor" accessibilityHidden />
-                      <Text font="caption" lineLimit={1} fixedSize>{isChinese ? meta.zh : meta.en}</Text>
-                    </HStack>
-                  ))}
+          {metrics.length ? (
+            <Section>
+              <VStack listRowInsets={{ top: 10, bottom: 10, leading: 0, trailing: 0 }}>
+                <MetricStrip metrics={metrics} />
+              </VStack>
+            </Section>
+          ) : null}
+
+          {version || updated || updateSummary || hasVersions || changes.some(([, values]) => values.length) ? (
+            <Section>
+              <VStack alignment="leading" spacing={8} padding={{ vertical: 4 }}>
+                <HStack spacing={12}>
+                  <Text font="title3" fontWeight="bold" lineLimit={1}>{t.whatsNew}</Text>
+                  <Spacer />
+                  {hasVersions ? <Button title={t.versionHistory} buttonStyle="borderless" action={() => openSheet("versions")} /> : null}
                 </HStack>
-              </ScrollView>
-            ) : null}
-            {entry.tags.length ? <Text font="footnote" foregroundStyle="secondaryLabel">{entry.tags.join(" · ")}</Text> : null}
-          </VStack>
-          {hasReadme ? <Button title={t.readReadme} systemImage="doc.text" action={() => openSheet("readme")} /> : null}
-        </Section>
-      ) : null}
+                {version || updated ? (
+                  <HStack spacing={12}>
+                    {version ? <Text font="footnote" foregroundStyle="secondaryLabel" monospacedDigit lineLimit={1}>{version}</Text> : null}
+                    <Spacer />
+                    {updated ? <Text font="footnote" foregroundStyle="secondaryLabel" lineLimit={1} fixedSize={{ horizontal: true, vertical: false }} layoutPriority={1}>{formatRelativeDate(updated, isChinese)}</Text> : null}
+                  </HStack>
+                ) : null}
+                {updateSummary ? <ExpandableText text={updateSummary} lines={4} /> : null}
+                {changes.map(([label, values]) => values.length ? (
+                  <Text key={label} font="footnote" foregroundStyle="secondaryLabel">{label + " · " + values.join(", ")}</Text>
+                ) : null)}
+              </VStack>
+            </Section>
+          ) : null}
 
-      <Section header={<Text>{t.information}</Text>}>
-        <InfoRow label={t.developer} value={authorName(entry)} url={entry.author.url} />
-        {entry.repo ? <InfoRow label={t.project} value={entry.repo} url={"https://github.com/" + entry.repo} /> : null}
-        {entry.homepage ? <InfoRow label={t.website} value={homepageHost} url={entry.homepage} /> : null}
-        {method ? <InfoRow label={t.method} value={method} /> : null}
-        {local ? <InfoRow label={t.localVersion} value={versionLabel(local.version) || t.versionUnknown} /> : null}
-        {match ? <InfoRow label={t.matching} value={linked ? t.linked : "entry" in match ? t[match.confidence] + " · " + statusText(match) : statusText(match)} /> : null}
-        {entry.languages.length ? <InfoRow label={t.languages} value={languageNames(entry.languages)} /> : null}
-        {sizes ? <InfoRow label={t.size} value={sizes} /> : null}
-        {entry.license ? <InfoRow label={t.license} value={entry.license} /> : null}
-        <InfoRow label={t.permissions} value={permissionsText(entry)} />
-        {last ? <InfoRow label={t.lastOperation} value={[recordSummary(last), formatRelativeDate(last.at, isChinese), t[last.status]].join(" · ")} /> : null}
-        {local && linked ? <Button title={t.unlink} role="destructive" systemImage="link.badge.minus" action={() => app.unbind(local)} /> : null}
-        {!local && weakLocal ? <Button title={t.link} systemImage="link" action={() => app.bind(entry, weakLocal)} /> : null}
-        {!local && !weakLocal && locals.length ? <Button title={t.link} systemImage="link" action={() => pushChoose(entry)} /> : null}
-        {weakLocal ? <Text font="footnote" foregroundStyle="secondaryLabel">{t.weakHint}</Text> : null}
-      </Section>
-    </List>
+          {description || capabilityLabels.length || entry.tags.length || hasReadme ? (
+            <Section>
+              <VStack alignment="leading" spacing={9} padding={{ vertical: 4 }}>
+                <Text font="title3" fontWeight="bold">{t.description}</Text>
+                {description ? <ExpandableText text={description} lines={5} /> : null}
+                {capabilityLabels.length ? (
+                  <ScrollView axes="horizontal" scrollIndicator="never">
+                    <HStack spacing={6}>
+                      {capabilityLabels.map((meta) => (
+                        <HStack key={meta.en} spacing={5} padding={{ horizontal: 9, vertical: 5 }}
+                          background={<RoundedRectangle cornerRadius={9} style="continuous" fill="tertiarySystemFill" />}>
+                          <Image systemName={meta.icon} font="caption" foregroundStyle="accentColor" accessibilityHidden />
+                          <Text font="caption" lineLimit={1} fixedSize>{isChinese ? meta.zh : meta.en}</Text>
+                        </HStack>
+                      ))}
+                    </HStack>
+                  </ScrollView>
+                ) : null}
+                {entry.tags.length ? <Text font="footnote" foregroundStyle="secondaryLabel">{entry.tags.join(" · ")}</Text> : null}
+              </VStack>
+              {hasReadme ? <Button title={t.readReadme} systemImage="doc.text" action={() => openSheet("readme")} /> : null}
+            </Section>
+          ) : null}
+
+          <Section header={<Text>{t.information}</Text>}>
+            <InfoRow label={t.developer} value={authorName(entry)} url={entry.author.url} />
+            {versionSource ? <InfoRow label={t.versionSource} value={versionSource}
+              url={source?.kind === "github" ? entry.sourceUrl : undefined} /> : null}
+            {entry.repo && source?.kind !== "github" ? <InfoRow label={t.project} value={entry.repo} url={"https://github.com/" + entry.repo} /> : null}
+            {entry.homepage ? <InfoRow label={t.website} value={homepageHost} url={entry.homepage} /> : null}
+            {method ? <InfoRow label={t.method} value={method} /> : null}
+            {local ? <InfoRow label={t.localVersion} value={versionLabel(local.version) || t.versionUnknown} /> : null}
+            {updateLocation ? <InfoRow label={t.updateAddress} value={updateLocation} url={local?.remoteUrl} /> : null}
+            {match ? <InfoRow label={t.matching} value={linked ? t.linked : "entry" in match ? t[match.confidence] + " · " + statusText(match) : statusText(match)} /> : null}
+            {formattedLanguages ? <InfoRow label={t.languages} value={formattedLanguages} /> : null}
+            {sizes ? <InfoRow label={t.size} value={sizes} /> : null}
+            {entry.license ? <InfoRow label={t.license} value={entry.license} /> : null}
+            <InfoRow label={t.permissions} value={permissionsText(entry)} />
+            {last ? <InfoRow label={t.lastOperation} value={[recordSummary(last), formatRelativeDate(last.at, isChinese), t[last.status]].join(" · ")} /> : null}
+            {local && linked ? <Button title={t.unlink} role="destructive" systemImage="link.badge.minus" action={() => app.unbind(local)} /> : null}
+            {weakLocal && address && !hasNameConflict ?
+              <Button title={t.installSeparate} systemImage="arrow.down.circle" action={() => app.install(requested)} /> : null}
+            {!local && !weakLocal && hasLocals ? <Button title={t.link} systemImage="link" action={() => nav.push(entry)} /> : null}
+          </Section>
+        </List>
+      </DestinationHost>
+      <UninstallHud app={app} />
+    </ZStack>
   )
 }
 
 function languageNames(languages: string[]) {
-  const names = new Intl.DisplayNames([isChinese ? "zh-CN" : "en"], { type: "language" })
+  const names = getLanguageDisplayNames()
   return languages.map((language) => {
     try { return names.of(language) ?? language } catch { return language }
   }).join(isChinese ? "、" : ", ")
@@ -220,10 +317,10 @@ function ExpandableText({ text, lines }: { text: string; lines: number }) {
   const [expanded, setExpanded] = useState(false)
   const canExpand = text.length > lines * (isChinese ? 19 : 34)
   return (
-    <VStack alignment="leading" spacing={4} {...springAnimation(expanded)}>
+    <VStack alignment="leading" spacing={4}>
       <Text font="subheadline" lineLimit={canExpand && !expanded ? lines : undefined} fixedSize={{ horizontal: false, vertical: true }}>{text}</Text>
       {canExpand ? <Button title={expanded ? t.showLess : t.showMore} buttonStyle="borderless"
-        action={() => { HapticFeedback.selection(); animate(() => setExpanded(!expanded)) }} /> : null}
+        action={() => { HapticFeedback.selection(); setExpanded(!expanded) }} /> : null}
     </VStack>
   )
 }
@@ -249,12 +346,13 @@ function InfoRow({ label, value, url }: { label: string; value: string; url?: st
 }
 
 function ChooseLocal({ app, entry, close }: { app: Hub; entry: Entry; close: () => void }) {
+  const locals = useSelector(app.channels.installed, (slice) => slice.locals)
   return (
     <List navigationTitle={t.selectLocal}>
-      {app.data.value.locals.map((local) => (
+      {locals.map((local) => (
         <Button key={local.name} title={localName(local)} action={async () => {
           await app.bind(entry, local)
-          if (app.data.value.settings.bindings[local.name] === entry.canonicalId) close()
+          if (app.channels.installed.value.bindings[local.name] === entry.canonicalId) close()
         }} />
       ))}
     </List>

@@ -6,6 +6,14 @@ export const METADATA_LIMIT = 256 * 1024
 export const README_LIMIT = 512 * 1024
 export const ENTRY_LIMIT = 1000
 
+// Repository releases span all branches. A matching filename alone does not
+// identify the version, and a release tag cannot identify a selected branch.
+export function matchesRelease(version?: string, ref?: string, tag?: string) {
+  if (typeof version !== "string" || typeof tag !== "string" || (ref && ref !== "HEAD")) return false
+  const number = version.replace(/^v/i, "")
+  return !!number && (tag === number || tag === `v${number}` || tag.endsWith(`-v${number}`))
+}
+
 const secretName = /^(access_?token|token|api_?key|key|secret|sign|sig|auth)$/i
 const urlUnsafe = /[\\\u0000-\u001f\u007f]/
 const displayUnsafe = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g
@@ -172,19 +180,36 @@ export function sameOriginUrl(value: unknown, origin: string | undefined): URL |
 }
 
 export class HttpError extends Error {
-  constructor(public status: number, public rateLimitReset?: number) {
+  readonly status: number
+  readonly rateLimitReset?: number
+
+  constructor(status: number, rateLimitReset?: number) {
     super(`HTTP ${status}${rateLimitReset ? ` · x-ratelimit-reset ${rateLimitReset}` : ""}`)
+    this.status = status
+    this.rateLimitReset = rateLimitReset
   }
 }
 
+export class SizeLimitError extends Error {}
+
+/** Keeps heavy work off the main thread where the runtime supports it. The work has to be safe to repeat. */
+export async function inBackground<T>(work: () => T): Promise<T> {
+  if (typeof Thread !== "undefined" && typeof Thread.runInBackground === "function") {
+    try { return await Thread.runInBackground(work) } catch {}
+  }
+  return work()
+}
+
 type FetchOptions = {
+  onHeaders?: (headers: { get(name: string): string | null }) => void
   maxBytes: number
   timeout?: number
   allowUrl?: (url: URL) => boolean
   allowRedirect?: (url: URL) => boolean
 }
 
-export async function fetchTextSafe(raw: string, { maxBytes, timeout = 12, allowUrl, allowRedirect }: FetchOptions): Promise<{ text: string; url: string }> {
+async function requestSafe<T>(raw: string, { maxBytes, timeout = 12, allowUrl, allowRedirect, onHeaders }: FetchOptions,
+  read: (response: Awaited<ReturnType<typeof fetch>>, url: string) => Promise<T>): Promise<T> {
   const allowed = (value: string) => {
     try {
       const url = assertHttpsUrl(value)
@@ -197,7 +222,8 @@ export async function fetchTextSafe(raw: string, { maxBytes, timeout = 12, allow
   try {
     const response = await fetch(start.href, {
       timeout,
-      signal: controller.signal,
+      // Only the declared types of the global and the scripting AbortSignal differ.
+      signal: controller.signal as any,
       handleRedirect: async (request) => {
         const url = allowed(request.url)
         return url && (!allowRedirect || allowRedirect(url)) ? request : null
@@ -205,16 +231,54 @@ export async function fetchTextSafe(raw: string, { maxBytes, timeout = 12, allow
     })
     const end = allowed(response.url || start.href)
     if (!end || (end.href !== start.href && allowRedirect && !allowRedirect(end))) throw new Error("Unsafe response URL")
+    onHeaders?.(response.headers)
     if (!response.ok) {
       const reset = Number(response.headers.get("x-ratelimit-reset"))
       throw new HttpError(response.status, reset > 0 && Number.isFinite(reset) ? reset : undefined)
     }
-    if (Number(response.headers.get("content-length")) > maxBytes) throw new Error("Response exceeds size limit")
+    if (Number(response.headers.get("content-length")) > maxBytes) throw new SizeLimitError("Response exceeds size limit")
+    return await read(response, end.href)
+  } catch (error) {
+    controller.abort()
+    throw error
+  }
+}
+
+export function fetchDataSafe(raw: string, options: FetchOptions) {
+  return requestSafe(raw, options, async (response) => {
+    const stream = response.dataStream ?? response.body
+    if (!stream?.getReader) {
+      const data = await response.data()
+      if (data.size > options.maxBytes) throw new SizeLimitError()
+      return data
+    }
+    const reader = stream.getReader()
+    let data: Data | undefined
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) return data ?? Data.fromString("")!
+        if (!value) continue
+        const chunk = value instanceof Uint8Array ? Data.fromUint8Array(value) : value
+        if (!chunk) throw new Error("Could not read download")
+        if ((data?.size ?? 0) + chunk.size > options.maxBytes) throw new SizeLimitError()
+        if (data) data.append(chunk)
+        else data = chunk
+      }
+    } finally {
+      reader.releaseLock()
+    }
+  })
+}
+
+export function fetchTextSafe(raw: string, options: FetchOptions) {
+  const { maxBytes } = options
+  return requestSafe(raw, options, async (response, url) => {
     const stream = response.dataStream ?? response.body
     if (!stream?.getReader) {
       const text = await response.text()
-      if (new TextEncoder().encode(text).length > maxBytes) throw new Error("Response exceeds size limit")
-      return { text, url: end.href }
+      if (new TextEncoder().encode(text).length > maxBytes) throw new SizeLimitError("Response exceeds size limit")
+      return { text, url }
     }
     const reader = stream.getReader()
     const decoder = new TextDecoder()
@@ -226,22 +290,19 @@ export async function fetchTextSafe(raw: string, { maxBytes, timeout = 12, allow
         if (done) break
         if (!value) continue
         size += value instanceof Uint8Array ? value.byteLength : value.size
-        if (size > maxBytes) throw new Error("Response exceeds size limit")
+        if (size > maxBytes) throw new SizeLimitError("Response exceeds size limit")
         const bytes = value instanceof Uint8Array ? value : value.toUint8Array()
         if (bytes) chunks.push(decoder.decode(bytes, { stream: true }))
       }
       chunks.push(decoder.decode())
-      return { text: chunks.join(""), url: end.href }
+      return { text: chunks.join(""), url }
     } finally {
       reader.releaseLock()
     }
-  } catch (error) {
-    controller.abort()
-    throw error
-  }
+  })
 }
 
 export async function fetchJsonSafe(raw: string, options: FetchOptions): Promise<unknown> {
   const { text } = await fetchTextSafe(raw, options)
-  return JSON.parse(text)
+  return text.length > 32 * 1024 ? inBackground(() => JSON.parse(text)) : JSON.parse(text)
 }

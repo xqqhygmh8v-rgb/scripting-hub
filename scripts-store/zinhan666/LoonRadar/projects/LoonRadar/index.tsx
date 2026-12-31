@@ -1,3 +1,5 @@
+import {swatchInk39,glacier38,readTheme35,saveTheme35,canvas35,picked35,default35,swatches35,scheme35,type Theme35} from './appearance'
+import {ColorPicker,Toggle,type Color} from 'scripting'
 import {map823} from './radar'
 import {lightStandard823,setLightStandard823,readFrame780} from './storage'
 function prepare823(){
@@ -200,14 +202,17 @@ function Setup() {
     finally{pending=false;tick(-1);activeSpeed=false;setBusy(false)}
   }
   const wide={maxWidth:'infinity' as const,alignment:'center' as const}
-  const tint={light:'#1664C0',dark:'#77BCFF'} as const
+  const [savedTheme,showTheme]=useState(readTheme35)
+  const [draft,setDraft]=useState<Theme35|null>(null)
+  const [colorError,explainColor]=useState('')
+  const tint=glacier38.blue
   const [reloadMsg,notice]=useState('')
-  const pill=(label:string,selected=false)=><Text font={14} fontWeight="semibold" lineLimit={1} minScaleFactor={0.72} frame={wide} foregroundStyle={selected?'#FFFFFF':tint} padding={{vertical:13}} background={<RoundedRectangle cornerRadius={11} fill={selected?'#1664C0':{light:'#E2EEFF',dark:'#263B59'}}/>}>{label}</Text>
-  const surface={light:'#EFF5FE',dark:'#232E41'} as const
+  const pill=(label:string,selected=false)=><Text font={14} fontWeight="semibold" lineLimit={1} minScaleFactor={0.72} frame={wide} foregroundStyle={selected?'#FFFFFF':tint} padding={{vertical:13}} background={<RoundedRectangle cornerRadius={11} fill={selected?glacier38.selected:glacier38.soft}/>}>{label}</Text>
+  const surface=glacier38.card
   function table(r:SpeedReport,first:number){
     return <HStack spacing={4}>{r.samples.slice(first,first+5).map((v,i)=>
       <VStack key={String(first+i)} spacing={2} frame={wide}>
-        <Text font={11} foregroundStyle="#85858C">{first+i+1+'s'}</Text>
+        <Text font={11} foregroundStyle={glacier38.muted}>{first+i+1+'s'}</Text>
         <Text font={14} fontWeight="semibold" monospacedDigit lineLimit={1} minScaleFactor={0.6}>{v==null?'—':v.toFixed(1)}</Text>
       </VStack>)}</HStack>
   }
@@ -219,7 +224,7 @@ function Setup() {
       {extra?<Text font={12}>{extra}</Text>:null}
       <HStack spacing={4} alignment="bottom">{r.samples.map((v,i)=>
         <VStack key={String(i)} frame={wide}>
-          <RoundedRectangle cornerRadius={4} frame={{width:15,height:v==null?2:Math.max(3,52*v/r.peak)}} fill={v==null?'#8998AC':v===r.peak?'#20B58C':tint}/>
+          <RoundedRectangle cornerRadius={4} frame={{width:15,height:v==null?2:Math.max(3,52*v/r.peak)}} fill={v==null?'#8998AC':v===r.peak?glacier38.green:tint}/>
         </VStack>)}</HStack>
       <Text font={11} foregroundStyle={tint}>逐秒估算 · Mbps</Text>
       {table(r,0)}{table(r,5)}
@@ -292,18 +297,18 @@ function Setup() {
   const [checkNote,checkFeedback]=useState('')
   const [task,start]=useState('')
   const ready=hasKey()
-  const muted={light:'#52657D',dark:'#B1C3DA'} as const
+  const muted=glacier38.muted
   const base=previousBase()
   const age=base?Math.floor((Date.now()-base.when)/60000):-1
   const time=(at:number)=>new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
   const hint=(s:string)=><Text font={13} foregroundStyle={muted}>{s}</Text>
   const action=(name:string,fn:()=>any,main=false)=><Button buttonStyle="plain" action={()=>{if(!busy)return fn()}}>{pill(busy&&task===name?'处理中…':name,main)}</Button>
   const card=(title:string,body:any,tag='')=><VStack alignment="leading" spacing={11} padding={14} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={18} fill={surface}/>}>
-    <HStack><Text font={17} fontWeight="bold">{title}</Text><Spacer/>{tag?<Text font={12} foregroundStyle={tint} fontWeight="semibold">{tag}</Text>:null}</HStack>
+    <HStack><Text font={17} fontWeight="bold" foregroundStyle={glacier38.ink}>{title}</Text><Spacer/>{tag?<Text font={12} foregroundStyle={tint} fontWeight="semibold">{tag}</Text>:null}</HStack>
     {body}
   </VStack>
   const line=(name:string,value:string,fn:()=>any)=><Button buttonStyle="plain" action={()=>{if(!busy)return fn()}}>
-    <HStack spacing={8} padding={10} frame={{maxWidth:'infinity'}} background={<RoundedRectangle cornerRadius={11} fill={{light:'#FFFFFF',dark:'#162132'}}/>}>
+    <HStack spacing={8} padding={10} frame={{maxWidth:'infinity'}} background={<RoundedRectangle cornerRadius={11} fill={glacier38.exit}/>}>
       <Text font={15} fontWeight="semibold" foregroundStyle={tint}>{name}</Text><Spacer/><Text font={13} foregroundStyle={muted}>{value}</Text>
     </HStack></Button>
   const fold=(label:string,body:()=>any,summary='')=><VStack alignment="leading" spacing={8}>
@@ -337,7 +342,7 @@ function Setup() {
     return card('连接 Loon',<VStack alignment="leading" spacing={10}>
       {ready?line('本机 MCP Key',editing?'取消更换 ⌃':'已保存 · 更换 ›',()=>{edit(!editing);change('')}):hint('第一步　打开 Loon 的本机 MCP，复制 Key 后粘贴到下方。')}
       {!ready||editing?<VStack spacing={9}>
-        <SecureField title="MCP Key" prompt="粘贴 Loon MCP Key" value={input} onChanged={change} padding={13} background={<RoundedRectangle cornerRadius={11} fill={{light:'#FFFFFF',dark:'#142133'}}/>}/>
+        <SecureField title="MCP Key" prompt="粘贴 Loon MCP Key" value={input} onChanged={change} padding={13} background={<RoundedRectangle cornerRadius={11} fill={glacier38.soft}/>}/>
         {action('验证并保存 Key',async()=>{start('验证并保存 Key');await save();start('')},true)}
         {hint('Key 仅发往本机 127.0.0.1:9270。保存后不回显。')}
       </VStack>:null}
@@ -357,7 +362,7 @@ function Setup() {
   function bindingView(){
     return <VStack alignment="leading" spacing={8}>
       {hint('长按桌面小组件 → 编辑小组件 → 选择「Loon Radar Share 504」，参数留空。每种尺寸均可填 p1 至 p4 区分实例。留空跟随显示设置。')}
-      {binding.split('\n').map((t,i)=><VStack key={String(i)} padding={8} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={10} fill={{light:'#FFFFFF',dark:'#182334'}}/>}><Text font={13} foregroundStyle={/旧版|逾期|未确认/.test(t)?{light:'#945100',dark:'#FFC879'}:muted}>{t}</Text></VStack>)}
+      {binding.split('\n').map((t,i)=><VStack key={String(i)} padding={8} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={10} fill={glacier38.exit}/>}><Text font={13} foregroundStyle={/旧版|逾期|未确认/.test(t)?glacier38.amber:muted}>{t}</Text></VStack>)}
       {hint('提交记录只表示脚本已请求更新，桌面显示由系统决定。')}
       {action('重读提交记录',()=>{setBinding(binding470());notice('已重读本地记录 · '+time(Date.now()))})}
       {action('请求刷新所有尺寸',()=>job('请求刷新所有尺寸',async()=>{fastNext('核对桌面');return '请稍后重读记录'},notice))}
@@ -418,6 +423,27 @@ function Setup() {
     try{await requestLayout812();showPortrait('布局已保存')}catch{showPortrait('设置已保存，待系统刷新')}
   }
 
+  // Format the existing diagnostic text only when this section is open.
+  function recentReadings(){
+    const warning=glacier38.amber
+    const lines=health551().split('\n')
+    return <VStack spacing={9} alignment="leading" padding={{horizontal:3,vertical:4}}>
+      {lines.map((s,i)=>{
+        const parts=/^(主统计|节点流量|出口|最近主读|外部调用|外部维护|前台维护|手动维护|本隧道维护采集) +(.+)$/.exec(s)
+        const tone=/超时|失败/.test(s)?glacier38.red:
+          /待核对|未派发|未触发|不足|未及时/.test(s)?warning:muted
+        if(!parts)return <Text key={String(i)} font={13} foregroundStyle={tone}>{s}</Text>
+        const [stamp,...rest]=parts[2].split(' · ')
+        return <VStack key={String(i)} alignment="leading" spacing={3}>
+          <HStack spacing={6} alignment="firstTextBaseline">
+            <Text font={13} fontWeight="semibold">{parts[1]}</Text>
+            <Text font={13} monospacedDigit frame={{maxWidth:"infinity",alignment:"trailing"}} multilineTextAlignment="trailing" foregroundStyle={muted}>{stamp}</Text>
+          </HStack>
+          {rest.length?<Text font={13} foregroundStyle={tone}>{rest.join(' · ')}</Text>:null}
+        </VStack>
+      })}
+    </VStack>
+  }
   function diagnosticsPage(){
     const ip=get816('manual451.ip538'),window=get816('manual451.exitWindow835')
     const at=(v:number)=>new Date(v).toTimeString().slice(0,8)
@@ -439,9 +465,9 @@ function Setup() {
         {audit?<Text font={13} monospacedDigit>{audit}</Text>:null}
       </VStack>,label525(base?.stats))}
       {card('小组件布局',<VStack alignment="leading" spacing={9}>
-        {hint('大号同时显示流媒体和 AI 共十二项。竖屏显示七行排行和六项服务，参数 media 切换到流媒体。p1 至 p4 只区分实例。')}
+        {hint('大号和竖屏同时显示流媒体与 AI 各六项。竖屏保留七行节点排行。原有 media 参数可保留，p1 至 p4 只区分实例。')}
         <HStack spacing={6}>{['双栏信息','精细地图'].map((label,i)=><Button key={label} buttonStyle="plain" action={()=>choose823(i+1)}>{pill(label,b1===i+1)}</Button>)}</HStack>
-        {hint('地图只读本地底图。线路仍匹配且未满两小时的历史出口用橙点标记。无法核对或缺少底图时改用双栏。')}
+        {hint('地图只读本地底图。线路仍匹配且未满两小时的历史出口用橙点标记。没有可信定位或区域底图时显示无标记世界地图。')}
         {portraitNote?hint(portraitNote):null}
         {hint('竖屏交互 · 默认经典原生。精简原生保留顶部刷新，其余操作进入脚本。全链接会打开脚本，只读关闭交互。')}
         {[0,2].map(k=><HStack key={String(k)} spacing={5}>{[k,k+1].map(i=>{
@@ -456,7 +482,7 @@ function Setup() {
         })}</HStack>)}
       </VStack>)}
       {card('刷新状态',<VStack alignment="leading" spacing={6}>
-        {fold('最近采集',()=><Text font={13}>{health551()}</Text>)}
+        {fold('最近采集',recentReadings)}
         {fold('最近桌面操作',()=><Text font={13}>{tapInfo()}</Text>)}
       </VStack>)}
       {card('网络诊断',<VStack alignment="leading" spacing={9}>
@@ -465,9 +491,9 @@ function Setup() {
           {items.map((t,i)=><Text key={String(i)} font={13}>{t}</Text>)}
         </VStack>)}
         {fold('深度诊断',()=><VStack alignment="leading" spacing={10}>
-              <Text font={12} foregroundStyle="#85858C">按需执行 · 参考 MaYIHEI 的 Paperclip。地区一致性读取当前有效缓存。双源实测需 MCP 脚本执行权限，每个不同代理节点访问 IPScope 和 Cloudflare 各一次，服务方可见代理出口。直连跳过。结果保留 1 小时，策略变化失效。流媒体加测两部 Netflix 影片和 YouTube Premium 页面。AI 加测 ChatGPT 边缘地区。稳定性只测试 Google 与 Cloudflare 的公开 HTTPS 端点。</Text>
+              <Text font={12} foregroundStyle={glacier38.muted}>按需执行 · 参考 MaYIHEI 的 Paperclip。地区一致性读取当前有效缓存。双源实测需 MCP 脚本执行权限，每个不同代理节点访问 IPScope 和 Cloudflare 各一次，服务方可见代理出口。直连跳过。结果保留 1 小时，策略变化失效。流媒体加测两部 Netflix 影片和 YouTube Premium 页面。AI 加测 ChatGPT 边缘地区。稳定性只测试 Google 与 Cloudflare 的公开 HTTPS 端点。</Text>
     <Text font={12}>IPScope 的住宅宽带标记只支持“疑似住宅”。如需额外核对，可输入 IPBGP 专用 Key，仅下次点击“IP 多源核对与风险因素”时向官方 /v1/me 自查，可能消耗配额。请勿输入 Loon Key。不会保存此项。</Text>
-    <SecureField padding={12} background={<RoundedRectangle cornerRadius={10} fill={{light:"#FFFFFF",dark:"#162132"}}/>} title="IPBGP 专用 Key（可选）" prompt="留空跳过 IPBGP" value={bgp} onChanged={setBGP}/>
+    <SecureField padding={12} background={<RoundedRectangle cornerRadius={10} fill={glacier38.soft}/>} title="IPBGP 专用 Key（可选）" prompt="留空跳过 IPBGP" value={bgp} onChanged={setBGP}/>
     {choices.map(([id,title])=><VStack key={id}>{line(title,'运行 ›',()=>runDeep(id,title))}</VStack>)}
     <Text font={15} fontWeight="semibold">指定出口 IP 核对与 BGP</Text>
     <Text font={12}>同线路核对默认关闭。仅本次将当前出口 IP 作为查询参数发送给 ipapi.is、ipwho.is 和 RIPEstat，服务方可能记录。仅限与主样本匹配的代理线路，直连或未知时跳过。脚本不保存完整 IP。</Text>
@@ -480,16 +506,16 @@ function Setup() {
 
         </VStack>,'按需运行')}
         {busy?hint('正在处理，请稍候…'):checkNote?hint(checkNote):null}
-            {report.length?<VStack alignment="leading" spacing={6} padding={12} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={{light:'#EEF4FC',dark:'#202B40'}}/>}>
+            {report.length?<VStack alignment="leading" spacing={6} padding={12} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={glacier38.exit}/>}>
       <Text font={15} fontWeight="bold">{section}</Text>
       {report.map((line,i)=><Text key={String(i)} font={13}>{line}</Text>)}
       {action('收起报告',()=>setReport([]))}
     </VStack>:null}
 
         {fold('检测频率与数据说明',()=><VStack alignment="leading" spacing={9}>{hint(sampleDetails()||'暂无检测样本')}
-              <Text font={13}>基础信息常规请求目标为 10 分钟。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。组件待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。定时维护每轮最多 4 项。慢统计与到期检测可以并行，短窗口两区优先各补 1 项。分区交替，持续无进展时退避至 10 或 15 分钟。点击流媒体或 AI 标题单独限时重测该区，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。下载仅手动，定时延迟需单独开启。实际时间由 iOS 调度。</Text>
+              <Text font={13}>基础信息常规请求目标为 10 分钟。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。组件待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。定时维护每轮最多 4 项。慢统计与到期检测可以并行，短窗口两区优先各补 1 项。分区交替，持续无进展时退避至 10 或 15 分钟。点大号或竖屏右上角齿轮，选择「检测流媒体」或「检测 AI 服务」并确认，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。下载仅手动，定时延迟需单独开启。实际时间由 iOS 调度。</Text>
     <Text font={12}>优先使用 IPQuery 与 IPScope，按线路健康状态选用 ipapi.is、ipwho.is 和 IPinfo。DNS 查询 example.net。服务方可见来源 IP。仅在地址相同且地区、ASN 无冲突时补全缺失属性，评分只取主来源。地址用途未知时，向 PeeringDB 查询公开 ASN，使用网络级分类并标为「ASN 类型」。机构类型和 ASN 类型均不能证明是住宅 IP。</Text>
-    <Text font={12}>ipapi.is 按风险标记估算纯净度。IPQuery 以 100 减去其风险分，两者口径不同。ipwho.is 仅在响应含安全字段时参与对应标记核对。网络归属、住宅用途和风险分分别判断。底部时间为 IP 样本时间。点击组件底部 IP 检测可直接重查 IP。</Text>
+    <Text font={12}>ipapi.is 按风险标记估算纯净度。IPQuery 以 100 减去其风险分，两者口径不同。ipwho.is 仅在响应含安全字段时参与对应标记核对。网络归属、住宅用途和风险分分别判断。底部时间为 IP 样本时间。大号和竖屏可点地图或 IP 时间标签，进入「复查 IP」确认页。只读模式关闭交互。</Text>
     <Text font={12}>“解锁”仅指样本片名或播放器，“可用”指样本曲目或地区支持。仅“可达”不计入成功。标题统计已测数量，优先提示异常、待核、待补中的前两项。验证、待登录、跳转、部分和未知计入待核，旧记录不计入已测。登录入口可达不代表已登录。匿名检测不验证账号、订阅或实际播放。检测会加载公开页面，建议在 Wi-Fi 下首次运行。≈ 表示同策略取样、同节点样本或节点推断。内容市场单列于详情，不作为出口。IP 检测独立执行，手动测速 6 小时后标为历史，24 小时后显示待测速。</Text>
     <Text font={11}>统计、节点流量、IP 和测速分别记录采样时刻。缓存标记代表当前显示的是历史统计。下载轻测最多使用 4 MiB 流量。</Text>
     <Text font={11}>核对状态只统计同一出口的独立来源。地址不同的结果分开处理，地区、ASN 或可比标记冲突显示有分歧。双源不保证住宅属性。</Text>
@@ -497,8 +523,92 @@ function Setup() {
       </VStack>)}
     </VStack>
   }
-  return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={16}>
-    <HStack><Text font={21} fontWeight="bold">Loon Radar</Text><Text font={12} foregroundStyle={tint}>{radarLabel+' · 分享版 · Build '+radarBuild}</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
+  function openColors(){
+    explainColor('')
+    setDraft({...savedTheme})
+  }
+  if(draft){
+    const theme=draft
+    const update=(change:Partial<Theme35>)=>{
+      explainColor('')
+      setDraft(prev=>prev?{...prev,...change}:prev)
+    }
+    const done=async()=>{
+      if(JSON.stringify(savedTheme)===JSON.stringify(theme)){setDraft(null);return}
+      if(!saveTheme35(theme)){explainColor('外观未能保存，请重试。');return}
+      showTheme(theme)
+      setDraft(null)
+      const widgetKeys=['scheme','widget','widgetEnd','direct','rule','proxy'] as const
+      if(!widgetKeys.some(k=>savedTheme[k]!==theme[k]))return
+      try{await Widget.reloadAll()}catch{setReloadError('外观已保存，桌面会在下次刷新时使用。')}
+    }
+    const picker=(title:string,key:'widget'|'page'|'widgetEnd'|'pageEnd'|'direct'|'rule'|'proxy')=>{
+      const value=theme[key]??'#EF569C'
+      const mode=key==='direct'||key==='rule'||key==='proxy'
+      return <HStack spacing={10} padding={{vertical:3}}>
+        {mode?<RoundedRectangle cornerRadius={11} frame={{width:22,height:22}} fill={value}/>:null}
+        <ColorPicker title={title} value={value} supportsOpacity={false} onChanged={(color:Color)=>{
+          const hex=picked35(color)
+          if(hex)update({[key]:hex})
+          else explainColor('暂不支持这个颜色，请使用 RGB 颜色。')
+        }}/>
+      </HStack>
+    }
+    const palette=(key:'widget'|'page')=>{
+      const end=key==='widget'?'widgetEnd':'pageEnd'
+      return <VStack spacing={12} alignment="leading">
+        <HStack spacing={4}>
+          {swatches35.map(([label,color])=>{
+            const selected=theme[key]===color&&!theme[end]
+            return <Button key={label} buttonStyle="plain" action={()=>update({[key]:color,[end]:null})}>
+              <VStack spacing={6} frame={wide}>
+                <Text frame={{width:29,height:29,alignment:'center'}} font={15} fontWeight="bold" foregroundStyle={swatchInk39(color)}
+                  background={{style:color,shape:'circle'}}>{selected?'✓':' '}</Text>
+                <Text font={11} foregroundStyle={selected?tint:muted} lineLimit={1} minScaleFactor={.74}>{label}</Text>
+              </VStack>
+            </Button>
+          })}
+        </HStack>
+        {picker('自定义底色',key)}
+        <Toggle title="渐变第二色" value={!!theme[end]} onChanged={on=>update({[end]:on?'#EF569C':null})}/>
+        {theme[end]?picker('渐变颜色',end):null}
+      </VStack>
+    }
+    return <NavigationStack preferredColorScheme={scheme35(theme)}>
+      <ScrollView background={canvas35(theme,true)}>
+        <VStack spacing={14} padding={16} alignment="leading">
+          <HStack>
+            <Button buttonStyle="plain" action={()=>setDraft(null)}><Text font={16} foregroundStyle={tint}>‹ 返回</Text></Button>
+            <Text font={19} fontWeight="bold" frame={wide} foregroundStyle={glacier38.ink}>外观设置</Text>
+            <Button buttonStyle="plain" action={done}><Text font={16} fontWeight="semibold" foregroundStyle={tint}>完成</Text></Button>
+          </HStack>
+          {colorError?hint(colorError):null}
+          {card('主题',<HStack spacing={5}>
+            {(['auto','light','dark'] as const).map((s,i)=>
+              <Button key={s} buttonStyle="plain" action={()=>update({scheme:s})}>
+                {pill((s===theme.scheme?'✓ ':'')+['跟随系统','浅色','深色'][i],s===theme.scheme)}
+              </Button>)}
+          </HStack>)}
+          {card('小组件背景',palette('widget'))}
+          {card('设置页背景',<VStack alignment="leading" spacing={10}>
+            <Toggle title="跟随小组件" value={theme.linked} onChanged={linked=>update({linked})}/>
+            {!theme.linked?palette('page'):null}
+          </VStack>)}
+          {card('模式颜色',<VStack alignment="leading" spacing={11}>
+            {picker('全局直连','direct')}
+            {picker('自动分流','rule')}
+            {picker('全局代理','proxy')}
+          </VStack>)}
+          <Button buttonStyle="plain" action={()=>update(default35)}>
+            <Text font={16} fontWeight="semibold" foregroundStyle={tint} frame={wide} padding={{vertical:9}}>恢复默认配色</Text>
+          </Button>
+          {hint('点「完成」保存，返回会放弃本次修改。地图仍可单独选择深浅色。')}
+        </VStack>
+      </ScrollView>
+    </NavigationStack>
+  }
+  return <NavigationStack preferredColorScheme={scheme35(savedTheme)}><ScrollView background={canvas35(savedTheme,true)}><VStack alignment="leading" spacing={14} padding={16}>
+    <HStack><Text font={21} fontWeight="bold" foregroundStyle={glacier38.ink}>Loon Radar</Text><Text font={12} foregroundStyle={tint}>{radarLabel+' · 分享版 · Build '+radarBuild}</Text><Spacer/><Button title="关闭" action={()=>{if(!busy)dismiss()}}/></HStack>
     {ready&&key==='b1'?card('轻标准 · 快捷操作',<VStack spacing={8} alignment="leading">
       {hint('选择项目后确认执行。深测和测速组设置可在测速页打开。')}
       {[0,2,4,6].map(i=><HStack key={String(i)} spacing={6}>
@@ -517,6 +627,7 @@ function Setup() {
     {ready?<HStack spacing={5}>{['概览','测速','诊断','设置'].map((label,i)=><Button key={label} buttonStyle="plain" action={()=>{if(!busy){go(i);open('');confirm(false);setBGP('');edit(false);change('')}}}>{pill(label,i===tab)}</Button>)}</HStack>:null}
     {busy?hint('处理中，请稍候…'):null}
     {reloadError?hint(reloadError):null}
+    {!ready?line('外观设置','主题与配色  ›',openColors):null}
     {!ready?setup():tab===0?overview():tab===1?<VStack alignment="leading" spacing={12}>
       {groupPanel()}
       {card('网络测速',<VStack alignment="leading" spacing={10}>
@@ -526,9 +637,9 @@ function Setup() {
       <Button key={String(n)} buttonStyle="plain" action={()=>{
         if(busy||activeSpeed)return
         if(setBudget(n)){selectLimit(n);notify('已选择 '+n+' MiB')}else notify('无法保存档位')
-      }}><Text font={14} fontWeight="semibold" foregroundStyle={limit===n?'#FFFFFF':tint} frame={wide} padding={{vertical:10}} background={<RoundedRectangle cornerRadius={10} fill={limit===n?'#176BD1':surface}/>}>{(limit===n?'✓ ':'')+n+' MiB'}</Text></Button>)}</HStack>
+      }}><Text font={14} fontWeight="semibold" foregroundStyle={limit===n?'#FFFFFF':tint} frame={wide} padding={{vertical:10}} background={<RoundedRectangle cornerRadius={10} fill={limit===n?glacier38.selected:surface}/>}>{(limit===n?'✓ ':'')+n+' MiB'}</Text></Button>)}</HStack>
     <Button buttonStyle="plain" action={()=>speedAction(limit)}>
-      <Text font={16} fontWeight="bold" foregroundStyle="#FFFFFF" frame={wide} padding={13} background={<RoundedRectangle cornerRadius={12} fill="#176BD1"/>}>{progress>=0?'已等待 '+progress+' 秒 · 正在检测':'开始 10 秒深测 · 最多 '+limit+' MiB'}</Text>
+      <Text font={16} fontWeight="bold" foregroundStyle="#FFFFFF" frame={wide} padding={13} background={<RoundedRectangle cornerRadius={12} fill={glacier38.selected}/>}>{progress>=0?'已等待 '+progress+' 秒 · 正在检测':'开始 10 秒深测 · 最多 '+limit+' MiB'}</Text>
     </Button>
     <HStack spacing={7}>{action('轻测 · 4 MiB',()=>speedAction(4))}{action('上次深测',()=>speedAction(0))}</HStack>
     {speedNote?<Text font={13} foregroundStyle={tint}>{speedNote}</Text>:null}
@@ -537,6 +648,7 @@ function Setup() {
 
       </VStack>)}
     </VStack>:tab===2?diagnosticsPage():<VStack alignment="leading" spacing={14}>
+      {line('外观设置',({auto:'跟随系统',light:'浅色',dark:'深色'})[savedTheme.scheme]+'  ›',openColors)}
       {setup()}
       {card('请求统计来源',<VStack alignment="leading" spacing={9}>
         <HStack spacing={6}>{[true,false].map(v=><Button key={String(v)} buttonStyle="plain" action={()=>switchRequests(v)}>{pill((full525()===v?'✓ ':'')+(v?'全部请求':'常规请求'),full525()===v)}</Button>)}</HStack>
@@ -605,11 +717,11 @@ function flowView(scope:number,expanded:boolean,rowsOnly=false){
      <Text font={12}>{[ranges[scope],new Date(b.at).toLocaleString(),boardStamp(b,st?.at510||0)].filter(Boolean).join(' · ')}</Text>
    </VStack>:null}
    {expanded&&b.reasons?.length?<Text font={12}>{b.reasons.join('、')}</Text>:null}
-   {expanded?b.rows.map((r,i)=><VStack key={String(i)} alignment="leading" spacing={6} padding={11} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={{light:'#FFFFFF',dark:'#162132'}}/>}>
+   {expanded?b.rows.map((r,i)=><VStack key={String(i)} alignment="leading" spacing={6} padding={11} frame={{maxWidth:'infinity',alignment:'leading'}} background={<RoundedRectangle cornerRadius={12} fill={glacier38.exit}/>}>
      <Text font={15} fontWeight="semibold">{(r.kind?'统计差额 · ':'')+r.name}</Text>
      <HStack spacing={6}><Text font={13} fontWeight="bold">{trafficPercent(r.down+r.up,b.total)}</Text><Spacer/>
-       <Text font={13} monospacedDigit foregroundStyle={{light:'#1260AF',dark:'#83C2FF'}}>{'↓ '+flowBytes(r.down)}</Text>
-       <Text font={13} monospacedDigit foregroundStyle={{light:'#7041AC',dark:'#C3A5FF'}}>{'↑ '+flowBytes(r.up)}</Text>
+       <Text font={13} monospacedDigit foregroundStyle={glacier38.blue}>{'↓ '+flowBytes(r.down)}</Text>
+       <Text font={13} monospacedDigit foregroundStyle={glacier38.green}>{'↑ '+flowBytes(r.up)}</Text>
      </HStack>
    </VStack>):null}
  </VStack>
@@ -625,10 +737,11 @@ function ExitDetail690({sample}:{sample:string}){
  const [city,asn,kind,source,status,risk,score,group,area,dns,delay,lagAt,down,downAt,ipAt,checked,dnsAt]=values
  const time=(t:number)=>Number.isFinite(t)&&t>0&&t<=Date.now()?new Date(t).toLocaleString('zh-CN'):'—'
  const row=(label:string,value:string)=><HStack spacing={12}>
-   <Text font={14} foregroundStyle={{light:'#586C85',dark:'#A3B4CA'}}>{label}</Text><Spacer minLength={4}/>
+   <Text font={14} foregroundStyle={glacier38.muted}>{label}</Text><Spacer minLength={4}/>
    <Text font={15} fontWeight="medium">{value}</Text>
  </HStack>
- return <NavigationStack><ScrollView><VStack alignment="leading" spacing={16} padding={18}>
+ const detailTheme=readTheme35()
+ return <NavigationStack preferredColorScheme={scheme35(detailTheme)}><ScrollView background={canvas35(detailTheme,true)}><VStack alignment="leading" spacing={16} padding={18}>
    <HStack><Text font={18} fontWeight="bold">出口详情</Text><Spacer/><Button title="关闭" action={()=>dismiss()}/></HStack>
    {values.length?<VStack alignment="leading" spacing={14}>
      <Text font={24} fontWeight="bold">{city}</Text>
@@ -642,13 +755,14 @@ function ExitDetail690({sample}:{sample:string}){
      {row('测速组',group+' › '+area)}
      {row('延迟',delay+' · '+lagAt)}
      {row('下载',down+' · '+downAt)}
-     <Text font={12} foregroundStyle={{light:'#586C85',dark:'#A3B4CA'}}>数据来自点按时的组件画面。返回桌面点操作可重新采样 IP，点延迟或下载可单独测速。</Text>
+     <Text font={12} foregroundStyle={glacier38.muted}>数据来自点按时的组件画面。返回桌面点操作可重新采样 IP，点延迟或下载可单独测速。</Text>
    </VStack>:<Text>无法读取这次采样，请从组件地图重新打开。</Text>}
  </VStack></ScrollView></NavigationStack>
 }
 function TrafficDetail({scope}:{scope:number}){
  const dismiss=Navigation.useDismiss()
- return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={18}>
+ const detailTheme=readTheme35()
+ return <NavigationStack preferredColorScheme={scheme35(detailTheme)}><ScrollView background={canvas35(detailTheme,true)}><VStack alignment="leading" spacing={14} padding={18}>
    <HStack><Text font={18} fontWeight="bold">节点流量详情</Text><Spacer/><Button title="关闭" action={()=>dismiss()}/></HStack>
    {flowView(scope,true)}
    <Text font={12}>常规排行按范围总量计算，最多核对请求数最多的 12 项。独立采样按已返回的节点小计计算，完整统计恢复后再核对总量。请勿公开含私人节点名称的截图。</Text>

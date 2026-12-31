@@ -23,18 +23,17 @@ import {
 } from '../core/calendar'
 import type { CalendarCell } from '../core/calendar'
 import type { HolidayYearData } from '../core/holidays'
-import { DARK_BACKGROUND } from '../core/settings'
 import type { CalendarSettings } from '../core/settings'
 import type { MonthCursor } from '../core/monthState'
 import { dateFromKey } from '../core/selection'
 import type { DateSelection } from '../core/selection'
-import { paletteFor, shiftWeight } from './theme'
+import { adaptivePalette, paletteFor, shiftWeight } from './theme'
+import type { CalendarColor, CalendarPalette } from './theme'
 
 type CalendarWidgetProps = {
   settings: CalendarSettings
   cursor: MonthCursor | null
   selection: DateSelection | null
-  colorScheme: 'light' | 'dark'
   holidayYears: Record<number, HolidayYearData>
 }
 
@@ -44,7 +43,7 @@ function Badge({
   size
 }: {
   label: '休' | '班'
-  background: string
+  background: CalendarColor
   size: number
 }) {
   return (
@@ -87,7 +86,7 @@ function DayCell({
   weightStep: number
   isSelected: boolean
   marker: 'rest' | 'work' | null
-  palette: ReturnType<typeof paletteFor>
+  palette: CalendarPalette
 }) {
   const fs = (value: number) => value * scale * fontScale
   const w = (base: string) => shiftWeight(base, weightStep)
@@ -192,17 +191,20 @@ export function CalendarWidget({
   settings,
   cursor,
   selection,
-  colorScheme,
   holidayYears
 }: CalendarWidgetProps) {
   const now = new Date()
   const year = cursor?.year ?? now.getFullYear()
   const month = cursor?.month ?? now.getMonth() + 1
-  const background =
-    settings.followSystemDark !== false && colorScheme === 'dark'
-      ? DARK_BACKGROUND
-      : settings.background
-  const palette = paletteFor(background)
+  const followSystemDark = settings.followSystemDark !== false
+  const lightPalette = paletteFor(settings.background)
+  const darkPalette = paletteFor(settings.darkBackground)
+  const background: CalendarColor = followSystemDark
+    ? { light: settings.background, dark: settings.darkBackground }
+    : settings.background
+  const palette = followSystemDark
+    ? adaptivePalette(lightPalette, darkPalette)
+    : lightPalette
   const display = Widget.displaySize ?? { width: 338, height: 354 }
   const width = display.width || 338
   const height = display.height || 354

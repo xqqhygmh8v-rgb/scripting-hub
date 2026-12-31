@@ -1,15 +1,19 @@
 import { Path } from "scripting"
+import { matchesRelease } from "./safe"
 import { OFFICIAL_ID } from "./types"
 import type { Entry, InstallRecord, LocalScript, Settings, Snapshot } from "./types"
 
 const SETTINGS = "script-hub.settings"
 const INDEX = "script-hub.index"
 const LOCAL = "script-hub.installed"
+const SCANNED = "script-hub.scanned"
 const LEGACY_RELEASES = "script-hub.releases"
 const RELEASES = "script-hub.releases.v2"
+const PEAKS = "script-hub.peaks"
 const COOLDOWN = "script-hub.github-cooldown"
 const HISTORY = "script-hub.history"
 const REFRESH_ATTEMPT = "script-hub.refresh-attempt"
+const CLEARED_AT = "script-hub.index-cleared-at"
 export const HISTORY_LIMIT = 50
 const INDEX_CACHE_LIMIT = 2 * 1024 * 1024
 export const INDEX_CLOCK_SKEW = 60_000
@@ -18,15 +22,34 @@ export const recentTimestamp = (at: number | undefined, now: number) =>
   at !== undefined && Number.isFinite(at) && at <= now + INDEX_CLOCK_SKEW ? at : undefined
 
 export type Asset = { name: string; url: string; downloads: number; tag: string; publishedAt?: string; size?: number; singleAsset: boolean }
+export type Peaks = Record<string, Record<string, number>>
 type ReleaseCache = Record<string, { fetchedAt: number; assets: Asset[]; notesByTag: Record<string, string> }>
 type IndexCache = { savedAt: number; clearedAt?: number; snapshots: Record<string, Snapshot> }
 type LocalCache = { savedAt: number; scripts: LocalScript[] }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
+function hasTexts(value: unknown, keys: string[]) {
+  return isRecord(value) && keys.every((key) => value[key] == null || typeof value[key] === "string")
+}
+function listOf<T>(value: T[], valid: (item: T) => boolean): T[] {
+  return Array.isArray(value) ? value.filter(valid) : []
+}
+
+// A damaged value falls back on its own, so it can't keep the first screen from opening.
 export function loadSettings(): Settings {
-  return {
+  const settings: Settings = {
     sources: [], favorites: [], bindings: {}, pending: [], access: "off",
     fileAccessEnabled: false, sort: "updated", filter: "all", tag: "",
     ...Storage.get<Settings>(SETTINGS),
+  }
+  return {
+    ...settings,
+    sources: listOf(settings.sources, (item) => hasTexts(item, ["id", "kind", "url", "repo", "ref"]) && !!item.id),
+    favorites: listOf(settings.favorites, (item) => typeof item === "string"),
+    pending: listOf(settings.pending, isRecord),
+    bindings: isRecord(settings.bindings) ? settings.bindings : {},
   }
 }
 
@@ -44,10 +67,20 @@ export function updateSettings(updater: (latest: Settings) => Settings): Setting
 
 export function loadLocal(): LocalCache {
   const stored = Storage.get<LocalCache | LocalScript[]>(LOCAL)
-  return !stored || Array.isArray(stored) ? { savedAt: 0, scripts: stored ?? [] } : stored
+  const cache = !stored || Array.isArray(stored) ? { savedAt: 0, scripts: stored ?? [] } : stored
+  const scripts = listOf(cache.scripts, (item) => isRecord(item) && typeof item.name === "string" &&
+    hasTexts(item.localizedNames, ["en", "zh"]) && hasTexts(item.author, ["name", "github"]))
+  return Array.isArray(cache.scripts) && scripts.length === cache.scripts.length ? cache : { savedAt: 0, scripts }
 }
 
 export const saveLocal = (cache: LocalCache) => Storage.set(LOCAL, cache)
+export function scanIsRecent(now: number) {
+  const last = recentTimestamp(Storage.get<number>(SCANNED) ?? 0, now)
+  return !!last && now >= last && now - last < 30_000
+}
+
+export const markScanned = () => Storage.set(SCANNED, Date.now())
+
 export function loadRefreshAttempt() {
   try {
     return Storage.get<number>(REFRESH_ATTEMPT) ?? 0
@@ -69,6 +102,8 @@ export function loadReleaseCache(): ReleaseCache {
   return Storage.get<ReleaseCache>(RELEASES) ?? {}
 }
 export const saveReleaseCache = (cache: ReleaseCache) => Storage.set(RELEASES, cache)
+export const loadPeaks = () => Storage.get<Peaks>(PEAKS) ?? {}
+export const savePeaks = (peaks: Peaks) => Storage.set(PEAKS, peaks)
 export const loadCooldown = () => Storage.get<number>(COOLDOWN) ?? 0
 export const saveCooldown = (until: number) => Storage.set(COOLDOWN, until)
 export const loadHistory = () => (Storage.get<InstallRecord[]>(HISTORY) ?? []).slice(0, HISTORY_LIMIT)
@@ -101,6 +136,16 @@ export function hydrateSnapshots(snapshots: Record<string, Snapshot>): Record<st
     ...snapshot,
     entries: snapshot.entries.map((entry) => {
       const hydrated = { ...entry }
+      // Earlier snapshots could attach the latest release to newer source code.
+      if (id !== OFFICIAL_ID && !snapshot.fromOfficial && hydrated.githubVerified && hydrated.downloadUrl &&
+          !matchesRelease(hydrated.version, hydrated.ref, hydrated.releaseTag)) {
+        delete hydrated.downloadUrl
+        delete hydrated.releaseTag
+        delete hydrated.releasePublishedAt
+        delete hydrated.releaseNotes
+        delete hydrated.packageSize
+        hydrated.installMethod = "source"
+      }
       for (const key of entryArrays) {
         if (!Array.isArray(hydrated[key])) hydrated[key] = []
       }
@@ -115,9 +160,8 @@ export function hydrateSnapshots(snapshots: Record<string, Snapshot>): Record<st
   }]))
 }
 
-const isRecord = (value: unknown) => !!value && typeof value === "object" && !Array.isArray(value)
 const isCacheEntry = (entry: Entry) => typeof entry?.canonicalId === "string" && typeof entry.name === "string" &&
-  isRecord(entry.localizedNames) && isRecord(entry.summary) && isRecord(entry.author)
+  hasTexts(entry.localizedNames, ["en", "zh"]) && hasTexts(entry.summary, ["en", "zh"]) && hasTexts(entry.author, ["name", "github"])
 
 function decodeIndex(stored: IndexCache): IndexCache {
   if (!Number.isFinite(stored?.savedAt) || (stored.clearedAt !== undefined && !Number.isFinite(stored.clearedAt)) ||
@@ -173,9 +217,13 @@ export function readIndex(fileAccessEnabled: boolean, { allowFallback = false, b
       const disk = readDiskIndex(backupCorrupt)
       if (disk) {
         if (!fallback) return disk
+        // A clear while access was off also invalidates an inaccessible disk copy,
+        // even if the disk clock was ahead or both writes fell in the same millisecond.
+        if ((disk.clearedAt ?? 0) !== (fallback.clearedAt ?? 0)) {
+          return (disk.clearedAt ?? 0) > (fallback.clearedAt ?? 0) ? disk : fallback
+        }
         const newer = disk.savedAt >= fallback.savedAt ? disk : fallback
         const older = newer === disk ? fallback : disk
-        if ((newer.clearedAt ?? 0) > (older.clearedAt ?? 0)) return newer
         const ids = [...new Set([...Object.keys(newer.snapshots), ...Object.keys(older.snapshots)])]
         return { ...newer, snapshots: mergeIndex(newer.snapshots, older.snapshots, ids.map((id) => ({ id }))) }
       }
@@ -253,16 +301,28 @@ export function saveIndexMerged(snapshots: IndexCache["snapshots"], clearVersion
   }
 }
 
+export function loadClearedAt(): number {
+  try {
+    return Storage.get<number>(CLEARED_AT) ?? 0
+  } catch {
+    return 0
+  }
+}
+
 export function clearIndex(): IndexCache | undefined {
   try {
     const { fileAccessEnabled } = loadSettings()
     const latest = readIndex(fileAccessEnabled, { allowFallback: true })
-    const at = Math.max(Date.now(), (latest?.savedAt ?? 0) + 1)
+    const at = Math.max(Date.now(), (latest?.savedAt ?? 0) + 1, loadClearedAt() + 1)
     // An empty snapshot also supersedes any inaccessible App Group copy.
     const cleared = { savedAt: at, clearedAt: at, snapshots: {} }
     if (!saveIndex(cleared, fileAccessEnabled)) return undefined
+    Storage.set(CLEARED_AT, at)
     Storage.remove(LEGACY_RELEASES)
     Storage.remove(RELEASES)
+    Storage.remove(PEAKS)
+    Storage.remove("script-hub.downloads-checked") // Legacy statistics timer
+    Storage.remove(REFRESH_ATTEMPT)
     return cleared
   } catch {
     return undefined

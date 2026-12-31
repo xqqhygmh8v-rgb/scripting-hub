@@ -768,7 +768,7 @@ function ListPage({ tab, active, epoch, resetSignal }: {
   return <ScrollView scrollDismissesKeyboard="immediately"
     onScrollPhaseChange={(_old: unknown, _next: unknown, ctx: { geometry: { contentOffset: { y: number } } }) => settledY.setValue(ctx.geometry.contentOffset.y)}
     frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground">
-    <LazyVStack alignment="leading" spacing={12} padding={{ top: 12, leading: 12, trailing: 12, bottom: 110 }}>
+    <LazyVStack alignment="leading" spacing={12} padding={{ top: 130, leading: 12, trailing: 12, bottom: 110 }}>
       {filters.value.map(row =>
         <HStack key={row.name} spacing={8} alignment="center">
           <Text font="footnote" foregroundStyle="secondaryLabel"
@@ -860,7 +860,7 @@ function HomePage({ active, epoch }: { active: boolean; epoch: number }) {
   return <ScrollView frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
     onScrollPhaseChange={(_old: unknown, _next: unknown, ctx: { geometry: { contentOffset: { y: number } } }) => settledY.setValue(ctx.geometry.contentOffset.y)}
     background="systemBackground">
-    <LazyVStack alignment="leading" spacing={18} padding={{ top: 12, leading: 12, trailing: 12, bottom: 110 }}>
+    <LazyVStack alignment="leading" spacing={18} padding={{ top: 130, leading: 12, trailing: 12, bottom: 110 }}>
       <StateView loading={loading.value} error={error.value}
         empty={!sections.value.length} onRetry={() => void load()} />
       {sections.value.map((section, sectionIndex) => <>
@@ -1640,25 +1640,73 @@ function RootView() {
     </HStack>,
   })
   const pageFor = (tab: (typeof TABS)[number]) => <NavigationStack>
-    <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+    <ZStack alignment="topLeading"
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      ignoresSafeArea={{ regions: "container", edges: "top" }}
       background="systemBackground" navigationContainerBackground="systemBackground"
-      navigationTitle={tab.key === "home" ? "禁漫天堂" : tab.title}
-      navigationBarTitleDisplayMode="inline"
+      navigationBarVisibility="hidden"
       navigationDestination={{
         isPresented: detailItem.value != null,
         onChanged: (value: boolean) => { if (!value) detailItem.setValue(null) },
         content: detailItem.value
           ? <DetailView key={detailItem.value.path} initial={detailItem.value} />
           : <Text>加载中…</Text>,
-      }}
-      toolbar={toolbarFor(tab)}>
-      <DecryptorHost /><DecryptorHost />
-      {notice.value ? <Text font="caption" foregroundStyle="secondaryLabel"
-        padding={{ horizontal: 12, vertical: 6 }}>{notice.value}</Text> : null}
-      {tab.key === "home"
-        ? <HomePage active epoch={epoch.value} />
-        : <ListPage key={tab.key} tab={tab} active epoch={epoch.value} resetSignal={resetSignal.value} />}
-    </VStack>
+      }}>
+      <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+        <DecryptorHost /><DecryptorHost />
+        {notice.value ? <Text font="caption" foregroundStyle="secondaryLabel"
+          padding={{ horizontal: 12, vertical: 6 }}>{notice.value}</Text> : null}
+        {tab.key === "home"
+          ? <HomePage active epoch={epoch.value} />
+          : <ListPage key={tab.key} tab={tab} active epoch={epoch.value} resetSignal={resetSignal.value} />}
+      </VStack>
+      <Rectangle frame={{ maxWidth: "infinity", height: 150 }}
+        ignoresSafeArea={{ regions: "container", edges: "top" }}
+        fill={{
+          gradient: [
+            { color: "rgba(255,255,255,0.97)", location: 0 },
+            { color: "rgba(255,255,255,0.8)", location: 0.6 },
+            { color: "rgba(255,255,255,0)", location: 1 },
+          ],
+          startPoint: { x: 0.5, y: 0 },
+          endPoint: { x: 0.5, y: 1 },
+        }} />
+      <VStack spacing={0} frame={{ maxWidth: "infinity" }}>
+        <HStack spacing={16}
+          padding={{ horizontal: 16, top: 64, bottom: 10 }}
+          frame={{ maxWidth: "infinity" }}>
+          <Button buttonStyle="plain" action={() => dismiss()}>
+            <Text font="subheadline" frame={{ height: 40 }} padding={{ horizontal: 14 }}
+              glassEffect>退出</Text>
+          </Button>
+          <Spacer />
+          <Text font="headline">
+            {tab.key === "home" ? "禁漫天堂" : tab.title}
+          </Text>
+          <Spacer />
+          <HStack spacing={18} frame={{ height: 40 }} padding={{ horizontal: 16 }}
+            glassEffect>
+          {tab.key !== "home" ? <Button accessibilityLabel="重置筛选"
+            buttonStyle="plain"
+            action={() => resetSignal.setValue(resetSignal.value + 1)}>
+            <Image systemName="arrow.counterclockwise" font="title3" foregroundStyle="black" />
+          </Button> : null}
+          <Button accessibilityLabel="站点域名" buttonStyle="plain"
+            action={() => void openSettings()}>
+            <Image systemName="gearshape" font="title3" foregroundStyle="black" />
+          </Button>
+          <Button accessibilityLabel="搜索" buttonStyle="plain" action={() => {
+            void Navigation.present({
+              element: <SearchView />,
+              modalPresentationStyle: "fullScreen",
+            })
+          }}>
+            <Image systemName="magnifyingglass" font="title3" foregroundStyle="black" />
+          </Button>
+          </HStack>
+        </HStack>
+      </VStack>
+    </ZStack>
   </NavigationStack>
   const mainTabs = ["home", "comic", "novel"]
     .map(key => TABS.find(tab => tab.key === key)!)

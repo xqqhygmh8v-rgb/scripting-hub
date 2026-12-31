@@ -3,12 +3,12 @@ import { measurement, read, speedReading, speedStamp491 } from './client'
 import { deliveryFor546} from './delivery'
 import { deliveryKey546} from './journal'
 
-import { report} from './platforms'
+import { mediumIP558, report, type AuxWindow8310 } from './platforms'
 import { samePlan803, upgradeHeld801, hold536, inactive528, overdue535, peerWait536, upgradeKey792, quietUpgrade792, canRequestUpgrade792 } from './schedule'
 import { basic, fastNext, peer521 } from './snapshots'
 import { all525 } from './statistics'
 import { priority527, radarVersion, beforeReset, counter520, epoch525, fault520, get, hidden521, hour, maintenanceOn, memo, period523, recent, sizes501, stamp451, versioned, watched527 } from './storage'
-import { flowBytes, flowScope, previousBase, savedBoard, trafficPercent } from './traffic'
+import { historicalBoard8311, historicalRef836, flowBytes, flowScope, previousBase, savedBoard, trafficPercent } from './traffic'
 
 export async function audit525(){
  const at=Date.now(),end=at+6800,epoch=epoch525(),until=new Date(at).toISOString()
@@ -170,6 +170,16 @@ export function tapInfo(){
 
 // This panel only contains evidence that is not in the per-slot timeline.
 
+function auxiliaryTiming8310(v?:AuxWindow8310){
+ if(!v||!Number.isFinite(v.available))return ''
+ const ms=(n?:number)=>n==null?'—':n+' ms'
+ return '辅助窗口 '+ms(v.available)+' · 线路核对 '+ms(v.routeMs)+' · 复核预留 '+ms(v.reserve)+
+   '\n可用 '+ms(v.room)+' · 名额 '+(v.slots??'—')+' · 派发 '+(v.sent??0)+(v.short?' · 短窗单项':'')+
+   (v.written==null?'':' · 写入 '+v.written)+
+   (v.detail?'\n单项 '+v.detail:'')+
+   (v.reason?'\n'+[v.decision==null?'':'决策时 '+ms(v.decision),v.reason,v.ipDue?'IP 全查到期':'',v.exit?'出口 '+v.exit:''].filter(Boolean).join(' · '):'')
+}
+
 export function maintenanceState523(){
  const event=get('trigger527'),sample=get('sample527')
  const external=event?.at>=Number(get('manual451.baseline538')?.at||0)?event.at:0
@@ -180,7 +190,7 @@ export function maintenanceState523(){
  return [
    !maintenanceOn()?'后台维护已关闭':missed?'超过两个周期未触发，请检查外部定时任务':!external?'已允许 · 未见外部调用，请确认已配置定时任务':'已收到外部触发',
    external?'外部调用 '+stamp451(external)+' · '+event.note:'',
-   describe(ext),describe(hand),
+   describe(ext),auxiliaryTiming8310(ext?.aux8310),describe(hand),
    '本隧道维护采集 '+(sample&&sample.tunnel&&previousBase()?.st?.startedAt===sample.tunnel&&!beforeReset(sample.at)?stamp451(sample.at):'暂无确认')
  ].filter(Boolean).join('\n')
 }
@@ -190,6 +200,20 @@ export function health551(){
  const at=(t:number)=>t>0&&t<=Date.now()?stamp451(t):'暂无'
  const rank=savedBoard(flowScope(),true)
  const stat=part?.times?.stats||full?.stats?.at510
+ const failure=get('partial520')
+ const recentFailure=failure?.version===radarVersion&&failure.at>(stat||0)&&
+   recent(failure.at,hour/2)&&!beforeReset(failure.at)&&failure.sample816?.at===failure.at
+ const reason=recentFailure?failure.sample816.outcome:''
+ const ref=reason&&part&&!part.stats?historicalRef836(part):undefined
+ const fallback=ref&&historicalBoard8311(flowScope(),part,ref)
+ const details=reason?['最近主读 '+at(failure.at),reason,
+   part?.stats?'保留缓存':!ref?'历史依据不足':!full||full.started!==ref.at?'仅有分项记录':'上次完整 '+at(ref.at),
+   fallback?'历史榜可用 '+at(fallback.at):''].filter(Boolean).join(' · '):''
+ // Check the same local route and IP as the widget, even when the snapshot
+ // was saved before the exit probe. Never borrow an unverified older route.
+ const base=part||(full&&{...full,complete:!!(full.stats&&full.mm)})
+ const exit=base?.st&&Array.isArray(base.rows)?mediumIP558(base):null
+ const ip=exit?.ip&&exit.matched570?at(exit.ipWhen)+(exit.cached?' · 历史':''):'暂无'
  return ['主统计  '+at(stat),'节点流量  '+at(rank?.at||0)+(rank?.partial?' · 待核对':''),
-   '出口  '+at((part||full)?.report?.ipWhen),maintenanceState523()].join('\n')
+   '出口  '+ip,details,maintenanceState523()].filter(Boolean).join('\n')
 }

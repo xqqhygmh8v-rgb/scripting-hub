@@ -1,4 +1,4 @@
-import { Device } from "scripting"
+import type { DynamicShapeStyle } from "scripting"
 import { sanitizeDisplayText, stripMarkdown } from "../safe"
 import type { systemColorNames } from "../safe"
 import type { Entry } from "../types"
@@ -69,12 +69,12 @@ function whiteContrast(rgb: RGB) {
 export const VERIFIED_COLOR = { light: "#1B7F37", dark: "systemGreen" } as const
 export const WARNING_INK = { light: "#994300", dark: "#FFBA74" } as const
 export const WARNING_FILL = { light: "rgba(255,149,0,0.13)", dark: "rgba(255,159,10,0.16)" } as const
+export const FAVORITE_TINT_FILL = { light: "rgba(255,149,0,0.15)", dark: "rgba(255,159,10,0.22)" } as const
 export const ICON_BORDER = { light: "rgba(0,0,0,0.08)", dark: "rgba(255,255,255,0.16)" } as const
-export const CARD_SHADOW = { color: "rgba(0,0,0,0.14)", radius: 14, x: 0, y: 7 } as const
-export const GLASS_SHADOW = { color: "rgba(0,0,0,0.08)", radius: 6, x: 0, y: 2 } as const
+export const CARD_BORDER = { light: "rgba(0,0,0,0.07)", dark: "rgba(255,255,255,0.12)" } as const
+export const HUD_SHADOW = { color: "rgba(0,0,0,0.14)", radius: 16, x: 0, y: 6 } as const
 
 type GlassShape = "capsule" | { type: "rect"; cornerRadius: number; style: "continuous" }
-type RuntimeGlass = { UIGlass?: { regular?: () => unknown } }
 type RuntimeAnimation = {
   withAnimation?: (animation: unknown, body: () => void) => unknown
   Animation?: {
@@ -83,42 +83,16 @@ type RuntimeAnimation = {
   }
 }
 
-export function supportsGlass(): boolean {
-  return parseInt(Device.systemVersion, 10) >= 26 && typeof (globalThis as unknown as RuntimeGlass).UIGlass?.regular === "function"
-}
-
-export function glassOrMaterial(shape: GlassShape): Record<string, unknown> {
-  if (supportsGlass()) {
-    const glass = (globalThis as unknown as { UIGlass: { regular: () => unknown } }).UIGlass.regular()
-    return { glassEffect: { glass, shape } }
-  }
-  return { background: { style: "ultraThinMaterial", shape } }
-}
-
-/** Translucent glass pill over dark Hero cards (matches App Store hero button on light & dark artwork). */
+/** Translucent pill over dark Hero cards without live glass blur overhead during scrolling. */
 export function heroGlass(shape: GlassShape): Record<string, unknown> {
-  if (supportsGlass()) {
-    const glass = (globalThis as unknown as { UIGlass: { regular: () => unknown } }).UIGlass.regular()
-    return { background: "rgba(255,255,255,0.22)", clipShape: shape, glassEffect: { glass, shape } }
-  }
-  return { background: "rgba(255,255,255,0.28)", clipShape: shape }
+  return { background: "rgba(255,255,255,0.24)", clipShape: shape }
 }
 
-export function animate(body: () => void, spring = true) {
+export function animate(body: () => void, spring = false) {
   const runtime = globalThis as unknown as RuntimeAnimation
-  const curve = spring ? runtime.Animation?.spring?.({ response: 0.34, dampingFraction: 0.82 }) : runtime.Animation?.easeOut?.(0.24)
+  const curve = spring ? runtime.Animation?.spring?.({ response: 0.28, dampingFraction: 0.86 }) : runtime.Animation?.easeOut?.(0.2)
   if (typeof runtime.withAnimation === "function" && curve) void runtime.withAnimation(curve, body)
   else body()
-}
-
-export function springAnimation(value: unknown): Record<string, unknown> {
-  const curve = (globalThis as unknown as RuntimeAnimation).Animation?.spring?.({ response: 0.34, dampingFraction: 0.82 })
-  return curve ? { animation: { animation: curve, value } } : {}
-}
-
-export function easeAnimation(value: unknown): Record<string, unknown> {
-  const curve = (globalThis as unknown as RuntimeAnimation).Animation?.easeOut?.(0.24)
-  return curve ? { animation: { animation: curve, value } } : {}
 }
 
 function gradientStop(hue: number, saturation: number, lightness: number) {
@@ -153,7 +127,7 @@ export function heroGradient(color?: string, seed = "") {
       endPoint: { x: 0.92, y: 1 },
     }
   }
-  return { light: makeGradient("light"), dark: makeGradient("dark") }
+  return { light: makeGradient("light"), dark: makeGradient("dark") } as DynamicShapeStyle
 }
 
 export function detailHeroTint(color?: string, seed = "") {
@@ -174,15 +148,33 @@ export function detailHeroTint(color?: string, seed = "") {
       endPoint: { x: 0.85, y: 1 },
     }
   }
-  return { light: makeTint("light"), dark: makeTint("dark") }
+  return { light: makeTint("light"), dark: makeTint("dark") } as DynamicShapeStyle
+}
+
+const countFormats = new Map<string, Intl.NumberFormat>()
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>()
+
+function formatNumber(value: number, chinese: boolean, short: boolean) {
+  const locale = localeOf(chinese)
+  const key = locale + short
+  let format = countFormats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, short ? { maximumFractionDigits: 1 } : undefined)
+    countFormats.set(key, format)
+  }
+  return format.format(value)
 }
 
 export function formatCount(count: number, isChinese: boolean): string {
+  if (Number.isInteger(count) && count >= 0 && !Object.is(count, -0)) {
+    if (count < 1000) return String(count)
+    if (isChinese && count < 10000) return String(count).replace(/^(\d)/, "$1,")
+  }
   const units = isChinese ? [[1e8, "亿"], [1e4, "万"]] as const : [[1e9, "B"], [1e6, "M"], [1e3, "K"]] as const
   for (const [size, unit] of units) {
-    if (count >= size) return (count / size).toLocaleString(localeOf(isChinese), { maximumFractionDigits: 1 }) + unit
+    if (count >= size) return formatNumber(count / size, isChinese, true) + unit
   }
-  return count.toLocaleString(localeOf(isChinese))
+  return formatNumber(count, isChinese, false)
 }
 
 export function formatBytes(bytes?: number): string {
@@ -198,7 +190,12 @@ export function formatRelativeDate(iso: string | number | undefined, isChinese: 
   if (!Number.isFinite(date.getTime())) return ""
   const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate())
   const days = Math.round((day(date) - day(new Date())) / 86400000)
-  const formatter = new Intl.RelativeTimeFormat(localeOf(isChinese), { numeric: "auto" })
+  const locale = localeOf(isChinese)
+  let formatter = relativeFormats.get(locale)
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
+    relativeFormats.set(locale, formatter)
+  }
   const distance = Math.abs(days)
   if (distance < 7) return formatter.format(days, "day")
   if (distance < 30) return formatter.format(Math.trunc(days / 7), "week")
@@ -233,17 +230,6 @@ export function capabilityMeta(key: string) {
 }
 
 export const versionLabel = (version?: string) => version ? (/^v/i.test(version) ? version : "v" + version) : ""
-
-export function buildCommitNoiseSet(entries: Entry[]): Set<string> {
-  const scripts = new Map<string, Set<string>>()
-  for (const entry of entries) {
-    if (!entry.lastCommitMessage) continue
-    const ids = scripts.get(entry.lastCommitMessage) ?? new Set<string>()
-    ids.add(entry.canonicalId)
-    scripts.set(entry.lastCommitMessage, ids)
-  }
-  return new Set([...scripts].filter(([, ids]) => ids.size >= 3).map(([message]) => message))
-}
 
 function firstChangelogSection(changelog: string): string {
   const heading = /^ {0,3}(#{1,6})[ \t]+(.+)$/gm

@@ -4,12 +4,12 @@
     "en": "Script Hub",
     "zh": "脚本集市"
   },
-  "description": "Browse official, community and custom script sources, check local installed versions for updates, and install via Scripting URL Scheme. To pin it to Scripting’s Home tab, turn on Show Home Tab in Scripting Settings, then open the Home tab and choose Script Hub (requires Scripting PRO and version 3.2.1+).",
+  "description": "Browse official, community and custom script sources, check installed versions, and install or update scripts directly after verifying the files. To pin it to Scripting’s Home tab, turn on Show Home Tab in Scripting Settings, then open the Home tab and choose Script Hub (requires Scripting PRO and version 3.2.1+).",
   "localizedDescriptions": {
-    "en": "Browse official, community and custom script sources, check local installed versions for updates, and install via Scripting URL Scheme. To pin it to Scripting’s Home tab, turn on Show Home Tab in Scripting Settings, then open the Home tab and choose Script Hub (requires Scripting PRO and version 3.2.1+).",
-    "zh": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。"
+    "en": "Browse official, community and custom script sources, check installed versions, and install or update scripts directly after verifying the files. To pin it to Scripting’s Home tab, turn on Show Home Tab in Scripting Settings, then open the Home tab and choose Script Hub (requires Scripting PRO and version 3.2.1+).",
+    "zh": "浏览官方、第三方与自定义订阅源脚本，比对本机版本，校验下载的文件后直接安装或更新脚本。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。"
   },
-  "version": "1.2.7",
+  "version": "1.3.0",
   "entry": "index.tsx",
   "icon": "storefront.fill",
   "color": "rgba(76, 91, 212, 1)",

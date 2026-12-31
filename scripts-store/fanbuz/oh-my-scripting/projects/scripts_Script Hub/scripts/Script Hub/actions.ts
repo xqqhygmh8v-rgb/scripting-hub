@@ -5,7 +5,16 @@ import { OFFICIAL_ID, githubTreeUrl } from "./registry"
 import { cleanUrl, githubInstallUrl, isSafeExternalUrl, sameOriginUrl, sanitizeDisplayText } from "./safe"
 import type { Entry, LocalScript } from "./types"
 
+const installUrlCache = new WeakMap<Entry, string | undefined>()
+
 export function installUrl(entry: Entry): string | undefined {
+  if (installUrlCache.has(entry)) return installUrlCache.get(entry)
+  const result = computeInstallUrl(entry)
+  installUrlCache.set(entry, result)
+  return result
+}
+
+function computeInstallUrl(entry: Entry): string | undefined {
   const urls = entry.sourceId === OFFICIAL_ID ? [entry.packageUrl, entry.downloadUrl] : [entry.downloadUrl, entry.packageUrl]
   for (const value of urls) {
     const url = githubInstallUrl(value, entry.repo, "asset")
@@ -76,35 +85,50 @@ export function openExternal(address: string) {
   if (isSafeExternalUrl(address)) return openAddress(address)
 }
 
-type ImportOptions = {
-  update?: boolean
-  strong?: boolean
-  fromCustomSource?: boolean
-  beforeOpen?: () => void
-  openTimeout?: number
+type Confirmation = {
+  update: boolean
+  strong: boolean
+  edited?: string[]
+  local?: LocalScript
+  untracked?: boolean
+  native?: boolean
+  importReason?: string
 }
 
-export async function importEntry(entry: Entry, { update, strong, fromCustomSource, beforeOpen, openTimeout }: ImportOptions = {}): Promise<boolean> {
+export function confirmInstall(entry: Entry, url: URL, { update, strong, edited = [], local, untracked, native, importReason }: Confirmation) {
+  let path: string
+  try { path = decodeURIComponent(url.pathname) } catch { path = url.pathname }
+  const details = [
+    local ? [t.localVersion, sanitizeDisplayText(local.name), local.version, local.author.github ?? local.author.name].filter(Boolean).join(" · ") : "",
+    !native && local?.remoteUrl ? t.keptSource(sanitizeDisplayText(local.remoteUrl.split(/[?#]/)[0], 200)) : "",
+    `${t.author} · ${sanitizeDisplayText(authorName(entry))}`,
+    `${t.installSource} · ${sanitizeDisplayText(url.host, 253)}${sanitizeDisplayText(path, 300)}`,
+    `${t.permissions} · ${sanitizeDisplayText(permissionsText(entry), 240)}`,
+    entry.permissionsAdded.length ? `${t.permissionsAdded} · ${entry.permissionsAdded.map(permissionLabel).join(isChinese ? "、" : ", ")}` : "",
+  ].filter(Boolean).join("\n")
+  const message = [
+    sanitizeDisplayText(entry.name),
+    importReason ? t.unchanged : "",
+    native && local ? t.nativeOverride : untracked ? t.firstUpdate : "",
+    edited.length ? t.confirmEdited(edited.length, edited.slice(0, 5).map((path) => sanitizeDisplayText(path, 80)).join("\n")) : "",
+    strong ? t.confirmStrongUpdate : "",
+    details,
+  ].filter(Boolean).join("\n\n")
+  const title = importReason ?? (update ? t.update : t.install)
+  return Dialog.confirm({ title, message, cancelLabel: t.cancel, confirmLabel: native ? t.nativeImport : title })
+}
+
+type ImportOptions = { local?: LocalScript; update?: boolean; strong?: boolean; importReason?: string; beforeOpen?: () => void; openTimeout?: number }
+
+export async function importEntry(entry: Entry, { local, update = false, strong = false, importReason, beforeOpen, openTimeout }: ImportOptions = {}): Promise<boolean> {
   const address = installUrl(entry)
   const url = cleanUrl(address)
   if (!address || !url) {
     await Dialog.alert({ title: t.couldNotOpen, message: t.noInstallAddress, buttonLabel: t.ok })
     return false
   }
-  if (entry.sourceId !== OFFICIAL_ID || entry.trust !== "official" || strong || fromCustomSource) {
-    let path: string
-    try { path = decodeURIComponent(url.pathname) } catch { path = url.pathname }
-    const message = [
-      sanitizeDisplayText(entry.name),
-      `${t.author} · ${sanitizeDisplayText(authorName(entry))}`,
-      `${t.installHost} · ${sanitizeDisplayText(url.host, 253)}`,
-      `${t.installPath} · ${sanitizeDisplayText(path, 300)}`,
-      `${t.permissions} · ${sanitizeDisplayText(permissionsText(entry), 240)}`,
-      entry.permissionsAdded.length ? `${t.permissionsAdded} · ${sanitizeDisplayText(entry.permissionsAdded.map(permissionLabel).join(isChinese ? "、" : ", "), 240)}` : "",
-      strong ? t.confirmStrongUpdate : "",
-      update ? t.confirmOverwrite : "",
-    ].filter(Boolean).join("\n\n")
-    if (!(await Dialog.confirm({ title: update ? t.update : t.install, message, cancelLabel: t.cancel, confirmLabel: t.continue }))) return false
+  if (importReason || entry.trust !== "official" || strong || local) {
+    if (!await confirmInstall(entry, url, { update, strong, local, native: true, importReason })) return false
   }
   const scheme = Script.createImportScriptsURLScheme([address])
   beforeOpen?.()
@@ -120,8 +144,4 @@ export async function runLocal(local: LocalScript) {
     if ([error, details?.code, details?.message].some((value) => String(value).includes("SCRIPT_INVOCATION_BLOCKED"))) return
     await openAddress(Script.createRunURLScheme(local.name))
   }
-}
-
-export async function editLocal(local: LocalScript) {
-  if (local.name !== currentHubName()) await openAddress(Script.createOpenURLScheme(local.name))
 }

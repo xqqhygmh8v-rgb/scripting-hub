@@ -49,7 +49,10 @@ function localLocation(local: LocalScript) {
 }
 
 export function hasExactOrigin(local: LocalScript, remote: Entry): boolean {
-  const location = localLocation(local)
+  return matchesOrigin(localLocation(local), remote)
+}
+
+function matchesOrigin(location: ReturnType<typeof localLocation>, remote: Entry) {
   if (!location || !remote.githubVerified || !remote.repo || location.repo.toLowerCase() !== remote.repo.toLowerCase()) return false
   if (location.kind === "asset" && location.asset) {
     return [remote.packageUrl, remote.downloadUrl].some((value) => {
@@ -78,17 +81,136 @@ function matched(local: LocalScript, entry: Entry, confidence: "exact" | "strong
   return { local, entry, confidence, status }
 }
 
-export function matchInstalled(local: LocalScript, entries: Entry[], bindings: Record<string, string>): Match {
-  const boundId = Object.hasOwn(bindings, local.name) ? bindings[local.name] : undefined
-  const bound = boundId && entries.find((entry) => entry.canonicalId === boundId)
-  if (bound) return matched(local, bound, "exact")
+// A refreshed GitHub subscription can be ahead of the registry. Keep the
+// original binding, but compare the installed version with the selected build.
+export function sameProject(a: Entry, b: Entry) {
+  return a.githubVerified && b.githubVerified && !!a.repo && !!a.path &&
+    a.repo.toLowerCase() === b.repo?.toLowerCase() && a.path === b.path
+}
 
-  const exact = entries.filter((entry) => hasExactOrigin(local, entry))
+type IndexedWeak = { match: Extract<Match, { confidence: "weak" }>; index: number }
+
+export type MatchLookup = {
+  byId: Map<string, Extract<Match, { entry: Entry }>>
+  byProject: Map<string, Extract<Match, { entry: Entry }>>
+  weakById: Map<string, IndexedWeak>
+  weakByProject: Map<string, IndexedWeak>
+}
+
+function projectKey(entry: Entry): string | undefined {
+  return entry.githubVerified && entry.repo && entry.path ? `${entry.repo.toLowerCase()}\0${entry.path}` : undefined
+}
+
+export function indexMatches(matches: Match[]): MatchLookup {
+  const byId = new Map<string, Extract<Match, { entry: Entry }>>()
+  const byProject = new Map<string, Extract<Match, { entry: Entry }>>()
+  const weakById = new Map<string, IndexedWeak>()
+  const weakByProject = new Map<string, IndexedWeak>()
+  for (let index = 0; index < matches.length; index++) {
+    const item = matches[index]
+    if ("entry" in item) {
+      if (!byId.has(item.entry.canonicalId)) byId.set(item.entry.canonicalId, item)
+      const key = projectKey(item.entry)
+      if (key && !byProject.has(key)) byProject.set(key, item)
+    } else if (item.confidence === "weak") {
+      const indexed: IndexedWeak = { match: item, index }
+      for (const candidate of item.candidates) {
+        if (!weakById.has(candidate.canonicalId)) weakById.set(candidate.canonicalId, indexed)
+        const key = projectKey(candidate)
+        if (key && !weakByProject.has(key)) weakByProject.set(key, indexed)
+      }
+    }
+  }
+  return { byId, byProject, weakById, weakByProject }
+}
+
+export function matchForEntryIndexed(entry: Entry, lookup: MatchLookup): Match | undefined {
+  const direct = lookup.byId.get(entry.canonicalId)
+  if (direct) return direct.entry === entry ? direct : matched(direct.local, entry, direct.confidence)
+  const key = projectKey(entry)
+  const related = key ? lookup.byProject.get(key) : undefined
+  if (related) {
+    const { local } = related
+    if (!sameAuthor(local.author, entry.author) && !hasExactOrigin(local, entry)) {
+      return { local, confidence: "weak", candidates: [entry] }
+    }
+    return matched(local, entry, related.confidence)
+  }
+  const weakId = lookup.weakById.get(entry.canonicalId)
+  const weakProject = key ? lookup.weakByProject.get(key) : undefined
+  if (weakId && weakProject) return weakId.index <= weakProject.index ? weakId.match : weakProject.match
+  return (weakId ?? weakProject)?.match
+}
+
+export function matchForEntry(entry: Entry, matches: Match[]): Match | undefined {
+  const direct = matches.find((item) => "entry" in item && item.entry.canonicalId === entry.canonicalId)
+  if (direct && "entry" in direct) return direct.entry === entry ? direct : matched(direct.local, entry, direct.confidence)
+  const related = matches.find((item) => "entry" in item && sameProject(item.entry, entry))
+  if (related && "entry" in related) {
+    const { local } = related
+    if (!sameAuthor(local.author, entry.author) && !hasExactOrigin(local, entry)) {
+      return { local, confidence: "weak", candidates: [entry] }
+    }
+    return matched(local, entry, related.confidence)
+  }
+  return matches.find((item) => item.confidence === "weak" && item.candidates.some((candidate) =>
+    candidate.canonicalId === entry.canonicalId || sameProject(candidate, entry)))
+}
+
+export function indexInstalled(entries: Entry[], alternatives: Entry[] = []) {
+  const byId = new Map<string, Entry>()
+  const byRepo = new Map<string, Entry[]>()
+  const byName = new Map<string, number[]>()
+  function add<T>(index: Map<string, T[]>, key: string, value: T) {
+    const values = index.get(key)
+    if (values) values.push(value)
+    else index.set(key, [value])
+  }
+  for (const entry of [...entries, ...alternatives]) {
+    if (!byId.has(entry.canonicalId)) byId.set(entry.canonicalId, entry)
+  }
+  entries.forEach((entry, index) => {
+    if (entry.githubVerified && entry.repo) add(byRepo, entry.repo.toLowerCase(), entry)
+    for (const name of namesOf(entry)) add(byName, name, index)
+    const directory = entry.path === "." ? undefined : entry.path?.split("/").at(-1)
+    if (directory) {
+      add(byName, "\0" + directory, index)
+      try { add(byName, "\0" + decodeURIComponent(directory), index) } catch {}
+    }
+  })
+  return { entries, byId, byRepo, byName }
+}
+
+// App container paths can change between launches. A local and iCloud copy must never share ownership.
+export function scriptScope(directory: string) {
+  return FileManager.isiCloudEnabled && (directory === Path.join(FileManager.iCloudDocumentsDirectory, "scripts") ||
+    FileManager.isFileStoredIniCloud(directory)) ? "icloud" : "local"
+}
+
+export function localIdentity(local: LocalScript) {
+  return JSON.stringify([local.directory && scriptScope(local.directory), local.displayName, local.author.github ?? local.author.name, local.remoteUrl])
+}
+
+export function matchInstalled(local: LocalScript, index: ReturnType<typeof indexInstalled>, bindings: Record<string, string>, identities: Record<string, string> = {}): Match {
+  const boundId = Object.hasOwn(bindings, local.name) ? bindings[local.name] : undefined
+  const bound = boundId && index.byId.get(boundId)
+  if (bound) {
+    const known = Object.hasOwn(identities, local.name) && identities[local.name]
+    const differentAuthor = (local.author.github || local.author.name) && (bound.author.github || bound.author.name) && !sameAuthor(local.author, bound.author)
+    // A manually chosen remote address is valid once the user has confirmed this copy.
+    const changed = known ? known !== localIdentity(local) : differentAuthor || (local.remoteUrl && !hasExactOrigin(local, bound))
+    if (!changed) return matched(local, bound, "exact")
+    const candidates = index.entries.filter((entry) => entry !== bound && hasExactOrigin(local, entry))
+    return { local, confidence: "weak", candidates: [bound, ...candidates] }
+  }
+
+  const location = localLocation(local)
+  const exact = location ? index.byRepo.get(location.repo.toLowerCase())?.filter((entry) => matchesOrigin(location, entry)) ?? [] : []
   if (exact.length === 1) return matched(local, exact[0], "exact")
 
-  const names = new Set([...namesOf(local), ...(local.displayName ? [local.displayName.toLocaleLowerCase()] : [])])
-  const candidates = entries.filter((entry) => directoryMatches(local, entry) || namesOf(entry).some((name) => names.has(name)))
-  const location = localLocation(local)
+  const names = [...namesOf(local), ...(local.displayName ? [local.displayName.toLocaleLowerCase()] : []), "\0" + local.name]
+  const positions = new Set(names.flatMap((name) => index.byName.get(name) ?? []))
+  const candidates = [...positions].sort((a, b) => a - b).map((position) => index.entries[position])
   if (!exact.length && candidates.length === 1) {
     const entry = candidates[0]
     const sameRepo = !location || !!entry.repo && location.repo.toLowerCase() === entry.repo.toLowerCase()
@@ -101,6 +223,12 @@ export function matchInstalled(local: LocalScript, entries: Entry[], bindings: R
 }
 
 const safeName = (value: string) => value !== "." && value !== ".." && !!value && !/[\/\\\u0000-\u001f\u007f]/.test(value)
+
+export function canUninstall(local: LocalScript) {
+  const key = (name: string) => name.normalize("NFC").toLowerCase()
+  return safeName(local.name) && key(local.name) !== key(currentHubName()) &&
+    (!Script.directory || key(local.name) !== key(Path.basename(Script.directory)))
+}
 
 const LOCAL_READ_TIMEOUT = 10_000
 
@@ -119,7 +247,7 @@ function withLocalReadTimeout<T>(read: (checkDeadline: () => void) => Promise<T>
   })
 }
 
-function localScript(name: string, value?: JsonObject, emptyStatus: LocalScript["versionStatus"] = "unreadable"): LocalScript {
+export function localScript(name: string, value?: JsonObject, emptyStatus: LocalScript["versionStatus"] = "unreadable"): LocalScript {
   const version = sanitizeDisplayText(value?.version, 80) || undefined
   return {
     name, version,
@@ -131,11 +259,11 @@ function localScript(name: string, value?: JsonObject, emptyStatus: LocalScript[
   }
 }
 
-function scriptDirectories(): string[] {
+export function scriptDirectories(): string[] {
   const directories = [FileManager.scriptsDirectory]
   if (FileManager.isiCloudEnabled) directories.push(Path.join(FileManager.iCloudDocumentsDirectory, "scripts"))
   directories.push(Path.join(FileManager.documentsDirectory, "scripts"))
-  return [...new Set(directories.filter(Boolean).map((path) => Path.join(path)))]
+  return [...new Set(directories.filter(Boolean).map((path) => Path.join(path).replace(/\/+$/, "")))]
 }
 
 async function readScript(directory: string, name: string): Promise<LocalScript | undefined> {
@@ -143,12 +271,12 @@ async function readScript(directory: string, name: string): Promise<LocalScript 
   try {
     if (!FileManager.existsSync(metaPath)) return
     if (FileManager.isFileStoredIniCloud(metaPath) && !FileManager.isiCloudFileDownloaded(metaPath)) {
-      return localScript(name, undefined, "icloudNotDownloaded")
+      return { ...localScript(name, undefined, "icloudNotDownloaded"), directory }
     }
     const meta = object(JSON.parse(await FileManager.readAsString(metaPath)))
-    return localScript(name, meta)
+    return { ...localScript(name, meta), directory }
   } catch {
-    return localScript(name)
+    return { ...localScript(name), directory }
   }
 }
 
@@ -178,12 +306,19 @@ async function listFromDirectories(checkDeadline: () => void): Promise<LocalScri
     } catch {
       continue
     }
+    const candidates: string[] = []
     for (const item of names) {
-      checkDeadline()
       const name = Path.isAbsolute(item) ? Path.basename(item) : item
-      if (!safeName(name) || scripts.has(name)) continue
-      const script = await readScript(directory, name)
-      if (script) scripts.set(name, script)
+      if (safeName(name) && !scripts.has(name) && !candidates.includes(name)) candidates.push(name)
+    }
+    for (let start = 0; start < candidates.length; start += 8) {
+      checkDeadline()
+      const batch = candidates.slice(start, start + 8)
+      const results = await Promise.all(batch.map((name) => readScript(directory, name)))
+      for (let i = 0; i < batch.length; i++) {
+        const script = results[i]
+        if (script && !scripts.has(batch[i])) scripts.set(batch[i], script)
+      }
     }
   }
   if (!confirmed) throw new Error("Script directories are unavailable")
@@ -197,15 +332,25 @@ async function listInstalled(checkDeadline: () => void): Promise<LocalScript[]> 
     try {
       const values = await list.call(Script)
       if (Array.isArray(values)) {
-        const scripts = new Map<string, LocalScript>()
+        const items: { name: string; fallbackMeta: JsonObject }[] = []
+        const seen = new Set<string>()
         for (const value of values) {
-          checkDeadline()
           const item = object(value)
           const metadata = object(item.metadata)
           const name = typeof value === "string" ? value : item.name ?? metadata.name
-          if (typeof name !== "string" || !safeName(name)) continue
-          const disk = await readSingleInstalled(name, checkDeadline).catch(() => undefined)
-          scripts.set(name, disk ?? localScript(name, { ...item, ...metadata }))
+          if (typeof name !== "string" || !safeName(name) || seen.has(name)) continue
+          seen.add(name)
+          items.push({ name, fallbackMeta: { ...item, ...metadata } })
+        }
+        const scripts = new Map<string, LocalScript>()
+        for (let start = 0; start < items.length; start += 8) {
+          checkDeadline()
+          const batch = items.slice(start, start + 8)
+          const results = await Promise.all(batch.map(({ name }) => readSingleInstalled(name, checkDeadline).catch(() => undefined)))
+          for (let i = 0; i < batch.length; i++) {
+            const { name, fallbackMeta } = batch[i]
+            scripts.set(name, results[i] ?? localScript(name, fallbackMeta))
+          }
         }
         if (scripts.size || !values.length) return [...scripts.values()]
       }

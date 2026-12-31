@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-31T05:57:15+00:00",
+  "updated_at": "2026-12-31T14:17:45+00:00",
   "count": 31,
-  "project_count": 123,
+  "project_count": 117,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,18 +66,18 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 92,
+      "stars": 93,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "8.3.6",
+          "version": "8.3.18",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
-          "files": 51,
+          "files": 54,
           "icon": "waveform.path.ecg",
           "source": "tree"
         }
@@ -466,7 +466,7 @@
     {
       "repo": "SylvanRoe/Scripting",
       "url": "https://github.com/SylvanRoe/Scripting",
-      "stars": 39,
+      "stars": 40,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -756,7 +756,7 @@
     {
       "repo": "fanbuz/oh-my-scripting",
       "url": "https://github.com/fanbuz/oh-my-scripting",
-      "stars": 5,
+      "stars": 6,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -803,11 +803,11 @@
         },
         {
           "name": "脚本集市",
-          "version": "1.2.7",
-          "description": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。",
+          "version": "1.3.0",
+          "description": "浏览官方、第三方与自定义订阅源脚本，比对本机版本，校验下载的文件后直接安装或更新脚本。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。",
           "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Script Hub",
           "entry": "index.tsx",
-          "files": 24,
+          "files": 26,
           "icon": "storefront.fill",
           "source": "tree"
         }
@@ -816,7 +816,7 @@
     {
       "repo": "zy5120/BMW-Companion-ScriptingAPP-",
       "url": "https://github.com/zy5120/BMW-Companion-ScriptingAPP-",
-      "stars": 5,
+      "stars": 6,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -1194,6 +1194,26 @@
       ]
     },
     {
+      "repo": "Guanqi-Li/scripting-18mh",
+      "url": "https://github.com/Guanqi-Li/scripting-18mh",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "其他",
+      "projects": [
+        {
+          "name": "禁漫天堂",
+          "version": "2.0.2",
+          "description": "按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。",
+          "dir": "scripts-store/Guanqi-Li/scripting-18mh/projects/scripting-18mh",
+          "entry": "index.tsx",
+          "files": 6,
+          "icon": "book.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
       "repo": "jickdddd/scripting-",
       "url": "https://github.com/jickdddd/scripting-",
       "stars": 0,
@@ -1224,86 +1244,6 @@
       ]
     },
     {
-      "repo": "Maqiaogongmin/Scripting",
-      "url": "https://github.com/Maqiaogongmin/Scripting",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "效率工具",
-      "projects": [
-        {
-          "name": "Delta GBA",
-          "version": "0.3.3",
-          "description": "离线 GBA 掌机模拟器（Delta 经典紫样式）：内置开源 44VBA/VBA-Next 单线程 WASM 内核，提供离线游戏架、即时存档与断点续玩、游戏内 .sav 管理、快捷快进、手柄和 LCD 滤镜。",
-          "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Delta-GBA",
-          "entry": "index.tsx",
-          "files": 8,
-          "icon": "gamecontroller.fill",
-          "source": "tree"
-        },
-        {
-          "name": "NBA赛程",
-          "version": "0.7.1",
-          "description": "NBA 赛程、赛果、排行、球员资料、英文资讯与虎扑评分，支持桌面组件。",
-          "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_NBA-Glass",
-          "entry": "index.tsx",
-          "files": 20,
-          "icon": "basketball.fill",
-          "source": "tree"
-        },
-        {
-          "name": "坦克塔防 HD",
-          "version": "0.4.1",
-          "description": "高清手绘精灵重制版：竖屏滑轨主炮分阶进化 + 局外军械库与仓库维修 + 星级差额金币与重玩冲星 + 电子循环BGM与分层音效。",
-          "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Tank-Defense-HD",
-          "entry": "index.tsx",
-          "files": 5,
-          "icon": "shield.lefthalf.filled",
-          "source": "tree"
-        },
-        {
-          "name": "数独之美",
-          "version": "1.2.1",
-          "description": "极简 9×9 数独，支持每日挑战、笔记、提示、统计、成就与多主题切换。",
-          "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Clear-Sudoku-9",
-          "entry": "index.tsx",
-          "files": 7,
-          "icon": "squareshape.split.3x3",
-          "source": "tree"
-        },
-        {
-          "name": "有思 Yours",
-          "version": "1.0.15",
-          "description": "离线优先的原生 Liquid Glass 力量训练记录应用：四入口、卡组翻页训练、休息计时、五种心情天气与海报导出、yours-backup v1 / Vault v1 / 自托管同步 v2。",
-          "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Yours",
-          "entry": "index.tsx",
-          "files": 2,
-          "icon": "dumbbell.fill",
-          "source": "tree"
-        },
-        {
-          "name": "豆瓣书影音",
-          "version": "0.3.5",
-          "description": "查豆瓣影视、图书和音乐，浏览评论，把喜欢的海报或封面放上主屏幕。",
-          "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Douban-Media",
-          "entry": "index.tsx",
-          "files": 6,
-          "icon": "film",
-          "source": "tree"
-        },
-        {
-          "name": "青灯考途",
-          "version": "0.8.4",
-          "description": "聊斋志异题材古风卡牌构筑游戏，执青灯夜入兰若古刹、归家柳府，斩妖破局。",
-          "dir": "scripts-store/Maqiaogongmin/Scripting/projects/scripts_Qingdeng-Kaotu",
-          "entry": "index.tsx",
-          "files": 10,
-          "icon": "flame.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "SmallMr/Scripting-Calendar",
       "url": "https://github.com/SmallMr/Scripting-Calendar",
       "stars": 0,
@@ -1313,7 +1253,7 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.2.5",
+          "version": "1.2.7",
           "description": "桌面日历小组件：农历、节气、休息与补班。",
           "dir": "scripts-store/SmallMr/Scripting-Calendar/projects/Scripting-Calendar",
           "entry": "index.tsx",
@@ -1373,7 +1313,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.84",
+          "version": "2.85",
           "description": "在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1497,7 +1437,7 @@
           "description": "Surge 出口核对、四尺寸小组件与应用内概览/测速/诊断/设置。首次运行请保存 Surge 密钥并选择测速组，小组件参数可留空。布局与判定参考 zinhan666/LoonRadar v8.3.6。",
           "dir": "scripts-store/Yi-r8/SurgeRadar/projects/SurgeRadar",
           "entry": "index.tsx",
-          "files": 8,
+          "files": 10,
           "icon": "waveform.path.ecg",
           "source": "tree"
         }

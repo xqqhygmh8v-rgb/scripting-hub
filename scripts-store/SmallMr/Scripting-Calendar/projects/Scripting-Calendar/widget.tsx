@@ -1,4 +1,4 @@
-import { EnvironmentValuesReader, Text, VStack, Widget } from 'scripting'
+import { Text, VStack, Widget } from 'scripting'
 import {
   getEffectiveHolidayYear,
   type HolidayYearData
@@ -97,17 +97,12 @@ try {
   } catch {}
 
   Widget.present(
-    <EnvironmentValuesReader keys={['colorScheme']}>
-      {(values: { colorScheme?: string }) => (
-        <CalendarWidget
-          settings={settings}
-          cursor={cursor}
-          selection={selection}
-          colorScheme={values.colorScheme === 'dark' ? 'dark' : 'light'}
-          holidayYears={holidayYears}
-        />
-      )}
-    </EnvironmentValuesReader>,
+    <CalendarWidget
+      settings={settings}
+      cursor={cursor}
+      selection={selection}
+      holidayYears={holidayYears}
+    />,
     reloadPolicy
   )
 } catch (error) {

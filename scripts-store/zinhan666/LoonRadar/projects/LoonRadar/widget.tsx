@@ -1,5 +1,6 @@
+import {appearance35,canvas35,environment35} from './appearance'
 import {lightStandard823} from './storage'
-import {map823} from './radar'
+import {map823,world836} from './radar'
 import { checkpoint812 } from './journal'
 import { handledBoard814, history812, alignIP780, expired541, frame, latest502 } from './checks'
 import { lightHint549, markWidget, receipt532, startWidget, wants527 } from './lifecycle'
@@ -10,16 +11,16 @@ import { boot481, healthLevel} from './snapshots'
 import { sites } from './platforms'
 import { beginFrame740, radarLabel, view550, get, hidden521, slot527, within } from './storage'
 import { fits546, pendingDelivery562, recordDelivery546} from './delivery'
-import { planBoard812, boardStamp, flowBytes, flowLayout, flowScope, includeDirectV53, ranges, selectBoard816, savedBoard, widgetBoard526 } from './traffic'
+import { planBoard812, boardStamp, flowBytes, flowLayout, flowScope, includeDirectV53, ranges, historicalBoard8311, selectBoard816, savedBoard, widgetBoard526 } from './traffic'
 import {Base532Intent,Range532Intent,DownloadIntent,IPRefreshIntent,RefreshIntent} from './app_intents'
 import { read, regionCode, groupLabel, measurement, speedReading, hasKey } from './client'
-import { plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, PanelHeader, statistics558, purityTint558 } from './radar'
+import { modeTint556, plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, PanelHeader, statistics558, failedService830, pendingService830, sectionStatus, purityTint558 } from './radar'
 import { simulated } from './exit'
-import { targets } from './probes'
+import { success, targets } from './probes'
 import * as Runtime620 from 'scripting'
-import { Link, VStack, HStack, ZStack, Text, Image, Spacer, Capsule, RoundedRectangle, Button, Path, Script, Widget } from 'scripting'
-const {green:GREEN,amber:ORANGE,blue:BLUE,ink:T1,muted:T2,card:CARD}=theme500
-const RED:typeof BLUE={light:'#B42A3D',dark:'#FF898E'}
+import { Link, VStack, HStack, ZStack, Text, Label, Image, LazyHGrid, LazyVGrid, Capsule, RoundedRectangle, Button, Path, Script, Widget } from 'scripting'
+const {green:GREEN,amber:ORANGE,blue:BLUE,ink:T1,muted:T2}=theme500
+const RED=theme500.red
 function fmtBytes(n?: number): string {
   if (n === undefined || !Number.isFinite(n) || n < 0) return '—'
   if (n === 0) return '0 B'
@@ -36,10 +37,10 @@ function pick(obj: any, k: string): number | undefined {
 // Share the same flexible, centred column geometry as the large summary strip.
 // Keep title and value on separate axes so short values do not follow the icon.
 const compactColumn={minWidth:0,maxWidth:'infinity' as const,alignment:'center' as const}
-function Cell(p: { icon: string; label: string; value: string; color?: any; valueColor?: any; platform?: boolean; file?: string }) {
+function Cell(p: { icon: string; label: string; value: string; color?: any; valueColor?: any; platform?: 'ai'|'media'; file?: string }) {
   return (
     <VStack alignment="center" spacing={3} padding={{ horizontal: compact558.narrow?3:5, vertical: compact558.inset }}
-      frame={compactColumn} background={<RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={CARD}/>}>
+      frame={compactColumn} background={plate814(p.platform?theme500[p.platform]:theme500.exit)}>
       <HStack spacing={compact558.narrow?2:3} frame={{height:15}}>
         {p.file ? <Image filePath={Path.join((Script as any).directoryPath ?? (Script as any).directory,'assets',p.file)} resizable frame={{width:15,height:15}} clipShape={{type:'rect',cornerRadius:3}}/> :
           p.platform ? <ZStack frame={{width:15,height:15}}><RoundedRectangle cornerRadius={4} fill={theme500.tile}/><Image systemName={p.icon} font={11} foregroundStyle={p.color}/></ZStack> :
@@ -107,6 +108,12 @@ const compact558=(()=>{
   const tiny=small&&w528<155
   return {inset:tiny?w528<139?1:3:small&&dimension528((Widget as any).displaySize?.height,155)>=168?7:inset,strip,gap,edge,narrow:narrow||tiny}
 })()
+// Reachability has a positive tint but does not change the success count.
+function serviceTint39(state:string,historical:boolean,waiting:boolean){
+  if(historical||waiting)return undefined
+  if(failedService830(state))return RED
+  return success(state)||state==='可达'?GREEN:ORANGE
+}
 function mediumDownload558(v:any,hint:string){
   // Keep a failed attempt distinct from the prior successful measurement.
   const history=v.old||v.failed||v.age>=3
@@ -119,7 +126,7 @@ function mediumDownload558(v:any,hint:string){
   }
   if(notice&&!v.ok)return {value:notice,color:/冷却|忙碌|待核对/.test(notice)?T2:ORANGE}
   if(!v.ok)return {value:v.value==='未选组'?'需选组':v.reason==='线路不符'?'请重测':v.reason==='测速未完成'?'未完成':v.reason==='结果过期'?'已过期':'待测速',color:T2}
-  return {value:v.value+' Mbps',color:history||notice?T2:BLUE,
+  return {value:v.value+' Mbps',color:history||notice?T2:theme500.down,
     label:history||notice?'历史下载 ›':v.deep?'深测值 ›':'下载轻测 ›'}
 }
 function mediumPurity558(last:any){
@@ -162,10 +169,10 @@ function canvas640(){
     ?{width:Math.ceil(size.width)+32,height:Math.ceil(size.height)+32}
     :{maxWidth:'infinity' as const,maxHeight:'infinity' as const}
   return <RoundedRectangle cornerRadius={0} frame={frame} fill="clear"
-    widgetBackground={theme500.canvas} ignoresSafeArea={true}/>
+    widgetBackground={canvas35(appearance35(),false,!heavy)} ignoresSafeArea={true}/>
 }
 function surface640(content:any) {
-  return <ZStack frame={{maxWidth:'infinity',maxHeight:'infinity'}} background={canvas640()}>{content}</ZStack>
+  return <ZStack frame={{maxWidth:'infinity',maxHeight:'infinity'}} background={canvas640()} environments={environment35(appearance35())}>{content}</ZStack>
 }
 async function present(view:any,card=false,base?:any,current?:()=>boolean,native?:()=>any,rootCanvas=false,repeat804=false):Promise<boolean>{ 
   const ready555=Date.now()
@@ -319,71 +326,67 @@ function lightView823(p:any,board:any,b:any,map:boolean){
  const sameExit=local?.matched570&&!local.ipError&&local.ipWhen===info.ipWhen&&
    local.ip?.code===ip?.code&&local.ip?.city===ip?.city&&local.ip?.asn===ip?.asn&&
    (!info.ipNode780||info.ipNode780===local.ipNode780)
- // The same offline crop is shared across sizes. Leave room for two speed columns on narrow phones.
+ // Use the previous height budget on every phone, with a 40:60 split inside the card.
  // Cap height-sensitive crops on short, wide displays before the service rows start shrinking.
  const mapLimit=portrait?166:h528<340?133:h528<366?150:Math.min(174,h528-210)
- const mapWidth=Math.min(mapLimit,Math.round((w528-24)*(portrait ? .47 : .48)))
- const image=map&&ip&&(!old||sameExit)?map823(ip,p.display550,false,mapWidth,!!old):null
+ const mapHeight=Math.min(mapLimit,Math.round((w528-24)*(portrait ? .47 : .48)))*90/(110*1.13)
+ // Guard against narrow hosts and panoramic crops that cut off the world overview.
+ const inner=w528-24
+ const mapWidth=Math.min(Math.round(inner*.60),Math.max(Math.round(inner*.4),inner-112),Math.floor(mapHeight*2.04))
+ const region=map&&ip&&(!old||sameExit)?map823(ip,p.display550,false,mapWidth,!!old,mapHeight):null
+ const image=region||(map?world836(p.display550,mapWidth,mapHeight):null)
  const clock=(v:number)=>v>0?new Date(v).toTimeString().slice(0,5):'—'
- const stat=b?.stats?.at510||b?.times?.stats||saved812?.at510
+ const stat=saved812?.at510||b?.stats?.at510||b?.times?.stats
  const stale=!b?.complete||!stat||t-stat>=900000
  const narrow=w528<355, tight=!portrait&&h528<340
  // Large has no flexible ranking section. Its service grid takes the remaining height.
  const roomy=!portrait&&h528>=366
  const compact=small&&!roomy
- const gap=tight?4:compact?5:7,inset=tight?5:compact?7:9
- const edge=portrait?(small?6:10):tight?6:roomy?10:8
+ // Only the ranking column grows on portrait. Leave the map and service
+ // text at their intrinsic height; reclaim gaps before squeezing rows.
+ const short=portrait&&h528<570
+ const dense=portrait&&h528<520
+ const gap=portrait?(dense?3:short?5:6):tight?4:compact?5:7
+ const inset=portrait?(dense?5:short?6:8):tight?5:compact?7:9
+ const edge=portrait?(dense?4:short?6:9):tight?6:roomy?10:8
  const grow={maxHeight:'infinity' as const}
- const lineFrame=portrait?undefined:{minHeight:0,...grow}
+ // SwiftUI gives a vertical lazy grid its intrinsic row height. On a large
+ // widget the three rows need to share the available vertical proposal.
+ const flexRow={size:{type:'flexible' as const,min:0},spacing:2,alignment:'leading' as const}
  const brandSize=narrow?10:ui542.brand, caption=narrow?8:ui542.label
  const stretch={minWidth:0,maxWidth:'infinity' as const}
  const leftFrame={...stretch,alignment:'leading' as const}
  const center={...stretch,alignment:'center' as const}
- const card=plate814()
+ const card=plate814(theme500.exit)
  const line=(s:string,size=10,c=T1)=><Text font={size} foregroundStyle={c}>{s}</Text>
  const colorsByAge=stale?ORANGE:BLUE
  const symbol=(name:string,size:number,c:typeof T1)=><Image systemName={name} font={size} foregroundStyle={c}/>
- const digits=(x:any)=>String(x??'—').replace(/^\d+$/,n=>n.replace(/\B(?=(\d{3})+(?!\d))/g,','))
- const cellWidth=Math.floor((w528-24-10-16-2)/5)
- // Reserve the same 2 pt gap and 2 pt rail under all five values.
- const metric=(name:string,value:string,rail=false)=>{
-   const parts=/^([\d.,]+)\s*([KMGT]?i?B)$/i.exec(value)
-   const number={content:parts?parts[1]:value,font:narrow?10.5:ui542.value,fontWeight:'bold' as const,monospacedDigit:true}
-   const label={content:name+'\n',font:caption,fontWeight:'medium' as const,foregroundColor:'secondaryLabel' as const}
-   return <Text frame={{width:cellWidth}} {...(!rail&&p.memRatio!=null&&Number.isFinite(p.memRatio)?{padding:{bottom:4}}:{})} styledText={{content:parts?[label,number,
-     {content:' '+parts[2],font:narrow?8:8.5,fontWeight:'medium',foregroundColor:'secondaryLabel'}]:[label,number]}}/>
- }
  const speed=p.downTest?.ok?p.downTest.value+' Mbps':p.downTest?.reason||'待测速'
  const base=()=><HStack spacing={narrow?2:3} font={narrow?8.5:10} foregroundStyle={colorsByAge}
-   padding={{horizontal:narrow?4:6,vertical:narrow?3:4}} background={pill814(theme500.soft)}>
-   <Text>{!stat?'待更新':stale?'缓存':'统计'}</Text><Image systemName="arrow.clockwise" font={narrow?9:11}/>
+   padding={{horizontal:narrow?4:6,vertical:narrow?3:4}} background={pill814(stale?{light:'#FFF3DE',dark:'#412F20'}:theme500.card)}>
+   <Text>{!stat?'待更新':saved812?'历史':stale?'缓存':'统计'}</Text><Image systemName="arrow.clockwise" font={narrow?9:11}/>
    {stat?<Text fontWeight="semibold">{clock(stat)}</Text>:null}
  </HStack>
  const range=()=><Text font={9} foregroundStyle={BLUE} padding={{horizontal:6,vertical:3}}
    background={pill814(theme500.soft)}>{ranges[board?.scope??flowScope()]+' ⇄'}</Text>
- const start=p.mediaPanel?0:6
- const serviceSize=portrait?(narrow?9.5:10.5):narrow?9.5:roomy?10.5:10
- const iconSize=narrow?15:ui542.icon
- const assetRoot=portrait?Path.join((Script as any).directoryPath??(Script as any).directory,'assets'):''
- const brand=['#DC303F','#3278C9','#139C57','#159DA7','#DD3542','#2385C5','#119473','#C8754E','#4788DA','#3366DE','#858595','#179A9C']
- const panelInset=inset
- const serviceFrame={width:Math.floor(portrait?(w528-24-2*panelInset-15)/3-iconSize:((w528-24-gap)/2-2*panelInset-3)/2),alignment:'leading' as const}
+ const serviceSize=w528<320?9:narrow?9.5:portrait?10:roomy?10.5:10
+
+ const panelInset=portrait?(short||narrow?5:7):inset
+ const serviceWidth=Math.floor(((w528-24-gap)/2-2*panelInset-3)/2)
+ const rowGap=portrait?(short?2:h528<595?3:4):tight?2:4
  const site=(i:number)=>{
-   const state=!info||info.routeUnverified?'待核对':info.results?.[i]||info.why?.[i]||'待检测'
+   const state=!info||info.routeUnverified?'待核对':info.results?.[i]||info.why?.[i]||'待测'
    const area=info?.old?.[i]?'历史':info?.regions?.[i]
-   const prefix=area&&area!=='—'&&!info.routeUnverified?area+' · ':''
-   // Indent only the compact text grid. Portrait already aligns the two
-   // lines next to a logo. Keep the original status in the detailed report.
-   const detail=(portrait?'':'\u2003')+prefix+(state==='限时延后'?'延后检测':state)
-   const tint=area==='历史'||/^(待核对|待检测|待补测|待复核|稍后补测|排队中|限时延后)$/.test(state)?T2:
-     /超时|失败|不可达|未解锁|不支持/.test(state)?RED:/可达|解锁/.test(state)?GREEN:ORANGE
-   const label=<Text key={'s'+i} frame={serviceFrame} foregroundStyle={tint} styledText={{content:[
-     ...(portrait?[]:[{content:'● ',font:8,foregroundColor:brand[i] as any}]),
+   const waiting=pendingService830(state)
+   const prefix=area&&area!=='—'&&!info.routeUnverified&&!waiting?area+' · ':''
+   // A leading typographic em is preserved in widget rich text even when
+   // paragraph indents are ignored. Match the dot plus its space (~9 pt).
+   const detail=prefix+(state==='限时延后'?'延后检测':state)
+   const tint=serviceTint39(state,area==='历史',waiting)
+   return <Text key={'s'+i} frame={portrait?undefined:{width:serviceWidth,alignment:'leading'}} foregroundStyle={tint} styledText={{content:[
+     {content:'● ',font:8,foregroundColor:brand[i]},
      {content:sites[i][0]+'\n',font:serviceSize,fontWeight:'semibold',foregroundColor:'label'},
-     {content:detail,font:serviceSize-(portrait&&!narrow?1.5:1)}]}}/>
-   // Put image and text directly into the row. No bitmap preloading or per-cell stack.
-   return portrait?[<Image key={'i'+i} filePath={Path.join(assetRoot,sites[i][2]+'.jpg')} resizable
-     frame={{width:iconSize,height:iconSize}} clipShape={{type:'rect',cornerRadius:3}}/>,label]:[label]
+     {content:'\u2003'+detail,font:narrow?8.5:9}]}}/>
  }
  const risk=ip?.risk&&ip.risk!=='未知'?ip.risk:'风险待核'
  const up=Number.isFinite(p.uptime)&&p.uptime>=0?Math.floor(p.uptime):null
@@ -394,55 +397,58 @@ function lightView823(p:any,board:any,b:any,map:boolean){
  const [country,...locality]=place.split(' · ')
  const route=ip&&[clean(country),clean(place)].includes(clean(group))?'':group
  // One shared report, even for the side-by-side service panels.
- const servicePanel=portrait?stretch:{...stretch,...grow}
+ const servicePanel=portrait?stretch:{...stretch,minHeight:0,...grow}
+ const mediaPlate=plate814(theme500.media)
+ const aiPlate=plate814(theme500.ai)
+ const results=info&&!info.routeUnverified?info.results||[]:[]
  const panel=(first:number)=>{
-   const measured=info&&!info.routeUnverified?info.results?.slice(first,first+6).filter((v:string)=>v&&v!=='未测')||[]:[]
-   const issues=measured.filter((v:string)=>/超时|失败|不可达/.test(v)).length
-   const count=measured.length
-   const summary=(portrait?'已测 ':'')+count+'/6'+(count<6?'  待补 '+(6-count):'')+(issues?'  异常 '+issues:'')
+   const {done:count,failed:issues}=sectionStatus(results,info?.old,first)
+   const summary=narrow&&issues&&count<6
+     ?count+'/6 待补'+(6-count)+' 异常'+issues
+     :count+'/6'+(count<6?'  待补 '+(6-count):'')+(issues?'  异常 '+issues:'')
    const title=first?'AI 服务':'流媒体'
-   return <VStack frame={servicePanel} lineSpacing={tight?1:2} spacing={portrait?(small?6:9):tight?3:h528>=380?5:4}
-     padding={panelInset} background={card}>
+   return <VStack frame={servicePanel} alignment="leading" spacing={rowGap}
+     padding={panelInset} background={first?aiPlate:mediaPlate}>
      <HStack spacing={3}>
-     {symbol(first?'sparkles':'play.rectangle.fill',portrait||roomy?11:10,first?theme500.purple:BLUE)}
-     <Text frame={leftFrame} foregroundStyle={issues?RED:T2} styledText={{content:[
-       {content:title+'  ',font:portrait?12:narrow?10:ui542.title,fontWeight:'bold',foregroundColor:'label'},
-       {content:summary,font:portrait?9:narrow?7.5:ui542.caption}]}}/>
+       {symbol(first?'sparkles':'play.rectangle.fill',portrait||roomy?11:10,first?GREEN:BLUE)}
+       <Text font={narrow?10:ui542.title} fontWeight="bold" foregroundStyle="label">{title}</Text>
+       <Text font={narrow?8:9} frame={{maxWidth:"infinity",alignment:"trailing"}} foregroundStyle={issues?RED:undefined}>{summary}</Text>
      </HStack>
-     {(portrait?[first,first+3]:[first,first+2,first+4]).map(i=><HStack key={String(i)} frame={lineFrame} spacing={3} lineLimit={2}>
-       {(portrait?[i,i+1,i+2]:[i,i+1]).flatMap(site)}
-     </HStack>)}
+     {portrait?<LazyVGrid columns={[{size:serviceWidth,spacing:3,alignment:"leading"},{size:serviceWidth,alignment:"leading"}]}
+       spacing={rowGap} lineLimit={2}>
+       {[0,1,2,3,4,5].map(j=>site(first+j))}
+     </LazyVGrid>:
+     <LazyHGrid rows={[flexRow,flexRow,flexRow]} spacing={3} lineLimit={2}
+       frame={{minHeight:0,...grow,alignment:'leading'}}>
+       {/* Column-major insertion keeps the same visible order as portrait. */}
+       {[0,2,4,1,3,5].map(j=>site(first+j))}
+     </LazyHGrid>}
    </VStack>
  }
  const tap={family:family471,slot,stamp:p.stamp,frame:run.begin}
  const reading=(icon:string,label:string,time:string,c:typeof T1)=>{
    const when=(time||'—').replace(/(\d\d:\d\d):\d\d$/,'$1')
-   const size=narrow?11.5:compact?12:13
-   return <HStack frame={center} spacing={2} foregroundStyle={c}>
-     <Image systemName={icon} font={narrow?9:11}/>
-     <Text lineLimit={2} multilineTextAlignment="center" styledText={{content:[
-       {content:label,font:size,fontWeight:'bold'},
-       {content:'\n'+when,font:narrow?9:9.5,foregroundColor:'secondaryLabel'}]}}/>
+   // One two-line reading keeps the sample time centred beneath its value.
+   const size=image?(narrow?10:11):narrow?10.5:compact?11.5:12
+   return <HStack frame={center} alignment="top" spacing={image?2:3} foregroundStyle={c}>
+     <Image systemName={icon} font={image?size-1.5:size-1}/>
+     <Text multilineTextAlignment="center" lineLimit={2} styledText={{content:[
+       {content:(image?label.replace(/ (?=ms$|Mbps$)/,'\u202f'):label)+'\n',font:size,fontWeight:'bold'},
+       {content:when,font:narrow?8:8.5,foregroundColor:'secondaryLabel'}]}}/>
    </HStack>
  }
  const delayColor=!/ms$/.test(p.delay)||p.result?.age>=1?T2:parseInt(p.delay)<=100?GREEN:parseInt(p.delay)<=200?BLUE:parseInt(p.delay)<=400?ORANGE:RED
  const latency=()=>reading('bolt.fill',p.delay,p.result?.time,delayColor)
- const download=()=>reading('arrow.down.circle.fill',(/^(待测速|未测速)$/.test(speed)?'轻测':speed),p.downTest?.time,p.downTest?.old?T2:BLUE)
+ const download=()=>reading('arrow.down.circle.fill',(/^(待测速|未测速)$/.test(speed)?'轻测':speed),p.downTest?.time,p.downTest?.old?T2:theme500.down)
  const rule=(height:number)=><Capsule frame={{width:.5,height}} fill={theme500.line}/>
- const keys=<HStack spacing={2}>
+ const keys=<HStack spacing={image?1:2}>
    {tapControl('latency',()=><Button buttonStyle="plain" intent={RefreshIntent(tap)}>{latency()}</Button>,latency)}
    {rule(22)}
    {tapControl('download',()=><Button buttonStyle="plain" intent={DownloadIntent(tap)}>{download()}</Button>,download)}
  </HStack>
  const meta=ip?[...locality,ip.asn,route].filter(Boolean).join(' · '):route&&route!=='—'?'测速组 · '+route:''
  const tint=!ip||old?T2:ip.risk==='低风险'?GREEN:ip.risk==='高风险'?RED:ip.risk==='中风险'?ORANGE:T2
- const ratio=Number.isFinite(p.memRatio)?Math.min(1,Math.max(0,p.memRatio)):null
- const memPct=ratio==null?null:Math.round(100*ratio)
- const meterColor=memPct!=null&&memPct>=75?RED:memPct!=null&&memPct>=60?ORANGE:BLUE
- const meter=(color:typeof BLUE.light,track:typeof BLUE.light)=>({
-   startPoint:'leading' as const,endPoint:'trailing' as const,stops:[
-     {location:0,color},{location:ratio??0,color},{location:ratio??0,color:track},{location:1,color:track}]})
- const mem=metric('内存'+(memPct==null?'':' '+memPct+'%'),p.memory,true)
+ const hasRows=shown.length>0
  const stampBoard=board?boardStamp(board,stat,true):''
  const subtotal=stampBoard.endsWith('小计·总量待核')
  const note=stampBoard.replace(/·?小计·总量待核$/,'').replace(/^部分$/,'部分流量未归属').replace(/\s*·\s*/g,' · ')
@@ -457,78 +463,65 @@ function lightView823(p:any,board:any,b:any,map:boolean){
    return v>0?[{location:Math.min(1,x),color:colors[i]},{location:Math.min(1,left),color:colors[i]}]:[]
  })
  // A single set of stops for the opaque rail. Row labels retain adaptive contrast.
- const bar={startPoint:'leading' as const,endPoint:'trailing' as const,stops:bands.map(x=>({location:+x.location.toFixed(4),color:x.color.light}))}
+ const bar={startPoint:'leading' as const,endPoint:'trailing' as const,stops:bands.map(x=>({location:+x.location.toFixed(4),color:x.color}))}
  // Apply the card background after its padding, with the same outer width in all four panels.
- // If no reliable exit or local tile is available, open the existing foreground
- // IP action. It can prepare a new offline tile without drawing in the widget.
- const retryMap=map&&!image&&controlMode()!==3
- const badge=<Text font={caption} foregroundStyle={ip&&old?ORANGE:BLUE} padding={{horizontal:5,vertical:2}} background={pill814(ip&&old?{light:'#FEF2DC',dark:'#40301E'}:theme500.soft)}>{ip?(old?'历史 ':'IP ')+clock(info.ipWhen):retryMap?'复查 IP ›':'IP 待测'}</Text>
- const exitBadge=retryMap?<Link url={Script.createRunURLScheme((Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504',{view:'tap',task:'ip'})}>{badge}</Link>:badge
- const tree=<VStack {...portraitColumn814(canvas640(),gap,edge,{instant:true})} lineLimit={1} minScaleFactor={.7}>
+ // Share the foreground confirmation route. Keep speed controls outside the IP links.
+ const ipURL=controlMode()===3?null:Script.createRunURLScheme((Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504',{view:'tap',task:'ip'})
+ const badge=<Text font={image?(narrow?8:9):caption} foregroundStyle={ip&&old?ORANGE:BLUE} padding={{horizontal:image?4:5,vertical:2}} background={pill814(ip&&old?{light:'#FEF2DC',dark:'#40301E'}:theme500.chip)}>{ip?(old?'历史 ':'IP ')+clock(info.ipWhen):ipURL?'复查 IP ›':'IP 待测'}</Text>
+ const exitBadge=ipURL?<Link url={ipURL}>{badge}</Link>:badge
+ const tree=<VStack {...portraitColumn814(canvas640(),gap,edge,{instant:true})} environments={environment35(appearance35())} lineLimit={1} minScaleFactor={.7}>
    <HStack spacing={narrow?2:3} lineLimit={1}>
     {symbol('waveform.path.ecg',narrow?11:13,BLUE)}
-    <Text foregroundStyle={T1} styledText={{content:[{content:'Loon Radar ',font:brandSize,fontWeight:'bold'},{content:radarLabel,font:narrow?7.5:8.5,foregroundColor:'secondaryLabel'}]}}/>
+    <Text foregroundStyle={T1} styledText={{content:[{content:'Loon Radar ',font:brandSize,fontWeight:'bold'},{content:radarLabel,font:narrow?7.5:8.5}]}}/>
     {tapControl('base',()=><Button buttonStyle="plain" intent={Base532Intent({family:family471,slot,stamp:p.stamp,frame:run.begin})}>{base()}</Button>,base)}
-    <Spacer minLength={0}/>
-    {symbol('clock',narrow?9:10,GREEN)}
-    <Text font={caption} fontWeight="semibold" monospacedDigit foregroundStyle={GREEN}>{duration}</Text>
+    <Label systemImage="clock" title={duration} labelStyle="titleAndIcon" monospacedDigit frame={{maxWidth:"infinity",alignment:"trailing"}} font={caption} fontWeight="medium" foregroundStyle={T2}/>
     {rule(12)}
-    <Text font={caption} fontWeight="medium" foregroundStyle={BLUE}>{p.mode||'—'}</Text>
+    <Text font={caption} fontWeight="medium" foregroundStyle={modeTint556(p.mode||'')}>{p.mode||'—'}</Text>
     {controlMode()!==3?<Link url={Script.createRunURLScheme((Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504',{view:'tap',task:'b1'})}>{symbol('gearshape',narrow?12:14,T2)}</Link>:null}
    </HStack>
    <HStack frame={stretch} spacing={0} background={card} clipShape={{type:'rect',cornerRadius:11}}>
      <VStack frame={leftFrame} alignment="leading" spacing={tight?3:4} padding={{leading:inset,trailing:image?2:inset,vertical:image?3:roomy?10:6}}>
        <HStack spacing={3}>
-         <Text frame={leftFrame} font={narrow?14:17} fontWeight="bold" foregroundStyle={T1}>{country}</Text>
+         <Text frame={leftFrame} font={image?(narrow?13:16):narrow?14:17} fontWeight="bold" foregroundStyle={T1}>{country}</Text>
          {exitBadge}
        </HStack>
        {line(meta||ip?.kind||'等待出口采样',narrow?8.5:9.5,T2)}
        <HStack spacing={3}>
-         <Text font={caption} foregroundStyle={tint} padding={{horizontal:4,vertical:2}} background={pill814(tint===GREEN?{light:'#E3F5EF',dark:'#123A34'}:tint===RED?{light:'#FDEBED',dark:'#47202B'}:tint===ORANGE?{light:'#FEF2DC',dark:'#40301E'}:theme500.tile)}>{ip?risk:'出口待核对'}</Text>
+         <Text font={caption} foregroundStyle={tint} padding={{horizontal:4,vertical:2}} background={pill814(tint===GREEN?theme500.positive:tint===RED?{light:'#FDEBED',dark:'#47202B'}:tint===ORANGE?{light:'#FEF2DC',dark:'#40301E'}:theme500.tile)}>{ip?risk:'出口待核对'}</Text>
          <Text frame={{...stretch,alignment:'trailing'}} foregroundStyle={tint} styledText={{content:[
            {content:'纯净度 ',font:caption,foregroundColor:'secondaryLabel'},{content:String(ip?.score??'—'),font:narrow?12:14,fontWeight:'bold'}]}}/>
        </HStack>
        <Capsule frame={{height:.5}} fill={theme500.line}/>
        {keys}
      </VStack>
-     {image}
+     {image&&ipURL?<Link url={ipURL}>{image}</Link>:image}
    </HStack>
-   <HStack frame={stretch} spacing={2} lineLimit={2} foregroundStyle={T1} lineSpacing={compact?3:5} multilineTextAlignment="center" padding={{horizontal:5,vertical:tight?4:roomy?8:small?7:10}} background={card}>
-     {metric(p.aggregate?'会话流量':'累计下载',p.download)}
-     {rule(28)}
-     {metric('累计上传',p.upload)}
-     {rule(28)}
-     {metric(!b?.stats&&!saved812&&p.connected?'连接总数':'请求总数',digits(p.count))}
-     {rule(28)}
-     {metric('活跃请求',digits(p.active))}
-     {rule(28)}
-     {ratio==null?mem:<VStack frame={{width:cellWidth}} spacing={2}>{mem}<Capsule frame={{width:Math.round(cellWidth*.74),height:2}} fill={{
-       light:meter(meterColor.light,theme500.line.light),dark:meter(meterColor.dark,theme500.line.dark)}}/></VStack>}
-   </HStack>
-   {portrait?<VStack font={sz} foregroundStyle={T1} frame={{...stretch,maxHeight:'infinity'}} spacing={small?3:5} padding={inset} background={card}>
-    <HStack spacing={5}>
-      {symbol('chart.bar.fill',11,BLUE)}<Text font={12} fontWeight="bold" foregroundStyle={T1}>节点流量</Text>
+   {statistics558(p,w528,tight?4:short?6:roomy?8:small?7:10,compact||short?3:5)}
+   {portrait?<VStack font={sz} foregroundStyle={T1} frame={{...stretch,maxHeight:'infinity'}} spacing={dense?1:h528<540?2:h528<580?3:4} padding={inset} background={plate814()}>
+    <HStack frame={hasRows?undefined:leftFrame} spacing={5}>
+      {symbol('chart.bar.fill',11,BLUE)}<Text font={12} fontWeight="bold">节点流量</Text>
       {tapControl('range',()=><Button buttonStyle="plain" intent={Range532Intent({family:family471,slot})}>{range()}</Button>,range)}
-      <Text frame={{...stretch,alignment:'trailing'}} styledText={{content:[
-        {content:subtotal?'小计  ':'',font:9,foregroundColor:'secondaryLabel'},{content:total,font:14.5,fontWeight:'bold'}]}}/>
+      {hasRows?<Text foregroundStyle={BLUE} frame={{...stretch,alignment:'trailing'}} styledText={{content:[
+        {content:subtotal?'小计  ':'',font:9,foregroundColor:'secondaryLabel'},{content:total,font:14.5,fontWeight:'bold'}]}}/>:null}
     </HStack>
-    <Text frame={leftFrame} font={9} foregroundStyle={subtotal||/待刷新|历史|待核|复核|变化中/.test(note)?ORANGE:T2}>{[clock(board?.at),note,subtotal?'总量待核':''].filter(Boolean).join('  ·  ')}</Text>
-    {bands.length?<RoundedRectangle cornerRadius={3} frame={{height:5}} fill={bar}/>:null}
-    <HStack spacing={0} font={9} foregroundStyle={T2} fontWeight="semibold">
+    {hasRows?<Text frame={leftFrame} font={9} foregroundStyle={subtotal||p.oldBoard||/待刷新|历史|待核|复核|变化中/.test(note)?ORANGE:T2}>{[clock(board?.at),p.oldBoard&&!note.includes('历史')?'历史':'',note,subtotal?'总量待核':''].filter(Boolean).join('  ·  ')}</Text>:
+      <Text frame={{...center,...grow}} font={11} foregroundStyle={T2}>{ranges[flowScope()]+'暂无可用排行'}</Text>}
+    {hasRows&&bands.length?<RoundedRectangle cornerRadius={3} frame={{height:5}} fill={bar}/>:null}
+    {hasRows?<HStack spacing={0} font={9} foregroundStyle={T2} fontWeight="semibold">
      <Text frame={leftFrame}>节点</Text>
      <Text frame={{width:col*6,alignment:'trailing'}}>占比</Text>
-     <Text frame={{width:col*9,alignment:'trailing'}} foregroundStyle={BLUE}>↓ 下载</Text>
-     <Text frame={{width:col*9,alignment:'trailing'}} foregroundStyle={theme500.purple}>↑ 上传</Text>
-    </HStack>
-    {shown.flatMap((r,i)=>[r.kind&&i>0&&!shown[i-1].kind?<Capsule key={'rule'+i} frame={{height:.5}} fill={theme500.line}/>:null,<HStack key={String(i)} spacing={2} frame={{maxHeight:small?19:24}}>
+     <Text frame={{width:col*9,alignment:'trailing'}} foregroundStyle={theme500.down}>↓ 下载</Text>
+     <Text frame={{width:col*9,alignment:'trailing'}} foregroundStyle={theme500.up}>↑ 上传</Text>
+    </HStack>:null}
+    {shown.flatMap((r,i)=>[r.kind&&i>0&&!shown[i-1].kind?<Capsule key={'rule'+i} frame={{height:.5}} fill={theme500.line}/>:null,<HStack key={String(i)} spacing={2} frame={{maxHeight:h528<540?18:h528<580?20:h528<640?23:27}}>
       <Text frame={leftFrame} styledText={{content:[
-        {content:'● ',font:8,foregroundColor:colors[i].light as any},{content:r.name.replace(/[\r\n]/g,' '),font:sz+.5,fontWeight:r.kind?'medium':'semibold',foregroundColor:r.kind?'secondaryLabel':undefined}]}}/>
+        {content:'● ',font:8,foregroundColor:colors[i]},{content:r.name.replace(/[\r\n]/g,' '),font:sz+.5,fontWeight:r.kind?'medium':'semibold',foregroundColor:r.kind?'secondaryLabel':undefined}]}}/>
       {num(pct[i],flowBytes(r.down),flowBytes(r.up))}
     </HStack>])}
    </VStack>:null}
-   {portrait?panel(start):<HStack frame={grow} spacing={gap}>{panel(0)}{panel(6)}</HStack>}
+   <HStack frame={portrait?stretch:grow} spacing={gap} foregroundStyle={T2} lineSpacing={1} multilineTextAlignment="leading">{panel(0)}{panel(6)}</HStack>
  </VStack>
- chartInfo={b1823:map?2:1,map815:image?(old?'历史区域PNG':'区域PNG'):'无',icons815:portrait?'文件6':'文字',tile813:!!image,warm813:!!image,
+ chartInfo={b1823:map?2:1,map815:region?(old?'历史区域PNG':'区域PNG'):image?'世界底图':'无',icons815:'文字',tile813:!!region,warm813:!!region,
     route630:'原生',render814:2,sections814:portrait?5:4,rows:shown.length,segments:bands.length/2,ms:Date.now()-t,scope:board?.scope}
  return tree
 }
@@ -591,7 +584,10 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     if(flow==='direct'||node==='DIRECT')return '直连'
     if(flow==='global'||flow==='proxy')return '全局'
     if(!node)return '—'
-    return node.startsWith('REJECT')?'拒绝':regionCode(node)||'代理'
+    // A route hint is not a live platform probe or an exit location.
+    if(node.startsWith('REJECT'))return '拒绝'
+    const region=regionCode(node)
+    return region?'线路 '+region:'代理'
   }
   let aligned:any
   for(let pass=0;pass<=nativePass660;pass++){
@@ -612,11 +608,11 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     b1823=releaseMode()
     if(!chart550)board=undefined
     const headerState=header551(original,stamp,mode)
-    saved812=!small&&!localTest&&original?.outage812&&hasKey()?history812(original):undefined
+    saved812=!small&&!localTest&&original&&!original.complete&&!original.stats&&hasKey()?history812(original):undefined
     if(saved812){
       headerState.mode='历史统计'
       headerState.counterAt680=saved812.at510
-      board=undefined
+      if(original.outage812)board=undefined
     }
     mode=headerState.mode
     submittedBasic533=ok?stamp:0
@@ -638,16 +634,16 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
 
     const exit=groupLabel(rows)
     const needsGroup=exit==='请选组'
-    const session=stats?null:original?.st
+    const session=stats||saved812?null:original?.st
     const splitBytes=session?.downloadBytes!=null&&session?.uploadBytes!=null
     const aggregate=!splitBytes&&session?.totalBytes!=null
     const connected=session?.connections!=null
     const totals=()=>({
-      aggregate,connected,active,memRatio,memory:fmtBytes(memUsed),count:saved812?.count??pick(stats,'count')??session?.connections,
+      aggregate,connected:connected&&!saved812,active,memRatio,memory:fmtBytes(memUsed),count:saved812?.count??pick(stats,'count')??session?.connections,
       download:fmtBytes(saved812?.downloadBytes??pick(stats,'downloadBytes')??(aggregate?session.totalBytes:splitBytes?session.downloadBytes:undefined)),
       upload:fmtBytes(saved812?.uploadBytes??pick(stats,'uploadBytes')??(splitBytes?session.uploadBytes:undefined))
     })
-    const active = pick(stats?.statuses,'active') ?? (stats?.statuses ? 0 : undefined)
+    const active = saved812?.active ?? pick(stats?.statuses,'active') ?? (stats?.statuses ? 0 : undefined)
     const result=measurement(rows),downTest=speedReading(rows)
     latencyAt492=result.at
     if(!small)sync491={rev:downTest.revision,reason:downTest.reason,sampleAt710:'sampleAt710' in downTest?downTest.sampleAt710:undefined}
@@ -691,7 +687,9 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       assemblingV53(mode555)
       boardAt=board?.at||0
       pending534=!!(board?.partial||board?.retryMissing)
-      const props={...headerState,mediaPanel:param550?.media,display550:view550(),uptime,rows,delay,stamp,report,result,downTest,...totals()}
+      // Keep the historical fallback out of boardAt, deadlines and maintenance receipts.
+      const oldBoard=portrait&&chart550&&!board&&!original?.stats&&original&&!localTest&&hasKey()?historicalBoard8311(scope,original,saved812?.reference):undefined
+      const props={...headerState,oldBoard:!!oldBoard,display550:view550(),uptime,rows,delay,stamp,report,result,downTest,...totals()}
       const sample=stats?.at510||stamp
 
       const prior=(run as any).priorView760
@@ -708,9 +706,9 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
         original?.complete&&original.reused&&prior.basic===original.when&&
         prior.stat===sample&&prior.bridge>=prior.at&&priorEnd813>=prior.bridge&&
         priorEnd813<=run.begin&&run.begin-priorEnd813<=2000
-      const fallback=()=>lightView823(props,board,original,false)
+      const fallback=()=>lightView823(props,board||oldBoard,original,false)
       let view:any
-      try{view=lightView823(props,board,original,b1823===2)}catch{view=fallback()}
+      try{view=lightView823(props,board||oldBoard,original,b1823===2)}catch{view=fallback()}
       if(chartInfo){
         const p=original?.sample816
         const sample816=p&&{at:p.at,chain:p.chain,outcome:p.outcome,ms:p.ms,budget:p.budget,streak:p.streak,recover:p.recover,busy818:p.busy818}
@@ -725,7 +723,8 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
             if(pass===nativePass660)throw Error('数据范围已变化')
             board=undefined;return false
           }
-          if(!pass||board?.independent570){
+          if(oldBoard&&historicalBoard8311(scope,original,saved812?.reference)?.at!==oldBoard.at)return false
+          if(!pass||board?.independent570||oldBoard){
             const next=selectBoard816(scope,original,board,savedBoard).board
             if(next?.at!==board?.at||next?.independent570!==board?.independent570||
                next?.partial!==board?.partial||next?.retryMissing!==board?.retryMissing||next?.drift!==board?.drift){
@@ -758,7 +757,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       const speedCell=()=><Cell icon="arrow.down.circle.fill" label={speed.label||'下载轻测 ›'} value={speed.value}
         color={BLUE} valueColor={speed.color}/>
       const ipCell=()=><Cell icon="shield.lefthalf.filled" label="IP 纯净度 ›" value={purity.value} color={theme500.purple} valueColor={purity.color}/>
-      const statsRow=statistics558(totals(),compact558.strip)
+      const statsRow=statistics558(totals(),w528,compact558.strip,3)
       const network=<HStack spacing={compact558.narrow?4:ui542.gap}>
         {groupCell}
         {delayCell}
@@ -771,7 +770,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       </VStack>
     }
     const service = (index:number, group: string, symbol: string, color: any, file?: string) => (
-      <Cell platform icon={symbol} label={group} color={color} file={file} value={selected(index)}/>
+      <Cell platform={index===0||index===3?'ai':'media'} icon={symbol} label={group} color={color} file={file} value={selected(index)}/>
     )
     const ai = service(0,'ChatGPT','sparkles',BLUE,'6448311069.jpg')
     const yt = service(1,'YouTube','play.fill',RED,'544007664.jpg')
@@ -790,13 +789,13 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
   }
   throw Error('数据范围已变化')
 }
-const tones542:(typeof BLUE)[]=[
- {light:'#0DA2B7',dark:'#42D0E7'},{light:'#495FC5',dark:'#8998FF'},
- {light:'#8562D9',dark:'#B49AFF'},{light:'#D74F76',dark:'#FF7995'},
- {light:'#13A27A',dark:'#44D1A3'},{light:'#A26A49',dark:'#E49D73'},
- {light:'#DE8125',dark:'#FFB45A'}]
-const direct542:typeof BLUE={light:'#298BE8',dark:'#61AEFF'}
-const others542:typeof BLUE={light:'#728AA8',dark:'#94AACA'},unknown542:typeof BLUE={light:'#B4C4D9',dark:'#5E7493'}
+// A single opaque colour per category keeps rich-text dots and bar stops
+// identical under either appearance without adding a shape per row.
+type Mark39 = `#${string}`
+const brand:Mark39[]=['#D85566','#5882CA','#36916B','#2B8DA0','#D45960','#4187BB',
+  '#2B9287','#BB7050','#5B84C8','#637FDA','#7B8397','#279193']
+const tones542:Mark39[]=['#2D8FA5','#6B7FD2','#8F76C8','#C96381','#1C9387','#4987C7','#B3763F']
+const direct542='#2486E3',others542='#7185A0',unknown542='#887F9D',otherKind39='#AC7A31'
 void main().catch(async(error)=>{
 
   if(!supported||testing)return
@@ -805,13 +804,13 @@ void main().catch(async(error)=>{
   try{
     const date=Date.now()+(changed?60000:300000)
     try{markWidget(run,'已提交',{preparedOnly:true,date,fallback:true})}catch{}
-    await Widget.present(surface640(<VStack padding={12} spacing={6}><Text font={13} fontWeight="bold">{'Radar '+radarLabel}</Text><Text font={12} foregroundStyle="#CE5246">{changed?'数据范围已变化 · 等待刷新':'界面提交异常 · 简化视图'}</Text><Text font={10}>请打开 Loon Radar Share 504 查看刷新记录</Text></VStack>),{policy:'after',date:new Date(date)})
+    await Widget.present(surface640(<VStack padding={12} spacing={6}><Text font={13} fontWeight="bold">{'Radar '+radarLabel}</Text><Text font={12} foregroundStyle={RED}>{changed?'数据范围已变化 · 等待刷新':'界面提交异常 · 简化视图'}</Text><Text font={10}>请打开 Loon Radar Share 504 查看刷新记录</Text></VStack>),{policy:'after',date:new Date(date)})
     try{receipt532(run)}catch{}
   }catch{try{markWidget(run,'简化提交失败',{note:'未确认提交'})}catch{}}
 }).finally(() => {if(!terminalSent810)releaseReads740?.();Script.exit()})
 
 function nodePalette(rows:ReturnType<typeof flowLayout>['shown']){
- const names=new Map<string,typeof BLUE>(),used=new Set<number>()
+ const names=new Map<string,Mark39>(),used=new Set<number>()
  // Reserve primary colours before resolving collisions. Reordering never
  // changes the mapping, and unrelated collisions cannot displace a primary.
  const taken=[...new Set(rows.filter(x=>!x.kind&&x.name!=='DIRECT').map(x=>x.name))].sort()
@@ -826,8 +825,8 @@ function nodePalette(rows:ReturnType<typeof flowLayout>['shown']){
  let free=0
  for(const name of pending){
    while(used.has(free))free++
-   names.set(name,tones542[free++]||theme500.amber)
+   names.set(name,tones542[free++]||otherKind39)
  }
- return rows.map(r=>r.kind==='group'?others542:r.kind==='residual'?unknown542:r.kind?theme500.amber:r.name==='DIRECT'?direct542:names.get(r.name)!)
+ return rows.map(r=>r.kind==='group'?others542:r.kind==='residual'?unknown542:r.kind?otherKind39:r.name==='DIRECT'?direct542:names.get(r.name)!)
 }
 

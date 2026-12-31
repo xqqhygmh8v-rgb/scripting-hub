@@ -2,6 +2,7 @@ export type WeekStart = 'sunday' | 'monday'
 
 export type CalendarSettings = {
   background: string
+  darkBackground: string
   weekStart: WeekStart
   fontScale: number
   fontWeightStep: number
@@ -13,6 +14,7 @@ export const DARK_BACKGROUND = '#17171A'
 
 export const DEFAULT_SETTINGS: CalendarSettings = {
   background: '#F8F8FA',
+  darkBackground: DARK_BACKGROUND,
   weekStart: 'sunday',
   fontScale: 1,
   fontWeightStep: -1,
@@ -53,16 +55,31 @@ export function readSettings(): CalendarSettings {
   } catch (error) {
     console.error(error)
   }
+  const savedBackground =
+    typeof saved.background === 'string' && saved.background.trim()
+      ? saved.background
+      : DEFAULT_SETTINGS.background
+  const savedDarkBackground =
+    typeof saved.darkBackground === 'string'
+      ? saved.darkBackground.trim()
+      : ''
+  const followSystemDark = saved.followSystemDark !== false
+  const legacyDarkSelection =
+    !savedDarkBackground &&
+    followSystemDark &&
+    savedBackground.trim().toLowerCase() === DARK_BACKGROUND.toLowerCase()
   return {
-    background:
-      typeof saved.background === 'string' && saved.background.trim()
-        ? saved.background
-        : DEFAULT_SETTINGS.background,
+    background: legacyDarkSelection
+      ? DEFAULT_SETTINGS.background
+      : savedBackground,
+    darkBackground: legacyDarkSelection
+      ? savedBackground
+      : savedDarkBackground || DEFAULT_SETTINGS.darkBackground,
     weekStart: saved.weekStart === 'monday' ? 'monday' : 'sunday',
     fontScale: normalizeFontScale(saved.fontScale),
     fontWeightStep: normalizeFontWeightStep(saved.fontWeightStep),
     showIntlFestivals: saved.showIntlFestivals !== false,
-    followSystemDark: saved.followSystemDark !== false
+    followSystemDark
   }
 }
 

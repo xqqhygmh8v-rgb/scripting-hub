@@ -1,4 +1,26 @@
+export type CalendarColor =
+  | string
+  | {
+      light: string
+      dark: string
+    }
+
 export type CalendarPalette = {
+  ink: CalendarColor
+  header: CalendarColor
+  muted: CalendarColor
+  faint: CalendarColor
+  outside: CalendarColor
+  weekend: CalendarColor
+  event: CalendarColor
+  eventDot: CalendarColor
+  red: CalendarColor
+  selected: CalendarColor
+  work: CalendarColor
+  white: CalendarColor
+}
+
+export type StaticCalendarPalette = {
   ink: string
   header: string
   muted: string
@@ -33,7 +55,7 @@ export function shiftWeight(base: string, step: number) {
   return WEIGHT_STEPS[next]
 }
 
-const LIGHT_PALETTE: CalendarPalette = {
+const LIGHT_PALETTE: StaticCalendarPalette = {
   ink: '#2F2F34',
   header: 'rgba(28,28,30,0.84)',
   muted: '#707075',
@@ -48,7 +70,7 @@ const LIGHT_PALETTE: CalendarPalette = {
   white: '#FFFFFF'
 }
 
-const DARK_PALETTE: CalendarPalette = {
+const DARK_PALETTE: StaticCalendarPalette = {
   ink: 'rgba(246,246,247,0.92)',
   header: 'rgba(246,246,247,0.88)',
   muted: 'rgba(246,246,247,0.64)',
@@ -112,8 +134,32 @@ function parseRgb(color: string): [number, number, number] | null {
   return null
 }
 
-export function paletteFor(background: string): CalendarPalette {
+export function paletteFor(background: string): StaticCalendarPalette {
   const rgb = parseRgb(background) ?? [248, 248, 250]
   const luminance = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
   return luminance < 0.48 ? DARK_PALETTE : LIGHT_PALETTE
+}
+
+export function adaptivePalette(
+  light: StaticCalendarPalette,
+  dark: StaticCalendarPalette
+): CalendarPalette {
+  const adapt = (lightColor: string, darkColor: string): CalendarColor => ({
+    light: lightColor,
+    dark: darkColor
+  })
+  return {
+    ink: adapt(light.ink, dark.ink),
+    header: adapt(light.header, dark.header),
+    muted: adapt(light.muted, dark.muted),
+    faint: adapt(light.faint, dark.faint),
+    outside: adapt(light.outside, dark.outside),
+    weekend: adapt(light.weekend, dark.weekend),
+    event: adapt(light.event, dark.event),
+    eventDot: adapt(light.eventDot, dark.eventDot),
+    red: adapt(light.red, dark.red),
+    selected: adapt(light.selected, dark.selected),
+    work: adapt(light.work, dark.work),
+    white: adapt(light.white, dark.white)
+  }
 }

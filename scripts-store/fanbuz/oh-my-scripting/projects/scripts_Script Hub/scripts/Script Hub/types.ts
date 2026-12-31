@@ -27,6 +27,9 @@ export type Entry = {
   path?: string
   sourceUrl?: string
   registryOrigin?: string
+  commitSha?: string
+  sha256?: string
+  packageSha256?: string
   packageUrl?: string
   downloadUrl?: string
   readmeUrl?: string
@@ -68,6 +71,7 @@ export type Snapshot = { entries: Entry[]; refreshedAt: number; fromOfficial?: b
 
 export type LocalScript = {
   name: string
+  directory?: string
   displayName?: string
   localizedNames: Localized
   version?: string
@@ -87,9 +91,12 @@ export type Filter = "all" | "official" | "thirdParty" | "widgets" | "custom" | 
 
 export type PendingImport = {
   canonicalId: string
+  sourceId?: string
+  scope?: "local" | "icloud"
   localName: string
   previousVersion?: string
   existed: boolean
+  skipBinding?: boolean
   recordId?: string
   at?: number
 }
@@ -103,19 +110,21 @@ export type InstallRecord = {
   icon?: string
   color?: string
   author: Author
-  action: "install" | "update"
+  action: "install" | "update" | "uninstall"
   fromVersion?: string
   targetVersion?: string
   at: number
-  status: "launched" | "verified" | "abandoned"
+  status: "launched" | "verified" | "abandoned" | "uninstalled"
 }
 
 export type Settings = {
   sources: Source[]
   favorites: string[]
   bindings: Record<string, string>
+  bindingIdentities?: Record<string, string>
   pending: PendingImport[]
   access: "off" | "enabled" | "denied"
+  accessRequestedAt?: number
   fileAccessEnabled: boolean
   sort: Sort
   filter: Filter

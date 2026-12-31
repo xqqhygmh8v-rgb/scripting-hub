@@ -54,6 +54,33 @@ export function remember820(x:External820,started:number,epoch:string,stats:any,
  const old=get(hint820)
  if(old?.at>started)return
  const split=x.path820.some(i=>i.name==='常规组')
+ // Local timeouts have no server acknowledgement. Never retry them in
+ // this invocation. Two consecutive external misses can change the next
+ // independent scan, provided no full result superseded the first miss.
+ const first=x.path820[0]
+ if(!saved&&full525()&&x.path820.length===1&&first.name==='单查'&&
+    ['等待响应超时','正文超时'].includes(first.outcome)&&x.tunnel820&&x.scope820){
+   const repeat=old?.local839&&old.at<started&&old.epoch===epoch&&old.tunnel===x.tunnel820&&
+     old.scope===x.scope820&&old.ne===x.ne820&&recent(old.at,1200000)&&
+     !(get('part520.stats')?.at>=old.at)&&!beforeReset(old.at)&&!hidden521(old.at)
+   if(old?.failed821&&x.decision820==='双路冷却，仅单查')return
+   memo(hint820,{at:started,since:repeat?old.at:started,epoch,tunnel:x.tunnel820,
+     scope:x.scope820,ne:x.ne820,local839:true,alternate839:!!repeat})
+   return
+ }
+ // A confirmed remote miss during the single-only cooldown buys ONE
+ // grouped turn. Do not extend the cooldown, retry an unacknowledged read,
+ // or suppress single reads indefinitely when both strategies fail.
+ if(!saved&&old?.failed821&&old.at===x.failedAt822){
+   if(x.decision820==='双路冷却，仅单查'&&remoteTimeout820(x.remote820)){
+     if(!old.tried839)memo(hint820,{...old,at:started,alternate839:true})
+     return
+   }
+   if(x.decision820==='冷却单查再超时，分组复查'){
+     memo(hint820,{...old,at:started,alternate839:false,tried839:true})
+     return
+   }
+ }
  // A completed remote failure in both plans cannot justify another
  // identical pair on every trigger. One primary still runs every time.
  if(!saved&&split&&x.path820.length>=2&&x.path820.every(i=>remoteTimeout820(i.outcome))){
@@ -61,7 +88,6 @@ export function remember820(x:External820,started:number,epoch:string,stats:any,
    x.decision820='双路超时，登记冷却（新统计可解除）'
    return
  }
- if(!saved&&old?.failed821&&x.decision820==='双路冷却，仅单查'&&remoteTimeout820(x.remote820))return
  const ok=saved&&stats?.split553&&stats.kind525==='all'
  const retry=!split&&x.decision820==='下轮分组'
  if(!ok&&!retry){if(old&&old.tunnel===x.tunnel820&&old.scope===x.scope820)memo(hint820,null);return}
@@ -101,7 +127,8 @@ async function splitStats553(until:string,end:number,epoch:string,maintenance:bo
    current820(x,at,epoch,end)
    return [first,second]
  }
- const pair=ext?await serial(ext):await Promise.all([readPart(all525.slice(0,2)),readPart(['doh'])])
+ const ordered=ext||(probe?.serial839?probe.alternate839:undefined)
+ const pair=ordered?await serial(ordered):await Promise.all([readPart(all525.slice(0,2)),readPart(['doh'])])
  const failure=pair.find(x=>x.fault==='读取超时')||pair.find(x=>x.fault)
  if(failure)throw Error(failure.fault)
  const [a,b]=pair.map(x=>x.data)
@@ -160,8 +187,8 @@ export function slow560(started:number,epoch:string,splitFailed=false,shortRepai
    ...(window730==='long'&&!splitFailed?{longSingle730:true}:{})})
 }
 
-type Probe816={split:boolean,oneShot?:boolean,priorWrite730?:number,confirm740?:(at:number,firstAfter?:number)=>Promise<boolean>,
-   chain?:string[],query?:boolean,recover?:boolean,busy818?:string,external?:import('./client').Read819}
+type Probe816={gap836?:number,split:boolean,oneShot?:boolean,priorWrite730?:number,confirm740?:(at:number,firstAfter?:number)=>Promise<boolean>,
+   alternate839?:External820,serial839?:boolean,chain?:string[],query?:boolean,recover?:boolean,busy818?:string,external?:import('./client').Read819}
 export async function stats525(started:number,end:number,maintenance=false,probe?:Probe816,previous?:any){
  // Only a primary may take priority over an admitted auxiliary request.
  // Revoke its result without waiting for its transport or stealing another
@@ -258,6 +285,17 @@ async function primary818(started:number,end:number,maintenance=false,probe?:Pro
    const usable=Number.isSafeInteger(last?.since)&&last.since<=last.at&&last?.epoch===epoch&&last.at<started&&recent(last.since,1200000)&&
      !hidden521(last.at)&&!beforeReset(last.at)&&last.tunnel===ext.tunnel820&&last.scope===ext.scope820&&
      (last.ne==null||ext.ne820==null||last.ne===ext.ne820)
+   if(!usable&&probe?.gap836&&end-Date.now()>=6500&&ext.guard?.()&&get('partial520')?.at===probe.gap836&&
+      get('part520.stats')?.at===previous?.at510&&get('basic451')?.started===previous?.at510){
+     current820(ext,started,epoch,end)
+     ext.decision820='间断后分组恢复'
+     return split()
+   }
+   if(usable&&last.local839&&last.ne===ext.ne820&&last.alternate839&&end-Date.now()>=6500&&
+      !(get('part520.stats')?.at>=last.since)&&!beforeReset(last.since)&&!hidden521(last.since)){
+     ext.decision820='连续读取超时，跨轮分组'
+     return split()
+   }
    const newer822=usable&&last.failed821?get('part520.stats')?.at:undefined
    if(last?.failed821){
      ext.failedAt822=Number.isSafeInteger(last.at)?last.at:undefined
@@ -266,8 +304,13 @@ async function primary818(started:number,end:number,maintenance=false,probe?:Pro
      if(newer822>last.at)ext.newAt822=newer822
    }
    if(usable&&last.failed821&&!(newer822>last.at)){
+     if(last.alternate839&&!last.tried839&&last.ne===ext.ne820&&end-Date.now()>=6500&&
+        !(get('part520.stats')?.at>last.since)&&!beforeReset(last.since)&&!hidden521(last.since)){
+       ext.decision820='冷却单查再超时，分组复查'
+       return split()
+     }
      ext.decision820='双路冷却，仅单查'
-   }else if(usable&&!last.failed821&&end-Date.now()>=2000){
+   }else if(usable&&!last.failed821&&!last.local839&&end-Date.now()>=2000){
      ext.decision820='沿用分组'
      return split()
    }
@@ -323,6 +366,12 @@ async function primary818(started:number,end:number,maintenance=false,probe?:Pro
      delayed740=current?.at===hint.at&&current.epoch===epoch&&current.splitFailed===hint.splitFailed&&
        recent(lateAt740,2100000)&&end-Date.now()>=(maintenance?3150:2050)
    }
+ }
+ if(!maintenance&&adaptive&&kind==='all'&&probe?.alternate839?.guard?.()&&
+    !probe.external&&!probe.oneShot&&!probe.recover&&!longSplit740&&(!retry||!recent(previous.at510,1800000))&&!measured&&!delayed740&&
+    !(hint?.splitFailed&&hint.epoch===epoch&&hint.at>=previous.at510)&&end-Date.now()>=1800){
+   probe.serial839=true
+   return split()
  }
  if(!probe?.external&&!probe?.recover&&!longSplit740&&(retry&&!preferSingle730||measured||delayed740)&&end-Date.now()>=(maintenance?2000:1800)){
    try{

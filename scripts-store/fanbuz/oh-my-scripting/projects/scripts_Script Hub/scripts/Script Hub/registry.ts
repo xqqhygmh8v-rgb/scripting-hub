@@ -1,10 +1,11 @@
 import {
   cleanUrl, ENTRY_LIMIT, encodePath, fetchJsonSafe, githubInstallUrl, githubLocation, gitRef,
-  HttpError, INDEX_LIMIT, METADATA_LIMIT, object, readAuthor, readLabels, readLocalized, repoPath,
+  HttpError, inBackground, INDEX_LIMIT, matchesRelease, METADATA_LIMIT, object, readAuthor, readLabels, readLocalized, repoPath,
   repository, sameOriginUrl, sanitizeDisplayText, sanitizeMultilineText, stableId, systemColorNames,
 } from "./safe"
-import { loadCooldown, loadReleaseCache, recentTimestamp, saveCooldown, saveReleaseCache } from "./store"
-import type { Asset } from "./store"
+import { loadClearedAt, loadCooldown, loadPeaks, loadReleaseCache, recentTimestamp, saveCooldown, savePeaks, saveReleaseCache } from "./store"
+import { compareVersions } from "./installed"
+import type { Asset, Peaks } from "./store"
 import { OFFICIAL_ID } from "./types"
 import type { Entry, ReleaseRecord, Snapshot, Source, Trust } from "./types"
 
@@ -13,11 +14,17 @@ const OFFICIAL_URLS = [
   "https://raw.githubusercontent.com/ScriptingApp/scripts/registry/registry.json",
   "https://github.com/ScriptingApp/scripts/releases/latest/download/registry.json",
 ]
+const STATS_URL = "https://raw.githubusercontent.com/fanbuz/oh-my-scripting/stats/downloads.json"
 const RELEASE_TTL = 4 * 60 * 60 * 1000
 const MAX_COOLDOWN = 60 * 60 * 1000
 // GitHub allows 60 anonymous requests an hour, shared with the user’s own sources.
 const PEAK_REPO_LIMIT = 30
-const officialHosts = new Set(["raw.githubusercontent.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"])
+export const officialHosts = new Set(["raw.githubusercontent.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"])
+
+export function sourceTitle(source: Source) {
+  if (source.kind === "registry") return cleanUrl(source.url)?.host
+  return source.ref === "HEAD" ? source.repo : `${source.repo} · ${sanitizeDisplayText(source.ref)}`
+}
 
 export function parseSource(input: string): Source | undefined {
   const shortened = repository(input.trim())
@@ -73,6 +80,10 @@ function trustOf(value: unknown, sourceId: string): Trust {
   return value === "official" || value === "community" ? value : "unverified"
 }
 
+export function checksum(value: unknown, length = 64) {
+  return typeof value === "string" && value.length === length && /^[a-f0-9]+$/.test(value) ? value : undefined
+}
+
 export function normalizeEntry(value: unknown, sourceId: string, github?: { repo: string; ref: string; path: string }, registryOrigin?: string): Entry | undefined {
   const item = object(value)
   const name = sanitizeDisplayText(item.name)
@@ -91,6 +102,7 @@ export function normalizeEntry(value: unknown, sourceId: string, github?: { repo
   const icon = object(item.icon)
   const symbol = sanitizeDisplayText(icon.symbol ?? item.icon, 80)
   const changes = object(item.accessChanges)
+  const packageUrl = githubInstallUrl(object(item.package).url, repo, "asset")?.href
   const downloadCount = count(item.downloadCount)
   return {
     canonicalId, sourceId, name, slug, repo, ref, path,
@@ -106,7 +118,11 @@ export function normalizeEntry(value: unknown, sourceId: string, github?: { repo
     sourceUrl: githubInstallUrl(source?.href, repo, "source")?.href
       ?? (item.repo == null && !repo ? sameOriginUrl(source?.href, registryOrigin)?.href : undefined),
     registryOrigin,
-    packageUrl: githubInstallUrl(object(item.package).url, repo, "asset")?.href,
+    ...(sourceId === OFFICIAL_ID ? {
+      commitSha: checksum(item.commitSha, 40), sha256: checksum(item.sha256),
+      packageSha256: checksum(packageUrl ? object(item.package).sha256 : item.packageSha256),
+    } : {}),
+    packageUrl,
     downloadUrl: githubInstallUrl(item.downloadUrl, repo, "asset")?.href,
     readmeUrl: cleanUrl(item.readmeUrl)?.href,
     homepage: cleanUrl(item.homepage ?? item.repoHomepage)?.href,
@@ -151,11 +167,12 @@ function indexEntries(value: unknown): unknown[] {
   return entries.slice(0, ENTRY_LIMIT)
 }
 
-function registryEntries(value: unknown, id: string, origin?: string): Entry[] {
-  return deduplicate(indexEntries(value).flatMap((item) => {
+async function registryEntries(value: unknown, id: string, origin?: string): Promise<Entry[]> {
+  const items = indexEntries(value)
+  return inBackground(() => deduplicate(items.flatMap((item) => {
     const entry = normalizeEntry(item, id, undefined, origin)
     return entry ? [entry] : []
-  }))
+  })))
 }
 
 function snapshot(entries: Entry[], notice?: Snapshot["notice"]): Snapshot {
@@ -163,7 +180,41 @@ function snapshot(entries: Entry[], notice?: Snapshot["notice"]): Snapshot {
   return { entries, refreshedAt: Date.now(), notice }
 }
 
+async function fetchPeaks(): Promise<Peaks | undefined> {
+  const data = object(await fetchJsonSafe(STATS_URL, {
+    maxBytes: METADATA_LIMIT, allowUrl: (url) => url.href === STATS_URL,
+  }))
+  if (data.schemaVersion !== 1) return
+  const peaks: Peaks = {}
+  for (const [repo, scripts] of Object.entries(object(data.scripts))) {
+    if (!repository(repo)) return
+    const counts: [string, number][] = []
+    for (const [key, item] of Object.entries(object(scripts))) {
+      const peak = object(item).peak
+      if (!key || typeof peak !== "number" || !Number.isSafeInteger(peak) || peak < 0) return
+      counts.push([key, peak])
+    }
+    if (!counts.length) return
+    peaks[repo.toLowerCase()] = Object.fromEntries(counts)
+  }
+  return Object.keys(peaks).length ? peaks : undefined
+}
+
+// Start the deadline only once the registry arrives. Late responses never write to storage.
+async function waitForPeaks(request: Promise<Peaks | undefined>) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([request, new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), 1500)
+    })])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export async function loadOfficial(): Promise<Snapshot> {
+  const clearedAt = loadClearedAt()
+  const stats = fetchPeaks().catch(() => undefined)
   let lastError: unknown
   for (const url of OFFICIAL_URLS) {
     try {
@@ -171,7 +222,12 @@ export async function loadOfficial(): Promise<Snapshot> {
         maxBytes: INDEX_LIMIT,
         allowUrl: (target) => !target.port && officialHosts.has(target.hostname),
       })
-      return withCachedPeaks(snapshot(registryEntries(value, OFFICIAL_ID)))
+      const [entries, peaks] = await Promise.all([registryEntries(value, OFFICIAL_ID), waitForPeaks(stats)])
+      const official = snapshot(entries)
+      if (peaks && loadClearedAt() === clearedAt) {
+        try { savePeaks(peaks) } catch {}
+      }
+      return withCachedPeaks(official, peaks)
     } catch (error) {
       lastError = error
     }
@@ -196,9 +252,38 @@ async function inGroups<T, U>(values: T[], work: (value: T) => Promise<U>): Prom
   return results
 }
 
-type Releases = { assets: Asset[]; notesByTag: Record<string, string>; notice?: Snapshot["notice"] }
+type Releases = { fetchedAt?: number; assets: Asset[]; notesByTag: Record<string, string>; notice?: Snapshot["notice"] }
 const releaseRequests = new Map<string, Promise<Releases>>()
 let githubCooldown = 0
+let reserveUntil = 0
+
+// Leave the last few anonymous requests for installing scripts.
+function trackQuota(headers: { get(name: string): string | null }) {
+  const remaining = headers.get("x-ratelimit-remaining")
+  if (!remaining || !Number.isFinite(Number(remaining)) || Number(remaining) > 15) return
+  const now = Date.now()
+  const reset = Number(headers.get("x-ratelimit-reset")) * 1000
+  reserveUntil = reset > now ? Math.min(reset, now + MAX_COOLDOWN) : now + MAX_COOLDOWN
+}
+
+export async function githubJson(address: string) {
+  const now = Date.now()
+  const cooldown = Math.max(...[githubCooldown, loadCooldown()].filter((until) => until <= now + MAX_COOLDOWN))
+  if (now < cooldown) throw new HttpError(429)
+  try {
+    return await fetchJsonSafe(address, {
+      maxBytes: INDEX_LIMIT, onHeaders: trackQuota,
+      allowUrl: (url) => url.href === address, allowRedirect: () => false,
+    })
+  } catch (error) {
+    if (error instanceof HttpError && (error.status === 403 || error.status === 429)) {
+      const failedAt = Date.now()
+      githubCooldown = Math.min(Math.max(failedAt + 60_000, (error.rateLimitReset ?? 0) * 1000), failedAt + MAX_COOLDOWN)
+      saveCooldown(githubCooldown)
+    }
+    throw error
+  }
+}
 
 function releasesFor(repo: string, cache?: ReturnType<typeof loadReleaseCache>) {
   const key = repo.toLowerCase()
@@ -215,15 +300,9 @@ async function loadReleases(repo: string, key: string, cache?: ReturnType<typeof
   const fetchedAt = recentTimestamp(old?.fetchedAt, now)
   if (old && fetchedAt !== undefined && now - fetchedAt < RELEASE_TTL) return old
   const cached = { assets: old?.assets ?? [], notesByTag: old?.notesByTag ?? {} }
-  const cooldown = Math.max(githubCooldown <= now + MAX_COOLDOWN ? githubCooldown : 0, loadCooldown() <= now + MAX_COOLDOWN ? loadCooldown() : 0)
-  if (now < cooldown) return { ...cached, notice: "rateLimited" }
-  const endpoint = new URL(`https://api.github.com/repos/${repo}/releases?per_page=20`)
+  if (cache && now < reserveUntil) return cached
   try {
-    const body = await fetchJsonSafe(endpoint.href, {
-      maxBytes: INDEX_LIMIT,
-      allowUrl: (url) => url.href === endpoint.href,
-      allowRedirect: () => false,
-    })
+    const body = await githubJson(`https://api.github.com/repos/${repo}/releases?per_page=20`)
     if (!Array.isArray(body)) throw new Error("Missing releases array")
     const notes = new Map<string, string>()
     const packageName = /\.(?:scripting|zip)$/i
@@ -248,13 +327,11 @@ async function loadReleases(repo: string, key: string, cache?: ReturnType<typeof
       })
     })
     const result = { fetchedAt: Date.now(), assets, notesByTag: Object.fromEntries(notes) }
+    if (cache) return result
     const saved = saveReleaseCache({ ...loadReleaseCache(), [key]: result })
     return { ...result, notice: saved ? undefined : "releaseUnavailable" }
   } catch (error) {
     if (error instanceof HttpError && (error.status === 403 || error.status === 429)) {
-      const failNow = Date.now()
-      githubCooldown = Math.min(Math.max(failNow + 60_000, (error.rateLimitReset ?? 0) * 1000), failNow + MAX_COOLDOWN)
-      saveCooldown(githubCooldown)
       return { ...cached, notice: "rateLimited" }
     }
     return { ...cached, notice: "releaseUnavailable" }
@@ -262,17 +339,29 @@ async function loadReleases(repo: string, key: string, cache?: ReturnType<typeof
 }
 
 const assetKey = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, "-")
+const assetStem = (name: string) => assetKey(name.replace(/\.(?:scripting|zip)$/i, ""))
+const unversioned = (stem: string) => stem.replace(/-v\d+(?:\.\d+)+(?:-[a-z0-9.-]+)?$/, "")
+
+// Never attribute a shared alias to two scripts in the same repository.
+function assetMatcher(entries: Entry[]) {
+  const aliases = new Map<string, number>()
+  entries.forEach((entry, index) => {
+    for (const name of [entry.slug, entry.name, entry.path?.split("/").at(-1)]) {
+      if (!name) continue
+      const key = assetKey(name)
+      const previous = aliases.get(key)
+      aliases.set(key, previous === undefined || previous === index ? index : -1)
+    }
+  })
+  return (stem: string) => aliases.get(stem) ?? aliases.get(unversioned(stem)) ?? -1
+}
+
 export function addReleaseAssets(entries: Entry[], assets: Asset[], notesByTag: Record<string, string> = {}): Entry[] {
-  const keys = entries.map((entry) => new Set([entry.slug, entry.name, entry.path?.split("/").at(-1) ?? ""].map(assetKey)))
+  const match = assetMatcher(entries)
   const assigned = new Map<number, Asset[]>()
   for (const asset of assets) {
-    const stem = assetKey(asset.name.replace(/\.(?:scripting|zip)$/i, ""))
-    const find = (key: string) => keys.flatMap((names, index) => names.has(key) ? [index] : [])
-    const exact = find(stem)
-    const unversioned = stem.replace(/-v\d+(?:\.\d+)+(?:-[a-z0-9.-]+)?$/, "")
-    const candidates = exact.length || stem === unversioned ? exact : find(unversioned)
-    if (candidates.length !== 1) continue
-    const index = candidates[0]
+    const index = match(assetStem(asset.name))
+    if (index < 0) continue
     const choices = assigned.get(index) ?? []
     choices.push(asset)
     assigned.set(index, choices)
@@ -280,10 +369,8 @@ export function addReleaseAssets(entries: Entry[], assets: Asset[], notesByTag: 
   const notesFor = (asset: Asset) => asset.singleAsset && Object.hasOwn(notesByTag, asset.tag) ? notesByTag[asset.tag] : undefined
   return entries.map((entry, index) => {
     const choices = assigned.get(index) ?? []
-    const version = entry.version?.replace(/^v/i, "")
-    const versioned = version && choices.find((asset) => asset.tag === version || asset.tag === `v${version}` || asset.tag.endsWith(`-v${version}`))
-    const asset = versioned || choices[0]
-    if (!asset) return entry
+    if (!choices.length) return entry
+    const asset = choices.find((item) => matchesRelease(entry.version, entry.ref, item.tag))
     const byTag = new Map<string, Asset>()
     for (const choice of choices) {
       if (!byTag.has(choice.tag)) byTag.set(choice.tag, choice)
@@ -297,26 +384,45 @@ export function addReleaseAssets(entries: Entry[], assets: Asset[], notesByTag: 
       size: release.size, notes: notesFor(release),
     }))
     return {
-      ...entry, downloadUrl: asset.url, releaseTag: asset.tag, releasePublishedAt: asset.publishedAt,
-      packageSize: asset.size ?? entry.packageSize, releaseNotes: notesFor(asset) ?? entry.releaseNotes, installMethod: "release",
+      ...entry, downloadUrl: asset?.url, releaseTag: asset?.tag, releasePublishedAt: asset?.publishedAt,
+      packageSize: asset?.size, releaseNotes: asset ? notesFor(asset) ?? entry.releaseNotes : undefined,
+      installMethod: asset ? "release" : "source",
       downloadCount, downloadScope: releases.length > 1 && downloadCount > 0 ? "peak" : "release",
       releaseHistory,
-      updatedAt: entry.updatedAt ?? asset.publishedAt,
+      updatedAt: entry.updatedAt ?? asset?.publishedAt,
     }
   })
 }
 
 // The registry only counts the release it links to, so every new version starts again from zero.
-function addPeaks(official: Snapshot, assetsByRepo: Map<string, Asset[]>): Snapshot {
+function addPeaks(official: Snapshot, assetsByRepo: Map<string, Asset[]>, summary: Peaks = {}): Snapshot {
   const peaks = new Map<string, number>()
-  for (const [repo, assets] of assetsByRepo) {
-    const entries = official.entries.filter((entry) => entry.repo?.toLowerCase() === repo)
-    for (const { canonicalId, downloadCount } of addReleaseAssets(entries, assets)) peaks.set(canonicalId, downloadCount)
+  const byRepo = new Map<string, Entry[]>()
+  for (const entry of official.entries) {
+    const repo = entry.repo?.toLowerCase()
+    if (!repo || (!assetsByRepo.has(repo) && !summary[repo])) continue
+    const group = byRepo.get(repo) ?? []
+    group.push(entry)
+    byRepo.set(repo, group)
+  }
+  for (const [repo, group] of byRepo) {
+    const match = assetMatcher(group)
+    function record(key: string, downloads: number) {
+      const entry = group[match(key)]
+      if (!entry || !Number.isSafeInteger(downloads) || downloads < 0) return
+      peaks.set(entry.canonicalId, Math.max(peaks.get(entry.canonicalId) ?? 0, downloads))
+    }
+    for (const [key, peak] of Object.entries(summary[repo] ?? {})) record(key, peak)
+    for (const asset of assetsByRepo.get(repo) ?? []) {
+      if (typeof asset?.name === "string") record(assetStem(asset.name), asset.downloads)
+    }
   }
   let changed = false
   const entries = official.entries.map((entry) => {
-    const downloadCount = peaks.get(entry.canonicalId) ?? 0
-    if (downloadCount <= entry.downloadCount) return entry
+    const peak = peaks.get(entry.canonicalId)
+    if (peak === undefined) return entry
+    const downloadCount = Math.max(peak, entry.downloadCount)
+    if (downloadCount === entry.downloadCount && entry.downloadScope === "peak") return entry
     changed = true
     return { ...entry, downloadCount, downloadScope: "peak" as const }
   })
@@ -329,21 +435,38 @@ const releaseRepos = (official: Snapshot) =>
   [...new Set([...official.entries.filter((entry) => entry.releaseTag), ...official.entries]
     .flatMap(({ repo }) => repo ? [repo.toLowerCase()] : []))].slice(0, PEAK_REPO_LIMIT)
 
-function withCachedPeaks(official: Snapshot): Snapshot {
+function withCachedPeaks(official: Snapshot, summary?: Peaks): Snapshot {
+  const assets = new Map<string, Asset[]>()
   try {
-    const cache = loadReleaseCache()
-    return addPeaks(official, new Map(releaseRepos(official).flatMap((repo) =>
-      Object.hasOwn(cache, repo) ? [[repo, cache[repo].assets] as const] : [])))
-  } catch {
-    return official
-  }
+    summary ??= loadPeaks()
+  } catch {}
+  try {
+    for (const [repo, release] of Object.entries(loadReleaseCache())) {
+      if (Array.isArray(release?.assets) && release.assets.length) assets.set(repo, release.assets)
+    }
+  } catch {}
+  return addPeaks(official, assets, summary)
 }
 
 /** Counts the busiest of the recent releases. Returns the same snapshot when there is nothing to change. */
-export async function withReleasePeaks(official: Snapshot): Promise<Snapshot> {
+export async function withReleasePeaks(official: Snapshot, isStale?: () => boolean): Promise<Snapshot> {
   // Read the shared cache once per batch. Writes still merge with the latest persisted data.
   const cache = loadReleaseCache()
-  const results = await inGroups(releaseRepos(official), async (repo) => [repo, (await releasesFor(repo, cache)).assets] as const)
+  const fetched: typeof cache = {}
+  const results = await inGroups(releaseRepos(official), async (repo) => {
+    if (isStale?.()) return [repo, [] as Asset[]] as const
+    const { fetchedAt, assets, notesByTag } = await releasesFor(repo, cache)
+    if (fetchedAt && fetchedAt !== cache[repo]?.fetchedAt) fetched[repo] = { fetchedAt, assets, notesByTag }
+    return [repo, assets] as const
+  })
+  if (isStale?.()) return official
+  if (Object.keys(fetched).length) {
+    const latest = loadReleaseCache()
+    for (const [repo, release] of Object.entries(fetched)) {
+      if ((latest[repo]?.fetchedAt ?? 0) < release.fetchedAt) latest[repo] = release
+    }
+    if (!isStale?.()) saveReleaseCache(latest)
+  }
   const updated = addPeaks(official, new Map(results.flatMap((result) => result.status === "fulfilled" ? [result.value] : [])))
   // The index cache keeps the newer snapshot, so this one has to count as newer than the one it replaces.
   return updated === official ? official : { ...updated, refreshedAt: official.refreshedAt + 1 }
@@ -354,7 +477,7 @@ async function loadGitHub(source: Extract<Source, { kind: "github" }>, official:
   const cached = official.filter((entry) => entry.repo?.toLowerCase() === repo.toLowerCase() && (ref === "HEAD" || entry.ref === ref))
   if (cached.length && !force && (!previous || previous.fromOfficial)) {
     return { ...snapshot(cached.map((entry) => ({
-      ...entry, sourceId: id, trust: "custom",
+      ...entry, sourceId: id, trust: "custom", commitSha: undefined, sha256: undefined, packageSha256: undefined,
       canonicalId: entry.path ? `github:${repo.toLowerCase()}:${entry.path}` : stableId("custom", id, entry.slug),
     }))), fromOfficial: true }
   }
@@ -417,17 +540,46 @@ async function loadGitHub(source: Extract<Source, { kind: "github" }>, official:
 export async function loadSource(source: Source, official: Entry[], force = false, previous?: Snapshot): Promise<Snapshot> {
   if (source.kind === "github") return loadGitHub(source, official, force, previous)
   const value = await fetchJsonSafe(source.url, { maxBytes: INDEX_LIMIT })
-  return snapshot(registryEntries(value, source.id, cleanUrl(source.url)?.origin))
+  return snapshot(await registryEntries(value, source.id, cleanUrl(source.url)?.origin))
 }
 
 function locationKey(entry: Entry) {
   return entry.repo && entry.path ? stableId(entry.repo.toLowerCase(), entry.path) : undefined
 }
 
+type IndexedOfficial = { entry: Entry; index: number }
+type OfficialIndex = { byId: Map<string, IndexedOfficial>; byLocation: Map<string, IndexedOfficial> }
+const officialIndexes = new WeakMap<Entry[], OfficialIndex>()
+
+function getOfficialIndex(official: Entry[]): OfficialIndex {
+  let index = officialIndexes.get(official)
+  if (!index) {
+    const byId = new Map<string, IndexedOfficial>()
+    const byLocation = new Map<string, IndexedOfficial>()
+    for (let i = 0; i < official.length; i++) {
+      const item = official[i]
+      const indexed: IndexedOfficial = { entry: item, index: i }
+      if (!byId.has(item.canonicalId)) byId.set(item.canonicalId, indexed)
+      const loc = locationKey(item)
+      if (loc && !byLocation.has(loc)) byLocation.set(loc, indexed)
+    }
+    index = { byId, byLocation }
+    officialIndexes.set(official, index)
+  }
+  return index
+}
+
 export function preferredEntry(entry: Entry, official: Entry[]): Entry {
-  if (entry.sourceId === OFFICIAL_ID) return entry
+  if (entry.sourceId === OFFICIAL_ID || !official.length) return entry
+  const index = getOfficialIndex(official)
   const location = locationKey(entry)
-  return official.find((item) => item.canonicalId === entry.canonicalId || (location && locationKey(item) === location)) ?? entry
+  const byId = index.byId.get(entry.canonicalId)
+  const byLoc = location ? index.byLocation.get(location) : undefined
+  const found = byId && byLoc ? (byId.index <= byLoc.index ? byId.entry : byLoc.entry) : (byId ?? byLoc)?.entry
+  if (!found) return entry
+  if (entry.githubVerified && entry.ref && entry.ref !== "HEAD" && entry.ref !== found.ref) return entry
+  if (entry.githubVerified && compareVersions(found.version, entry.version, entry.versionSource).order === -1) return entry
+  return found
 }
 
 export function detailEntry(requested: Entry, official: Entry[]): Entry {
