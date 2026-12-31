@@ -1,6 +1,6 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-30T23:28:36+00:00
+最近同步时间：2026-12-31T05:57:15+00:00
 
 收录 31 个仓库 / 123 个可导入的 Scripting 项目。
 
@@ -15,7 +15,7 @@
 | Icon Library | 26.1226.1 | 管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Itemory | 26.1226.1 | 为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
-| Loon Radar Share 504 | 8.1.2 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 92 | tree |
+| Loon Radar Share 504 | 8.3.6 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 92 | tree |
 | AI 额度看板 | 2.3.8 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | AudioVolume | 2.3.0 | 通过 Core Audio 进程 Tap 和原生音频引擎在 Mac 上调节系统、应用和网页音量。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
@@ -36,7 +36,7 @@
 | TG 贴纸键盘 | 3.0.3 | 导入 Telegram 贴纸包，在自定义键盘中按分组使用。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | Vision OCR | — | 图像文本识别 配合快捷指令使用：https://www.icloud.com/shortcuts/1c7e7ed35e9f42eebb70ea4c0a9d2417 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | WLOC 虚拟定位 | 3.1.0 | 通过 Loopback 调用苹果开发者接口模拟本机定位。界面基于 BlackCCCat 的同名脚本 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
-| WorkBuddy2API | 2.0.9 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| WorkBuddy2API | 2.0.10 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 万象方案助手 | 3.0.4 | 万象方案下载更新 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 今日油价 | 3.0.4 | — | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 回环 | 2.6.12 | 共用配对记录，自动选择 WASM、Python CDTunnel、rsd-sdk 或原生 RSD，为其他脚本提供设备服务。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
@@ -46,7 +46,7 @@
 | 时光纪念 | 3.0.1 | 记录重要的人与日子，用尺寸卡片呈现生日、相识、恋爱和更多珍贵时刻。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 汉典 | 3.0.2 | 汉典 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 睡眠追踪 | 3.1.0 | 读取健康中的睡眠数据，展示趋势统计和小组件。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
-| 翻译器 | 3.2.0 | 支持系统翻译、Apple Intelligence、Google 翻译、DeepL 和自定义 AI 接口。 macOS：直接运行可管理翻译引擎和历史记录。翻译浮窗支持跨应用划词、手动输入、可选的剪贴板自动翻译及流式显示译文。 全局快捷键：右键点击脚本卡片，选择「设置全局快捷键」，录制组合键（如 Option+D），在启动参数中填写以下 JSON： {"action":"translate"} 保持 Scripting 运行，在其他应用中选中文字后按快捷键即可翻译。留空启动参数… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
+| 翻译器 | 3.2.0 | 支持系统翻译、Apple Intelligence、Google 翻译、DeepL 和自定义 AI 接口。 macOS：直接运行可管理翻译引擎和历史记录。翻译浮窗支持跨应用划词、截图识别、手动输入、剪贴板自动翻译（可选）及流式显示译文。 全局快捷键：右键点击脚本卡片，选择「设置全局快捷键」，录制组合键并填写对应的启动参数。保存后点「添加快捷键」配置另一组。 划词翻译（如 Option+D）：{"action":"translate"} 截图翻译（如 Option+S）：{"a… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 43 | tree |
@@ -83,7 +83,7 @@
 | 上班吗 | 1.0.1 | 明天要上班吗？自动算好中国大陆节假日的放假和调休补班，可自定义公司假期与值班，带日历、假期倒计时和桌面小组件。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
 | 价差 | 1.3.1 | App Store 比价：对比 App、内购和订阅在各地区的价格，按汇率换算成同一货币后从低到高排列，带桌面小组件。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择价差（需 Scripting PRO，版本 3.2.1+）。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
 | 壁纸画廊 | 1.0.3 | 浏览必应每日摄影与 Wallhaven 壁纸，全屏预览、收藏，并在桌面画框中换图。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
-| 脚本集市 | 1.2.6 | 浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
+| 脚本集市 | 1.2.7 | 浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。 | [fanbuz/oh-my-scripting](https://github.com/fanbuz/oh-my-scripting) | 5 | tree |
 | BMW MINI Linker | 0.6.41 | Open to install the latest version from Gitee. | [zy5120/BMW-Companion-ScriptingAPP-](https://github.com/zy5120/BMW-Companion-ScriptingAPP-) | 5 | tree |
 | 睡眠统计 | 1.1.0 | 打开脚本选择尺寸和样式。大号组合显示周趋势和本月日历。 | [andukoo/Sleep-Widget](https://github.com/andukoo/Sleep-Widget) | 2 | tree |
 | Discord Prism | 0.4.0 | — | [Crack22/scripting](https://github.com/Crack22/scripting) | 2 | tree |
@@ -116,14 +116,14 @@
 | UsefullWidget | 1.4.0 | Weather and calendar widget converted from the Widgy widget 'Usefull Widget' by @bayy27: 6-day forecast, month calendar and agenda, tap-to-switch tabs, transparent background. | [jickdddd/scripting-](https://github.com/jickdddd/scripting-) | 0 | tree |
 | 日历 | 1.2.5 | 桌面日历小组件：农历、节气、休息与补班。 | [SmallMr/Scripting-Calendar](https://github.com/SmallMr/Scripting-Calendar) | 0 | tree |
 | 网上国网用电 | 1.6.1 | 网上国网小组件：浮岛 / 格栅主题、用电日历、月度汇总与阶梯。 | [SmallMr/Scripting-SGCC](https://github.com/SmallMr/Scripting-SGCC) | 0 | tree |
-| 天气日历 | 1.5.5 | — | [SmallMr/Scripting-WeatherWidget](https://github.com/SmallMr/Scripting-WeatherWidget) | 0 | tree |
 | Muse 用量面板 | 1.3.0 | 桌面与锁屏小组件显示 Muse 每周额度、追加额度、今日/累计 token、逐时逐日趋势、云存储。首次运行选托管方式（免登录托管或 GitHub secret Gist），复制内置提示词发给自己的 Muse，它会实装每小时数据同步并回给你数据地址，粘贴保存即可。 | [sngxpro3/muse-panel-share](https://github.com/sngxpro3/muse-panel-share) | 0 | tree |
-| AI 用量 | 2.82 | 在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
+| AI 用量 | 2.84 | 在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.11.5 | 在桌面和锁屏查看中国电信话费、流量和语音。支持多账号独立展示，桌面区分通用与定向流量，可切换剩余或已用，轻点时间即可刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
 | 汇率 | 1.5.84 | 一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
 | scriptgit | 2.103 | 在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。 | [Wangsc1/scriptgit](https://github.com/Wangsc1/scriptgit) | 0 | tree |
 | DeepSeek用量 | 1.2.3 | DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。 | [xiaoxiangzima/deepseek-usage-widget](https://github.com/xiaoxiangzima/deepseek-usage-widget) | 0 | tree |
-| 健身小组件 Studio | 1.6.10 | 看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。 | [xzzshiyi/FitnessWidgetStudio](https://github.com/xzzshiyi/FitnessWidgetStudio) | 0 | tree |
+| 健身小组件 Studio | 1.7.0 | 看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。 | [xzzshiyi/FitnessWidgetStudio](https://github.com/xzzshiyi/FitnessWidgetStudio) | 0 | tree |
+| Surge Radar | 2.4.2 | Surge 出口核对、四尺寸小组件与应用内概览/测速/诊断/设置。首次运行请保存 Surge 密钥并选择测速组，小组件参数可留空。布局与判定参考 zinhan666/LoonRadar v8.3.6。 | [Yi-r8/SurgeRadar](https://github.com/Yi-r8/SurgeRadar) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
 | 阿里云 CDT 监控 | 1.8.0 | 阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。 | [ZTTYBB/scripting-aliyun-cdt](https://github.com/ZTTYBB/scripting-aliyun-cdt) | 0 | tree |
 

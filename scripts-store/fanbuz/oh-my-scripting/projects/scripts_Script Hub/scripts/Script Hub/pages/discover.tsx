@@ -74,7 +74,7 @@ export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation })
   const { term, searchable, onSubmit, clearSearch } = useCatalogSearch()
   const { page, presented, push, dismiss, onChanged } = useDestination<Destination>()
   const scrollToTop = useRef<(() => void) | undefined>(undefined)
-  const { entries, refreshing, errors, matches, settings, needsReload } = app.data.value
+  const { entries, refreshing, errors, matches, needsReload } = app.data.value
   const error = errors[OFFICIAL_ID]
   const open: OpenEntry = (entry) => push({ entry })
   const browse = (catalog: CatalogOptions) => push({ catalog })
@@ -83,11 +83,7 @@ export function DiscoverPage({ app, home }: { app: Hub; home?: HomeNavigation })
     home?.onOpenInstalled()
   }
   const updatesCount = home ? matches.filter((match) => "status" in match && match.status === "updateAvailable").length : 0
-  const pendingCount = settings.fileAccessEnabled ? settings.pending.length : 0
-  const counts = home ? [
-    updatesCount ? t.homeUpdates(updatesCount) : "",
-    pendingCount ? t.homePending(pendingCount) : "",
-  ].filter(Boolean).join(" · ") : ""
+  const counts = updatesCount ? t.homeUpdates(updatesCount) : ""
   const showNotices = !!home && !term
   const showReload = showNotices && needsReload
   const showCounts = showNotices && !!counts

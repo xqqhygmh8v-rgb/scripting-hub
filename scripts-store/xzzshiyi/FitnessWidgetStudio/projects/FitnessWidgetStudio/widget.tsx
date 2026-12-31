@@ -1,5 +1,5 @@
 /** Actual Home Screen entry; never import the editor or whole artwork/palette library. */
-import { Text, VStack, Widget } from "scripting"
+import { Button, Text, VStack, Widget, ZStack } from "scripting"
 import { DesktopWidget } from "./lib/widgetBody"
 import { needsSystemBackground } from "./lib/appearanceBase"
 import { loadWidgetSelection } from "./lib/widgetStyle"
@@ -26,6 +26,13 @@ async function main() {
       <Text font={16} bold>健身小组件 Studio</Text>
       <Text font={12} foregroundStyle="secondaryLabel">暂时无法加载当前款式，请打开 Studio 后刷新。</Text>
     </VStack>
+  }
+  // The Shortcuts list belongs to this widget instance. Keep the original
+  // tap behavior on older systems, in previews and when the list is empty.
+  if ((Widget.family==="systemSmall" || Widget.family==="systemMedium") && Widget.shortcutCount>0) {
+    view=<Button shortcutIndex={0} buttonStyle="plain" accessibilityHint="运行小组件的第一条快捷指令">
+      <ZStack frame={{maxWidth:"infinity",maxHeight:"infinity"}} contentShape="rect">{view}</ZStack>
+    </Button>
   }
   Widget.present(view,policy)
 }

@@ -9,18 +9,18 @@
   <img src="./radar-800.png" alt="Loon Radar v8.0.0 大号和竖屏超大号，含半幅地图、流量排行、流媒体和 AI 检测进度">
 </picture>
 
-*左侧为大号，右侧为竖屏超大号。效果图使用示例数据。[浅色预览](./radar-800.png) · [深色预览](./radar-dark-800.png)*
+*左侧为大号，右侧为竖屏超大号。图为 v8.0 的设计示意，当前布局、图标和操作见下文。[浅色预览](./radar-800.png) · [深色预览](./radar-dark-800.png)*
 
 [快速开始](#快速开始)　·　[小号与中号](#小号与中号)　·　[应用内界面](#应用内界面)　·　[定时维护](#设置定时维护)　·　[桌面仍显示旧数据](USAGE.md#提交返回后桌面仍旧)
 
-## v8.1.2 更新 · Build 004
+## v8.3.6 更新 · Build 029
 
-- **竖屏标准布局**　保留地图、七行排行和六项服务。长节点名使用独立文本框，避免换行后把相邻名称挤到错误的行。
-- **主统计优先**　常规唤醒拿到新统计后，不再额外等候节点排行。若排行持续落后，脚本会在可用时间内补采，并在符合条件时申请提前复查。[了解排行时间](USAGE.md#竖屏节点流量)
-- **流量核对**　分来源合并和慢查询取得分组小计后，有足够时间就再核实一次总量。核对未完成时保留原采样时间和提示。
-- **刷新诊断**　区分仅调用前登记、实际返回和未确认。仅登记的提交不计入返回率。系统可能延后复查，真机桌面连续自然刷新仍待验证。
+- **大号**在一屏显示流媒体与 AI 两张卡片，共 12 项。服务名称和状态沿同一列排列，较矮的组件自动收紧行距。
+- **竖屏**保留七行排行与六项品牌图标。占比、下载、上传按统一列宽右对齐，待核对的小计用琥珀色提醒。参数填 `media` 可将底部换成流媒体。
+- **出口地图**在定位到期前优先争取复查机会。同一线路的历史样本显示橙点，满两小时或线路无法核实时隐藏。缺图时可从出口右上角进入「复查 IP」。[查看地图说明](USAGE.md#出口-ip-与地图)
+- **刷新与维护**优先使用完整快照，在可用时间内补采排行。外部维护遇到远端查询超时可转分组查询。快捷指令继续使用原脚本，升级无需重建。
 
-**核对刷新**　标题栏的「统计」时间对应请求统计采样。绿色时钟显示隧道运行时长。接口返回后，iOS 仍需调度桌面重绘。若桌面长时间未变，可在「诊断 → 按实例追踪刷新」核对同一实例的画面码。[查看排查步骤](USAGE.md#按实例追踪刷新)
+标题栏的统计时间、IP 时间、测速时间和排行时间各自独立。iOS 决定实际重绘时机。[查看排查步骤](USAGE.md#提交返回后桌面仍旧)
 
 ## 快速开始
 
@@ -37,7 +37,7 @@
 
 ![小号与中号设计效果图，展示测速组、延迟、下载测速、IP 纯净度与服务地区](./compact-800.png)
 
-小号适合快速看延迟和服务地区。中号增加流量、请求和内存统计，也可以在组件参数里填 `ip` 显示精简地图。
+小号适合快速看延迟和服务地区。中号增加流量、请求和内存统计，并显示测速和常用服务。
 
 ## 应用内界面
 
@@ -68,7 +68,7 @@
 | 每天固定时间，例如 08:00 | 快捷指令 → 自动化 → 新建 → 特定时间 → 每天 → 立即运行 → 选择「Loon Radar 维护」并保存。多个时间点可分别添加。 |
 | 每 15 分钟 | 在支持五段 Cron 且能在本机运行快捷指令的工具中，选择「Loon Radar 维护」，填写 `*/15 * * * *` 并启用任务。 |
 
-**脚本里的「15 分钟」只生成表达式并设置逾期提示。** 到点后重读维护记录，再到「诊断 → 维护后各尺寸提交」核对大号和竖屏记录，最后对照桌面快照。维护可能使用蜂窝流量，下载轻测仍需手动点击。iOS 决定桌面实际重绘时间。
+**脚本里的「15 分钟」只生成表达式并设置逾期提示。** 到点后重读维护记录，再到「诊断 → 刷新状态」核对最近采集，最后对照桌面时间。维护可能使用蜂窝流量，下载轻测仍需手动点击。iOS 决定桌面实际重绘时间。
 
 [查看分步设置、常见问题与关闭方法](USAGE.md#可选定时维护)　·　[Apple 个人自动化指南](https://support.apple.com/zh-cn/guide/shortcuts/apdfbdbd7123/ios)
 
@@ -89,7 +89,7 @@
 
 - 收藏上面的固定导入链接。每次发布后重新打开，在 Scripting 中确认导入。升级前请备份个人修改，脚本不主动检查更新。Scripting 远程资源设置见 [使用说明](USAGE.md)。
 - 固定入口跟随 GitHub 标记为 Latest 的正式版。若下载跳转受阻，可用 [main 分支备用包](https://raw.githubusercontent.com/zinhan666/LoonRadar/main/LoonRadar-Share.scripting)，导入前请核对版本。
-- [v8.1.2 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v8.1.2) · [导入指定版 v8.1.2](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.1.2%2FLoonRadar-Share.scripting%22%5D) · [下载 v8.1.2](https://github.com/zinhan666/LoonRadar/releases/download/v8.1.2/LoonRadar-Share.scripting)
+- [v8.3.6 发布说明](https://github.com/zinhan666/LoonRadar/releases/tag/v8.3.6) · [导入指定版 v8.3.6](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fzinhan666%2FLoonRadar%2Freleases%2Fdownload%2Fv8.3.6%2FLoonRadar-Share.scripting%22%5D) · [下载 v8.3.6](https://github.com/zinhan666/LoonRadar/releases/download/v8.3.6/LoonRadar-Share.scripting)
 - 请选择 .scripting 安装包。GitHub 自动生成的 Source code 和 Code → Download ZIP 是仓库源码。平台图标与离线地图均随安装包提供。
 
 <details>
@@ -102,34 +102,9 @@
 </details>
 
 <details>
-<summary>开发者指南与审查清单</summary>
+<summary>开发者验证</summary>
 
-## 建议阅读顺序
-
-| 文件 | 重点 |
-| --- | --- |
-| widget.tsx | 各尺寸入口、共享快照读取、提交与重载 |
-| checks.ts、snapshots.ts | 共享快照、组件取数和提交前复核 |
-| lifecycle.ts、schedule.ts、journal.ts | 启动、调度和按实例记录提交与返回 |
-| maintenance.ts、delivery.ts | 维护和快照交接 |
-| statistics.ts、traffic.ts | 请求统计、直连过滤、节点排行及布局 |
-| platforms.ts、inspection.ts | 分区补测和手动深度检测 |
-| storage.ts、diagnostics.ts | 存储、诊断和版本对比 |
-| radar.tsx | 大号和竖屏超大号布局、平台状态显示 |
-| client.ts | 本机 Loon MCP 调用、策略选择与手动测速 |
-| probes.ts、exit.ts | 平台检测证据、出口及 IP 数据来源 |
-| app_intents.tsx、intent.tsx | 交互按钮、可选维护入口 |
-| index.tsx、script.json | 设置、诊断及脚本元数据 |
-
-## 审查问题
-
-1. 手动刷新与多个尺寸同时启动时，哪些路径会推迟或重复补测和常规刷新？
-2. 逾期恢复对重载失败、未提交、旧快照和并发写入的处理是否正确？
-3. 12 个平台在策略变化后是否只使受影响的缓存失效？区分可达、待验证与实际可用。
-4. 三种时间范围切换、跨日和隧道重连时，下载、上传及百分比能否对账？
-5. 按版本检查快照间隔、中位数、最长断档和启动偏差。区分脚本启动、提交返回和桌面实际显示。
-
-请用文件名、行号、复现条件、预期行为及最小修复建议说明问题。优先使用模拟时钟、模拟 MCP 响应和合成数据。仅凭源码无法确定真机后台唤醒频率。
+使用 Node.js 24 在仓库根目录执行 `node analysis.mjs`。离线用例使用合成数据和模拟时钟。发布包中的脚本与根目录同名源码应逐字节一致，资源文件在包内的 assets 目录中。提交问题时请保留版本、尺寸和各项采样时间，并隐藏个人信息。
 
 </details>
 

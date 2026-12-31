@@ -14,13 +14,16 @@ type Tool = 'loon_request_top' | 'loon_request_list' | 'loon_request_status' | '
 let id = 0
 // Serialize Loon rule simulations across both diagnostics and trend sampling.
 let matchTail480:Promise<void>=Promise.resolve()
-export function read(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-first'|'maintenance-split'|'widget-split'):Promise<any>{
-  if(tool!=='loon_rule_match_batch')return read480(tool,args,token,end,mode)
+// Keep response provenance on the thrown error, never the response payload.
+export type Attempt820={name:string,ms:number,cap?:number,stage?:string,outcome:string,code?:number}
+export type Read819={restored820?:boolean,path820?:Attempt820[],decision820?:string,avoided822?:boolean,policy822?:string,failedAt822?:number,newAt822?:number,tunnel820?:number,scope820?:string,ne820?:number,remote820?:string,stage?:string,headers?:number,body?:number,cap?:number,wait?:number,light?:number,guard?:()=>boolean}
+export function read(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'external-main'|'external-top'|'maintenance-first'|'maintenance-split'|'widget-split',trace?:Read819):Promise<any>{
+  if(tool!=='loon_rule_match_batch')return read480(tool,args,token,end,mode,trace)
   const result=matchTail480.then(()=>read480(tool,args,token,end))
   matchTail480=result.then(()=>{},()=>{})
   return result
 }
-async function read480(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'maintenance-first'|'maintenance-split'|'widget-split') {
+async function read480(tool: Tool, args: object = {}, token?: string,end?:number,mode?:'external-main'|'external-top'|'maintenance-first'|'maintenance-split'|'widget-split',trace?:Read819) {
   const key = token ?? vault?.get(slot)
   if (!key) throw Error('先运行设置')
   if(end!=null&&Date.now()>=end)throw Error('读取超时')
@@ -29,11 +32,13 @@ async function read480(tool: Tool, args: object = {}, token?: string,end?:number
   const split=tool==='loon_request_stats'
   // A split-first collection may need almost the full 3.5 s base window.
   // Leave 200 ms to validate both partitions. Never extend the outer deadline.
-  const cap=split&&mode==='maintenance-first'?3150:split&&mode==='maintenance-split'?
+  const cap=split&&mode==='external-main'?6500:tool==='loon_request_top'&&mode==='external-top'?5000:split&&mode==='maintenance-first'?3150:split&&mode==='maintenance-split'?
     (end?Math.min(3250,Math.max(2800,end-Date.now()-200)):2800):split&&mode==='widget-split'&&end?
     Math.max(2000,Math.min(2300,end-Date.now()-150)):tool==='loon_request_top'?2350:tool==='loon_rule_match_batch'?4500:2000
   const requestId = ++id
   const request = (S as any).fetch ?? globalThis.fetch
+  const began=Date.now()
+  if(trace){trace.stage='等待响应';trace.cap=Math.min(cap,(end??began+cap)-began)}
   const res = await request(endpoint, {
     method: 'POST', allowInsecureRequest: true, redirect: 'error',
     signal: (globalThis as any).AbortSignal?.timeout?.(end?Math.min(cap,Math.max(1,end-Date.now())):tool === 'loon_script_run' ? ((args as any).timeout===17?22000:13500) : tool === 'loon_benchmark_node' ? 12000 : 4500),
@@ -42,10 +47,13 @@ async function read480(tool: Tool, args: object = {}, token?: string,end?:number
     body: JSON.stringify({jsonrpc:'2.0', id:requestId, method:'tools/call',
       params:{name:tool, arguments:args}})
   })
+  if(trace){trace.headers=Date.now()-began;trace.stage='响应头'}
   if(res.status===403&&tool!=='loon_status')throw Error('检查权限')
   if (res.status === 401 || res.status === 403) throw Error('检查授权')
   if (!res.ok) throw Error('检查端口')
+  if(trace)trace.stage='读取正文'
   const raw: string = await res.text()
+  if(trace){trace.body=Date.now()-began-(trace.headers||0);trace.stage='正文已读'}
   const frames = /^data:/m.test(raw) ? raw.split(/\r?\n\r?\n/).map(block =>
     block.split(/\r?\n/).filter(x => x.startsWith('data:')).map(x => x.slice(5)).join('\n')) : [raw]
   for (const frame of frames) {
@@ -54,16 +62,33 @@ async function read480(tool: Tool, args: object = {}, token?: string,end?:number
     if (obj.id !== requestId) continue
     if(tool==='loon_benchmark_node'&&/benchmark_busy/i.test(frame))throw Error('测速繁忙')
     const result = obj.result
-    if (!result || result.isError) {
+    if (!result || result.isError || obj.error) {
       const code=obj.error?.code
       if(code===-32601||/unknown tool|tool not found|unsupported tool|no such tool|method not found/i.test(frame))throw Error('接口不支持')
       if(/retention.{0,24}disabled|retention_disabled/i.test(frame))throw Error('请求留存关闭')
       if(code===-32602||/invalid params|invalid arguments/i.test(frame))throw Error('参数不兼容')
       if(/permission|denied|unauthorized|forbidden|not allowed|权限/i.test(frame))throw Error('检查权限')
+      if(tool==='loon_request_stats'){
+        // Inspect error fields only. Metadata or an echoed node named Timeout is not a failure signal.
+        const rpc=obj.error!=null
+        const detail=rpc?[obj.error?.message,obj.error?.data?.error,obj.error?.data?.message,obj.error?.data,obj.error?.code]:
+          [result?.structuredContent?.error,result?.structuredContent?.error?.code,result?.structuredContent?.error?.message,result?.structuredContent?.message,...(Array.isArray(result?.content)?result.content.map((x:any)=>x?.text):[])]
+        const text=detail.filter(v=>typeof v==='string').join(' ')
+        const query=/\brequest_query_timeout\b/i.test(text)
+        const timeout=query||/\b(?:timeout|timed\s+out)\b|超时/i.test(text)
+        const source820=query?'查询超时':rpc?(timeout?'RPC超时':'RPC错误'):(timeout?'工具超时':'工具错误')
+        throw Object.assign(Error(timeout?'读取超时':'统计响应异常'),{source820,code820:Number.isSafeInteger(code)?code:undefined})
+      }
       if(/timeout|timed out/i.test(frame))throw Error('读取超时')
       throw Error('读取异常')
     }
-    return result.structuredContent ?? JSON.parse(result.content[0].text)
+    const value=result.structuredContent ?? JSON.parse(result.content[0].text)
+    if(tool==='loon_request_stats'&&trace&&value?.error){
+      const key=typeof value.error==='string'?value.error:value.error?.code
+      if(key==='request_query_timeout')throw Object.assign(Error('读取超时'),{source820:'查询超时'})
+      if(key==='timeout'||key==='tool_timeout')throw Object.assign(Error('读取超时'),{source820:'工具超时'})
+    }
+    return value
   }
   throw Error('无响应')
 }

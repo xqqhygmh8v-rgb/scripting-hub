@@ -41,8 +41,13 @@ export function schedule(run:Run){
   // Respect the returned slot's absolute deadline even across another
   // slot's wake, a maintenance echo or a second wake close to expiry.
   const prior=context?.previous
+  // A bridge checkpoint may preserve this slot's sampling deadline only.
+  // It is deliberately not counted as a receipt or a desktop update.
+  const checkpoint813=prior?.terminal810&&run.size==='竖屏'&&run.source==='常规'&&
+    !run.id&&!run.trial&&!run.handoff546&&context?.plan?.date>=now+60000&&context.plan.date<=now+300000
+  const attempted813=prior?.returnedAt||(checkpoint813&&prior.bridgeAt)
   const same=!!(d?.basic&&d.skipFill&&prior?.card&&prior.basic===d.basic&&
-    prior.returnedAt>=prior.at&&prior.returnedAt<=run.begin)
+    attempted813>=prior.at&&attempted813<=run.begin)
   if(!auth&&!failed&&!run.tapAt&&d?.tag===run.tag&&(d.repeat600||same)){
     const at=inherit(context?.plan?.date)
     const keep=Math.min(previous>now?previous:Infinity,at>now?at:Infinity)

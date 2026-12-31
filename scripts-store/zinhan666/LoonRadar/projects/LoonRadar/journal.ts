@@ -40,8 +40,10 @@ export const shortV53=(id:string)=>id?String(id).replace(/\D/g,'').slice(-5):'�
 // Updating an older callback must never move the latest row backwards.
 const depthV53=(key:string)=>key==='batch'?12:8
 
+
 export function rowV53(key:string){
- const r=get(logPrefixV53+key)?.[0]
+ const data=get(logPrefixV53+key),r=data?.[0]
+
  return r?.v===radarVersion&&recent(r.at,48*hour)&&typeof r.id==='string'&&Number.isSafeInteger(r.seq)&&r.seq>=0?r:null
 }
 const prevKeyV53=(key:string,n:number)=>key+'.r'+n%(depthV53(key)-1)
@@ -63,6 +65,7 @@ export function journalV53(key:string,head=rowV53(key)):any[]{
 
 function writeV53(key:string,x:any,head=rowV53(key)){
  if(!recent(x.at,48*hour))return false
+
  if(head?.id===x.id)x.seq=head.seq
  else if(x.seq!=null){
    if(!head||head.seq<=x.seq||head.seq-x.seq>=depthV53(key))return false
@@ -70,27 +73,14 @@ function writeV53(key:string,x:any,head=rowV53(key)){
    return rowV53(prior)?.id===x.id&&memo(logPrefixV53+prior,[x])
  }else{
    if(head?.at>x.at)return false
+
    if(head)memo(logPrefixV53+prevKeyV53(key,head.seq),[head])
    x.seq=head?head.seq+1:0
  }
  return memo(logPrefixV53+key,[x])
 }
 
-// Device measures the extension process, including other scripts, not Loon.
-// One bounded pair at the two existing submission checkpoints, no polling.
-// Values use tenths of MiB. Zero headroom can also mean unavailable.
-function extensionFootprint813(){
- let used=-1,remaining=-1
- try{
-   const n=Device.processMemoryUsage
-   if(typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=1099511627776)used=Math.round(n/104857.6)
- }catch{}
- try{
-   const n=Device.availableMemory
-   if(typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=1099511627776)remaining=Math.round(n/104857.6)
- }catch{}
- return used<0&&remaining<0?undefined:[used,remaining]
-}
+
 export function stepV53(run:Run,stage:string,i:any={}){
  try{
   if(!sizes501.includes(run.size))return
@@ -182,14 +172,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
     x.buildMs=i.timing555?.build;x.ready=i.readyAt||now
     // Ignore rapid sibling returns and passive diagnostics. The same
     // execution may rebuild once, so drop any earlier checkpoint first.
-    x.ext813=undefined
-    if(run.size==='竖屏'&&!run.trial&&x.card&&!x.fallback&&!x.chart?.error&&
-       x.chart?.layout811&&x.stat>0&&i.preparedOnly){
-      const last=(run as any).priorView760
-      if(!(last?.end>0&&last.end<=now&&now-last.end<60000&&last.stat===x.stat&&last.basic===x.basic)){
-        x.ext813=extensionFootprint813()
-      }
-    }
+
     x.prepared=!!i.preparedOnly
     if(!x.prepared)x.end=now
   }else if(stage==='桥接调用'){
@@ -198,10 +181,7 @@ export function stepV53(run:Run,stage:string,i:any={}){
   }else if(stage==='提交返回'){
     if(!x.post)return
     x.end=i.returned??now;x.prepared=false
-    if(x.ext813?.length===2){
-      const after=extensionFootprint813()
-      if(after)x.ext813.push(...after)
-    }
+
     if(x.trace805?.tap&&x.trace805.tap.at===run.tapAt&&x.trace805.tap.post===x.post&&!x.trace805.tap.end)
       x.trace805.tap={...x.trace805.tap,end:x.end}
   }else if(stage==='执行异常'||stage==='简化提交失败'){
@@ -220,7 +200,14 @@ export function batchV53(token:string,at:number,source:string,patch:any){
    const opening=patch.event==='分项恢复后补发'||patch.event==='进入维护'||patch.event==='重载失败后重试'||patch.event==='5 分钟内去重'||patch.event==='未配置授权'||patch.event==='维护未开启'
    const old=head?.id===token?head:head&&!opening?journalV53('batch').find(b=>b.id===token):null
    if(head&&!old&&!opening)return
-   writeV53('batch',{v:radarVersion,id:token,at,source,...old,...patch},head)
+   const row={v:radarVersion,id:token,at,source,...old,...patch}
+   writeV53('batch',row,head)
+   // Keep eight actual external acquisitions, independent of duplicate triggers.
+   if(source==='外部维护'&&row.phases819&&(patch.phases819||patch.reload)){
+     const key='external819',h=rowV53(key)
+     const prior=h&&h.id!==token&&h.at>=at?journalV53(key,h).find(r=>r.id===token):null
+     writeV53(key,{v:radarVersion,id:token,at,seq:prior?.seq,phases819:row.phases819,event:row.event,reload:row.reload},h)
+   }
  }catch{}
 }
 
@@ -240,7 +227,7 @@ export function cached535(p:any){return ['首屏复用','复用共享快照','�
 export function recordRegular(now:number,ok:boolean,prior:any,pending=false){
   const h=regularHistory(prior.size).filter(x=>!prior.tag||x.tag!==prior.tag)
   const next=[{at:now,tag:prior.tag,pending,candidate:ok,mem:prior.cache==='已写入'?prior.mem:undefined,version:prior.version,ok:ok&&!pending,reused:cached535(prior),basic:prior.basic||0},...h]
-  if(!pending)savePoints514(prior.size,next)
+
   memo('regularLog474'+prior.size,next.slice(0,12))
 }
 
@@ -270,7 +257,7 @@ export function finishRegular562(run:Run,fallback:boolean){
   delete row.reused
   memo('regularLog474'+run.size,rows)
   if(!row.ok)return
-  savePoints514(run.size,rows)
+
   const key='regular474'+run.size
   if(!reused&&!(versioned(key)?.at>=row.at))memo(key,{at:row.at,version:run.version})
 }
@@ -280,15 +267,4 @@ export function regularHistory(size='大'):any[]{
   return Array.isArray(h)?h.filter(x=>x&&recent(x.at,86400000)).slice(0,12):[]
 }
 
-export function points514(k:string,version:string,rows:any[],old=get('regularLog474.points.'+version+'.'+k)){
- const points:number[]=(Array.isArray(old)?old:[]).concat(rows.filter(x=>x?.version===version&&x.ok).map(x=>x.basic))
- return Array.from(new Set(points.filter(v=>v>0&&recent(v,86400000)))).sort((a,b)=>b-a).slice(0,120)
-}
 
-function savePoints514(k:string,rows:any[]){
- for(const version of new Set(rows.filter(x=>x?.ok&&/^(?:[5-9]|[1-9][0-9]+)[.][0-9]+[.][0-9]+$/.test(x.version)).map(x=>x.version))){
-  const key='regularLog474.points.'+version+'.'+k, old=get(key)
-  const next=points514(k,version,rows,old)
-  if(!Array.isArray(old)||old.length!==next.length||next.some((n,i)=>old[i]!==n))memo(key,next)
- }
-}

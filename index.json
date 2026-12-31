@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T23:28:36+00:00",
+  "updated_at": "2026-12-31T05:57:15+00:00",
   "count": 31,
   "project_count": 123,
   "repos": [
@@ -73,8 +73,8 @@
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "8.1.2",
-          "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸延迟与下载同步诊断、快照时效与 Radar 分区刷新与综合诊断，竖屏超大号默认分色总条，可选双行显示，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，…",
+          "version": "8.3.6",
+          "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
           "files": 51,
@@ -293,11 +293,11 @@
         },
         {
           "name": "WorkBuddy2API",
-          "version": "2.0.9",
+          "version": "2.0.10",
           "description": "",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Workbuddy2API",
           "entry": "index.tsx",
-          "files": 44,
+          "files": 46,
           "icon": "slider.horizontal.3",
           "source": "tree"
         },
@@ -394,10 +394,10 @@
         {
           "name": "翻译器",
           "version": "3.2.0",
-          "description": "支持系统翻译、Apple Intelligence、Google 翻译、DeepL 和自定义 AI 接口。 macOS：直接运行可管理翻译引擎和历史记录。翻译浮窗支持跨应用划词、手动输入、可选的剪贴板自动翻译及流式显示译文。 全局快捷键：右键点击脚本卡片，选择「设置全局快捷键」，录制组合键（如 Option+D），在启动参数中填写以下 JSON： {\"action\":\"translate\"} 保持 Scripting 运行，在其他应用中选中文字后按快捷键即可翻译。留空启动参数…",
+          "description": "支持系统翻译、Apple Intelligence、Google 翻译、DeepL 和自定义 AI 接口。 macOS：直接运行可管理翻译引擎和历史记录。翻译浮窗支持跨应用划词、截图识别、手动输入、剪贴板自动翻译（可选）及流式显示译文。 全局快捷键：右键点击脚本卡片，选择「设置全局快捷键」，录制组合键并填写对应的启动参数。保存后点「添加快捷键」配置另一组。 划词翻译（如 Option+D）：{\"action\":\"translate\"} 截图翻译（如 Option+S）：{\"a…",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/Translator",
           "entry": "index.tsx",
-          "files": 66,
+          "files": 69,
           "icon": "translate",
           "source": "tree"
         },
@@ -803,11 +803,11 @@
         },
         {
           "name": "脚本集市",
-          "version": "1.2.6",
+          "version": "1.2.7",
           "description": "浏览官方、第三方与自定义订阅源脚本，比对本机已安装版本检测更新，并通过 Scripting 原生导入链接一键安装。固定到 Scripting 首页：在 Scripting 设置中开启「显示 Home 标签页」，再点底栏「首页」选择脚本集市（需 Scripting PRO，版本 3.2.1+）。",
           "dir": "scripts-store/fanbuz/oh-my-scripting/projects/scripts_Script Hub",
           "entry": "index.tsx",
-          "files": 23,
+          "files": 24,
           "icon": "storefront.fill",
           "source": "tree"
         }
@@ -1344,26 +1344,6 @@
       ]
     },
     {
-      "repo": "SmallMr/Scripting-WeatherWidget",
-      "url": "https://github.com/SmallMr/Scripting-WeatherWidget",
-      "stars": 0,
-      "language": "TypeScript",
-      "branch": "main",
-      "category": "小组件",
-      "projects": [
-        {
-          "name": "天气日历",
-          "version": "1.5.5",
-          "description": "",
-          "dir": "scripts-store/SmallMr/Scripting-WeatherWidget/projects/Scripting-WeatherWidget",
-          "entry": "index.tsx",
-          "files": 15,
-          "icon": "cloud.sun.fill",
-          "source": "tree"
-        }
-      ]
-    },
-    {
       "repo": "sngxpro3/muse-panel-share",
       "url": "https://github.com/sngxpro3/muse-panel-share",
       "stars": 0,
@@ -1393,7 +1373,7 @@
       "projects": [
         {
           "name": "AI 用量",
-          "version": "2.82",
+          "version": "2.84",
           "description": "在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。",
           "dir": "scripts-store/Wangsc1/ai-usage/projects/ai-usage",
           "entry": "index.tsx",
@@ -1493,12 +1473,32 @@
       "projects": [
         {
           "name": "健身小组件 Studio",
-          "version": "1.6.10",
+          "version": "1.7.0",
           "description": "看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。",
           "dir": "scripts-store/xzzshiyi/FitnessWidgetStudio/projects/FitnessWidgetStudio",
           "entry": "index.tsx",
-          "files": 65,
+          "files": 66,
           "icon": "figure.run",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "Yi-r8/SurgeRadar",
+      "url": "https://github.com/Yi-r8/SurgeRadar",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "Surge Radar",
+          "version": "2.4.2",
+          "description": "Surge 出口核对、四尺寸小组件与应用内概览/测速/诊断/设置。首次运行请保存 Surge 密钥并选择测速组，小组件参数可留空。布局与判定参考 zinhan666/LoonRadar v8.3.6。",
+          "dir": "scripts-store/Yi-r8/SurgeRadar/projects/SurgeRadar",
+          "entry": "index.tsx",
+          "files": 8,
+          "icon": "waveform.path.ecg",
           "source": "tree"
         }
       ]

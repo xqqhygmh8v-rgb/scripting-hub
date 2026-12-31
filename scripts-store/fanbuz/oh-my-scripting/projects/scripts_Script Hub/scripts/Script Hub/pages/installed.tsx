@@ -36,12 +36,6 @@ export function InstalledPage({ app }: { app: Hub }) {
     }
   }
 
-  async function clearPending() {
-    if (await Dialog.confirm({
-      title: t.abandonAllPending, message: t.abandonAllPendingMessage, cancelLabel: t.cancel, confirmLabel: t.abandonAllPending,
-    })) app.abandonPending()
-  }
-
   return (
     <List listStyle="insetGroup" listSectionSpacing="compact"
       navigationTitle={app.close && updates.length ? t.installedCount(updates.length) : t.installed}
@@ -60,29 +54,7 @@ export function InstalledPage({ app }: { app: Hub }) {
         </Section>
       ) : null}
       {scanError ? <Section><Text>{t.scanFailed}</Text><Button title={t.retry} action={app.scan} /></Section> : null}
-      {verificationError && !settings.pending.length ? <Section><WarningRow text={verificationError} /></Section> : null}
-      {settings.pending.length ? (
-        <Section header={<Text>{t.homePending(settings.pending.length)}</Text>} footer={<Text>{settings.fileAccessEnabled ? t.pendingHint : t.pendingPermission}</Text>}>
-          {verificationError ? <WarningRow text={verificationError} /> : null}
-          {settings.pending.map((item) => {
-            const entry = byId.get(item.canonicalId)
-            return <HStack key={item.recordId ?? `${item.canonicalId}:${item.localName}`} spacing={10} padding={{ vertical: 3 }}
-              trailingSwipeActions={{ allowsFullSwipe: false, actions: [
-                <Button title={t.abandonPending} systemImage="xmark.circle" role="destructive"
-                  action={() => app.abandonPending(entry ?? item, [item])} />,
-              ] }}>
-              <IconTile entry={entry} size={42} />
-              <Text font="subheadline" fontWeight="semibold" lineLimit={1}>{entry ? entryName(entry) : item.localName}</Text>
-              <Spacer />
-              {entry && settings.fileAccessEnabled ? <Button title={t.check} buttonStyle="borderless"
-                fixedSize={{ horizontal: true, vertical: false }} action={() => app.verify(entry)} /> : null}
-            </HStack>
-          })}
-          {settings.fileAccessEnabled && settings.pending.length > 1
-            ? <Button title={t.verify} systemImage="arrow.clockwise" action={() => app.verify()} /> : null}
-          <Button title={t.abandonAllPending} systemImage="xmark.circle" role="destructive" action={clearPending} />
-        </Section>
-      ) : null}
+      {verificationError ? <Section><WarningRow text={verificationError} /></Section> : null}
       {updates.length ? (
         <Section header={<Text>{t.updates}</Text>}>
           {updates.map((item) => (
@@ -116,7 +88,7 @@ export function InstalledPage({ app }: { app: Hub }) {
           </DisclosureGroup>
         </Section>
       ) : null}
-      {settings.fileAccessEnabled && !matches.length && !scanError && !settings.pending.length ? (
+      {settings.fileAccessEnabled && !matches.length && !scanError ? (
         <Section>{scanning ? <LoadingView /> : <Text font="footnote" foregroundStyle="secondaryLabel">{t.noInstalled}</Text>}</Section>
       ) : null}
 

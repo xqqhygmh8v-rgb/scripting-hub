@@ -1,4 +1,5 @@
-import { AppEvents, NavigationStack, Script, useEffect, useRef } from "scripting"
+import { NavigationStack, Script, useEffect, useRef } from "scripting"
+import { onSceneActive, usePendingChecks } from "./checks"
 import { useHub } from "./hub"
 import { DiscoverPage } from "./pages/discover"
 import { OFFICIAL_ID } from "./registry"
@@ -7,7 +8,6 @@ import { loadRefreshAttempt, recentTimestamp, saveRefreshAttempt } from "./store
 const SCAN_COOLDOWN = 30_000
 const REFRESH_COOLDOWN = 30 * 60_000
 const RETRY_COOLDOWN = 5 * 60_000
-const CHECK_DELAYS = [3000, 10_000, 30_000, 60_000]
 type HomeTabEvent = "selected" | "reselected" | "deselected"
 const homeScript = Script as typeof Script & {
   onHomeTabEvent?: (listener: (event: HomeTabEvent) => void) => () => void
@@ -24,49 +24,12 @@ export function HomeHub() {
   const reselect = useRef<(() => void) | undefined>(undefined)
   const lifecycle = useRef({
     mounted: false, selected: true, active: true,
-    lastScan: -Infinity, lastAttempt: 0, lastDownloads: -Infinity, resumeId: 0, importId: 0,
+    lastScan: -Infinity, lastAttempt: 0, lastDownloads: -Infinity, resumeId: 0,
     resumeTimer: undefined as ReturnType<typeof setTimeout> | undefined,
-    checkTimes: [] as number[], timers: [] as ReturnType<typeof setTimeout>[],
   }).current
   const isVisible = () => lifecycle.mounted && lifecycle.selected && lifecycle.active
-  const app = useHub({
-    onImportStarted() {
-      const id = ++lifecycle.importId
-      const previous = lifecycle.checkTimes
-      const now = Date.now()
-      lifecycle.checkTimes = CHECK_DELAYS.map((delay) => now + delay)
-      armChecks()
-      return () => {
-        if (id !== lifecycle.importId) return
-        lifecycle.checkTimes = previous
-        armChecks()
-      }
-    },
-  })
-
-  function stopChecks() {
-    for (const timer of lifecycle.timers) clearTimeout(timer)
-    lifecycle.timers = []
-  }
-
-  async function checkPending() {
-    if (isVisible() && app.data.value.settings.pending.length) {
-      await app.verify(undefined, { silent: true })
-    }
-  }
-
-  function armChecks() {
-    stopChecks()
-    if (!isVisible() || !app.data.value.settings.pending.length) return
-    const now = Date.now()
-    lifecycle.checkTimes = lifecycle.checkTimes.filter((time) => time > now)
-    lifecycle.timers = lifecycle.checkTimes.map((time) => setTimeout(() => {
-      lifecycle.checkTimes = lifecycle.checkTimes.filter((check) => check !== time)
-      if (!isVisible()) return
-      app.syncFromStorage()
-      void checkPending()
-    }, time - now))
-  }
+  const app = useHub()
+  const checks = usePendingChecks(app)
 
   async function resume(initial: boolean) {
     if (!isVisible()) return
@@ -76,8 +39,7 @@ export function HomeHub() {
     const synced = initial && !app.data.value.cacheError
       ? { officialRefreshedAt: app.data.value.snapshots[OFFICIAL_ID]?.refreshedAt }
       : app.syncFromStorage()
-    armChecks()
-    await checkPending()
+    await checks.start()
     if (!isCurrent()) return
     const scanNow = Date.now()
     const lastScan = recentTimestamp(lifecycle.lastScan, scanNow)
@@ -107,7 +69,7 @@ export function HomeHub() {
     ++lifecycle.resumeId
     if (lifecycle.resumeTimer !== undefined) clearTimeout(lifecycle.resumeTimer)
     lifecycle.resumeTimer = undefined
-    stopChecks()
+    checks.stop()
   }
 
   function scheduleResume(initial = false) {
@@ -120,14 +82,6 @@ export function HomeHub() {
 
   useEffect(() => {
     lifecycle.mounted = true
-    const onPendingChange = ({ settings }: typeof app.data.value) => {
-      if (!settings.pending.length) {
-        stopChecks()
-        lifecycle.checkTimes = []
-      }
-    }
-    app.data.subscribe(onPendingChange)
-
     const unsubscribe = typeof homeScript.onHomeTabEvent === "function" ? homeScript.onHomeTabEvent((event) => {
       if (event === "reselected") {
         reselect.current?.()
@@ -138,24 +92,17 @@ export function HomeHub() {
       }
     }) : undefined
 
-    const scenePhase = typeof AppEvents === "undefined" ? undefined : AppEvents.scenePhase
-    const hasSceneEvents = typeof scenePhase?.addListener === "function" && typeof scenePhase.removeListener === "function"
-    const onPhaseChange = (phase: "active" | "inactive" | "background") => {
-      const active = phase === "active"
-      if (active === lifecycle.active) return
+    const unsubscribeScene = onSceneActive((active) => {
       lifecycle.active = active
       if (active) scheduleResume()
       else pause()
-    }
-    if (hasSceneEvents) scenePhase.addListener(onPhaseChange)
+    })
     scheduleResume(true)
     return () => {
       lifecycle.mounted = false
       pause()
-      lifecycle.checkTimes = []
-      app.data.unsubscribe(onPendingChange)
       if (typeof unsubscribe === "function") unsubscribe()
-      if (hasSceneEvents) scenePhase.removeListener(onPhaseChange)
+      unsubscribeScene()
     }
   }, [])
 
@@ -164,7 +111,7 @@ export function HomeHub() {
       reselect,
       onOpenInstalled() {
         app.syncFromStorage()
-        void checkPending()
+        void app.verify()
       },
     }} />
   </NavigationStack>

@@ -1,5 +1,5 @@
 // 节点排行、直连过滤及两种图表布局
-import { read } from './client'
+import { rankRead818 as read } from './statistics'
 import { filter525 } from './statistics'
 import { beforeReset, claim526, epoch525, fault520, full525, get, hidden521, hiddenByGate562, hour, memo, priority527, recent, release526, scopeKey, waitForOwner660, within } from './storage'
 
@@ -28,15 +28,15 @@ export function previousBase(){
 export const scanCost750=new WeakMap<object,number>()
 
 export async function widgetBoard526(base:any,end:number,scope:number,size:string,groupOnly=false,
- repair?:{q:BoardNeed814,early?:Early810,onClaim?:(release:()=>void)=>void,active:()=>boolean,allowed:()=>boolean}){
+ repair?:{q:BoardNeed814,early?:Early810,onClaim?:(release:()=>void)=>void,active:()=>boolean,allowed:()=>boolean},external?:()=>boolean){
  if(repair&&!repair.allowed())return
  // Only a concurrent, current-tunnel batch for this cutoff is safe to join.
  const shared=groupOnly&&scope===0&&base?.at510>0
  const lock='boardLease526.'+scope,tag=claim526(lock,end,shared?base.at510:undefined)
  const started=Date.now()
- const active=()=>Date.now()<end&&(!repair||repair.active())
+ const active=()=>Date.now()<end&&(!external||external())&&(!repair||repair.active())
  const valid=()=>active()&&(!repair||repair.allowed())&&get(lock)?.tag===tag&&Date.now()<end
- const profile={mode:'缓存',ms:0,groups:0,auto750:true,active,valid,repair810:!!repair,early810:repair?.early}
+ const profile={external:!!external,mode:'缓存',ms:0,groups:0,auto750:true,active,valid,repair810:!!repair,early810:repair?.early}
  const record=(note:string)=>memo('flow526.'+size,{at:Date.now(),note:ranges[scope]+' · '+note+' · '+profile.mode+(profile.groups?' '+profile.groups+' 项':'')+(profile.ms?' · 分组查询 '+profile.ms+' ms':'')+' · 总耗时 '+(Date.now()-started)+' ms'})
  if(!tag){
    const peer=!repair?.early&&shared&&size==='竖屏'?get(lock):null
@@ -229,37 +229,53 @@ export function boardTurn812(b:any,slot:string,primary:number,wake:number){
    turn.wake===wake&&turn.epoch===epoch525()&&dueBoard812(b,scope))
 }
 
-// Read only during a slow primary scan. This object is private to one
+// Missed turns do not renew the debt. Reuse only the existing primary
+// producer and its cutoff. No early query on a new tunnel or a warm board.
+export function overdue817(prior:any,scope:number){
+ const s=prior?.stats,q=get(needKey814(scope)) as BoardNeed814|undefined
+ if(!q||!s||q.scope!==scope||q.target>s.at510||q.id!==s.neId||q.epoch!==s.epoch525||
+    q.kind!==s.kind525||q.tunnel!==prior.st?.startedAt||q.after>Date.now()||
+    !(q.since>0&&q.since<=Date.now()-60000)||!liveRange814(q,true)||
+    beforeReset(q.since)||hidden521(q.target))return false
+ const last=savedBoard(scope,true)
+ return !last||!belongs814(last,q)||!recent(last.at,600000)
+}
+
+// Read only during a slow or overdue primary scan. This object is private to one
 // producer. Never persist unvalidated groups, even on a timeout or reset.
-type Early810={at:number,id:number,kind:string,epoch:string,tunnel:number|string,reply:any,close:()=>void}
-export function overlap810(prior:any,st:any,at:number,limit:number){
+type Early810={failure?:string,onReady?:()=>void,scope:number,at:number,id:number,kind:string,epoch:string,tunnel:number|string,reply:any,close:()=>void}
+export function overlap810(prior:any,st:any,at:number,limit:number,scope=0){
  const s=prior?.stats,tunnel=st?.startedAt
  if(!tunnel||prior?.st?.startedAt!==tunnel||scopeKey(prior.st)!==scopeKey(st)||
     !s?.nodes||s.undated525||!Number.isSafeInteger(s.at510)||!Number.isSafeInteger(s.neId)||!s.kind525||s.epoch525!==epoch525()||
-    s.at510>=at||at>Date.now()||priority527()||flowScope()!==0||hidden521(at)||beforeReset(at))return
- const q=get(needKey814(0))
- if(q?.after>Date.now()||q?.target>at||recent(savedBoard(0,true)?.at,600000))return
+    s.at510>=at||at>Date.now()||priority527()||flowScope()!==scope||hidden521(at)||beforeReset(at)||
+    scope!==0&&!overdue817(prior,scope))return
+ const q=get(needKey814(scope))
+ if(q?.after>Date.now()||q?.target>at||recent(savedBoard(scope,true)?.at,600000))return
  const end=Math.min(limit,Date.now()+1200)
  if(end-Date.now()<=420)return
- const key='boardLease526.0',tag=claim526(key,end,at)
+ const key='boardLease526.'+scope,tag=claim526(key,end,at)
  if(!tag)return
  let active=true
  const close=()=>{if(active){active=false;release526(key,tag)}}
- const early:Early810={at,id:s.neId,kind:s.kind525,epoch:s.epoch525,tunnel,reply:undefined,close}
+ const early:Early810={scope,at,id:s.neId,kind:s.kind525,epoch:s.epoch525,tunnel,reply:undefined,close}
  // No dependency from the primary to this promise. Reacquire and check
  // the lease on admission after the authoritative counters have arrived.
  void (async()=>{
    try{
-     const args={...filter525(early.kind),until:new Date(at).toISOString(),groupBy:'node',limit:50}
-     const data=await within(read('loon_request_top',args,undefined,end).catch(()=>null),end)
-     if(active&&data&&!data.error&&Date.now()<end&&get(key)?.tag===tag&&!priority527()&&flowScope()===0)
+     const since=rangeFrom(scope,at)
+     const args={...filter525(early.kind),...(since?{since:new Date(since).toISOString()}:{}),until:new Date(at).toISOString(),groupBy:'node',limit:50}
+     const data=await within(read('loon_request_top',args,undefined,end).catch(e=>{early.failure=fault520(e);return null}),end)
+     if(active&&data&&!data.error&&Date.now()<end&&get(key)?.tag===tag&&!priority527()&&flowScope()===scope)
        early.reply=data
-   }catch{}finally{close()}
+     else if(!early.failure)early.failure=Date.now()>=end?'分组超时':data?.error?'分组响应异常':'分组取消'
+   }catch{early.failure='分组异常'}finally{close()}
+   if(early.reply)early.onReady?.()
  })().catch(()=>{})
  return early
 }
 export function ready810(e:Early810|undefined,q:BoardNeed814){
- return e&&e.reply&&!q.scope&&q.phase==='rows'&&e.at===q.target&&e.id===q.id&&
+ return e&&e.reply&&e.scope===q.scope&&q.phase==='rows'&&e.at===q.target&&e.id===q.id&&
    e.kind===q.kind&&e.epoch===q.epoch&&e.tunnel===q.tunnel?e:undefined
 }
 
@@ -304,7 +320,8 @@ export function setDirectV53(on:boolean){
 const isDirectV53=(s:string)=>/^DIRECT$/i.test(typeof s==='string'?s.trim():'')
 
 function visibleBoardV53(b:Board|undefined):Board|undefined{
- if(!b||includeDirectV53())return b
+ if(!b||!Array.isArray(b.rows)||!b.rows.every(r=>r&&typeof r.name==='string'&&Number.isFinite(r.down)&&Number.isFinite(r.up)))return
+ if(includeDirectV53())return b
  const direct=b.rows.filter(r=>!r.kind&&isDirectV53(r.name))
  if(!direct.length&&(b.directCount===0||b.directCount==null&&!b.rows.some(x=>x.kind)))return b
  const keep=b.rows.filter(r=>r.kind||!isDirectV53(r.name))
@@ -320,26 +337,87 @@ function visibleBoardV53(b:Board|undefined):Board|undefined{
 }
 // A grouped subtotal never enters the verified ranking or total-counter store.
 const subKey570='nodeBoard510v570.0'
-export function savedBoard(scope=flowScope(),partial=false){
+export function savedBoard(scope=flowScope(),partial=false,compare816=false){
  const normal=rawBoardV53(scope)
  if(partial&&!scope){
    const x=get(subKey570)
-   if(x?.independent570&&x.partial&&x.scope===0&&Array.isArray(x.rows)&&x.rows.length&&recent(x.at,1800000)&&
-     (!normal||x.at>normal.at)&&x.epoch525===epoch525()&&!hidden521(x.at)&&!beforeReset(x.at)){
+   if(x?.independent570&&x.partial&&x.scope===0&&Array.isArray(x.rows)&&x.rows.length&&recent(x.at,2*hour)&&validSubtotal818(x)&&
+     (compare816||!normal||x.at>normal.at)&&x.epoch525===epoch525()&&!hidden521(x.at)&&!beforeReset(x.at)){
      const ref=get('part520.stats'),st=get('part520.st')
-     if(ref?.value&&ref.at===ref.value.at510&&ref.value.epoch525===x.epoch525&&!ref.value.undated525&&
+     if(ref?.value&&recent(ref.at,2*hour)&&ref.at===ref.value.at510&&ref.value.epoch525===x.epoch525&&!ref.value.undated525&&
         !beforeReset(ref.at)&&!hiddenByGate562(ref.at,ref)&&ref.value.neId===x.id&&ref.value.kind525===x.kind525&&ref.tunnel===x.tunnel570&&
         ref.scope===x.scope570&&st?.scope===ref.scope&&st?.tunnel===ref.tunnel&&st?.at>=x.at&&(ref.at<x.at||
-          ref.at>x.at&&ref.at<=st.at&&ref.at<=Date.now()&&x.down<=ref.value.downloadBytes&&x.up<=ref.value.uploadBytes))
+          ref.at>=x.at&&ref.at<=st.at&&ref.at<=Date.now()&&x.down<=ref.value.downloadBytes&&x.up<=ref.value.uploadBytes))
        return visibleBoardV53(x)
    }
  }
  return visibleBoardV53(normal)
 }
 
+function validSubtotal818(x:Board){
+ const ok=(n:number)=>Number.isSafeInteger(n)&&n>=0
+ return ok(x.at)&&ok(x.id)&&ok(x.down)&&ok(x.up)&&x.rows.every(r=>r&&typeof r.name==='string'&&ok(r.down)&&ok(r.up))
+}
+
+// The floor describes accepted data, never desktop adoption. Partition by
+// display filter and range. The moving 24 h start is not a new identity.
+function floor818(scope:number,base:any,board?:Board){
+ const s=base?.stats||get('part520.stats')?.value,t=base?.st?.startedAt
+ if(!t||!s||!Number.isSafeInteger(s.neId)||!s.kind525||s.undated525||s.epoch525!==epoch525())return
+ const key='nodeBoard510v818.'+scope+'.'+Number(includeDirectV53())
+ const identity=JSON.stringify([t,s.neId,s.kind525,scopeKey(base.st),scope===1?rangeFrom(1,Date.now()):0])
+ const prior=get(key)
+ const floor=prior?.identity===identity&&recent(prior.at,2*hour)&&!beforeReset(prior.at)&&!hidden521(prior.at)?prior.at:0
+ if(!board||floor>board.at)return {floor,blocked:!!board&&floor>board.at}
+ // Do not let an obsolete family overwrite the active tunnel's floor.
+ const state=get('part520.st'),ref=get('part520.stats')
+ if(board.at>floor&&state?.tunnel===t&&state.scope===scopeKey(base.st)&&ref?.value?.neId===s.neId&&
+    ref.value.kind525===s.kind525&&ref.tunnel===t&&ref.scope===state.scope&&
+    !beforeReset(board.at)&&!hidden521(board.at)&&board.epoch525===epoch525()){
+    const current=get(key)
+    if(current?.identity===identity&&current.at>board.at&&recent(current.at,2*hour)&&!beforeReset(current.at)&&!hidden521(current.at))
+      return {floor:current.at,blocked:true}
+    if(!memo(key,{identity,at:board.at}))return {floor,writeFailed:true}
+    const actual=get(key)
+    if(actual?.identity===identity&&actual.at>board.at)return {floor:actual.at,blocked:true}
+    return {floor:board.at,writeFailed:actual?.identity!==identity||actual.at!==board.at}
+ }
+ return {floor}
+}
+
+export function selectBoard816(scope:number,base:any,live?:Board,lookup=savedBoard){
+ const best=lookup(scope,true,true),sub=best?.independent570?best:undefined
+ const normal=sub?lookup(scope,false):best
+ const stats=base?.stats,tunnel=base?.st?.startedAt
+ const epoch=epoch525()
+ let board:Board|undefined
+ for(const b of [normal,live?.independent570?undefined:live,sub]){
+   if(!b||!Array.isArray(b.rows)||b.scope!==scope||scope===1&&b.from!==rangeFrom(1,Date.now())||!recent(b.at,2*hour)||
+      b===live&&(beforeReset(b.at)||hidden521(b.at))||
+      b.epoch525&&b.epoch525!==epoch||stats?.epoch525&&stats.epoch525!==epoch||
+      tunnel&&b.at<tunnel||stats&&(b.id!==stats.neId||b.kind525!==stats.kind525))continue
+   const independent=!!b.independent570
+   if(independent&&(!tunnel||scope!==0||!b.partial||b.tunnel570!==tunnel||b.scope570!==scopeKey(base.st)))continue
+   if(!stats||b.at>stats.at510){
+     if(!independent||!(base.times?.st>=b.at))continue
+   }else if(!scope&&(b.at<stats.at510||independent)&&
+     ((b.rawDown??b.down)>stats.downloadBytes||(b.rawUp??b.up)>stats.uploadBytes))continue
+   if(!board||b.at>board.at||b.at===board.at&&complete814(b)&&!complete814(board))board=b
+ }
+ const guard=floor818(scope,base,board)
+ const rejected=guard?.blocked?board?.at:undefined
+ if(guard?.blocked)board=undefined
+ const raw=!scope&&!sub?get(subKey570):undefined
+ const exclusion=raw?.at&&!hidden521(raw.at)&&!beforeReset(raw.at)?(!recent(raw.at,2*hour)?'小计过期':
+   raw.tunnel570!==tunnel?'隧道变化':raw.scope570!==scopeKey(base.st)?'范围变化':'小计校验未通过'):undefined
+ return {board,normalAt:normal?.at,independentAt:sub?.at,selected:board?.at,liveAt:live?.at,
+   floor:guard?.floor,rejected,exclusion:guard?.blocked?'禁止回退':guard?.writeFailed?'下限写入失败':exclusion,
+   reason:!board?'无适用榜':board.independent570?'独立小计':board===normal?'常规缓存':'本轮排行'}
+}
+
 // After a full scan timed out, allow one current-cutoff group read. The
 // previous counter supplies identity only. Never add its bytes to these rows.
-export async function subtotal570(at:number,end:number,owns:()=>boolean){
+export async function subtotal570(at:number,end:number,owns:()=>boolean,external=false){
  const ref=get('part520.stats'),s=ref?.value,kind=s?.kind525,epoch=epoch525()
  if(!Number.isSafeInteger(s?.neId)||!['all','regular'].includes(kind)||s.undated525||
     s.epoch525!==epoch||s.at510!==ref.at||!recent(ref.at,2*hour)||ref.at>=at||beforeReset(ref.at)||hidden521(ref.at))return
@@ -353,7 +431,7 @@ export async function subtotal570(at:number,end:number,owns:()=>boolean){
  const lock='boardLease526.0',tag=claim526(lock,end)
  if(!tag)return
  try{
-   const out=await within(read('loon_request_top',{...filter525(kind),until:new Date(at).toISOString(),groupBy:'node',limit:50},undefined,end)
+   const out=await within(read('loon_request_top',{...filter525(kind),until:new Date(at).toISOString(),groupBy:'node',limit:50},undefined,end,external?guard:undefined,external)
      .catch(e=>{
        if(['检查授权','检查权限','请求留存关闭','先运行设置'].includes(fault520(e))&&guard()&&!(get('access521')?.at>at)){
          memo('access521',{at,disabled:true,cutoff:at})
@@ -406,7 +484,7 @@ export async function nodeBoard(base:any,end:number,scope=flowScope(),profile={m
  return visibleBoardV53(await collectBoardV53(base,end,scope,profile,groupOnly))
 }
 
-async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:string,ms:number,groups:number,auto750?:boolean,early810?:Early810,repair810?:boolean,active?:()=>boolean,valid?:()=>boolean},groupOnly:boolean):Promise<Board|undefined>{
+async function collectBoardV53(base:any,end:number,scope:number,profile:{external?:boolean,mode:string,ms:number,groups:number,auto750?:boolean,early810?:Early810,repair810?:boolean,active?:()=>boolean,valid?:()=>boolean},groupOnly:boolean):Promise<Board|undefined>{
  if(!Number.isFinite(base?.neId)||!Number.isFinite(base?.at510))return
  const epoch=epoch525(),kind=base.kind525||(full525()?'all':'regular')
  if(base.epoch525&&base.epoch525!==epoch||base.undated525)return
@@ -418,8 +496,9 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  if(fallback&&(fallback.at>at||fallback.at===at&&!fallback.partial&&!(fallback.retryMissing??fallback.miss)))return fallback
  const ok=(n:any)=>Number.isSafeInteger(n)&&n>=0
  const valid=(x:any)=>x?.neId===id&&x.nodes&&ok(x.downloadBytes)&&ok(x.uploadBytes)&&ok(x.count)
- let groupDenied=false
+ let groupDenied=false,preempted818=false
  const denied=(e:any)=>{
+   if(fault520(e)==='统计查询占用'){preempted818=true;return true}
    if(!['检查授权','检查权限','请求留存关闭','先运行设置'].includes(fault520(e)))return false
    if(profile.valid&&!profile.valid())return false
    groupDenied=true
@@ -430,9 +509,9 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
    }
    return true
  }
- const invalid=()=>groupDenied||epoch!==epoch525()||hidden521(at)||beforeReset(at)||!!profile.active&&!profile.active()
+ const invalid=()=>preempted818||groupDenied||epoch!==epoch525()||hidden521(at)||beforeReset(at)||!!profile.active&&!profile.active()
  const fetchTotal=(until=end)=>until<=Date.now()||invalid()?undefined:
-   within(read('loon_request_stats',args,undefined,until).catch(e=>{denied(e);return undefined}),until)
+   within(read('loon_request_stats',args,undefined,until,profile.active).catch(e=>{denied(e);return undefined}),until)
  const s=scope?await fetchTotal(groupOnly?end-110:end):base
  if(invalid()||scope&&(groupOnly||profile.repair810)&&profile.valid&&!profile.valid())return
   if(!valid(s)||Date.now()>=end)return fallback
@@ -451,7 +530,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
   while(i<Math.min(12,names.length)&&Date.now()<end-120&&!invalid()){
    const name=names[i++]
    try{
-    const r=await read('loon_request_stats',{...args,policy:name},undefined,end-100)
+    const r=await read('loon_request_stats',{...args,policy:name},undefined,end-100,profile.external?profile.active:undefined)
     if(Date.now()>=end-100)return
     if(!valid(r)||Object.keys(r.nodes).length!==1||r.nodes[name]!==s.nodes[name]||r.count!==s.nodes[name]){if(valid(r)&&Object.keys(r.nodes).length>1)ambiguous++;reasons.add('筛选结果不唯一或计数变化');continue}
     rows.push({name,down:r.downloadBytes,up:r.uploadBytes})
@@ -476,7 +555,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  let groupTimeout=false
  async function grouped(snapshot:any,deadline:number){
    const start=Date.now()
-   const t=profile.early810?profile.early810.reply:await within(read('loon_request_top',{...args,groupBy:'node',limit:groupLimit740},undefined,deadline).catch(e=>{
+   const t=profile.early810?profile.early810.reply:await within(read('loon_request_top',{...args,groupBy:'node',limit:groupLimit740},undefined,deadline,profile.active,profile.external).catch(e=>{
      const fault=fault520(e)
      groupTimeout=fault==='读取超时'
      denied(e)
@@ -505,11 +584,12 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
    profile.mode='分组预算不足'
    return fallback
  }
- const groupEnd561=Math.min(end-110,Date.now()+2350)
+ const groupEnd561=Math.min(end-110,Date.now()+(profile.external?5000:2350))
  const attempt561=(limit>=2||(groupOnly||profile.repair810)&&limit>0)&&left561>420
  const batch=attempt561?await within(grouped(s,groupEnd561),groupEnd561):undefined
  // A server-side timeout may arrive long before our local alarm. Do not
  // turn it into twelve policy reads. A denied query cannot reuse old rows.
+ if(preempted818){profile.mode='主统计优先';return fallback}
  if(invalid()){profile.mode='批量不可用';return}
  if(attempt561&&!batch&&(groupTimeout||Date.now()>=groupEnd561-20)){
    profile.mode='批量超时'
@@ -520,7 +600,7 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  }
  if(batch){rows.push(...batch);profile.mode='批量';profile.groups=batch.length}
  else if(limit&&(groupOnly||profile.repair810)){profile.mode='分组待复核';return fallback}
- else if(limit){profile.mode='逐项';await within(Promise.all([worker(),worker(),worker()]),end-100);profile.groups=rows.length}
+ else if(limit){profile.mode='逐项';await within(worker(),end-100);profile.groups=rows.length}
  if(invalid())return
   const list=rows.slice().sort((a,b)=>b.down+b.up-a.down-a.up)
  
@@ -552,7 +632,8 @@ async function collectBoardV53(base:any,end:number,scope:number,profile:{mode:st
  let settled=false
  if(!single812&&batch&&drift&&end-Date.now()>=650&&scope===flowScope()){
    const check=await grouped(final,Math.min(end-260,Date.now()+650))
-   if(invalid()){profile.mode='批量不可用';return}
+   if(preempted818){profile.mode='主统计优先';return fallback}
+ if(invalid()){profile.mode='批量不可用';return}
    if(check){
      const confirm=await fetchTotal()
      if(invalid()||confirm&&!same(confirm))return

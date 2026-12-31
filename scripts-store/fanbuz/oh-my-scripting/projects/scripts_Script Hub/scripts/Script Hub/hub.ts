@@ -8,7 +8,10 @@ import { clearIndex, HISTORY_LIMIT, loadHistory, loadLocal, loadSettings, mergeI
 import type { Entry, InstallRecord, LocalScript, Match, PendingImport, Settings, Snapshot, Source } from "./types"
 
 type TaskOptions = { silent?: boolean }
-type HubOptions = { close?: () => void; onImportStarted?: () => () => void }
+type HubOptions = { close?: () => void }
+
+// A cancelled import looks the same as one still in progress, so stop waiting after a day.
+const PENDING_LIFETIME = 24 * 60 * 60_000
 
 export type HubData = {
   settings: Settings
@@ -42,8 +45,7 @@ export type Hub = {
   clearHistory: () => void
   favorite: (entry: Entry, favorited: boolean) => void
   install: (entry: Entry, match?: Match) => Promise<void>
-  verify: (entry?: Entry, options?: TaskOptions) => Promise<void>
-  abandonPending: (target?: Entry | PendingImport, expected?: readonly PendingImport[]) => void
+  verify: () => Promise<void>
   bind: (entry: Entry, local: LocalScript) => Promise<void>
   unbind: (local: LocalScript) => void
 }
@@ -56,6 +58,15 @@ export function needsHubReload(local?: LocalScript, loaded = LOADED_VERSION) {
 
 export const samePending = (a: PendingImport, b: PendingImport) =>
   a.recordId === b.recordId && a.localName === b.localName && a.canonicalId === b.canonicalId
+
+export function importFinished(item: PendingImport, local: LocalScript, remote: Entry, target = remote.version): boolean {
+  if (local.versionStatus !== "available") return false
+  const observed = !item.existed || local.version !== item.previousVersion
+  if (!hasExactOrigin(local, remote) && !(observed && sameAuthor(local.author, remote.author))) return false
+  const { comparable, order } = compareVersions(local.version, target, target === remote.version ? remote.versionSource : undefined)
+  // The latest package can be newer than the version in the index.
+  return comparable ? order === 0 || (observed && order === 1) : !item.existed
+}
 
 export const sourceIsActive = (sources: Source[], source?: Source) =>
   !source || sources.some(({ id }) => id === source.id)
@@ -111,13 +122,13 @@ function alert(message: string) {
   void Dialog.alert({ message, buttonLabel: t.ok })
 }
 
-export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
+export function useHub({ close }: HubOptions = {}): Hub {
   const lastIndexClear = useRef(0)
   const data = useObservable(() => initialData(lastIndexClear))
   const refreshes = useRef(new Map<string, Promise<void>>())
   const batchRefresh = useRef<Promise<void> | undefined>(undefined)
   const scanning = useRef<Promise<void> | undefined>(undefined)
-  const verifying = useRef<Promise<void | false> | undefined>(undefined)
+  const verifying = useRef<Promise<void> | undefined>(undefined)
   const asking = useRef(false)
   const importing = useRef(false)
   const lastLocalSave = useRef(-1)
@@ -125,6 +136,10 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
   function change(patch: Partial<HubData>, rematch = false) {
     const next = { ...data.value, ...patch }
     data.setValue(rematch ? withMatches(next) : next)
+  }
+
+  function report(verificationError?: string) {
+    if (verificationError !== data.value.verificationError) change({ verificationError })
   }
 
   function syncFromStorage() {
@@ -162,7 +177,7 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
   function mutateSettings(updater: (latest: Settings) => Settings, { silent = false }: TaskOptions = {}) {
     const settings = updateSettings(updater)
     if (settings) change({ settings }, true)
-    else if (silent) change({ verificationError: t.settingsError })
+    else if (silent) report(t.settingsError)
     else alert(t.settingsError)
     return settings
   }
@@ -170,7 +185,7 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
   function mutateHistory(updater: (latest: InstallRecord[]) => InstallRecord[], { silent = false }: TaskOptions = {}) {
     const history = updateHistory(updater)
     if (history) change({ history })
-    else if (silent) change({ verificationError: t.historyError })
+    else if (silent) report(t.historyError)
     else alert(t.historyError)
     return history
   }
@@ -311,7 +326,7 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
       if (granted) {
         updateSnapshots({})
         await scan()
-        await verify(undefined, { silent: true })
+        await verify()
       }
     } catch {
       mutateSettings((current) => ({ ...current, fileAccessEnabled: false, access: "denied" }))
@@ -334,24 +349,6 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
     }
   }
 
-  function abandonPending(target?: Entry | PendingImport, expected?: readonly PendingImport[]) {
-    const removed: PendingImport[] = []
-    const saved = mutateSettings((current) => {
-      const pending = current.pending.filter((item) => {
-        const matchesTarget = !target || ("localName" in target ? samePending(item, target) : item.canonicalId === target.canonicalId)
-        const remove = matchesTarget &&
-          (!expected || expected.some((target) => samePending(item, target)))
-        if (remove) removed.push(item)
-        return !remove
-      })
-      return removed.length ? { ...current, pending } : current
-    })
-    if (saved) {
-      change({ verificationError: undefined })
-      markAbandoned(removed)
-    }
-  }
-
   async function install(requested: Entry, match?: Match) {
     if (importing.current) return
     importing.current = true
@@ -366,7 +363,6 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
         : undefined
       const related = (item: PendingImport) => item.localName === localName || item.canonicalId === entry.canonicalId
       let attempt: { pending: PendingImport; saved: boolean; previous: PendingImport[]; evicted?: InstallRecord } | undefined
-      let cancelChecks: (() => void) | undefined
       let launched = false
       try {
         launched = await importEntry(entry, {
@@ -391,7 +387,7 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
             })
             const pending: PendingImport = {
               canonicalId: entry.canonicalId, localName, previousVersion: local?.version, existed: !!local,
-              recordId: history ? id : undefined,
+              recordId: history ? id : undefined, at,
             }
             let previous: PendingImport[] = []
             const saved = mutateSettings((current) => {
@@ -399,14 +395,12 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
               return { ...current, pending: [...current.pending.filter((item) => !related(item)), pending] }
             })
             attempt = { pending, saved: !!saved, previous: saved ? previous : [], evicted }
-            if (saved) cancelChecks = onImportStarted?.()
           },
         })
       } finally {
         if (launched) {
           if (attempt) markAbandoned(attempt.previous)
         } else if (attempt) {
-          cancelChecks?.()
           const { pending, saved, previous, evicted } = attempt
           let rolledBack = false
           const restored = mutateSettings((current) => {
@@ -436,121 +430,71 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
     }
   }
 
-  async function verify(entry?: Entry, options: TaskOptions = {}) {
-    try {
-      await verifyPending(entry, options)
-    } catch {
-      change({ verificationError: t.verifyError })
-      if (!options.silent) alert(t.verifyError)
+  function rememberLocal(local: LocalScript) {
+    if (local.name === currentHubName()) {
+      const needsReload = needsHubReload(local)
+      if (needsReload !== data.value.needsReload) change({ needsReload })
+    }
+    if (sameLocal(data.value.locals.find((script) => script.name === local.name), local)) return
+    const latest = loadLocal()
+    if (sameLocal(latest.scripts.find((script) => script.name === local.name), local)) {
+      change({ locals: latest.scripts }, true)
+    } else {
+      updateLocal([...latest.scripts.filter((script) => script.name !== local.name), local], Math.max(Date.now(), latest.savedAt + 1))
     }
   }
 
-  async function verifyPending(entry: Entry | undefined, options: TaskOptions) {
-    const { silent = false } = options
+  function verify(): Promise<void> {
+    verifying.current ??= verifyPending().catch(() => report(t.verifyError)).finally(() => { verifying.current = undefined })
+    return verifying.current
+  }
+
+  async function verifyPending() {
     if (scanning.current) await scanning.current
-    while (verifying.current) await verifying.current
     const settings = loadSettings()
-    if (!settings.fileAccessEnabled) {
-      if (entry && !silent) alert(t.pendingPermission)
+    if (!settings.fileAccessEnabled) return
+    if (!settings.pending.length) {
+      // Another instance may have settled the imports already.
+      if (data.value.settings.pending.length) change({ settings }, true)
       return
     }
-    const pending = settings.pending.filter((item) => !entry || item.canonicalId === entry.canonicalId)
-    if (!pending.length) return
-    let conflict = false
-    let readFailed = false
-
-    async function check() {
-      change({ verificationError: undefined })
-      const entries = new Map(Object.values(data.value.snapshots).flatMap((source) =>
-        source.entries.map((script) => [script.canonicalId, script] as const),
-      ))
-      for (const item of pending) {
-        const remote = entry ?? entries.get(item.canonicalId)
-        if (!remote) continue
-        const local = await refreshSingleInstalled(item.localName).catch(() => {
-          readFailed = true
-          return undefined
-        })
-        if (!local) continue
-        const current = loadSettings()
-        if (!current.fileAccessEnabled || !current.pending.some((record) => samePending(item, record))) continue
-        if (local.name === currentHubName()) {
-          const needsReload = needsHubReload(local)
-          if (needsReload !== data.value.needsReload) change({ needsReload })
-        }
-        if (!sameLocal(data.value.locals.find((script) => script.name === local.name), local)) {
-          const latest = loadLocal()
-          const scripts = [...latest.scripts.filter((script) => script.name !== local.name), local]
-          if (sameLocal(latest.scripts.find((script) => script.name === local.name), local)) {
-            change({ locals: latest.scripts }, true)
-          } else {
-            updateLocal(scripts, Math.max(Date.now(), latest.savedAt + 1))
-          }
-        }
-        const observed = !item.existed || local.version !== item.previousVersion
-        const launched = loadHistory().find((record) => record.status === "launched" &&
-          (item.recordId ? record.id === item.recordId : record.canonicalId === item.canonicalId))
-        const target = launched?.targetVersion ?? remote.version
-        const comparison = compareVersions(local.version, target, target === remote.version ? remote.versionSource : undefined)
-        const verified = local.versionStatus === "available" && comparison.comparable && comparison.order === 0 &&
-          (hasExactOrigin(local, remote) || (observed && sameAuthor(local.author, remote.author)))
-        if (!verified) continue
-        let removed = false
-        const saved = mutateSettings((latest) => {
-          if (!latest.fileAccessEnabled || !latest.pending.some((record) => samePending(record, item))) return latest
-          const bound = Object.hasOwn(latest.bindings, local.name) ? latest.bindings[local.name] : undefined
-          if (bound && bound !== remote.canonicalId) {
-            conflict = true
-            return latest
-          }
-          removed = true
-          return {
-            ...latest, pending: latest.pending.filter((record) => !samePending(record, item)),
-            bindings: { ...latest.bindings, [local.name]: remote.canonicalId },
-          }
-        }, options)
-        if (saved && removed && launched) {
-          mutateHistory((history) => history.map((record) =>
-            record.id === launched.id && record.status === "launched" ? { ...record, status: "verified" } : record,
-          ), options)
-        }
+    const entries = new Map(Object.values(data.value.snapshots).flatMap((source) =>
+      source.entries.map((script) => [script.canonicalId, script] as const),
+    ))
+    let failed = false
+    for (const item of settings.pending) {
+      const remote = entries.get(item.canonicalId)
+      let local: LocalScript | undefined
+      try {
+        if (remote) local = await refreshSingleInstalled(item.localName)
+      } catch {
+        // The next check reads it again.
+        continue
       }
-      if (conflict) change({ verificationError: t.choseDifferentSource })
-      else if (readFailed && !data.value.verificationError) change({ verificationError: t.verifyError })
+      const current = loadSettings()
+      if (!current.fileAccessEnabled || !current.pending.some((record) => samePending(item, record))) continue
+      if (local) rememberLocal(local)
+      const launched = loadHistory().find((record) => record.status === "launched" &&
+        (item.recordId ? record.id === item.recordId : record.canonicalId === item.canonicalId))
+      const status = remote && local && importFinished(item, local, remote, launched?.targetVersion) ? "verified"
+        : Math.abs(Date.now() - (item.at ?? launched?.at ?? 0)) >= PENDING_LIFETIME ? "abandoned" : undefined
+      if (!status) continue
+      let removed = false
+      const saved = mutateSettings((latest) => {
+        if (!latest.fileAccessEnabled || !latest.pending.some((record) => samePending(record, item))) return latest
+        removed = true
+        return {
+          ...latest, pending: latest.pending.filter((record) => !samePending(record, item)),
+          // Keep a link that already exists, since it may have been chosen by hand.
+          bindings: status === "verified" ? { [item.localName]: item.canonicalId, ...latest.bindings } : latest.bindings,
+        }
+      }, { silent: true })
+      if (!saved) failed = true
+      else if (removed && launched && !mutateHistory((history) => history.map((record) =>
+        record.id === launched.id && record.status === "launched" ? { ...record, status } : record,
+      ), { silent: true })) failed = true
     }
-
-    const request = check().catch(() => {
-      change({ verificationError: t.verifyError })
-      if (!silent) alert(t.verifyError)
-      return false as const
-    }).finally(() => { verifying.current = undefined })
-    verifying.current = request
-    if (await request === false) return
-    if (silent || !loadSettings().pending.some((item) => pending.some((target) => samePending(item, target)))) return
-
-    const message = conflict ? t.choseDifferentSource : t.importUnconfirmed
-    if (!entry) {
-      alert(message)
-      return
-    }
-    if (readFailed) {
-      alert(t.verifyError)
-      return
-    }
-
-    const action = await Dialog.actionSheet({
-      title: t.verify,
-      message,
-      actions: [{ label: t.importAgain }, { label: t.abandonPending, destructive: true }],
-    })
-    if (action === 0) {
-      syncFromStorage()
-      if (!data.value.settings.pending.some((item) => pending.some((target) => samePending(item, target)))) return
-      const match = data.value.matches.find((item) => "entry" in item && item.entry.canonicalId === entry.canonicalId)
-      await install(entry, match)
-    } else if (action === 1) {
-      abandonPending(entry, pending)
-    }
+    if (!failed) report(undefined)
   }
 
   return {
@@ -591,7 +535,7 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
         return { ...current, favorites: favorited ? [...favorites, preferred.canonicalId] : favorites }
       })
     },
-    install, verify, abandonPending,
+    install, verify,
     async bind(entry, local) {
       const confirmed = await Dialog.confirm({
         title: t.link,
@@ -612,7 +556,7 @@ export function useHub({ close, onImportStarted }: HubOptions = {}): Hub {
         }
       })
       if (saved) {
-        change({ verificationError: undefined })
+        report(undefined)
         markAbandoned(removed)
       }
     },

@@ -64,7 +64,7 @@ export function SourcesPage({ app }: { app: Hub }) {
         }} />
       </Section>
 
-      <Section header={<Text>{t.dataAbout}</Text>} footer={<Text>{t.permissionNote}</Text>}>
+      <Section header={<Text>{t.dataAbout}</Text>} footer={<Text>{`${t.permissionNote}\n\n${t.importConfirmationNote}`}</Text>}>
         {cacheError ? <WarningRow text={cacheError} /> : null}
         {scanError ? <WarningRow text={t.scanFailed} /> : null}
         {verificationError ? <WarningRow text={verificationError} /> : null}

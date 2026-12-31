@@ -7,7 +7,7 @@ import { autoRefresh, backlog, cachedRoutes, context, due, ipPlan580, matchedIP7
 import { targets } from './probes'
 import { basic, peer521, repairHandoff710, sharedBase562 } from './snapshots'
 import { radarVersion, readFrame780, beforeReset, epoch525, get, helpers526, hidden521, hour, maintenanceOn, memo, priority527, recent, scopeKey, selection, sizes501, versioned, watched527, within } from './storage'
-import { boardTurn812, overlap810, ready810, boardNeed814, changedStatus535, flowScope, previousBase, repairBoard814, savedBoard, widgetBoard526 } from './traffic'
+import { subtotal570, boardTurn812, overdue817, boardNeed814, changedStatus535, flowScope, previousBase, repairBoard814, savedBoard, widgetBoard526 } from './traffic'
 
 // A presentation-only copy. Never update basic451, merge a prior tunnel,
 // issue an action from it or make this a successful maintenance receipt.
@@ -167,7 +167,57 @@ async function widgetBase562(run:Run,end:number,known:number,launch?:(st:any,row
  const passive=run.source==='版本升级'||!run.id&&['常规','打开脚本'].includes(run.source)
  if(run.tapAt||!sizes501.includes(run.size)||!passive)
    return basic(end,run.size)
- return sharedBase562(run.size,end,known,stage=>markWidget(run,stage,{joined562:true}),launch)
+ // Collapse duplicate portrait wakes after consecutive real failures.
+ // Never renew a partial, skip a due target or compete with an active producer.
+ if(run.size==='竖屏'&&run.source==='常规'&&!run.id&&!run.trial&&!run.handoff546&&
+    !(run.targetAt&&run.targetAt<=run.begin)&&!priority527()){
+   const p=peer521(null),q=p?.sample816
+   if(p?.statsOnly&&p.stats&&p.stats.at510===p.times.stats&&p.stats.epoch525===epoch525()&&q?.owner==='竖屏'&&q.streak>=2&&q.at===p.started&&
+      q.epoch===epoch525()&&q.scope===scopeKey(p.st)&&q.tunnel===p.st.startedAt&&
+      ['查询超时','读取超时','预算耗尽'].includes(q.outcome)&&recent(q.at,60000)&&
+      !hidden521(q.at)&&!(get('basic451')?.started>=q.at)&&!(get('manual451.primary818')?.until>Date.now())){
+     const begin=Date.now(),limit=Math.min(end,begin+1200)
+     let result='重复唤醒复用'
+     let reason822=begin-q.at<15000?'距失败不足15秒':flowScope()!==0?'非当前隧道范围':
+       recent(savedBoard(0,true)?.at,300000)?'已有近期排行':limit-begin<950?'剩余窗口不足':''
+     if(!reason822){
+       const active=()=>Date.now()<limit&&!priority527()&&!(get('basic451')?.started>=q.at)&&
+         !(get('manual451.primary818')?.until>Date.now())&&get('diag452'+run.size)?.tag===run.tag
+       const attempt='manual451.rankAttempt821'
+       if(!active())reason822='主查或优先任务占用'
+       else if(get(attempt)?.at===q.at)reason822='本代已尝试'
+       else if(!memo(attempt,{at:q.at}))reason822='登记失败'
+       else{
+         const sub=await within(subtotal570(q.at,limit,active).catch(()=>undefined),limit)
+         reason822=sub?.at===q.at?'已保存':Date.now()>=limit?'窗口截止':'未取得有效结果'
+         result=sub?.at===q.at?'重复唤醒独立小计':'重复唤醒小计未齐'
+       }
+     }
+     if(get('partial520')?.at===q.at&&get('part520.stats')?.at===p.times.stats&&get('part520.st')?.at===q.at&&!(get('basic451')?.started>=q.at)&&q.epoch===epoch525()&&!beforeReset(q.at)&&!hidden521(q.at)){
+       ;(run as any).rank817={scope:flowScope(),result,reason822,age822:begin-q.at,ms:Date.now()-begin}
+       return {...p,joinedStatsOnly:true,partAt:p.times.stats||0,fresh:false,reused:true}
+     }
+   }
+ }
+ return sharedBase562(run.size,end,known,stage=>markWidget(run,stage,{joined562:true}),launch,
+   run.size==='竖屏'&&run.source==='常规'&&!run.trial&&!run.id?run.slot:undefined)
+}
+
+// A data generation is independent of the host's callback lifetime. Only
+// routine, recent full portrait samples are eligible for this shortcut.
+function portraitSample813(run:Run,b:any){
+ const producer=b?.producer813,s=b?.stats
+ if(run.size!=='竖屏'||run.source!=='常规'||run.trial||run.handoff546||!routine539(run)||
+    b?.owner!=='竖屏'||producer?.version!==radarVersion||!['默认','p1','p2','p3','p4'].includes(producer.slot)||
+    !recent(b.started,90000)||b.when>run.begin||run.targetAt>b.when&&run.targetAt<=run.begin||
+    !reusable531(b)||expired541(b)||s.undated525||!['all','regular'].includes(s.kind525)||!Number.isSafeInteger(s.neId)||
+    ![s.count,s.downloadBytes,s.uploadBytes].every(x=>Number.isSafeInteger(x)&&x>=0))return false
+ const stats=get('part520.stats'),rows=get('part520.rows'),scope=scopeKey(b.st)
+ if(![stats,rows,get('part520.st')].every(p=>p?.at===b.started&&p.tunnel===b.st.startedAt&&p.scope===scope))return false
+ if(stats.disabled||stats.value?.neId!==s.neId||stats.value?.epoch525!==s.epoch525||
+    stats.value?.kind525!==s.kind525||stats.value?.at510!==s.at510||stats.value?.count!==s.count)return false
+ if(!Array.isArray(rows.value)||selection(rows.value)!==selection(b.rows))return false
+ return true
 }
 
 function log526(run:Run,note:string){
@@ -468,7 +518,12 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   // Use the generation's sample time as a fixed limit. Repeated launches never
   // reset it. A due timeline, explicit action or changed route must still run.
   const prior600=large?prior555:run.source==='常规'?(context531?context531.previous:versioned('post452'+run.size)):null
-  const samePrior=!!(burst740(run,prior600)&&
+  const fresh813=!restore620&&portraitSample813(run,old)
+  const maintFresh813=!restore620&&run.size==='竖屏'&&run.source==='常规'&&!run.trial&&!run.handoff546&&
+    routine539(run)&&['维护','手动','大','中','小'].includes(old?.owner)&&recent(old.started,90000)&&old.when<=run.begin&&
+    !(run.targetAt>old.when&&run.targetAt<=run.begin)&&old.stats?.at510===old.started&&!old.stats.undated525&&
+    reusable531(old)&&!expired541(old)
+  const samePrior=!!((burst740(run,prior600)||(fresh813||maintFresh813)&&prior600?.terminal810&&prior600.stat===old.started)&&
     prior600.card&&!prior600.fallback&&(!prior600.slot||prior600.slot===run.slot)&&
     prior600.basic===old?.when&&run.source==='常规'&&routine539(run)&&!run.handoff546&&
     (!run.targetAt||run.targetAt>run.begin))
@@ -492,11 +547,11 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     late.basic===old?.when&&late.sample===old.started&&late.tunnel===old.st?.startedAt&&
     late.ne===old.stats?.neId&&late.kind===old.stats?.kind525&&late.epoch===old.stats?.epoch525&&reusable531(old)&&
     (old.st.flowMode!=='rule'||!!(matchedRoutes=cachedRoutes(old))?.paths?.slice(0,targets.length).some(Boolean)))
-  // A later callback from the other portrait is still a peer, even
-  // though both owners are named 竖屏. Its verified receipt gates this
-  // shortcut. Defer only once and carry the existing supplement turn.
+  // Legacy snapshots have no producer. Use the historical peer check for
+  // those only. A newer sibling can serve a full frame without any JS return.
+  const sibling813=old?.producer813?fresh813&&old.producer813.slot!==run.slot:context531?.sibling===old?.when
   const peer811=run.size==='竖屏'&&!run.trial&&run.source==='常规'&&old?.owner==='竖屏'&&
-    context531?.sibling===old.when&&old.when>0&&!expired541(old)&&
+    sibling813&&old.when>0&&!expired541(old)&&
     (old.st?.flowMode!=='rule'||!!(matchedRoutes=cachedRoutes(old))?.paths?.slice(0,targets.length).some(Boolean))
   const direct540=!!(prior555?.card&&!prior555.direct540&&routine539(run)&&!catchup555&&!protected531&&prior555.basic>0&&
     old?.when>prior555.basic&&(old.owner!==run.size||peer811)&&recent(old.started,90000)&&
@@ -541,13 +596,17 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     const retryBoard=repeat600&&(!early802||turn812)&&!protected531&&!afterPart559&&onStats&&!priority527()
     if(onStats&&run.size==='竖屏'&&(retryBoard||old.stats?.nodes)&&watched527('竖屏')){
       const scope=flowScope()
-      const owed=boardNeed814(old.stats,scope,old.st?.startedAt,turn812)
+      const catchup817=!!(retryBoard&&!turn812&&regularBoard814(run)&&overdue817(old,scope))
+      const owed=boardNeed814(old.stats,scope,old.st?.startedAt,turn812||catchup817)
       if(owed!==undefined)handledBoard814.set(run,'deferred')
       if(owed&&retryBoard&&!restore620&&!run.trial&&sameBoardBase810(run,prior600,old)){
-        const job=repairBoard814(old.stats,owed,run.size,Math.min(run.begin+3650,boardStart+(scope?950:1200)),undefined,turn812)
+        const job=repairBoard814(old.stats,owed,run.size,Math.min(run.begin+3650,boardStart+(scope?950:1200)),undefined,turn812||catchup817)
         if(job){
           handledBoard814.set(run,'waited')
           try{await job.wait()}finally{job.close()}
+          const last=savedBoard(scope,true)
+          ;(run as any).rank817={scope,since:owed.since,target:owed.target,phase:owed.phase,due:catchup817,
+            ms:Date.now()-boardStart,turn:turn812,result:last?.at===owed.target?(last.partial||last.drift||last.retryMissing||last.unverifiedDirect?'已存待核':'已存排行'):'同代复查未更新'}
         }
       }
     }
@@ -609,7 +668,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   // Retain the real sample time, permission boundary, due target and independent supplement jobs.
   const shared549=resume730||routine539(run)&&old?.stats&&old.st&&['小','中','大','竖屏','维护','手动'].includes(old.owner)&&
     recent(old.when,90000)&&(!target539||target539<=old.when||target539>run.begin)&&
-    (old.owner!==run.size||context531?.sibling===old.when||sizes501.some(k=>{
+    (old.owner!==run.size||(old.producer813?sibling813:context531?.sibling===old.when)||sizes501.some(k=>{
        if(k===run.size)return false
        const seen=versioned('post452'+k)
        return !!seen?.peerValid&&seen.basic===old.when&&recent(seen.at,90000)
@@ -618,6 +677,11 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   let mediaBatch=0,aiBatch=0,attempted:number[]=[]
   const capture551=(ids:number[])=>{attempted=ids;mediaBatch=ids.filter(i=>i<6).length;aiBatch=ids.length-mediaBatch}
   let advance551:Promise<any>|undefined
+  // A new primary must have room for assembly. A recovery already running
+  // alongside collection retains the larger verification window.
+  const bounded813=!!onStats&&run.size==='竖屏'&&!initial&&!quick&&!restore620&&regularBoard814(run)
+  const ownerEnd813=bounded813?end-250:end
+  let open813=true
   // Ordinary owner only. A render, handoff, waiter or manual intent never
   // opens a second queue. Recovery stays inside the existing widget deadline.
   // A due light check or expired exit can be the only outstanding task. Waiting for
@@ -636,26 +700,25 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     return m?.at>candidate808!.tunnel!&&recent(m.at,1200000)&&/预算不足，保留|未获得完整响应/.test(m.note||'')&&
       primaryReady(candidate808!,i)&&due(candidate808!,'site'+i)
   })
-  const launch551=large&&!initial&&!quick&&!run.tapAt&&!run.id&&
+  const failure818=get('partial520')?.sample816
+  const previous818=Math.max(priorFull?.stats?.at510||0,get('part520.stats')?.value?.at510||0)
+  const rescue818=!!(regularBoard814(run)&&!quick&&!run.tapAt&&(
+    previous818&&run.begin-previous818>=900000||
+    failure818?.epoch===epoch525()&&failure818.tunnel===priorFull?.st?.startedAt&&failure818.scope===scopeKey(priorFull?.st)&&failure818.at>(previous818||0)&&recent(failure818.at,1800000)&&
+    (failure818.streak>=2||failure818.outcome==='查询超时')))
+  const launch551=!rescue818&&large&&!initial&&!quick&&!run.tapAt&&!run.id&&
     (recover808||parallel811||misses>0||partialAt>Number(priorFull?.started||0))?(st:any,rows:any[],at:number)=>{
-      if(end-Date.now()<2200||priority527()||get('diag452'+run.size)?.tag!==run.tag||
+      if(ownerEnd813-Date.now()<2200||priority527()||get('diag452'+run.size)?.tag!==run.tag||
          priorFull?.st?.startedAt&&st.startedAt!==priorFull.st.startedAt)return
       const last=get('batch526'),same=priorFull&&selection(rows)===selection(priorFull.rows)&&scopeKey(st)===scopeKey(priorFull.st)
       if(last?.tunnel===st.startedAt&&recent(last.at,60000)&&same&&!recover808)return
       if((recover808||parallel811)&&!misses&&!(partialAt>Number(priorFull?.started||0))&&!same)return
       const epoch=epoch525()
-      const valid=()=>epoch===epoch525()&&!hidden521(at)&&!beforeReset(at)&&get('diag452'+run.size)?.tag===run.tag
+      const valid=()=>open813&&epoch===epoch525()&&!hidden521(at)&&!beforeReset(at)&&get('diag452'+run.size)?.tag===run.tag
       if(recover808)(run as any).ip808='到期 · 与统计并行'
-      advance551=within(autoRefresh(st,rows,end,capture551,true,run.size,undefined,valid).catch(()=>null),end)
+      advance551=within(autoRefresh(st,rows,ownerEnd813,capture551,true,run.size,undefined,valid).catch(()=>null),ownerEnd813)
     }:undefined
-  let early810:ReturnType<typeof overlap810>
-  // Give parallel IP/service recovery first claim on the spare lane.
-  const opportunistic810=!launch551&&onStats&&!initial&&!quick&&!restore620&&
-    run.size==='竖屏'&&old&&regularBoard814(run)&&flowScope()===0
-  const start810=launch551||(opportunistic810?(st:any,_rows:any[],at:number)=>{
-    if(!early810&&regularBoard814(run)&&get('diag452'+run.size)?.tag===run.tag)
-      early810=overlap810(old,st,at,run.begin+(resample?1600:2450))
-  }:undefined)
+  const start810=launch551
   const b=fromIntent||shared549||reuse||resumed||cross||(!run.tapAt&&quick&&['强制重读','基础按钮','节点流量'].includes(run.source)&&old&&recent(old.when,10000)&&get('manual451')?.message==='基础数据已更新')
     ?{...old,complete:true,fresh:true,issue:'',reused:true}:await widgetBase562(run,run.begin+(resample?1600:run.tapAt?2600:initial&&old?2000:2450),old?.when||0,start810)
   const queue=large&&b.complete&&onStats&&!quick?backlog(cachedRoutes(b)):null
@@ -664,7 +727,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   const alreadyCounted=run.source==='下载轻测'||(!!run.tapAt&&run.source==='基础按钮')||run.source==='节点流量'&&board518&&!board518.partial&&!board518.retryMissing&&board518.id===b.stats?.neId&&board518.at===b.stats?.at510
   const boardStart=Date.now()
   const assist=!onStats&&!priority527()&&helpers526()&&!quick&&end-boardStart>=1700&&boardDue526(b)
-  const readyStats=b.complete||b.fresh&&b.stats&&b.times?.stats===b.started
+  const readyStats=(b.complete||b.fresh&&b.stats&&b.times?.stats===b.started)&&(!rescue818||b.complete)
   const regular=(onStats||assist)&&!restore620&&!quick&&readyStats&&regularBoard814(run)
   const rankScope=regular||assist?flowScope():0
   // Incomplete primary data must never start an extra network job.
@@ -705,15 +768,37 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   if(data&&missed)data={...data,old:sites.map(()=>true),regions:sites.map(()=>'—'),cached:true,routeUnverified:true}
   if(data&&!b.fresh){data={...data,cached:true,routeUnverified:true,dnsOld:true,old:sites.map(()=>true)}}
   if(large&&quick&&routes)workState(routes,missed?'线路核对超时，历史结果':'快速刷新，仅核对缓存')
-  const minimal=!!advance551||!large||rescue||misses>=2||end-Date.now()<=2700
+  const primary813=bounded813&&b.complete&&b.fresh&&!b.reused&&b.stats?.at510!==prior600?.stat
+  const probeEnd813=primary813&&!advance551?Math.min(ownerEnd813,boardStart+2450):ownerEnd813
+  const minimal=!!advance551||!large||rescue||misses>=2||probeEnd813-Date.now()<=2700
   const ipPlan=routes&&ipPlan580(routes)
+  // Admission uses the original envelope. A smaller hard stop must not
+  // turn a formerly parallel rank read into a new serial fallback.
   const skip=!advance551&&end-Date.now()<=(ipPlan?.light?1800:1970)
   if(large&&!quick&&b.complete&&skip)markWidget(run,'优先基础数据',{note:'基础读取较慢，诊断延后'})
   const lastHelp=get('batch526')
   const blocked=!!(!advance551&&!changed&&!ipPlan?.ready&&(compact||large&&routes&&!changed)&&b.st?.startedAt&&lastHelp?.tunnel===b.st.startedAt&&recent(lastHelp?.at,60000))
   const cooperate=compact&&!blocked&&needs526(routes)
-  const runChecks=!!advance551||!blocked&&(large||cooperate)&&b.fresh&&!quick&&!skip
-  if(ipPlan?.ready&&!advance551)(run as any).ip808=runChecks?'到期 · 进入线路核对':quick?'到期 · 首屏或快速展示':skip?'到期 · 预算不足':!b.fresh?'到期 · 基础数据未就绪':'到期 · 本次不协同'
+  const wouldCheck822=!!advance551||!rescue818&&!blocked&&(large||cooperate)&&b.fresh&&!quick&&!skip
+  // Reuse only the generation already chosen by the ordinary reader. Never
+  // A new complete primary can reach the screen before an older board.
+  // Preserve outstanding rank work and the next eligible probe turn.
+  const ordinary822=wouldCheck822&&large&&routineChart812&&regular&&run.size==='竖屏'&&!run.id&&!advance551
+  const key822='manual451.probe822.'+run.slot
+  const debt822=ordinary822?get(key822):null
+  const ready823=owed===undefined&&board518&&board518.at===b.started&&board518.scope===rankScope
+  const first823=ordinary822&&prior600?.stat!==b.started&&!run.handoff546&&!run.cold&&!run.interrupted&&
+    !priority527()&&(!board518||board518.at<=b.started&&board518.id===b.stats?.neId&&
+    board518.kind525===b.stats?.kind525&&board518.scope===rankScope)
+  const fast822=!!(ordinary822&&!changed&&b.reused&&b.complete&&b.fresh&&b.mm&&b.owner==='维护'&&
+    b.stats?.at510===b.started&&recent(b.started,600000)&&!hidden521(b.started)&&!beforeReset(b.started)&&
+    (ready823||first823)&&
+    !(partialAt>b.started)&&get('basic451')?.started===b.started&&
+    !debt822?.pending&&get('diag452'+run.size)?.tag===run.tag&&
+    memo(key822,{pending:true,at:run.begin,stat:b.started}))
+  let completed823=false
+  const runChecks=wouldCheck822&&!fast822
+  if(ipPlan?.ready&&!advance551)(run as any).ip808=fast822?'到期 · 快照优先，后续核对':runChecks?'到期 · 进入线路核对':quick?'到期 · 首屏或快速展示':skip?'到期 · 预算不足':!b.fresh?'到期 · 基础数据未就绪':'到期 · 本次不协同'
   // Reuse existing probe time on a new primary, never await ranking
   // after it. Only a previously submitted, unchanged primary may wait.
   const unchanged=!!owed&&sameBoardBase810(run,prior600,b)
@@ -721,19 +806,20 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   // portrait's 3900 ms budget free for assembly and submission.
   const rangeEnd=reserve?Math.min(run.begin+2800,boardStart+850):boardStart+950
   const rankEnd=Math.min(run.begin+3650,boardStart+1200,!onStats?stop:rankScope?rangeEnd:Infinity)
-  const ready=owed?ready810(early810,owed):undefined
-  // Only an already received response can be joined on a fresh primary.
-  // The group-only path consumes that object without issuing any I/O.
-  // Ordinary warm updates share the same cancellation boundary as overdue
-  // ones. Keep full totals when the existing probe window is long enough.
+  const due817=!!owed&&boardStart-owed.since>=60000
   const warm812=!!(board518&&recent(board518.at,600000)&&board518.id===b.stats?.neId&&
     board518.kind525===b.stats?.kind525&&board518.scope===rankScope)
-  const recovery=owed&&(onStats||helper)&&(ready||!early810&&(runChecks||unchanged))?
-     repairBoard814(b.stats,owed,run.size,rankEnd,ready,warm812):undefined
+  // Only an already registered primary may spend time waiting for a board.
+  const recovery=owed&&(onStats||helper)&&(runChecks||unchanged)?
+    repairBoard814(b.stats,owed,run.size,rankEnd,undefined,warm812||unchanged):undefined
   try{
     if(runChecks){
       markWidget(run,'核对线路')
-      const result=await (advance551||within(autoRefresh(b.st,b.rows,end,capture551,minimal,run.size).catch(()=>null),end))
+      const result=await (advance551||within(autoRefresh(b.st,b.rows,probeEnd813,capture551,minimal,run.size,
+        undefined,bounded813?()=>open813&&Date.now()<probeEnd813:undefined).catch(()=>null),probeEnd813))
+      completed823=!!result
+      if(ordinary822&&debt822?.pending&&get(key822)?.at===debt822.at)memo(key822,null)
+      if(bounded813)open813=false
       if(result&&b.fresh){data=result;routes=cachedRoutes(b)||routes;const note=get('work451')?.note;if(/延后|失败|超时|预算|中断/.test(note))markWidget(run,'部分降级',{note})}
       else {
         routes=cachedRoutes(b)||routes
@@ -741,23 +827,43 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
         markWidget(run,'限时降级',{note:get('manual451.routeTimeout600')?.at>=run.begin?'线路核对超时，保留缓存':result===null?'诊断读取失败':'限时结束，重读已保存分项'})
       }
     }
-    if(recovery&&ready)await recovery.work
-    else if(recovery&&unchanged)await recovery.wait()
-    else if(!recovery&&owed&&early810&&runChecks){
-      // The response can arrive between the main sample and the end of
-      // independent probes. Admit it without joining unfinished HTTP work.
-      const done=ready810(early810,owed)
-      if(done){
-        const late=repairBoard814(b.stats,owed,run.size,Math.min(end-250,Date.now()+1200),done)
-        try{await late?.work}finally{late?.close()}
-      }
-    }
-  }finally{recovery?.close();early810?.close()}
+    if(recovery&&unchanged)await recovery.wait()
+  }finally{recovery?.close()}
+  if(routineChart812&&owed){
+    const stored=savedBoard(rankScope,true)
+    const advanced=!!stored&&stored.at===owed.target&&stored.id===owed.id&&stored.kind525===owed.kind
+    ;(run as any).rank817={scope:rankScope,since:owed.since,target:owed.target,phase:owed.phase,
+      due:due817,rescue818,ms:Date.now()-boardStart,
+      result:advanced?(stored?.partial||stored?.drift||stored?.retryMissing||stored?.unverifiedDirect?'已存待核':'已存排行'):
+        rescue818?'主统计优先':!recovery?'无可用窗口':'窗口结束未更新'}
+  }
   if(flowJob)await within(flowJob,end)
+  if(routineChart812&&!owed&&!(run as any).rank817)(run as any).rank817={scope:rankScope,rescue818,ms:Date.now()-boardStart,
+    result:!b.complete?'主统计未齐':!regular?'本轮不补采':owed===null?'冷却或范围失效':'无需补采'}
+  const rank822=(run as any).rank817
+  if(rank822){
+    if(fast822)rank822.fast823=ready823?'同代榜':'统计先行'
+    if(ordinary822&&debt822?.pending){
+      rank822.deferred823=debt822.stat
+      rank822.finished823=completed823
+    }
+    rank822.probe822=fast822?'完整快照优先，辅助核对延后':ordinary822&&debt822?.pending?'执行延后核对':runChecks?'执行辅助核对':undefined
+    if(!rank822.reason822&&!b.complete&&routineChart812&&!run.handoff546&&!run.id){
+      rank822.reason822=run.targetAt&&run.targetAt<=run.begin?'主目标到期，优先主查':
+        priority527()||get('manual451.primary818')?.until>Date.now()?'优先任务占用':
+        !failure818?'无先前失败样本':failure818.streak<2?'连续失败不足两次':
+        !recent(failure818.at,60000)?'复用窗口外':'未命中可复用分项'
+    }
+  }
   const own=attempted.filter(i=>{const v=get('autoSites5300.'+i);return v?.at>=run.begin&&v.size===run.size})
   const ipLog=get('write5300.ip')
+  if(rank822?.deferred823){
+    rank822.jobs823=attempted.length
+    rank822.saved823=own.length
+    rank822.ip823=!!(ipLog?.at>=run.begin&&ipLog.origin===run.size)
+  }
   const ipNote=ipLog?.at>=run.begin&&ipLog.origin===run.size?' · '+ipLog.name+' '+ipLog.state:runChecks&&ipPlan?.light?' · IP 等待复核':''
-  const note526=initial?'首屏保护':quick?'快速刷新':!b.fresh?'基础读取未完成':!large&&!helpers526()?'小中号协同已关':blocked?'近期已有检测':skip?'时间不足':!runChecks?'无需补测':attempted.length?'平台写入 '+own.length+'/'+attempted.length+(minimal?' · 单项':''):get('work451')?.when>=run.begin?get('work451').note||'无需派发':'未派发或时间不足'
+  const note526=fast822?'完整快照优先，辅助核对延后':initial?'首屏保护':quick?'快速刷新':!b.fresh?'基础读取未完成':!large&&!helpers526()?'小中号协同已关':blocked?'近期已有检测':skip?'时间不足':!runChecks?'无需补测':attempted.length?'平台写入 '+own.length+'/'+attempted.length+(minimal?' · 单项':''):get('work451')?.when>=run.begin?get('work451').note||'无需派发':'未派发或时间不足'
   if((run as any).ip808){
     const attempt=get('manual451.ip538')
     if(attempt?.at>=run.begin&&attempt.origin===run.size)
@@ -775,7 +881,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
     const incompleteBatch=attempted.length>0&&!progress&&attempted.every(i=>((routes?routes.frameSites548?.[i]:get('site'+i))?.when||0)<run.begin)&&
       (Date.now()>=end-1600||/复核超时|检测超时|预算不足/.test(get('work451')?.note||''))
     const budgetSkip=!quick&&(b.complete||!!old&&Date.now()-run.begin>=2100)&&(!attempted.length||incompleteBatch)&&!!(untested||missing||!routes)&&(incompleteBatch||!b.complete||skip||Date.now()>=end-1600||/预算不足/.test(get('work451')?.note||''))
-    if(!quick&&(b.complete||budgetSkip||advance551&&progress)&&get('diag452'+run.size)?.tag===run.tag){
+    if(!fast822&&!quick&&(b.complete||budgetSkip||advance551&&progress)&&get('diag452'+run.size)?.tag===run.tag){
       if(aiDeferred||budgetSkip||attempted.length||!untested&&!missing&&routes)
         memo(budgetKey,{at:Date.now(),aiDeferred,skips:budgetSkip||aiDeferred?Math.min(6,misses+1):0})
     }

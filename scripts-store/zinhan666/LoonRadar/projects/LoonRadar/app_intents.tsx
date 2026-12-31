@@ -1,7 +1,7 @@
 // Loon 面板 app_intents.tsx — 小组件按钮动作
 import { AppIntentManager, AppIntentProtocol, Widget } from 'scripting'
 import { measureSelected, measureDownload } from './client'
-import { chooseData620, resume610, finishLight549, noteTap, queue532, recordProbe } from './lifecycle'
+import { finishLight549, noteTap, queue532} from './lifecycle'
 import { refreshIP, refreshZone } from './platforms'
 import { capture532, fastNext, manualBase, refreshBoard } from './snapshots'
 import { begin527, end527 } from './storage'
@@ -74,14 +74,6 @@ export const RefreshIntent=AppIntentManager.register({name:'LoonRadar504ShareLat
 export const DownloadIntent=AppIntentManager.register({name:'LoonRadar504ShareDownloadIntent',protocol:AppIntentProtocol.AppIntent,perform:async(p:LightTap549|undefined)=>tap('下载轻测',step=>measureDownload(4,step),p)})
 export const BaseIntent=AppIntentManager.register({name:'LoonRadar504ShareBase451',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('基础按钮',()=>manualBase())})
 export const Base532Intent=AppIntentManager.register({name:'LoonRadar504ShareBase451V532',protocol:AppIntentProtocol.AppIntent,perform:async(p:{family:string,slot?:string,scope?:number,stamp?:number,frame?:number,resume610?:string,standard620?:string})=>{
- if(p?.family==='systemExtraLargePortrait'&&p.standard620){
-   await chooseData620(p.slot||'默认',false,()=>Widget.reloadAll(),p.standard620)
-   return
- }
- if(p?.family==='systemExtraLargePortrait'&&p.resume610){
-   await resume610(p.slot||'默认',p.resume610,()=>Widget.reloadAll())
-   return
- }
  return refresh532(p,'基础按钮')
 }})
 export const RangeIntent=AppIntentManager.register({name:'LoonRadar504shareRange511',protocol:AppIntentProtocol.AppIntent,perform:async(_:undefined)=>tap('切换统计范围',()=>boardAction(true))})
@@ -101,7 +93,6 @@ export const DirectIntent=AppIntentManager.register({
  name:'LoonRadar504ShareDirectActions',protocol:AppIntentProtocol.AppIntent,
  perform:async (p:{action:string})=>{
    switch(p?.action){
-    case 'probe':recordProbe();try{await Widget.reloadAll()}catch{}return
     case 'base':return tap('基础按钮',()=>manualBase())
     case 'latency':return tap('节点延迟',()=>measureSelected())
     case 'download':return tap('下载轻测',()=>measureDownload())

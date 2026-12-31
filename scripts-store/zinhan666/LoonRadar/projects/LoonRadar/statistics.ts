@@ -1,6 +1,6 @@
 // 请求统计、同截止时间分来源查询和超时回退
 import { read } from './client'
-import { beforeReset, counter520, epoch525, fault520, full525, get, hidden521, hiddenByGate562, maintenanceOn, memo, period523, recent } from './storage'
+import { claim526, release526, beforeReset, counter520, epoch525, fault520, full525, get, hidden521, hiddenByGate562, maintenanceOn, memo, period523, recent } from './storage'
 
 export const all525=['normal','script','doh']
 export const filter525=(kind:string)=>kind==='legacy'?{}:{source:kind==='regular'?all525.slice(0,2):all525}
@@ -9,37 +9,119 @@ export function label525(stats:any){
  return stats?.kind525==='legacy'?'兼容常规 · 来源参数不可用':stats?.kind525==='regular'?'常规 · 不含 DoH':stats?.kind525==='all'?'全部 · 含 DoH':'等待采集'
 }
 
+// Only Shortcuts may change strategy inside one primary lease. A completed
+// server error is different from a local cancellation with work still in flight.
+type External820=import('./client').Read819
+const hint820='manual451.externalSplit820'
+const remoteTimeout820=(reason?:string)=>['查询超时','工具超时','RPC超时'].includes(reason||'')
+function current820(x:External820,started:number,epoch:string,end:number){
+ if(Date.now()>=end)throw Error('读取超时')
+ const st=get('part520.st'),gate=get('access521')
+ const invalidAccess=hidden521(started)&&(!x.restored820||gate?.at>=started||gate?.cutoff>=started||get('part520.stats')?.at>=started)
+ if(epoch!==epoch525()||beforeReset(started)||invalidAccess||!x.guard?.()||
+   st?.at>started&&(st.tunnel!==x.tunnel820||st.scope!==x.scope820))throw Error('统计来源已切换')
+}
+async function scan820(args:any,end:number,x:External820,name:string){
+ const t=Date.now(),part=name==='常规组'||name==='DoH组'
+ const item:import('./client').Attempt820={name,ms:0,outcome:'执行中'}
+ ;(x.path820??=[]).push(item)
+ const trace:External820={}
+ try{
+   const data=await read('loon_request_stats',args,undefined,end,part?'maintenance-split':'external-main',trace)
+   if(data?.error==='request_query_timeout')throw Object.assign(Error('读取超时'),{source820:'查询超时'})
+   if(!data||data.error)throw Error('统计响应异常')
+   item.outcome='已返回'
+   return data
+ }catch(e){
+   const err=e as any
+   const fault=fault520(e)
+   if(Number.isSafeInteger(err?.code820))item.code=err.code820
+   const source=['查询超时','RPC超时','工具超时','工具错误','RPC错误'].includes(err?.source820)?err.source820:null
+   item.outcome=source||(Date.now()>=end?'预算耗尽':fault==='读取超时'?
+     (trace.stage==='读取正文'?'正文超时':'等待响应超时'):e instanceof SyntaxError?'解析失败':fault)
+   if(remoteTimeout820(item.outcome))x.remote820=item.outcome
+   throw e
+ }finally{
+   item.ms=Date.now()-t;item.cap=trace.cap;item.stage=trace.stage
+   if(!part||x.path820?.length===1)Object.assign(x,trace)
+ }
+}
+
+// Commit advice only after the snapshot passed normal validation. The first
+// success anchors the expiry so continued splits cannot suppress single reads forever.
+export function remember820(x:External820,started:number,epoch:string,stats:any,saved:boolean){
+ if(!x.path820?.length||!x.guard?.()||epoch!==epoch525()||hidden521(started)||beforeReset(started))return
+ const old=get(hint820)
+ if(old?.at>started)return
+ const split=x.path820.some(i=>i.name==='常规组')
+ // A completed remote failure in both plans cannot justify another
+ // identical pair on every trigger. One primary still runs every time.
+ if(!saved&&split&&x.path820.length>=2&&x.path820.every(i=>remoteTimeout820(i.outcome))){
+   memo(hint820,{at:started,since:started,epoch,tunnel:x.tunnel820,scope:x.scope820,ne:x.ne820,failed821:true})
+   x.decision820='双路超时，登记冷却（新统计可解除）'
+   return
+ }
+ if(!saved&&old?.failed821&&x.decision820==='双路冷却，仅单查'&&remoteTimeout820(x.remote820))return
+ const ok=saved&&stats?.split553&&stats.kind525==='all'
+ const retry=!split&&x.decision820==='下轮分组'
+ if(!ok&&!retry){if(old&&old.tunnel===x.tunnel820&&old.scope===x.scope820)memo(hint820,null);return}
+ const since=x.decision820==='沿用分组'&&old?.since?old.since:started
+ memo(hint820,{at:started,since,epoch,tunnel:x.tunnel820,scope:x.scope820,ne:stats?.neId??x.ne820})
+}
+
 // If a long-lived tunnel times out, partition by disjoint sources at the
 // exact same cutoff. Never add cached bytes or accept an incomplete pair.
-async function splitStats553(until:string,end:number,epoch:string,maintenance:boolean){
+async function splitStats553(until:string,end:number,epoch:string,maintenance:boolean,probe?:Probe816){
  // Do not race a single-scan retry against the other partition. Both
  // share the outer deadline. A denial takes precedence over a transient error.
  const readPart=async(source:string[])=>{
    try{
-     const data=await read('loon_request_stats',{source,until},undefined,end,maintenance?'maintenance-split':'widget-split')
-     if(data?.error)throw Error(data.error==='request_query_timeout'?'读取超时':'读取异常')
+     const data=probe?.external?await scan820({source,until},end,probe.external,source.length===1?'DoH组':'常规组'):
+       await read('loon_request_stats',{source,until},undefined,end,maintenance?'maintenance-split':'widget-split')
+     if(data?.error==='request_query_timeout'&&probe)probe.query=true
+     if(data?.error)throw Error(data.error==='request_query_timeout'?'读取超时':'统计响应异常')
      return {data}
    }catch(e){
+     if(probe&&(e as any)?.source820==='查询超时')probe.query=true
      const fault=fault520(e)
      if(!['读取超时','读取异常','参数不兼容'].includes(fault))throw e
      return {fault}
    }
  }
- const pair=await Promise.all([readPart(all525.slice(0,2)),readPart(['doh'])])
+ const ext=probe?.external
+ const serial=async(x:External820)=>{
+   const at=Date.parse(until)
+   current820(x,at,epoch,end)
+   const first=await readPart(all525.slice(0,2))
+   if(first.fault)throw Error(first.fault)
+   if(!first.data?.nodes||counter520(first.data.neId)==null)throw Error('字段缺失')
+   current820(x,at,epoch,end)
+   if(end-Date.now()<350){x.decision820='分组余量不足';throw Error('读取超时')}
+   const second=await readPart(['doh'])
+   current820(x,at,epoch,end)
+   return [first,second]
+ }
+ const pair=ext?await serial(ext):await Promise.all([readPart(all525.slice(0,2)),readPart(['doh'])])
  const failure=pair.find(x=>x.fault==='读取超时')||pair.find(x=>x.fault)
  if(failure)throw Error(failure.fault)
  const [a,b]=pair.map(x=>x.data)
  const id=counter520(a?.neId)
- const fail=()=>{throw Error('读取超时')}
- if(Date.now()>=end||epoch!==epoch525()||id==null||counter520(b?.neId)!==id||!a.nodes||!b.nodes||b.script>0)return fail()
+ const fail=(msg='分组总量异常'):never=>{throw Error(msg)}
+ if(epoch!==epoch525())return fail('统计来源已切换')
+ if(Date.now()>=end)return fail('读取超时')
+ if(id==null||counter520(b?.neId)==null||!a.nodes||!b.nodes)return fail('字段缺失')
+ if(counter520(b.neId)!==id)return fail('分组标识冲突')
+ if(b.script>0)return fail('分组来源重叠')
  const add=(x:any,y:any)=>{
+   if(x==null||y==null)return fail('字段缺失')
    if(!Number.isSafeInteger(x)||x<0||!Number.isSafeInteger(y)||y<0||!Number.isSafeInteger(x+y))return fail()
    return x+y
  }
  const active=(p:any)=>p.statuses?.active??p.activeCount??(p.statuses?0:undefined)
  const count=add(a.count,b.count),downloadBytes=add(a.downloadBytes,b.downloadBytes),uploadBytes=add(a.uploadBytes,b.uploadBytes)
  const n=add(active(a),active(b))
- if(n>count||count>0&&a.count===b.count&&a.downloadBytes===b.downloadBytes&&a.uploadBytes===b.uploadBytes)return fail()
+ if(n>count)return fail()
+ if(count>0&&a.count===b.count&&a.downloadBytes===b.downloadBytes&&a.uploadBytes===b.uploadBytes)return fail('分组来源重叠')
  const nodes:Record<string,number>=Object.create(null)
  for(const part of [a,b]){
    if(active(part)>part.count||typeof part.nodes!=='object'||Array.isArray(part.nodes))return fail()
@@ -78,17 +160,67 @@ export function slow560(started:number,epoch:string,splitFailed=false,shortRepai
    ...(window730==='long'&&!splitFailed?{longSingle730:true}:{})})
 }
 
-export async function stats525(started:number,end:number,maintenance=false,probe?:{split:boolean,oneShot?:boolean,priorWrite730?:number,confirm740?:(at:number,firstAfter?:number)=>Promise<boolean>},previous?:any){
+type Probe816={split:boolean,oneShot?:boolean,priorWrite730?:number,confirm740?:(at:number,firstAfter?:number)=>Promise<boolean>,
+   chain?:string[],query?:boolean,recover?:boolean,busy818?:string,external?:import('./client').Read819}
+export async function stats525(started:number,end:number,maintenance=false,probe?:Probe816,previous?:any){
+ // Only a primary may take priority over an admitted auxiliary request.
+ // Revoke its result without waiting for its transport or stealing another
+ // primary's lease. A remote call already sent cannot be recalled here.
+ const tag=claim526(primaryKey818,end)
+ if(!tag||get(primaryKey818)?.tag!==tag){
+   if(probe)probe.busy818='统计占用'
+   throw Error('统计查询占用')
+ }
+ const other=get(scanKey818)
+ if(other?.until>Date.now()){
+   if(probe)probe.busy818='排行让路'
+   if(get(scanKey818)?.tag===other.tag)memo(scanKey818,{...other,revoked:true})
+ }
+ try{
+   const value=await primary818(started,end,maintenance,probe,previous)
+   if(get(primaryKey818)?.tag!==tag)throw Error('统计查询占用')
+   return value
+ }finally{if(Date.now()<end)release526(primaryKey818,tag)}
+}
+const scanKey818='manual451.scan818',primaryKey818='manual451.primary818'
+export async function rankRead818(tool:'loon_request_top'|'loon_request_stats',args:any,_unused:undefined,end:number,active?:()=>boolean,external=false){
+ const busy=()=>get(primaryKey818)?.until>Date.now()||!!active&&!active()
+ if(busy())throw Error('统计查询占用')
+ const tag=claim526(scanKey818,end,Date.now())
+ if(!tag)throw Error('统计查询占用')
+ const valid=()=>{
+   const owner=get(scanKey818)
+   return owner?.tag===tag&&!owner.revoked&&!busy()
+ }
+ try{
+   // Yield one microtask so a simultaneously starting primary can win
+   // before the optional transport is sent. Never wait on the primary path.
+   await Promise.resolve()
+   if(!valid())throw Error('统计查询占用')
+   const result=await read(tool,args,undefined,end,external&&tool==='loon_request_top'?'external-top':undefined)
+   if(!valid())throw Error('统计查询占用')
+   return result
+ }finally{
+   if(Date.now()<end&&(!active||active()))release526(scanKey818,tag)
+ }
+}
+async function primary818(started:number,end:number,maintenance=false,probe?:Probe816,previous?:any){
  const epoch=epoch525(),kind=full525()?'all':'regular'
  const cutoff={until:new Date(started).toISOString()}
  let firstRead=true
  const request=async(k:string,dated=true)=>{
+   if(probe?.external?.guard&&!probe.external.guard())throw Error('统计查询占用')
    const extend=maintenance&&firstRead&&end-Date.now()>2000
    firstRead=false
    const began=Date.now()
-   const r=await read('loon_request_stats',{...(dated?cutoff:{}),...filter525(k)},undefined,end,extend?'maintenance-first':undefined)
+   if(probe){probe.chain?.push(k==='legacy'?'兼容':'单查');probe.query=false}
+   const args={...(dated?cutoff:{}),...filter525(k)}
+   const r=probe?.external?await scan820(args,end,probe.external,k==='legacy'?'兼容':'单查'):
+     await read('loon_request_stats',args,undefined,end,extend?'maintenance-first':undefined)
+   if(probe?.external)current820(probe.external,started,epoch,end)
    if(epoch!==epoch525())throw Error('统计来源已切换')
-   if(r?.error==='request_query_timeout')throw Error('读取超时')
+   if(r?.error==='request_query_timeout'){if(probe)probe.query=true;throw Error('读取超时')}
+   if(r?.error)throw Error('统计响应异常')
    // A verified long scan can succeed in maintenance while exceeding
    // the short widget's 2 s limit. Store the original signal, never extend
    // it on partitioned reads. A fast single scan removes it.
@@ -96,10 +228,10 @@ export async function stats525(started:number,end:number,maintenance=false,probe
      slowAt700:k==='all'&&dated&&Date.now()-began>=2000?started:undefined}
  }
  const split=async()=>{
-   if(probe)probe.split=true
+   if(probe){probe.split=true;probe.chain?.push('分组');probe.query=false}
    const began=Date.now()
    try{
-     const result=await splitStats553(cutoff.until,end,epoch,maintenance)
+     const result=await splitStats553(cutoff.until,end,epoch,maintenance,probe)
      const elapsed=Date.now()-began
      // Only a validated partition pair can advise a shorter future read.
      // Exclude other jobs, route lookups and write latency from this signal.
@@ -107,10 +239,10 @@ export async function stats525(started:number,end:number,maintenance=false,probe
    }
    catch(e){
      const fault=fault520(e)
-     // A quick error or a failed long attempt still disables split-first.
+     // Invalid payloads carry no timing evidence.
      // Ordinary widgets and handoff repairs share the same short deadline.
      const limited=end-began<=2600&&Date.now()-began>=Math.min(1800,end-began)
-     if(['读取超时','读取异常','参数不兼容','接口不支持'].includes(fault))
+     if(!probe?.external&&fault==='读取超时')
        slow560(started,epoch,true,fault==='读取超时'&&!!probe?.oneShot,
          fault==='读取超时'&&limited?'short':undefined)
      throw e
@@ -120,6 +252,26 @@ export async function stats525(started:number,end:number,maintenance=false,probe
  // Only use a recent local hint, never cached counters. Two partitions share
  // the original cutoff and deadline. Keep the normal single request otherwise.
  // The foreground environment check keeps its full retry for older servers.
+ const ext=probe?.external
+ if(ext&&kind==='all'){
+   const last=get(hint820)
+   const usable=Number.isSafeInteger(last?.since)&&last.since<=last.at&&last?.epoch===epoch&&last.at<started&&recent(last.since,1200000)&&
+     !hidden521(last.at)&&!beforeReset(last.at)&&last.tunnel===ext.tunnel820&&last.scope===ext.scope820&&
+     (last.ne==null||ext.ne820==null||last.ne===ext.ne820)
+   const newer822=usable&&last.failed821?get('part520.stats')?.at:undefined
+   if(last?.failed821){
+     ext.failedAt822=Number.isSafeInteger(last.at)?last.at:undefined
+     ext.policy822=!usable?(Number.isSafeInteger(last.since)&&started-last.since>=1200000?'冷却已到期':'冷却上下文失效'):
+       newer822>last.at?'新统计解除冷却':'冷却命中'
+     if(newer822>last.at)ext.newAt822=newer822
+   }
+   if(usable&&last.failed821&&!(newer822>last.at)){
+     ext.decision820='双路冷却，仅单查'
+   }else if(usable&&!last.failed821&&end-Date.now()>=2000){
+     ext.decision820='沿用分组'
+     return split()
+   }
+ }
  const adaptive=maintenance||end-started<=3000
  const hint=adaptive?get('manual451.slow553'):null
  // When split reads have actually worked, remember the strategy through
@@ -172,7 +324,7 @@ export async function stats525(started:number,end:number,maintenance=false,probe
        recent(lateAt740,2100000)&&end-Date.now()>=(maintenance?3150:2050)
    }
  }
- if(!longSplit740&&(retry&&!preferSingle730||measured||delayed740)&&end-Date.now()>=(maintenance?2000:1800)){
+ if(!probe?.external&&!probe?.recover&&!longSplit740&&(retry&&!preferSingle730||measured||delayed740)&&end-Date.now()>=(maintenance?2000:1800)){
    try{
      const result=await split()
      return measured?{...result,slowAt700:signal}:result
@@ -185,12 +337,27 @@ export async function stats525(started:number,end:number,maintenance=false,probe
  }
  try{return await request(kind)}catch(e){
    const problem=fault520(e)
+   if(probe&&(e as any)?.source820==='查询超时')probe.query=true
+   if(ext&&problem==='读取超时'){
+     if(ext.decision820==='双路冷却，仅单查'&&remoteTimeout820(ext.remote820)){
+       ext.avoided822=end-Date.now()>=2000
+       throw e
+     }
+     if(kind==='all'&&remoteTimeout820(ext.remote820)){
+       if(end-Date.now()>=2000){
+         ext.decision820='远端超时转分组'
+         return split()
+       }
+       ext.decision820='下轮分组'
+     }else ext.decision820='不追加查询'
+     throw e
+   }
    if(epoch!==epoch525()||beforeReset(started)||hidden521(started))throw e
    if(adaptive&&kind==='all'&&problem==='读取超时'){
      slow560(started,epoch,false,false,maintenance&&Date.now()-started>=2000?'long':undefined)
      // Short widget deadlines normally leave no room after the first read.
      // A fast error may leave enough time. Otherwise the next wake recovers.
-     if(!probe?.oneShot&&!longSplit740&&end-Date.now()>=(maintenance?2000:1800))return split()
+     if(!probe?.external&&!probe?.oneShot&&!probe?.recover&&!longSplit740&&end-Date.now()>=(maintenance?2000:1800))return split()
      throw e
    }
    if(probe?.oneShot||end-Date.now()<350)throw e
@@ -200,7 +367,7 @@ export async function stats525(started:number,end:number,maintenance=false,probe
        return request('legacy',false)
      }
    }
-   if(!['读取超时','读取异常'].includes(problem)||end-Date.now()<650)throw e
+   if(probe?.external||!['读取超时','读取异常'].includes(problem)||end-Date.now()<650)throw e
    return request(kind)
  }
 }

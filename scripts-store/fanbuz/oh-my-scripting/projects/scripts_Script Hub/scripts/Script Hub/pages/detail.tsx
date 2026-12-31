@@ -32,7 +32,6 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
   const weakLocal = match?.confidence === "weak" ? match.local : undefined
   const favorite = settings.favorites.includes(entry.canonicalId) || settings.favorites.includes(requested.canonicalId)
   const linked = local && Object.hasOwn(settings.bindings, local.name)
-  const pending = settings.pending.some((item) => item.canonicalId === entry.canonicalId)
   const address = installUrl(entry)
   const method = address ? /\.(?:scripting|zip)(?:\?|$)/i.test(address) ? t.releaseMethod : t.sourceMethod : undefined
   const updated = entry.versionUpdatedAt ?? entry.updatedAt ?? entry.releasePublishedAt
@@ -119,9 +118,6 @@ export function DetailPage({ app, entry: initial, local: selected }: { app: Hub;
             ) : null}
           </HStack>
           {entry.permissionsAdded.length ? <PermissionsWarning permissions={entry.permissionsAdded} /> : null}
-          {pending ? <Text font="footnote" foregroundStyle="secondaryLabel">{settings.fileAccessEnabled ? t.pendingHint : t.pendingPermission}</Text> : null}
-          {pending && settings.fileAccessEnabled && !address
-            ? <Button title={t.verify} buttonStyle="borderless" action={() => app.verify(entry)} /> : null}
           {!address ? <Text font="footnote" foregroundStyle="secondaryLabel">{t.noInstallAddress}</Text> : null}
         </VStack>
       </Section>

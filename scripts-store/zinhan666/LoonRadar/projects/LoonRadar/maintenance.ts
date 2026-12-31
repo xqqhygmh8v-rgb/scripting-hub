@@ -97,7 +97,7 @@ function promote600(last:any,now:number){
  const missing=['大','竖屏'].filter(watched527).some(size=>slotsV53.some(slot=>{
    const x=rowV53(size+'.'+slot)
    return x&&recent(x.at,86400000)&&!recent(x.at,12000)&&x.trial!=='F'&&
-     !(x.card&&x.end&&x.bridge&&!x.failed&&!x.fallback&&x.basic>=b.when)
+     !(x.card&&(x.end||x.terminal810===true)&&x.bridge&&!x.failed&&!x.fallback&&x.basic>=b.when)
  }))
  if(!missing||!claim526('manual451.republish600',now+5000)||get('tick518')?.token!==last.token||
     priority527()||!maintenanceOn()||!recoveredPart560(d,previousBase()))return false
@@ -136,6 +136,7 @@ function ownsDebt730(last:any,debt:any){
 export async function maintain518(manual=false,foreground=false){
  if(!maintenanceOn())return false
  const now=Date.now(),last=get('tick518'),scope=flowScope()
+ const external=!manual&&!foreground
  const origin=manual?'手动维护':foreground?'前台维护':'外部维护'
  const initialEpoch=epoch525(),window551=last?.window551??last?.at
  // One recovery admission per failed five-minute window. Normal triggers,
@@ -172,7 +173,9 @@ export async function maintain518(manual=false,foreground=false){
    if(!manual&&!foreground)memo('trigger527',{at:now,note:'未取得执行权，请重试'})
    return false
  }
- const note=(s:string,state='异常')=>{if(get('tick518')?.token!==token)return;if(!manual&&!foreground)event538(now,state);if(state!=='执行中')batchV53(token,now,origin,{event:state});recordRun524({at:now,token,note:s,source:manual?'手动维护':foreground?'前台维护':'外部维护'})}
+ const phases:any={total:15000}
+ const phasePatch=()=>external?{phases819:{...phases,elapsed:Date.now()-now}}:{}
+ const note=(s:string,state='异常')=>{if(get('tick518')?.token!==token)return;if(!manual&&!foreground)event538(now,state);if(state!=='执行中')batchV53(token,now,origin,{event:state,...phasePatch()});recordRun524({at:now,token,note:s,source:manual?'手动维护':foreground?'前台维护':'外部维护'})}
  note('读取基础信息','执行中')
  try{
   const prior=previousBase()
@@ -209,6 +212,7 @@ export async function maintain518(manual=false,foreground=false){
     }
     const armed=sync&&armDelivery562(token,origin,prev,initialEpoch)
     if(armed||!sync&&recent(prev.started,fresh542)){
+      phases.main='快照复用'
       batchV53(token,now,origin,{collected:Date.now(),sample:prev.started,result:'复用完整',saved:Date.now(),readBackFull:prev.when})
       note(armed?'已有更新快照，申请同步':'共享数据仍有效','完成')
       return armed
@@ -219,7 +223,9 @@ export async function maintain518(manual=false,foreground=false){
       return false
     }
   }
-  const collectionEpoch=epoch525(),end=now+5500
+  // Reserve 800 ms for publication. Each individual lease stays below 12 s.
+  const collectionEpoch=epoch525(),end=now+(external?14200:5500)
+  const baseEnd=now+(external?8200:3500)
   const batch:number[]=[]
   let idle559='',network551:Promise<any>|undefined,latency551:Promise<any>|undefined
   let active551=false
@@ -231,10 +237,16 @@ export async function maintain518(manual=false,foreground=false){
      ai:batch.filter(i=>i>=6).length,media:batch.filter(i=>i<6).length,idle:idle559})
   }
   const skipped559=()=> '平台及 AI 未派发 · '+(idle559||(Date.now()>=end?'本轮时间已用完':'检测未就绪'))
+  let closed819=false
   const start551=(st:any,rows:any[],sample:number,partial=false)=>{
+    const limit=external?Math.min(end,Date.now()+3400):end
+    if(external){
+      if(end-Date.now()<600||!owned551()||priority527()||hidden521(sample)){phases.extras='让路';return}
+      phases.extras='检查到期项'
+    }
     if(active551||Date.now()>=end||!owned551()||hidden521(sample)||priority527())return
     const valid=()=>{
-      if(!owned551()||priority527()||hidden521(sample)||Date.now()>=end)return false
+      if(closed819||!owned551()||priority527()||hidden521(sample)||Date.now()>=limit)return false
       const a=get('part520.st'),g=get('part520.rows')
       return !(a?.at>sample&&(a.tunnel!==st.startedAt||a.scope!==scopeKey(st))||
         g?.at>sample&&Array.isArray(g.value)&&selection(g.value)!==selection(rows))
@@ -245,7 +257,7 @@ export async function maintain518(manual=false,foreground=false){
     const later=Date.now()
     const checkDue=changed||!work||todo?.pending||todo?.missing||ipPlan?.ready||due(work,'dns')
     if(manual||checkDue){
-      network551=within(autoRefresh(st,rows,end,ids=>batch.push(...ids),partial,'维护',reason=>{idle559=reason},valid).catch(()=>null),end)
+      network551=within(autoRefresh(st,rows,limit,ids=>batch.push(...ids),partial,'维护',reason=>{idle559=reason},valid).catch(()=>null),limit)
     }
     // A failed benchmark has its own cooldown. Only successful values earn the 30 minute hold.
     if(!repair551&&latencyAuto()&&end-later>=1800&&
@@ -263,7 +275,29 @@ export async function maintain518(manual=false,foreground=false){
     if(!manual&&(!prior||prior.st?.startedAt===st.startedAt)&&get('access521')?.disabled!==true)
      start551(st,rows,stamp,repair551||end-Date.now()<3300)
   }
-  const b=!manual&&prev&&recent(prev.when,15000)?{...prev,complete:true,reused:true,fresh:true,issue:''}:await sharedBase562('维护',now+3500,prev?.when||0,undefined,manual?undefined:launch551)
+  const owns=()=>owned551()&&!priority527()&&scope===flowScope()&&!hidden521(now)
+  const trace:import('./client').Read819={guard:()=>owned551()&&!priority527()}
+  // A due board can reuse a newer complete cutoff. Never postpone a
+  // primary refresh to re-query a board already at that exact cutoff.
+  const rankOnly=external&&needBoard&&prev?.stats&&prev.mm&&work&&
+    recent(prev.started,fresh542-15000)&&recent(prev.when,fresh542-15000)&&
+    (!board||board.at<prev.started)&&!get('access521')?.disabled&&!get('part520.stats')?.disabled
+  const reusable=!manual&&prev&&(recent(prev.when,15000)||rankOnly)
+  if(external){phases.main='基础读取中';batchV53(token,now,origin,phasePatch())}
+  const b=reusable?{...prev,complete:true,reused:true,fresh:true,issue:''}:await sharedBase562('维护',baseEnd,prev?.when||0,undefined,manual||external?undefined:launch551,undefined,external?trace:undefined)
+  if(external){
+    const {guard,tunnel820,scope820,ne820,restored820,...timing}=trace
+    Object.assign(phases,timing,{window820:b.sample816?.budget,base:Date.now()-now,main:b.reused?(b.complete?'快照复用':'共享未完成'):b.sample816?.outcome||'未齐',
+      scan:b.reused?undefined:b.sample816?.ms,streak:b.sample816?.streak,chain:b.reused?'':b.sample816?.chain})
+  }
+  const auxiliary=async(st:any,rows:any[],at:number,partial:boolean)=>{
+    const begin=Date.now()
+    try{start551(st,rows,at,partial);await within(Promise.all([network551,latency551]),Math.min(end,begin+3400))}
+    catch{phases.extras='检测异常'}
+    closed819=true
+    phases.extraMs=Date.now()-begin
+    if(begin+phases.extraMs>=Math.min(end,begin+3400))phases.extras='检测截止'
+  }
   const recoveredStats=!!(!b.complete&&b.writtenV53&&b.times?.stats>=now&&
     b.stats?.at510===b.times.stats&&b.times.stats<b.started)
   ledger.stats=b.complete?'完整':recoveredStats?'已补齐，分项同步':b.issue==='请求统计读取超时'?'超时':'分项不全'
@@ -274,21 +308,32 @@ export async function maintain518(manual=false,foreground=false){
   // Bind the generation to the actual read, even when those steps take several ms.
   const sampled=b.started
   const persisted=!!sampled&&(b.complete?get('basic451')?.started===sampled:get('partial520')?.at===sampled)
-  batchV53(token,now,origin,{collected:Date.now(),sample:sampled,written:(b as any).writtenV53||0,result:b.issue==='快照写入失败'?'写入失败':
+  batchV53(token,now,origin,{...phasePatch(),collected:Date.now(),sample:sampled,written:(b as any).writtenV53||0,result:b.issue==='快照写入失败'?'写入失败':
     b.complete?(b.reused?'复用完整':b.stats?.split553?'分来源合并':'完整'):(recoveredStats?'统计已补齐，分项同步':b.issue==='请求统计读取超时'?'统计超时':'分项不全'),
     ...(persisted?{saved:Date.now(),readBackFull:b.complete?b.when:0,readBackPart:b.complete?0:sampled}:{})})
   const partial=!b.complete&&b.issue==='请求统计读取超时'&&b.st?.startedAt&&
-    sampled>=now&&sampled<=Date.now()&&sampled<now+3500&&
+    sampled>=now&&sampled<=Date.now()&&sampled<baseEnd&&
     b.times?.st===sampled&&b.times?.rows===sampled&&b.times?.mm===sampled&&
     !hidden521(sampled)&&!beforeReset(sampled)&&get('partial520')?.at===sampled
   if(!maintenanceOn()||!partial&&(!b.complete||b.issue)){note(b.issue||'基础不全或维护已关闭');return false}
   // Keep the dispatch reason local to this maintenance run. A zero-sized
   // batch is not a set of failed probes. Do not read another widget's queue.
   if(partial){
-    start551(b.st,b.rows,sampled,true)
-    const groupOnly=!scope&&end-Date.now()>=950&&flowScope()===scope&&(!board||!recent(board.at,300000))
-    const boardJob=groupOnly?subtotal570(sampled,Math.min(end-80,Date.now()+2350),()=>owned551()&&!priority527()).catch(()=>undefined):undefined
+    if(!external)start551(b.st,b.rows,sampled,true)
+    // A local abort has no server completion acknowledgement. Wait for
+    // another wake before issuing a new heavy query against that database.
+    const last=trace.path820?.[trace.path820.length-1]
+    const uncertain=external&&last&&['等待响应超时','正文超时','预算耗尽','执行中'].includes(last.outcome)
+    const groupOnly=!uncertain&&!scope&&end-Date.now()>=950&&flowScope()===scope&&(!board||!recent(board.at,300000))
+    const begin=Date.now()
+    const boardJob=groupOnly&&(!external||owns())?subtotal570(sampled,Math.min(end-80,begin+(external?5000:2350)),()=>owned551()&&!priority527(),external).catch(()=>undefined):undefined
     const [partialRank]=await Promise.all([boardJob,network551,latency551])
+    if(external){
+      phases.rank=uncertain?'本地超时，保留缓存':partialRank?.at===sampled?'独立小计':boardJob?'小计未齐':'主统计未齐，保留缓存'
+      phases.rankMs=Date.now()-begin
+      if(!b.reused&&(b.sample816?.streak||0)<3)await auxiliary(b.st,b.rows,sampled,true)
+      else phases.extras='连续失败让路'
+    }
     if(partialRank?.at===sampled){ledger.board=sampled;ledger.provisional=sampled}
     store551(b,!recoveredStats)
     if(!maintenanceOn()||get('tick518')?.token!==token||collectionEpoch!==epoch525()||beforeReset(sampled)||hidden521(sampled)||!recent(sampled,300000))return false
@@ -312,12 +357,20 @@ export async function maintain518(manual=false,foreground=false){
   }
   if(!b.reused&&b.st?.startedAt)memo('sample527',{at:b.when,tunnel:b.st.startedAt})
   note('基础完成，复核分项','执行中')
-  start551(b.st,b.rows,sampled)
+  if(!external)start551(b.st,b.rows,sampled)
+  else ledger.changed=!!(prior&&(prior.st?.startedAt!==b.st.startedAt||scopeKey(b.st)!==scopeKey(prior.st)||selection(b.rows)!==selection(prior.rows)))
   const runBoard=manual||needBoard||ledger.changed||repair551||board?.kind525!==b.stats.kind525||board?.id!==b.stats.neId
   if(runBoard)ledger.board=Date.now()
-  const flow=runBoard?within(widgetBoard526(b.stats,Math.min(end,Date.now()+2350),scope,'维护'),end):Promise.resolve(board)
+  const rankEnd=Math.min(end,Date.now()+(external?5200:2350))
+  const allowed=!external||owns()&&rankEnd-Date.now()>420
+  const flow=runBoard&&allowed?within(widgetBoard526(b.stats,rankEnd,scope,'维护',false,undefined,external?owns:undefined),external?rankEnd:end):Promise.resolve(board)
   const [traffic]=await Promise.all([flow,network551,latency551])
   ledger.boardOK=!!(traffic&&traffic.at===b.stats.at510&&!traffic.partial&&!traffic.retryMissing)
+  if(external){
+    phases.rankMs=ledger.board?Date.now()-ledger.board:0
+    phases.rank=!runBoard?'复用':!allowed?'让路':ledger.boardOK?'完整':traffic?.at===b.stats.at510?'待核对':'未更新'
+    await auxiliary(b.st,b.rows,sampled,false)
+  }
   store551(b,false)
   const written=batch.filter(i=>{const v=get('site'+i);return v?.collector==='维护'&&v.collectedVersion===radarVersion&&v.when>=now})
   const count=written.length

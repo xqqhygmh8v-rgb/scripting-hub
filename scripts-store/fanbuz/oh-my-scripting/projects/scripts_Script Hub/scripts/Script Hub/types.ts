@@ -91,6 +91,7 @@ export type PendingImport = {
   previousVersion?: string
   existed: boolean
   recordId?: string
+  at?: number
 }
 
 export type InstallRecord = {

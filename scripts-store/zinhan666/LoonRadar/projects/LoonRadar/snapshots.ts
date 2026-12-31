@@ -1,7 +1,7 @@
 // 基础快照、分项恢复和手动刷新
 import { policies, read } from './client'
 import type { Run } from './lifecycle'
-import { label525, slow560, stats525 } from './statistics'
+import { label525, slow560, stats525, remember820 } from './statistics'
 import { radarVersion, beforeReset, claim526, counter520, epoch525, fault520, get, hidden521, hour, maintenanceOn, memo, period523, priority527, recent, release526, scopeKey, selection, sizes501, stamp451, versioned, waitForOwner660, within } from './storage'
 import { flowScope, nodeBoard, previousBase, scanCost750 } from './traffic'
 
@@ -31,7 +31,7 @@ export async function capture532(){
 // Only merge a coherent set of module snapshots, never promote it to a complete sample.
 export function peer521(b:any,fromCard620=false){
   const p=get('partial520')
-  if(!p?.times||p.version!==radarVersion&&!(fromCard620&&['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6','8.0.7','8.0.14','8.0.15','8.1.0','8.1.1'].includes(p.version))||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
+  if(!p?.times||p.version!==radarVersion&&!(fromCard620&&['6.1.0','6.2.0','6.3.0','6.4.0','6.5.0','6.6.0','6.7.0','6.8.0','6.9.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.6.0','7.7.0','7.8.0','7.9.0','7.9.1','7.9.2','8.0.0','8.0.1','8.0.2','8.0.3','8.0.4','8.0.5','8.0.6','8.0.7','8.0.14','8.0.15','8.1.0','8.1.1','8.1.2','8.1.3','8.1.4','8.1.5','8.1.6','8.1.7','8.1.8','8.1.9','8.1.10','8.1.11','8.1.12','8.2.0','8.2.1','8.2.2','8.2.3'].includes(p.version))||!recent(p.at,1800000)||p.at<=(b?.started??b?.when??0)||beforeReset(p.at))return
   const data:any={},times={...p.times}
   for(const k of ['st','rows','stats','mm']){
     if(!times[k])continue
@@ -48,9 +48,9 @@ export function peer521(b:any,fromCard620=false){
     data[k]=x.value
   }
   if(!data.st||!data.rows||p.times.st!==p.at||p.times.rows!==p.at)return
-  if(data.stats&&hidden521(times.stats)){delete data.stats;delete times.stats}
+  if(data.stats&&(hidden521(times.stats)||data.stats.epoch525&&data.stats.epoch525!==epoch525()||data.stats.at510!=null&&data.stats.at510!==times.stats)){delete data.stats;delete times.stats}
   const statsOnly=!!(p.statsOnly&&p.version===radarVersion&&times.mm===p.at&&times.stats!==p.at&&data.mm)
-  return merge551({...data,started:p.at,partAt:times.stats||(p.owner==='维护'?0:p.at),times,when:0,
+  return merge551({...data,sample816:p.sample816,started:p.at,partAt:times.stats||(p.owner==='维护'?0:p.at),times,when:0,
     complete:false,issue:statsOnly?'请求统计读取超时':p.tip,statsOnly})
 }
 
@@ -62,7 +62,7 @@ export function boot481(run:Run){
   memo('boot500'+run.size,{when:Date.now(),version:run.version})
 }
 
-export async function basic(end:number,owner='手动',launch?:Start551,repair?:()=>boolean){
+export async function basic(end:number,owner='手动',launch?:Start551,repair?:()=>boolean,slot813?:string,external?:import('./client').Read819){
   const started=Date.now(),manual=owner==='手动'
   const prior=previousBase(),got:any={},errors:any={}
   let statsMs750=0
@@ -76,14 +76,16 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
       }
     }
     catch(e){errors[k]=fault520(e)}
+    finally{if(k==='stats'&&open)statsMs750=Date.now()-t}
   }
   const epoch=epoch525()
   // Do not serialize unrelated work behind a long request database scan.
   // startServices gets only this generation's light inputs, never cached policy rows.
-  const light=[collect('st',read('loon_status',{},undefined,end)),collect('rows',policies(end))]
-  const memory=collect('mm',read('loon_memory',{},undefined,end))
+  const lightEnd=external?Math.min(end,started+1500):end
+  const light=[collect('st',read('loon_status',{},undefined,lightEnd)),collect('rows',policies(lightEnd))]
+  const memory=collect('mm',read('loon_memory',{},undefined,lightEnd))
   const check=manual||get('part520.stats')?.disabled||get('access521')?.disabled||!recent(get('access521')?.at,600000)
-  if(check)light.push(collect('access',read('loon_request_status',{},undefined,end)))
+  if(check)light.push(collect('access',read('loon_request_status',{},undefined,lightEnd)))
   // A delayed ordinary wake can outlive the 20-minute strategy hint.
   // Verify the preceding timeout against this run's existing light jobs.
   // Keep room for a full single scan even when validation is inconclusive.
@@ -114,20 +116,47 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
       !(part?.at>=at)&&!(get('basic451')?.started>=at)&&get('partial520')?.at===at&&
       (regular750||maintenanceOn()&&period523()===30)&&epoch525()===epoch&&!beforeReset(at)&&!hidden521(at))
   }:undefined
-  const probe={split:false,oneShot:!!repair,priorWrite730:prior?.when,confirm740}
-  const statsJob=collect('stats',stats525(started,end,owner==='维护',probe,prior?.stats))
+  // Only a real scan can change the failure history. A sibling reusing a
+  // partial snapshot must not advance the streak or renew the sample.
+  const partial816=get('partial520'),prev816=partial816?.sample816
+  const active816=!!(prev816&&Number.isSafeInteger(prev816.streak)&&prev816.streak>=0&&partial816.version===radarVersion&&prev816.at===partial816.at&&
+    prev816.at<started&&recent(prev816.at,1800000)&&prev816.at>(prior?.started||0)&&
+    prev816.epoch===epoch&&!beforeReset(prev816.at)&&!hidden521(prev816.at)&&
+    !(get('part520.stats')?.at>=prev816.at))
+  const recover=!!(!repair&&active816&&prior?.st?.startedAt&&prev816.tunnel===prior.st.startedAt&&
+     prev816.scope===scopeKey(prior.st)&&typeof prev816.chain==='string'&&prev816.chain.endsWith('分组')&&
+     ['分组标识冲突','字段缺失','分组来源重叠','分组总量异常','统计响应异常'].includes(prev816.outcome))
+  // After a failed split, spend the next routine slot on one primary.
+  // During a sustained outage only every third miss can reopen the
+  // existing split heuristic. Success resets the genuine failure streak.
+  // No extra retries on a fast error, no changes to manual or handoff paths.
+  const retry821=!!(slot813&&regular750&&active816&&prev816.streak>=2&&
+    prev816.tunnel===prior?.st?.startedAt&&prev816.scope===scopeKey(prior?.st)&&
+    (prev816.chain?.endsWith?.('分组')||prev816.streak>=3&&prev816.streak%3!==2)&&['读取超时','查询超时','预算耗尽'].includes(prev816.outcome))
+  const probe={external,busy818:undefined as string|undefined,split:false,oneShot:!!repair,priorWrite730:prior?.when,confirm740,chain:[] as string[],query:false,recover:recover||retry821}
+  // Only Shortcuts separates light inputs from the exclusive counter scan.
+  if(external){
+    await within(Promise.all([...light,memory]),Math.min(end,started+1500))
+    external.light=Date.now()-started
+    external.restored820=!!(got.access?.retentionEnabled&&got.access?.accessAllowed)
+    external.tunnel820=counter520(got.st?.startedAt)
+    external.scope820=scopeKey(got.st)
+    external.ne820=prior?.stats?.neId
+  }
+  const canScan=!external||Date.now()<end&&got.st?.startedAt&&Array.isArray(got.rows)&&got.mm&&
+    (!check||errors.access==='接口不支持'||got.access?.retentionEnabled&&got.access?.accessAllowed)&&epoch===epoch525()&&!beforeReset(started)
+  if(external&&!canScan)external.stage='基础或权限未齐'
+  const statsJob=canScan?collect('stats',stats525(started,end,owner==='维护',probe,prior?.stats)):Promise.resolve()
   let open=true
   const inputs=Promise.all(light).then(async()=>{
     if(!launch)return
-    // Fast counters take the normal path. Only overlap work when the scan
-    // is still pending after the first 180 ms.
     if(Date.now()<started+180)await within(statsJob,Math.min(end,started+180))
     if(got.stats||errors.stats||!open||!got.st?.flowMode||!got.st.startedAt||!Array.isArray(got.rows)||
        check&&(!got.access?.retentionEnabled||!got.access?.accessAllowed)||Date.now()>=end||
        epoch!==epoch525()||beforeReset(started)||hidden521(started)||get('part520.st')?.at>started)return
     try{launch(got.st,got.rows,started)}catch{}
   })
-  await within(Promise.all([inputs,memory,statsJob]),end)
+  await within(Promise.all([inputs,memory,statsJob]),external&&!canScan?lightEnd:end)
   open=false
   if(Object.values(errors).includes('先运行设置'))throw Error('先运行设置')
   if(errors.st==='检查授权'){
@@ -137,7 +166,7 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
     }
     throw Error('检查授权')
   }
-  if(!manual&&!got.stats&&!got.access&&!errors.access&&end-Date.now()>350)
+  if(!external&&!manual&&!got.stats&&!got.access&&!errors.access&&end-Date.now()>350)
     await within(collect('access',read('loon_request_status',{},undefined,end)),end)
   if(epoch!==epoch525())return {started,owner,when:0,st:null,stats:null,rows:null,mm:null,complete:false,reused:false,fresh:false,issue:'统计来源已切换'}
   const s=got.st,a=got.stats,m=got.mm,access=got.access
@@ -236,8 +265,26 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
     return {started,owner,when:0,st:null,stats:null,rows:null,mm:null,complete:false,reused:false,fresh:false,issue:'分项补采未完成'}
   // Partial data remains the valid handoff until the replacement can
   // actually be read back. Never orphan its four parts on a failed write.
+  // Record the producer atomically with the complete data, independently of
+  // any later view, presentation attempt or receipt. Readers check this record.
+  const producer813=owner==='竖屏'&&slot813?{slot:slot813,version:radarVersion}:undefined
+  const continued816=active816&&!restart&&!blocked&&st?.startedAt&&prev816.tunnel===st.startedAt&&prev816.scope===scopeKey(st)
+  const expired816=!got.stats&&(!errors.stats||errors.stats==='读取超时')&&Date.now()>=end
+  const attempts=external?.path820
+  const lastAttempt=attempts?.[attempts.length-1]
+  if(expired816&&lastAttempt?.outcome==='执行中'){
+    lastAttempt.outcome='预算耗尽'
+    lastAttempt.ms=Math.max(0,statsMs750||end-started-(external?.light||0))
+  }
+  const lastFault=lastAttempt?.outcome
+  const outcome=stats?'成功':blocked?errors.stats:expired816?'预算耗尽':
+    lastFault&&['RPC超时','工具超时','RPC错误','工具错误','解析失败','正文超时','等待响应超时'].includes(lastFault)?lastFault:
+    errors.stats==='读取超时'?(probe.query?'查询超时':'读取超时'):errors.stats||(got.stats?'字段缺失':'无结果')
+  const sample816={busy818:probe.busy818,at:started,epoch,tunnel:st?.startedAt,scope:scopeKey(st),owner,chain:probe.chain.join('→'),
+    ms:statsMs750||(expired816?Math.max(0,end-started):0),budget:Math.max(0,end-started),outcome,recover:probe.recover,
+    streak:stats||blocked?0:Math.min(999,(continued816?prev816.streak||0:0)+1)}
   const save=(when:number)=>!(get('basic451')?.started>started)&&
-    memo('basic451',{started,owner,st,rows,stats,mm,when})
+    memo('basic451',{started,owner,st,rows,stats,mm,when,producer813,sample816})
   let committed=0
   // A changed route must still invalidate the old handoff, even if the
   // replacement cannot be persisted.
@@ -265,16 +312,18 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
       times[k]=started
       if(!(cache?.at>started)&&!memo(key,{at:started,tunnel:st?.startedAt,scope:scopeKey(st),value:parts[k]}))writeOK=false
     }else if(!restart&&st?.startedAt&&cache?.value&&cache.tunnel===st.startedAt&&cache.scope===scopeKey(st)&&recent(cache.at,hour/2)&&!beforeReset(cache.at)&&
-      (k!=='stats'||!blocked&&(neId==null||neId===cache.value?.neId)&&access?.retentionEnabled!==false&&access?.accessAllowed!==false)){
+      (k!=='stats'||!blocked&&!hidden521(cache.at)&&(!cache.value.epoch525||cache.value.epoch525===epoch)&&
+       (cache.value.at510==null||cache.value.at510===cache.at)&&(neId==null||neId===cache.value?.neId)&&access?.retentionEnabled!==false&&access?.accessAllowed!==false)){
       parts[k]=cache.value;times[k]=cache.at
     }
     const valid=({st,rows,stats,mm} as any)[k]
     if(!valid)errors[k]??=got[k]!==undefined?'字段缺失':'读取超时'
-    lines.push(names[k]+' · '+(valid?'正常':errors[k])+(times[k]?' · '+(valid?'':'缓存 ')+stamp451(times[k]):''))
+    lines.push(names[k]+' · '+(valid?'正常':k==='stats'&&errors[k]==='读取超时'?errors[k]+'（'+outcome+'）':errors[k])+(times[k]?' · '+(valid?'':'缓存 ')+stamp451(times[k]):''))
   }
   const when=committed||(complete?Date.now():0)
   const saved=!!committed||complete&&save(when)
   const writeTimeV53=saved?Date.now():0
+  if(external)remember820(external,started,epoch,stats,saved)
   const reason=blocked?errors.stats:''
   const flag=(v:any)=>typeof v==='boolean'?(v?'已开':'已关'):errors.access||'未知'
   const tip=reason?reason+'，请核对 Loon 请求记录与诊断权限。':!stats?'请求统计未就绪，请检查 Loon 版本、记录设置并重试。':''
@@ -282,12 +331,12 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
   if(manual||!complete){
     if(manual)lines.unshift('本机 MCP · '+(st?'已连接':errors.st),'请求留存 · '+flag(access?.retentionEnabled),'诊断访问 · '+flag(access?.accessAllowed))
     if(manual&&!complete&&!(get('partial520')?.at>started))
-      memo('partial520',{version:radarVersion,at:started,owner,lines:lines.filter(l=>Object.values(names).some(n=>l.startsWith(n+' · '))),tip,times})
+      memo('partial520',{version:radarVersion,at:started,sample816,owner,lines:lines.filter(l=>Object.values(names).some(n=>l.startsWith(n+' · '))),tip,times})
     const key=manual?'env520':'partial520'
     const statsOnly=!!(!manual&&writeOK&&!blocked&&errors.stats==='读取超时'&&st?.startedAt&&rows&&mm&&
       times.st===started&&times.rows===started&&times.mm===started)
     const shortSingle750=statsOnly&&regular750&&!probe.split&&Date.now()-started>=1800
-    if(!(get(key)?.at>started))memo(key,{version:radarVersion,at:started,owner,lines,tip,times,statsOnly,
+    if(!(get(key)?.at>started))memo(key,{version:radarVersion,at:started,sample816,owner,lines,tip,times,statsOnly,
       ...(shortSingle750?{shortSingle750:true}:{})})
   }
   const issue=!writeOK||complete&&!saved?'快照写入失败':complete?'':reason||Object.keys(names).filter(k=>errors[k]).map(k=>names[k]+errors[k]).join('、')
@@ -295,7 +344,7 @@ export async function basic(end:number,owner='手动',launch?:Start551,repair?:(
   // Denials, schema errors, a known tunnel switch and partial replies stay separate.
   const outage812=!manual&&!complete&&!restart&&!blocked&&writeOK&&!st&&!rows&&!stats&&!mm&&
     !got.st&&!got.rows&&!got.stats&&!got.mm&&Object.values(errors).every(x=>x==='读取超时'||x==='读取异常')
-  return merge551({...parts,...(outage812?{outage812:true}:{}),started,owner,when,writtenV53:writeTimeV53,partAt:times.stats||times.st||times.mm||times.rows||0,times,complete,reused:false,fresh:!!(st&&rows),issue})
+  return merge551({...parts,sample816,...(outage812?{outage812:true}:{}),started,owner,when,writtenV53:writeTimeV53,partAt:times.stats||times.st||times.mm||times.rows||0,times,complete,reused:false,fresh:!!(st&&rows),issue})
 }
 
 export async function force470(){
@@ -378,12 +427,13 @@ export async function repairHandoff710(run:Run){
  }finally{release526(lease,tag)}
 }
 
-export async function sharedBase562(owner:string,end:number,known:number,note?:(stage:string)=>void,launch?:Start551){
+export async function sharedBase562(owner:string,end:number,known:number,note?:(stage:string)=>void,launch?:Start551,slot813?:string,external?:import('./client').Read819){
  const key=sharedBaseKey562,epoch=epoch525(),start=Date.now()
  const readOwn=async()=>{
    const tag=claim526(key,end)
    if(!tag)return
-   try{return await basic(end,owner,launch)}finally{release526(key,tag)}
+   if(external)external.wait=Date.now()-start
+   try{return await basic(end,owner,launch,undefined,slot813,external)}finally{release526(key,tag)}
  }
  const first=await readOwn()
  if(first)return first
@@ -392,7 +442,7 @@ export async function sharedBase562(owner:string,end:number,known:number,note?:(
    const b=previousBase()
    if(b?.when>known&&b.started>=(peer?.at??start)&&b.started<=b.when&&b.st?.startedAt&&
       b.st.startedAt<=b.started&&b.mm&&b.stats?.at510===b.started&&b.stats.epoch525===epoch&&
-      recent(b.started,4000)&&!(get('partial520')?.at>b.started)){
+      recent(b.started,peer?.until>peer?.at+3800?9000:4000)&&!(get('partial520')?.at>b.started)){
      note?.('同轮共享读取')
      return {...b,complete:true,fresh:true,reused:true,issue:''}
    }
@@ -404,8 +454,10 @@ export async function sharedBase562(owner:string,end:number,known:number,note?:(
      return {...p,joinedStatsOnly:p.statsOnly,partAt:p.times.stats||0,fresh:false,reused:true,issue:p.issue||'同轮统计待重试'}
    }
  }
- if(!peer?.tag||!recent(peer.at,3750)||!(peer.until>start&&peer.until<=peer.at+3800)){
-   return join()||basic(end,owner,launch)
+ // A bounded external owner may outlive the widget. Join or reuse, never bypass its lease.
+ const longOwner=peer?.tag&&peer.until>start&&peer.until>peer.at+3800&&peer.until<=peer.at+8500
+ if(!longOwner&&(!peer?.tag||!recent(peer.at,3750)||!(peer.until>start&&peer.until<=peer.at+3800))){
+   return join()||basic(end,owner,launch,undefined,slot813,external)
  }
  // A maintenance invocation can use a peer's complete result. Keep enough
  // time for its own recovery if the widget only managed a partial read.
@@ -447,7 +499,7 @@ export async function refreshBoard(scope=flowScope()){
  if(s&&recent(s.at510,10000))await nodeBoard(s,Date.now()+2400,scope)
 }
 
-type Start551=(st:any,rows:any[],at:number)=>void
+type Start551=((st:any,rows:any[],at:number)=>void)
 // Counters and completion have different clocks. A timeout cannot promote a
 // cached counter to a new complete generation or discard a newer, verified one.
 function merge551(b:any){

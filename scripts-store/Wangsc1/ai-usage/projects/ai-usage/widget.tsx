@@ -1,5 +1,5 @@
 import { Button, Gauge, HStack, VStack, ZStack, Text, Spacer, Image, SVG, RoundedRectangle, Rectangle, GeometryReader, Widget, VirtualNode, modifiers } from "scripting"
-import { isGlobalWorkBuddy, workBuddyTitle, staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, accountPlan, isWeeklyOnly, quotaForecast, unusedWeek, weeklyForecastLabel, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, getSource, widgetReadGuard, refreshWidgetForecasts, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyUsed, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, openCodeIcon, openDesignIcon, DEEPSEEK_SVG } from "./api"
+import { isGlobalWorkBuddy, workBuddyTitle, staleQuotaLabel, cacheTokens, cacheRateText, tide, quotaTone, quotaSegment, accountPlan, isWeeklyOnly, weeklyForecastLabel, visibleAccounts, cachedLocalWidgetProjection, cachedWidgetUsage, loadUsage, getSource, widgetReadGuard, refreshWidgetForecasts, LoadResult, Account, QuotaWindow, UsageData, fmtPct, fmtReset, fmtResetDays, fmtTime, fmtTokens, fmtUsd, widgetAccounts, getRefreshMinutes, getWidgetName, fmtDeepSeekMoney, fmtWorkBuddyNumber, fmtWorkBuddyUsed, fmtWorkBuddyCheckin, workBuddyBrandImage, antigravityBrandImage, CLAUDE_PATH, OPENAI_PATH, iconSvg, CLAUDE_SVG, OPENAI_SVG, openCodeIcon, openDesignIcon, DEEPSEEK_SVG } from "./api"
 
 import { RefreshUsageIntent } from "./app_intents"
 
@@ -85,21 +85,33 @@ export function isQuotaExhausted(acc: Account): boolean {
   return [acc.fiveHour.remainingPercent, acc.sevenDay.remainingPercent].some(v => typeof v === "number" && Number.isFinite(v) && v === 0)
 }
 
+// Keep the first line at the top and the last on the common caption baseline.
+function accountTextRows(height: number, lines: VirtualNode[], inline = false) {
+  const rows: VirtualNode[] = []
+  lines.forEach((line, i) => {
+    if (i || lines.length === 1) rows.push(<Spacer minLength={0} />)
+    if (i !== lines.length - 1) rows.push(line)
+    else if (inline) rows.push(<VStack spacing={0} frame={{ height: LARGE_LINE_HEIGHT }}>{line}</VStack>)
+    else rows.push(<VStack spacing={0} offset={{ x: 0, y: CAPTION_BASELINE }}>{line}</VStack>)
+  })
+  return <VStack alignment="leading" spacing={0} frame={{ height, maxWidth: "infinity", alignment: "leading" as any }}>{rows}</VStack>
+}
+
 // DeepSeek balances are money, never rolling quota percentages or fabricated subscription limits.
-function BalanceRows({ acc, font = 9, compact = false }: { acc: Account; font?: number; compact?: boolean }) {
+function BalanceRows({ acc, font = 9, compact = false, bodyHeight, inline }: { acc: Account; font?: number; compact?: boolean; bodyHeight?: number; inline?: boolean }) {
   const b = acc.balance
   const main = b?.money.map(m => `账户余额 ${fmtDeepSeekMoney(m.currency, m.total)}`).join(" · ") || "余额未提供"
   const detail = b?.money.map(m => b.auth === "网页Token" ? `7日 ${fmtDeepSeekMoney(m.currency, m.weekCost)}` : `充值 ${fmtDeepSeekMoney(m.currency, m.toppedUp)} 赠送 ${fmtDeepSeekMoney(m.currency, m.granted)}`).join(" · ") || "明细未提供"
   const status = `${b?.available === false ? "不可用" : b?.available == null ? "状态未提供" : ""}${b?.error ? " 读取失败/可重试" : ""}`.trim()
-  return <VStack alignment="leading" spacing={compact ? 3 : 6}>
-    <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={FG} lineLimit={2} minScaleFactor={0.65}>{main}</Text>
-    <Text font={font} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}>{detail}</Text>
-    {status ? <Text font={font - 1} foregroundStyle={b?.error ? RED : SUB} lineLimit={1} minScaleFactor={0.65}>{status}</Text> : null}
-  </VStack>
+  const balance = <Text font={bodyHeight && status ? font + 1 : font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={FG} lineLimit={2} minScaleFactor={0.65}>{main}</Text>
+  const breakdown = <Text font={font} foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}>{detail}</Text>
+  const warning = status ? <Text font={font - 1} foregroundStyle={b?.error ? RED : SUB} lineLimit={1} minScaleFactor={0.65}>{status}</Text> : null
+  if (bodyHeight) return accountTextRows(bodyHeight, warning ? [balance, breakdown, warning] : [balance, breakdown], inline)
+  return <VStack alignment="leading" spacing={compact ? 3 : 6}>{balance}{breakdown}{warning}</VStack>
 }
 
 // Credits retain their own observation time and expiry; never label package expiry as quota reset.
-function CreditsRows({ acc, font = 8, compact = false, fullWidth = false, alignExpiryBottom = false }: { acc: Account; font?: number; compact?: boolean; fullWidth?: boolean; alignExpiryBottom?: boolean }) {
+function CreditsRows({ acc, font = 8, compact = false, bodyHeight, inline }: { acc: Account; font?: number; compact?: boolean; bodyHeight?: number; inline?: boolean }) {
   const c = acc.credits, muted = isQuotaExhausted(acc)
   const amount = (n: number | null | undefined) => c?.reliable && typeof n === "number" && Number.isFinite(n) && n >= 0 ? n.toFixed(2) : "未提供"
   const remaining = amount(c?.remaining)
@@ -110,14 +122,14 @@ function CreditsRows({ acc, font = 8, compact = false, fullWidth = false, alignE
   const status = c?.error?.includes("重新登录") ? "登录失效/请重新登录" : c?.error ? c.reliable ? "读取失败/此前快照" : "读取失败/积分未知" : c?.reliable ? "" : c?.status === "partial" ? "积分明细不完整" : "积分未可靠提供"
   const checkin = fmtWorkBuddyCheckin(c?.checkin)
   const expiryAmount = expiry && typeof expiry.remaining === "number" && Number.isFinite(expiry.remaining) && expiry.remaining >= 0 ? expiry.remaining.toFixed(2) : "未提供"
-  return <VStack alignment="leading" spacing={compact ? 3 : 6}
-    frame={fullWidth ? { maxWidth: "infinity", alignment: "leading" as any } : undefined}>
-    <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.65}>{isGlobalWorkBuddy(acc) ? "账户: 个人 · 国际区" : `账户: 个人 · 中国区 | ${checkin}`}</Text>
-    <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.65}
-      offset={alignExpiryBottom ? { x: 0, y: 1 } : undefined}>{consumption ? `剩余积分 ${remaining} · ${consumption}` : `剩余积分 ${remaining}`}</Text>
-    <Text font={font + 3} fontWeight="semibold" monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}
-      offset={alignExpiryBottom ? { x: 0, y: 2 } : undefined}>{expiry ? `${expiryAmount}积分 到期 ${stamp(expiry.expiresAt!)}${packages.length > 1 ? ` 等${packages.length}包` : ""}` : "有效期未提供"}</Text>
-    {status ? <Text font={font - 1} foregroundStyle={c?.error ? RED : SUB} lineLimit={1} minScaleFactor={0.6}>{status}</Text> : null}
+  const size = bodyHeight && status ? 8 : font + 3
+  const profile = <Text font={size} fontWeight="semibold" monospacedDigit foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.65}>{isGlobalWorkBuddy(acc) ? "账户: 个人 · 国际区" : `账户: 个人 · 中国区 | ${checkin}`}</Text>
+  const points = <Text font={size} fontWeight="semibold" monospacedDigit foregroundStyle={muted ? SUB : FG} lineLimit={1} minScaleFactor={0.65}>{consumption ? `剩余积分 ${remaining} · ${consumption}` : `剩余积分 ${remaining}`}</Text>
+  const expires = <Text font={size} fontWeight="semibold" monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.65}>{expiry ? `${expiryAmount}积分 到期 ${stamp(expiry.expiresAt!)}${packages.length > 1 ? ` 等${packages.length}包` : ""}` : "有效期未提供"}</Text>
+  const warning = status ? <Text font={font - 1} foregroundStyle={c?.error ? RED : SUB} lineLimit={1} minScaleFactor={0.6}>{status}</Text> : null
+  if (bodyHeight) return accountTextRows(bodyHeight, warning ? [profile, points, expires, warning] : [profile, points, expires], inline)
+  return <VStack alignment="leading" spacing={compact ? 3 : 6}>
+    {profile}{points}{expires}{warning}
   </VStack>
 }
 
@@ -167,53 +179,54 @@ function RefreshTime({ data }: { data: UsageData }) {
   </Button>
 }
 
-// At 3× the last statistics digits end 5 pixels below the compact forecast.
-const FORECAST_BASELINE = 5 / 3
-type Win = { provider: string; compactDual?: { bar: number; gap: number; lineHeight: number }; muted?: boolean; label: string; w: QuotaWindow; fmt: (iso: string | null) => string; prediction?: { text: string; height: number } }
+// Caption glyphs end about 5 px inside their line box at 3×; bars fill it.
+const CAPTION_BASELINE = 5 / 3
+type Win = { provider: string; singleHeight?: number; compactDual?: { bar: number; gap: number; lineHeight: number }; muted?: boolean; label: string; w: QuotaWindow; fmt: (iso: string | null) => string; prediction?: { text: string; height: number; alignCaption?: boolean } }
 // Reserve the same two-window height even when the week has no forecast. Keep the title fixed.
-function quotaRows(a: Account, render: (w: Win) => VirtualNode, rowHeight: number, gap: number, scale?: Scale, alignForecast = false, extra = 0) {
-  if (a.provider === "opencode" && !a.openCode?.monthly) return <Text font={scale?.quotaFont ?? 10} foregroundStyle={SUB}>{a.openCode ? "未提供 Go 额度" : "Go 额度未知"}</Text>
+function quotaRows(a: Account, render: (w: Win) => VirtualNode, rowHeight: number, gap: number, scale?: Scale, bodyHeight?: number) {
+  if (a.provider === "opencode" && !a.openCode?.monthly) {
+    const message = <Text font={scale?.quotaFont ?? 10} foregroundStyle={SUB}>{a.openCode ? "未提供 Go 额度" : "Go 额度未知"}</Text>
+    return bodyHeight ? accountTextRows(bodyHeight, [message], !scale) : message
+  }
   const muted = isQuotaExhausted(a)
   const week: Win = { provider: a.provider, label: "7d", w: a.sevenDay, muted, fmt: fmtResetDays }
-  const height = 2 * rowHeight + gap
+  const height = bodyHeight ?? 2 * rowHeight + gap
   const text = weeklyForecastLabel(a)
   if (!isWeeklyOnly(a)) {
     const five: Win = { provider: a.provider, label: "5h", w: a.fiveHour, muted, fmt: fmtReset }
-    if (!text) return [render(five), render(week)]
+    if (!text) return bodyHeight ? <VStack alignment="leading" spacing={height - 2 * rowHeight} frame={{ height }}>
+      {render(five)}{render(week)}
+    </VStack> : [render(five), render(week)]
     // Reuse the two-window slot. Compact rows have the same gap within and
     // between windows, including both sides of the weekly progress bar.
     // Large uses inline bars; smaller sizes stack two bars between three text lines.
     const large = !scale
-    const expanded = height + extra
     const font = large ? LARGE_QUOTA_FONT : scale.quotaFont ?? 8
     // Reserve room for three lines before sharing the rest evenly. Keep the
     // lock-screen metrics intact and trim the stacked bars on short displays.
-    const bar = large ? 0 : Math.min(scale.bar - 1, expanded < 42 ? 2 : 3)
-    const lineHeight = large ? 13 : !scale.quotaFont ? 9 : Math.min(11, (expanded - 2 * bar - 4) / 3)
-    const compactDual = { bar, lineHeight, gap: (expanded - 3 * lineHeight - 2 * bar) / (large ? 2 : 4) }
-    const line = forecastLine(text, font)
-    const rows = <VStack alignment="leading" spacing={compactDual.gap} frame={{ height: expanded }}>
+    const bar = large ? 0 : Math.min(scale.bar - 1, height < 42 ? 2 : 3)
+    const lineHeight = large ? LARGE_LINE_HEIGHT : !scale.quotaFont ? 9 : Math.min(11, (height - 2 * bar - 4) / 3)
+    const compactDual = { bar, lineHeight, gap: (height - 3 * lineHeight - 2 * bar) / (large ? 2 : 4) }
+    const line = forecastLine(text, font, !!bodyHeight && !large)
+    return <VStack alignment="leading" spacing={compactDual.gap} frame={{ height }}>
       {render({ ...five, compactDual })}
       {render({ ...week, compactDual })}
-      <VStack spacing={0} alignment="leading" frame={{ height: lineHeight, maxWidth: "infinity", alignment: "leading" as any }}
+      <VStack spacing={0} alignment="leading" frame={{ height: lineHeight, maxWidth: "infinity", alignment: bodyHeight && !large ? "bottomLeading" as any : "leading" as any }}
         padding={large ? FORECAST_INSET : undefined}>
         {line}
       </VStack>
     </VStack>
-    // Keep the original measured slot and top anchor. Only the bottom row
-    // can draw into the clear space above the refresh label.
-    return extra ? <VStack spacing={0} frame={{ height, alignment: "topLeading" as any }}>{rows}</VStack> : rows
   }
-  // The top-right forecast shares the month baseline; lower slots share the same extension.
-  if (text) week.prediction = { text, height: height + extra + (alignForecast ? FORECAST_BASELINE : 0) }
+  if (text) week.prediction = bodyHeight && scale ? { text, height, alignCaption: true } : { text, height }
+  else if (bodyHeight) week.singleHeight = height
   return <VStack spacing={0} frame={{ height, alignment: "topLeading" as any }}>
     {render(week)}
   </VStack>
 }
 
-function forecastLine(text: string, font: number) {
+function forecastLine(text: string, font: number, alignCaption = false) {
   return <Text font={font} monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.62}
-    fixedSize={{ horizontal: false, vertical: true }}>{text}</Text>
+    offset={alignCaption ? { x: 0, y: CAPTION_BASELINE } : undefined} fixedSize={{ horizontal: false, vertical: true }}>{text}</Text>
 }
 
 // Keep the first row at the same top anchor as 5h. Share spare height on both sides of the bar.
@@ -223,16 +236,16 @@ function forecastStack(time: VirtualNode, bar: VirtualNode, prediction: NonNulla
     <Spacer minLength={MEDIUM_SCALE.gap} />
     {bar}
     <Spacer minLength={MEDIUM_SCALE.gap} />
-    {forecastLine(prediction.text, font)}
+    {forecastLine(prediction.text, font, prediction.alignCaption)}
   </VStack>
 }
 
 type StatColumn = { label: string; today: string; month: string }
 // Fixed reading order across periods. Equal flexible tracks keep the values in their own columns.
-function PeriodStats({ columns, compact = false, tight = false }: { columns: StatColumn[]; compact?: boolean; tight?: boolean }) {
+function PeriodStats({ columns, compact = false, verticalInset = 11 }: { columns: StatColumn[]; compact?: boolean; verticalInset?: number }) {
   const label = compact ? 8 : 9, value = compact ? 9 : 10.5
   const heading = compact ? SUB : "#BDE9E7", ink = compact ? FG : "#FFFFFF"
-  return <HStack spacing={3} padding={compact ? 0 : tight ? { horizontal: 11, vertical: 5 } : 11} frame={{ maxWidth: "infinity" }}
+  return <HStack spacing={3} padding={compact ? 0 : verticalInset === 11 ? 11 : { horizontal: 11, vertical: verticalInset }} frame={{ maxWidth: "infinity" }}
     background={compact ? undefined : statsBackground()}>
     {[{ label: "", today: "今日", month: "本月" }, ...columns].map((c, i) => <VStack key={String(i)} alignment={i ? "trailing" : "leading"} spacing={4}
       frame={i ? { maxWidth: "infinity" } : { width: 23 }}>
@@ -276,8 +289,8 @@ function smallRegionLayout(height: number) {
   const half = (height - 1) / 2
   const inset = Math.min(5, Math.max(2, half - 52))
   const available = half - inset
-  // Four statistics lines ≈42pt; title and two timer + bar pairs ≈41.5pt.
-  return { half, inset, statsGap: Math.max(1, (available - 42) / 3), gap: Math.max(2, (available - 41.5) / 4) }
+  // Share the remaining space between title, two timers and two bars.
+  return { half, inset, statsGap: Math.max(1, (available - 42) / 3), gap: Math.max(2, (available - SMALL_TITLE_HEIGHT - 2 * (11 + 3)) / 4) }
 }
 function Small({ data }: { data: UsageData }) {
   const accounts = data.accounts.slice(0, 2), single = accounts.length === 1
@@ -285,10 +298,7 @@ function Small({ data }: { data: UsageData }) {
     {(proxy: { size: { width: number; height: number } }) => {
       const { half, inset, statsGap, gap } = smallRegionLayout(proxy.size.height)
       const s: Scale = { title: 11, quotaFont: HOME_QUOTA_FONT, digits: 11, bar: 3, segs: 14, gap }
-      const account = (acc: Account) => <VStack alignment="leading" spacing={acc.provider === "deepseek" ? 6 : gap}>
-        <AccountTitle acc={acc} font={s.title} />
-        {acc.provider === "workbuddy" ? <CreditsRows acc={acc} font={7} compact alignExpiryBottom /> : acc.provider === "deepseek" ? <BalanceRows acc={acc} font={8} /> : quadRows(acc, s, gap)}
-      </VStack>
+      const account = (acc: Account) => <Quad acc={acc} smallScale={s} bodyHeight={half - inset - SMALL_TITLE_HEIGHT - gap} />
       return <VStack alignment="leading" spacing={0} frame={{ width: proxy.size.width, height: proxy.size.height }}>
         <VStack alignment="leading" spacing={0} padding={{ bottom: inset }}
           frame={{ height: half, maxWidth: "infinity", alignment: "topLeading" as any }}>
@@ -309,12 +319,12 @@ type Scale = { title: number; quotaFont?: number; digits: number; bar: number; s
 const MEDIUM_SCALE: Scale = { title: 12, quotaFont: HOME_QUOTA_FONT, digits: 11, bar: 4, segs: 14, gap: 2 }
 
 // Home widgets share one font per size; the rectangular accessory retains its own defaults.
-function quadRows(acc: Account, s: Scale, gap: number, fixedDigits = false, alignForecast = false, extra = 0) {
+function quadRows(acc: Account, s: Scale, gap: number, fixedDigits = false, bodyHeight?: number) {
   // Keep the quota region stable when a week is the only window.
   const rowHeight = Math.max(s.digits, 11) + s.gap + s.bar
-  return quotaRows(acc, x => <QuadWindow {...x} s={s} fixedDigits={fixedDigits} />, rowHeight, gap, s, alignForecast, extra)
+  return quotaRows(acc, x => <QuadWindow {...x} s={s} fixedDigits={fixedDigits} />, rowHeight, gap, s, bodyHeight)
 }
-function QuadWindow({ provider, label, w, fmt, prediction, s, compactDual, muted = false, fixedDigits = false }: Win & { s: Scale; fixedDigits?: boolean }) {
+function QuadWindow({ provider, label, w, fmt, prediction, singleHeight, s, compactDual, muted = false, fixedDigits = false }: Win & { s: Scale; fixedDigits?: boolean }) {
   const font = s.quotaFont ?? 8
   const height = compactDual?.lineHeight ?? Math.max(11, s.digits)
   const digits = <Percent provider={provider} value={w.remainingPercent} height={height} font={s.quotaFont} muted={muted} />
@@ -326,49 +336,57 @@ function QuadWindow({ provider, label, w, fmt, prediction, s, compactDual, muted
   </HStack>
   const bar = <SegBar remaining={w.remainingPercent} count={s.segs} height={compactDual?.bar ?? s.bar} muted={muted} />
   if (prediction) return forecastStack(time, bar, prediction, font)
+  if (singleHeight) return <VStack alignment="leading" spacing={0} frame={{ height: singleHeight }}>
+    {time}<Spacer minLength={s.gap} />{bar}
+  </VStack>
   return <VStack alignment="leading" spacing={compactDual?.gap ?? s.gap}>
     {time}
     {bar}
   </VStack>
 }
 
-function Quad({ acc, s, fixedDigits = false, intrinsic = false, alignForecast = false, alignCreditsBottom = false, lower = false, share = 0 }: { acc?: Account; s: Scale; fixedDigits?: boolean; intrinsic?: boolean; alignForecast?: boolean; alignCreditsBottom?: boolean; lower?: boolean; share?: number }) {
-  if (!acc) return <VStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}><Spacer /></VStack>
-  const gap = s.gap + (acc.provider === "deepseek" ? 4 : 1)
-  const extra = lower ? mediumSummaryLayout(Widget.displaySize.height).forecastExtra : 0
+const SMALL_TITLE_HEIGHT = 13.5
+const TITLE_HEIGHT = 15
+// Title and content occupy independent slots; only the content varies by provider.
+function Quad({ acc, bodyHeight, smallScale, inline = false }: { acc: Account; bodyHeight: number; smallScale?: Scale; inline?: boolean }) {
+  const s = smallScale ?? MEDIUM_SCALE
+  const titleHeight = smallScale ? SMALL_TITLE_HEIGHT : TITLE_HEIGHT
+  const gap = smallScale?.gap ?? 3
   return <VStack alignment="leading" spacing={gap}
-    fixedSize={intrinsic ? { horizontal: false, vertical: true } : undefined}
-    frame={intrinsic ? { maxWidth: "infinity", alignment: "leading" as any } : { maxWidth: "infinity", maxHeight: "infinity", alignment: "leading" as any }}>
-    <AccountTitle acc={acc} font={s.title} />
-    {acc.provider === "workbuddy" ? <CreditsRows acc={acc} font={7} compact alignExpiryBottom={alignCreditsBottom} /> : acc.provider === "deepseek" ? <BalanceRows acc={acc} font={8} /> : quadRows(acc, s, gap + share, fixedDigits, alignForecast, extra)}
+    frame={{ maxWidth: "infinity", height: titleHeight + gap + bodyHeight, alignment: "topLeading" as any }}>
+    <VStack alignment="leading" spacing={0} frame={{ height: titleHeight }}>
+      <AccountTitle acc={acc} font={s.title} />
+    </VStack>
+    <VStack alignment="leading" spacing={0} frame={{ height: bodyHeight, maxWidth: "infinity", alignment: "topLeading" as any }}>
+      {acc.provider === "workbuddy" ? <CreditsRows acc={acc} font={inline ? 8 : 7} bodyHeight={bodyHeight} inline={inline} />
+        : acc.provider === "deepseek" ? <BalanceRows acc={acc} font={8} bodyHeight={bodyHeight} inline={inline} />
+        : inline ? quotaRows(acc, x => <LargeQuota {...x} />, LARGE_LINE_HEIGHT, gap, undefined, bodyHeight)
+        : quadRows(acc, s, gap, !smallScale, bodyHeight)}
+    </VStack>
   </VStack>
 }
 
 // 十字分隔线画在底层，竖线贯穿整个高度、横线贯穿整个宽度
-function QuadGrid({ accounts, s, fixedDigits = false, statsData, share }: { accounts: Account[]; s: Scale; fixedDigits?: boolean; statsData?: UsageData; share: number }) {
+function QuadGrid({ accounts, statsData, layout }: { accounts: Account[]; statsData?: UsageData; layout: MediumLayout }) {
   const a = accounts.slice(0, 4)
-  const pad = s.gap * 2 + 3
-  // The left column keeps its top anchor. Match its bottom to the dual
-  // forecast by adjusting the three stats gaps, not the four quota gaps.
-  const filled = !!statsData?.today && !!statsData.month
-  const correction = filled && usesDualForecastLayout(a[0]) ? FORECAST_BASELINE : 0
-  const statsBottom = filled ? pad - STATS_EDGE + correction : pad
-  const rowGap = STATS_GAP + (share - correction) / 3
+  const { half, bodyHeight, pad } = layout
+  const filled = !!statsData?.month && !!(statsData.today || statsData.statistics?.monthOnly)
+  const statsBottom = filled ? pad - STATS_EDGE : pad
+  const rowGap = STATS_GAP + (bodyHeight - 37) / 3
   const cell = (acc?: Account, top = false, left = false, statistics = false) =>
     <VStack
       padding={{ top: top ? 0 : pad, bottom: statistics ? statsBottom : top ? pad : 0, leading: left ? 0 : 10, trailing: left ? 10 : 0 }}
-      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: statsData && top ? "bottomLeading" as any : "topLeading" as any }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: top ? "bottomLeading" as any : "topLeading" as any }}
     >
       {statistics && statsData ? <SmallStats data={statsData} medium rowGap={rowGap} />
-        : <Quad acc={acc} s={s} fixedDigits={fixedDigits} intrinsic={!!statsData && top} alignForecast={filled && top}
-            alignCreditsBottom share={share} lower={!share && !top} />}
+        : <Quad acc={acc!} bodyHeight={bodyHeight} />}
     </VStack>
   return <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
     <Rectangle fill={DIVIDER} frame={{ width: 1, maxHeight: "infinity" }} />
     <Rectangle fill={DIVIDER} frame={{ maxWidth: "infinity", height: 1 }} />
     <VStack spacing={0}>
-      <HStack alignment={statsData ? "bottom" : undefined} spacing={0}>{statsData ? cell(undefined, true, true, true) : cell(a[0], true, true)}{cell(a[statsData ? 0 : 1], true, false)}</HStack>
-      <HStack spacing={0}>{cell(a[statsData ? 1 : 2], false, true)}{cell(a[statsData ? 2 : 3], false, false)}</HStack>
+      <HStack alignment="bottom" spacing={0} frame={{ height: half }}>{statsData ? cell(undefined, true, true, true) : cell(a[0], true, true)}{cell(a[statsData ? 0 : 1], true, false)}</HStack>
+      <HStack alignment="top" spacing={0} frame={{ height: half }}>{cell(a[statsData ? 1 : 2], false, true)}{cell(a[statsData ? 2 : 3], false, false)}</HStack>
     </VStack>
   </ZStack>
 }
@@ -384,17 +402,18 @@ function summaryColumns(data: UsageData): StatColumn[] | null {
   return ["输入", "输出", "缓存", "缓存率", "Token", "花费"].map((label, i) => ({ label, today: today[i], month: month[i] }))
 }
 
+type MediumLayout = ReturnType<typeof mediumSummaryLayout>
 function mediumSummaryLayout(height: number) {
-  // Root vertical padding 12×2 + refresh reservation 14; divider remains halfway.
+  // Reserve the footer first. A text baseline may extend into the inset, never into another row.
   const contentHeight = Math.max(1, height - 38), half = contentHeight / 2
-  // 164pt medium: 63pt per half, up to 2pt more per gap. Reclaim less
-  // on shorter displays so the last line stays clear of the footer.
-  const forecastExtra = Math.max(0, Math.min(8, half - 55))
-  return { contentHeight, half, forecastExtra }
+  const available = half - TITLE_HEIGHT - 3
+  const pad = Math.min(7, Math.max(2, available - 38))
+  const bodyHeight = Math.min(41, Math.max(38, available - pad))
+  return { contentHeight, half, pad, bodyHeight }
 }
-function MediumSummary({ data }: { data: UsageData }) {
+function MediumSummary({ data, layout }: { data: UsageData; layout: MediumLayout }) {
   const width = Widget.displaySize.width - 28
-  const { contentHeight, half } = mediumSummaryLayout(Widget.displaySize.height)
+  const { contentHeight, half, pad, bodyHeight } = layout
   const split = data.accounts.length === 2
   const columns = summaryColumns(data)
   return <ZStack frame={{ width, height: contentHeight }}>
@@ -411,9 +430,9 @@ function MediumSummary({ data }: { data: UsageData }) {
       </VStack>
       <HStack spacing={0} modifiers={modifiers().frame({ height: half }).frame({ maxWidth: "infinity" })}>
         {data.accounts.map((acc, i) => <VStack
-          padding={{ top: 7, bottom: 0, leading: split && i === 1 ? 10 : 0, trailing: split && i === 0 ? 10 : 0 }}
+          padding={{ top: pad, bottom: 0, leading: split && i === 1 ? 10 : 0, trailing: split && i === 0 ? 10 : 0 }}
           frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" as any }}>
-          <Quad acc={acc} s={MEDIUM_SCALE} fixedDigits alignCreditsBottom lower />
+          <Quad acc={acc} bodyHeight={bodyHeight} />
         </VStack>)}
       </HStack>
     </VStack>
@@ -421,28 +440,29 @@ function MediumSummary({ data }: { data: UsageData }) {
 }
 
 // ---------- 中号：1–2 个账号上方为统计，3–4 个账号使用四宫格 ----------
-function usesDualForecastLayout(acc: Account) {
-  return !isWeeklyOnly(acc) && (unusedWeek(acc) || !!quotaForecast(acc))
-}
-function Medium({ data, share }: { data: UsageData; share: number }) {
-  if (data.accounts.length <= 2) return <MediumSummary data={data} />
-  return <QuadGrid accounts={data.accounts} s={MEDIUM_SCALE} fixedDigits share={share}
-    statsData={data.accounts.length === 3 ? data : undefined} />
+function Medium({ data }: { data: UsageData }) {
+  const layout = mediumSummaryLayout(Widget.displaySize.height)
+  if (data.accounts.length <= 2) return <MediumSummary data={data} layout={layout} />
+  return <QuadGrid accounts={data.accounts} layout={layout} statsData={data.accounts.length === 3 ? data : undefined} />
 }
 
 // ---------- 大号：顶部今日统计 + 从上到下四个账号 ----------
-const LARGE_ROW_HEIGHT = 20
-function LargeQuota({ provider, label, w, fmt, prediction, compactDual, muted = false }: Win) {
-  return <VStack spacing={3} alignment="leading">
-    <HStack spacing={COLUMN_GAP} frame={{ height: compactDual?.lineHeight ?? LARGE_ROW_HEIGHT, maxWidth: "infinity" }}>
+const LARGE_LINE_HEIGHT = 13
+const LARGE_BODY_HEIGHT = 43
+function LargeQuota({ provider, label, w, fmt, prediction, singleHeight, muted = false }: Win) {
+  const height = prediction?.height ?? singleHeight
+  return <VStack spacing={0} alignment="leading" frame={height ? { height } : undefined}>
+    {singleHeight ? <Spacer minLength={0} /> : null}
+    <HStack spacing={COLUMN_GAP} frame={{ height: LARGE_LINE_HEIGHT, maxWidth: "infinity" }}>
       <HStack spacing={0} fixedSize={{ horizontal: false, vertical: true }} frame={{ width: TIME_WIDTH, alignment: "leading" as any }}>
         <Text font={LARGE_QUOTA_FONT} monospaced fontWeight="semibold" foregroundStyle={muted ? SUB : FG} lineLimit={1}>{label}</Text>
         <Text font={LARGE_QUOTA_FONT} monospaced monospacedDigit foregroundStyle={SUB} lineLimit={1} minScaleFactor={0.74}>{` · ${fmt(w.resetsAt)}`}</Text>
       </HStack>
       <LargeSegBar remaining={w.remainingPercent} muted={muted} />
-      <HStack frame={{ width: PCT_WIDTH, alignment: "trailing" as any }}><Percent provider={provider} value={w.remainingPercent} height={compactDual?.lineHeight ?? 14} font={LARGE_QUOTA_FONT} muted={muted} /></HStack>
+      <HStack frame={{ width: PCT_WIDTH, alignment: "trailing" as any }}><Percent provider={provider} value={w.remainingPercent} height={LARGE_LINE_HEIGHT} font={LARGE_QUOTA_FONT} muted={muted} /></HStack>
     </HStack>
-    {prediction ? <VStack alignment="leading" padding={FORECAST_INSET} frame={{ height: LARGE_ROW_HEIGHT, maxWidth: "infinity", alignment: "leading" as any }}>
+    {prediction ? <Spacer minLength={0} /> : null}
+    {prediction ? <VStack alignment="leading" padding={FORECAST_INSET} frame={{ height: LARGE_LINE_HEIGHT, maxWidth: "infinity", alignment: "leading" as any }}>
       {forecastLine(prediction.text, LARGE_QUOTA_FONT)}
     </VStack> : null}
   </VStack>
@@ -451,28 +471,21 @@ function LargeQuota({ provider, label, w, fmt, prediction, compactDual, muted = 
 function Large({ data }: { data: UsageData }) {
   const columns = summaryColumns(data)
   const accounts = data.accounts.slice(0, 4)
-  const credits = accounts.filter(a => a.provider === "workbuddy").length
-  const compact = accounts.length === 4 && credits > 1
-  const tight = accounts.length === 4 && Widget.displaySize.height < (credits ? 364 : 352)
-  // Allocate slack after measuring actual content, including optional credit
-  // status and wrapped balances. Each separator has the same space on both sides.
+  // Identical flexible rows share the space left by the actual statistics view.
+  // Reserve four 61pt cells, three dividers, the footer/padding and the statistics text before adding artwork insets.
+  const minimum = 4 * (TITLE_HEIGHT + 3 + LARGE_BODY_HEIGHT) + 3 + 32 + 59
+  const verticalInset = accounts.length < 4 ? 11 : Math.min(11, Math.max(2, (Widget.displaySize.height - minimum) / 2))
   const rows: VirtualNode[] = []
   accounts.forEach((acc, i) => {
     if (i) rows.push(<Rectangle fill={DIVIDER} frame={{ minHeight: 1, maxHeight: 1, maxWidth: "infinity" }} />)
-    rows.push(
-      <Spacer minLength={1} />,
-      <VStack spacing={0} fixedSize={{ horizontal: false, vertical: true }}><AccountTitle acc={acc} font={12} /></VStack>,
-      <Spacer minLength={1} frame={{ maxHeight: 5 }} />,
-      <VStack alignment="leading" spacing={3} padding={acc.provider === "deepseek" ? { top: 3 } : undefined}
-        fixedSize={{ horizontal: false, vertical: true }} frame={{ maxWidth: "infinity" }}>
-        {acc.provider === "workbuddy" ? <CreditsRows acc={acc} compact fullWidth /> : acc.provider === "deepseek" ? <BalanceRows acc={acc} font={8} /> : quotaRows(acc, x => <LargeQuota {...x} />, LARGE_ROW_HEIGHT, 3)}
-      </VStack>,
-      <Spacer minLength={1} />,
-    )
+    rows.push(<VStack alignment="leading" spacing={0}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "leading" as any }}>
+      <Quad acc={acc} bodyHeight={LARGE_BODY_HEIGHT} inline />
+    </VStack>)
   })
   return <VStack alignment="leading" spacing={0}
     frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" as any }}>
-    {columns ? <PeriodStats columns={columns} compact={compact} tight={tight} /> : <Text font={10} foregroundStyle={SUB}>今日/本月统计未提供</Text>}
+    {columns ? <PeriodStats columns={columns} verticalInset={verticalInset} /> : <Text font={10} foregroundStyle={SUB}>今日/本月统计未提供</Text>}
     <VStack alignment="leading" spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>{rows}</VStack>
   </VStack>
 }
@@ -544,45 +557,31 @@ function Root({ data, error }: { data: UsageData | null; error: string | null })
   if (data) data = { ...data, accounts: visibleAccounts(data.accounts) }
   if (isAccessory(String(Widget.family ?? ""))) return <AccessoryRoot data={data} error={error} family={String(Widget.family)} />
   let body: VirtualNode
-  let largeCredits = false, footer = data ? 14 : 0
+  let footer = data ? 14 : 0
   if (!data) body = <Message text={accountEmptyText(error)} />
   else if (data.accounts.length === 0) body = <Message text="账号未配置" />
   else {
     const selected = widgetAccounts(data.accounts, Widget.parameter ?? "")
     const sorted = { ...data, accounts: selected }
     const f = Widget.family
-    largeCredits = (f === "systemLarge" || f === "systemExtraLarge") && selected.slice(0, 4).some(acc => acc.provider === "workbuddy")
     if (!selected.length) body = <Message text="请按脚本账号列表检查小组件参数中的账号序号" />
     else if (f === "systemSmall") {
-      footer = 6 // refresh glyphs sit 6pt below the body anchor
+      footer = 8 // Leave the caption inset clear of the refresh glyphs.
       body = <Small data={sorted} />
     }
     else if (f === "systemLarge" || f === "systemExtraLarge") {
-      // 12pt refresh glyphs are offset down 6pt. Keep 2pt clear, plus the
-      // list's last flexible spacer, in both the quota and credit layouts.
+      // 12pt refresh glyphs are offset down 6pt. Keep another 2pt clear.
       footer = 8
       body = <Large data={sorted} />
     }
-    else {
-      // Grow the grid itself so the divider stays centered in the enlarged
-      // area. The footer is an independent overlay and keeps its position.
-      const gridExtra = selected.length >= 3 && selected.some(usesDualForecastLayout)
-        ? mediumSummaryLayout(Widget.displaySize.height).forecastExtra : 0
-      footer -= gridExtra
-      body = <Medium data={sorted} share={gridExtra / 2} />
-    }
+    else body = <Medium data={sorted} />
   }
   return <ZStack
     padding={{ horizontal: 14, vertical: 12 }}
     frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
     widgetBackground={BG}
   >
-    {largeCredits ? <VStack alignment="leading" spacing={0}
-      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" as any }}>
-      <VStack alignment="leading" spacing={0}
-        frame={{ height: Math.max(1, Widget.displaySize.height - 24 - footer), maxWidth: "infinity", alignment: "topLeading" as any }}>{body}</VStack>
-      <Spacer />
-    </VStack> : <ZStack padding={{ bottom: footer }} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>{body}</ZStack>}
+    <ZStack padding={{ bottom: footer }} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>{body}</ZStack>
     {data ? <VStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
       <Spacer />
       <HStack offset={{ x: 3, y: 6 }}><Spacer /><RefreshTime data={data} /></HStack>

@@ -144,12 +144,9 @@ type RowProps = { app: Hub; entry: Entry; onOpen: () => void }
 type Variant = "subtle" | "prominent" | "hero"
 
 function entryAction(app: Hub, requested: Entry, match?: Match) {
-  const { snapshots, settings } = app.data.value
+  const { snapshots } = app.data.value
   const entry = preferredEntry(requested, snapshots[OFFICIAL_ID]?.entries ?? [])
   if (!installUrl(entry)) return
-  if (settings.fileAccessEnabled && settings.pending.some((item) => item.canonicalId === entry.canonicalId)) {
-    return { title: t.check, action: () => app.verify(entry), neutral: false }
-  }
   const confirmed = match?.confidence === "exact" || match?.confidence === "strong" ? match : undefined
   if (confirmed?.status === "updateAvailable") {
     return { title: t.update, action: () => app.install(requested, confirmed), neutral: false }
