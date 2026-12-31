@@ -1,0 +1,9 @@
+{
+  "name": "爱漫画",
+  "version": "1.10.8",
+  "entry": "index.tsx",
+  "icon": "book.fill",
+  "color": "#007AFF",
+  "description": "全屏阅读漫画，支持本机续读进度和观看历史。",
+  "runInApp": true
+}

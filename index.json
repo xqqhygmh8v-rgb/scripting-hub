@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-31T14:17:45+00:00",
+  "updated_at": "2026-12-31T23:24:06+00:00",
   "count": 31,
-  "project_count": 117,
+  "project_count": 126,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,14 +66,14 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 93,
+      "stars": 92,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "8.3.18",
+          "version": "8.3.19",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
@@ -1194,21 +1194,111 @@
       ]
     },
     {
-      "repo": "Guanqi-Li/scripting-18mh",
-      "url": "https://github.com/Guanqi-Li/scripting-18mh",
+      "repo": "Guanqi-Li/Scripting",
+      "url": "https://github.com/Guanqi-Li/Scripting",
       "stars": 0,
       "language": "TypeScript",
       "branch": "main",
-      "category": "其他",
+      "category": "AI 与翻译",
       "projects": [
         {
-          "name": "禁漫天堂",
-          "version": "2.0.2",
-          "description": "按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。",
-          "dir": "scripts-store/Guanqi-Li/scripting-18mh/projects/scripting-18mh",
+          "name": "JMComic",
+          "version": "4.2.9",
+          "description": "JMComic 账号收藏、观看历史、首页推荐、直接搜索与全屏阅读。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/jmcomic",
           "entry": "index.tsx",
-          "files": 6,
+          "files": 47,
+          "icon": "books.vertical",
+          "source": "tree"
+        },
+        {
+          "name": "MANGE 漫画",
+          "version": "1.0.15",
+          "description": "漫画搜索、书架、导入源与全屏续读。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/mange",
+          "entry": "index.tsx",
+          "files": 25,
+          "icon": "books.vertical",
+          "source": "tree"
+        },
+        {
+          "name": "Telegram聊天记录筛选",
+          "version": "2.2.2",
+          "description": "导出 Telegram 频道聊天记录并按关键词筛选，点行直达原消息。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/telegram-filter",
+          "entry": "index.tsx",
+          "files": 29,
+          "icon": "paperplane.fill",
+          "source": "tree"
+        },
+        {
+          "name": "云听",
+          "version": "1.0.2",
+          "description": "云听：搜索、在线播放、下载入库、歌词与个人内容，无需登录。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/yunting",
+          "entry": "index.tsx",
+          "files": 85,
+          "icon": "music.note.list",
+          "source": "tree"
+        },
+        {
+          "name": "放屁网音乐下载",
+          "version": "2.2.5",
+          "description": "放屁网：搜索、播放与下载",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/fangpiw-music",
+          "entry": "index.tsx",
+          "files": 18,
+          "icon": "music.note",
+          "source": "tree"
+        },
+        {
+          "name": "爱漫画",
+          "version": "1.10.8",
+          "description": "全屏阅读漫画，支持本机续读进度和观看历史。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/ai-comic",
+          "entry": "index.tsx",
+          "files": 42,
           "icon": "book.fill",
+          "source": "tree"
+        },
+        {
+          "name": "禁漫天堂",
+          "version": "2.0.3",
+          "description": "按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/18mh",
+          "entry": "index.tsx",
+          "files": 44,
+          "icon": "book.fill",
+          "source": "tree"
+        },
+        {
+          "name": "禁漫短剧",
+          "version": "2.0.2",
+          "description": "只看短剧：底部四栏为今日热门、最近更新、最多点赞、精彩推荐的完整列表，右上角搜索与设置，不带广告、不带登录。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/jinman-drama",
+          "entry": "index.tsx",
+          "files": 34,
+          "icon": "film.fill",
+          "source": "tree"
+        },
+        {
+          "name": "肉视频",
+          "version": "2.5.2",
+          "description": "底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/rou-video",
+          "entry": "index.tsx",
+          "files": 61,
+          "icon": "play.rectangle.fill",
+          "source": "tree"
+        },
+        {
+          "name": "黄果短剧",
+          "version": "1.8.0",
+          "description": "黄果短剧：首页、AI短剧、AI漫剧、排行榜与搜索",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/huangguo",
+          "entry": "index.tsx",
+          "files": 65,
+          "icon": "play.tv.fill",
           "source": "tree"
         }
       ]

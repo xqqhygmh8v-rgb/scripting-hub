@@ -14,11 +14,11 @@ import { fits546, pendingDelivery562, recordDelivery546} from './delivery'
 import { planBoard812, boardStamp, flowBytes, flowLayout, flowScope, includeDirectV53, ranges, historicalBoard8311, selectBoard816, savedBoard, widgetBoard526 } from './traffic'
 import {Base532Intent,Range532Intent,DownloadIntent,IPRefreshIntent,RefreshIntent} from './app_intents'
 import { read, regionCode, groupLabel, measurement, speedReading, hasKey } from './client'
-import { modeTint556, plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, PanelHeader, statistics558, failedService830, pendingService830, sectionStatus, purityTint558 } from './radar'
+import { modeTint556, plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, PanelHeader, TunnelClock, statistics558, failedService830, pendingService830, sectionStatus, purityTint558 } from './radar'
 import { simulated } from './exit'
 import { success, targets } from './probes'
 import * as Runtime620 from 'scripting'
-import { Link, VStack, HStack, ZStack, Text, Label, Image, LazyHGrid, LazyVGrid, Capsule, RoundedRectangle, Button, Path, Script, Widget } from 'scripting'
+import { Link, VStack, HStack, ZStack, Text, Image, LazyHGrid, LazyVGrid, Capsule, RoundedRectangle, Button, Path, Script, Widget } from 'scripting'
 const {green:GREEN,amber:ORANGE,blue:BLUE,ink:T1,muted:T2}=theme500
 const RED=theme500.red
 function fmtBytes(n?: number): string {
@@ -389,9 +389,6 @@ function lightView823(p:any,board:any,b:any,map:boolean){
      {content:'\u2003'+detail,font:narrow?8.5:9}]}}/>
  }
  const risk=ip?.risk&&ip.risk!=='未知'?ip.risk:'风险待核'
- const up=Number.isFinite(p.uptime)&&p.uptime>=0?Math.floor(p.uptime):null
- const two=(n:number)=>String(n).padStart(2,'0')
- const duration=up==null?'—':two(Math.floor(up/3600))+(narrow?'h':':')+two(Math.floor(up/60)%60)+(narrow?'m':':'+two(up%60))
  const group=groupLabel(p.rows),place=ip?cityLabel(ip.city||ip.code||'—'):'待定位'
  const clean=(s:string)=>s.replace(/[^A-Za-z0-9\u4e00-\u9fff]/g,'')
  const [country,...locality]=place.split(' · ')
@@ -474,7 +471,7 @@ function lightView823(p:any,board:any,b:any,map:boolean){
     {symbol('waveform.path.ecg',narrow?11:13,BLUE)}
     <Text foregroundStyle={T1} styledText={{content:[{content:'Loon Radar ',font:brandSize,fontWeight:'bold'},{content:radarLabel,font:narrow?7.5:8.5}]}}/>
     {tapControl('base',()=><Button buttonStyle="plain" intent={Base532Intent({family:family471,slot,stamp:p.stamp,frame:run.begin})}>{base()}</Button>,base)}
-    <Label systemImage="clock" title={duration} labelStyle="titleAndIcon" monospacedDigit frame={{maxWidth:"infinity",alignment:"trailing"}} font={caption} fontWeight="medium" foregroundStyle={T2}/>
+    <TunnelClock inlineFont={caption} startedAt={p.startedAt} seconds={p.uptime} stamp={p.tunnelStamp} health={b?.outage812?2:p.tunnelHealth}/>
     {rule(12)}
     <Text font={caption} fontWeight="medium" foregroundStyle={modeTint556(p.mode||'')}>{p.mode||'—'}</Text>
     {controlMode()!==3?<Link url={Script.createRunURLScheme((Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504',{view:'tap',task:'b1'})}>{symbol('gearshape',narrow?12:14,T2)}</Link>:null}
@@ -689,7 +686,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       pending534=!!(board?.partial||board?.retryMissing)
       // Keep the historical fallback out of boardAt, deadlines and maintenance receipts.
       const oldBoard=portrait&&chart550&&!board&&!original?.stats&&original&&!localTest&&hasKey()?historicalBoard8311(scope,original,saved812?.reference):undefined
-      const props={...headerState,oldBoard:!!oldBoard,display550:view550(),uptime,rows,delay,stamp,report,result,downTest,...totals()}
+      const props={...headerState,oldBoard:!!oldBoard,display550:view550(),startedAt,uptime,rows,delay,stamp,report,result,downTest,...totals()}
       const sample=stats?.at510||stamp
 
       const prior=(run as any).priorView760

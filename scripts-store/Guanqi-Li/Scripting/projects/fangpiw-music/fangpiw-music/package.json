@@ -1,0 +1,7 @@
+{
+  "name": "fangpiw-music-scripting",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/architecture.test.cjs"
+  }
+}

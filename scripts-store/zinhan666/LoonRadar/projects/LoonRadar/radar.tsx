@@ -898,7 +898,7 @@ function sampledClock813(start:number){
   const two=(n:number)=>String(n).padStart(2,'0')
   return (h?h+':'+two(m%60):String(m))+':'+two(total%60)
 }
-export function TunnelClock(p:{evidence813?:{leaf813?:number},clock813?:number,startedAt?:number,seconds?:number,stamp:number,health:number,compact?:boolean,layout?:ReturnType<typeof headerLayout556>}){
+export function TunnelClock(p:{inlineFont?:number,evidence813?:{leaf813?:number},clock813?:number,startedAt?:number,seconds?:number,stamp:number,health:number,compact?:boolean,layout?:ReturnType<typeof headerLayout556>}){
   const Timer=dateLabel770()
   const start=Number(p.startedAt)
   const valid=start>=1000000000000&&start<=p.stamp&&p.stamp<=Date.now()&&Number.isFinite(start)
@@ -907,14 +907,14 @@ export function TunnelClock(p:{evidence813?:{leaf813?:number},clock813?:number,s
   const live=Timer&&valid&&consistent&&tone!=='muted'
   const color=live&&tone==='new'?blue:muted
   const s=p.layout||headerLayout556(!!p.compact)
-  const font=s.tiny?8:s.narrow?8.8:s.wide?11:s.roomy?9.8:9.3
-  const icon=s.tiny?8:s.narrow?9:s.roomy?11:10
+  const font=p.inlineFont??(s.tiny?8:s.narrow?8.8:s.wide?11:s.roomy?9.8:9.3)
+  const icon=p.inlineFont??(s.tiny?8:s.narrow?9:s.roomy?11:10)
   let Interval:any
   if(live&&p.clock813===2)try{Interval=(Runtime as any).TimerIntervalLabel}catch{}
   // Record the leaf that was actually assembled, even when an older
   // runtime falls back or a stale tunnel suppresses live time.
   if(p.evidence813)p.evidence813.leaf813=!live?3:p.clock813===1?1:Interval?2:0
-  return <HStack spacing={s.roomy?3:2}>
+  return <HStack spacing={s.roomy?3:2} frame={p.inlineFont?{maxWidth:"infinity",alignment:"trailing"}:undefined}>
     <Image systemName={live?'clock':'clock.badge.exclamationmark'} font={icon} frame={{width:icon,height:12}} foregroundStyle={color}/>
     {live&&p.clock813===1?<Text font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}>{sampledClock813(start)}</Text>:
      live&&Interval?<Interval from={new Date(start)} to={new Date(Math.max(Date.now()+7*86400000,start+365*86400000))} countsDown={false} showsHours font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}/>:

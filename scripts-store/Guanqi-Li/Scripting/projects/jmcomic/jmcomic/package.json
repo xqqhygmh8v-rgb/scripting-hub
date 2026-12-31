@@ -1,0 +1,11 @@
+{
+  "name": "jmcomic-scripting",
+  "private": true,
+  "version": "4.2.9",
+  "scripts": {
+    "test": "node tests/core.cjs && node tests/reader.cjs && node tests/detail.cjs && node tests/preload.cjs && node tests/reader-images.cjs && node tests/reliability.cjs && node tests/ui-races.cjs && node tests/protocol.cjs && node --test tests/architecture.test.cjs"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "permissions": null,
+  "name": "黄果短剧",
+  "remoteResource": null,
+  "description": "黄果短剧：首页、AI短剧、AI漫剧、排行榜与搜索",
+  "icon": "play.tv.fill",
+  "runInApp": false,
+  "entry": "index.tsx",
+  "contributors": [],
+  "localizedDescriptions": {
+    "ja": "",
+    "de": "",
+    "en": "",
+    "zh": "",
+    "pt": "",
+    "it": "",
+    "ru": "",
+    "fr": "",
+    "es": ""
+  },
+  "localizedNames": {
+    "ja": "",
+    "de": "",
+    "en": "",
+    "zh": "",
+    "pt": "",
+    "it": "",
+    "ru": "",
+    "fr": "",
+    "es": ""
+  },
+  "author": null,
+  "intentInputTypes": [],
+  "iconImage": null,
+  "version": "1.8.0",
+  "color": "rgba(255, 45, 85, 1.00)",
+  "remoteDefinitionId": null
+}

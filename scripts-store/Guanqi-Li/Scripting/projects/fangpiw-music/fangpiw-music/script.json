@@ -1,0 +1,18 @@
+{
+  "permissions": null,
+  "name": "放屁网音乐下载",
+  "remoteResource": null,
+  "description": "放屁网：搜索、播放与下载",
+  "icon": "music.note",
+  "runInApp": false,
+  "entry": "index.tsx",
+  "contributors": [],
+  "localizedDescriptions": { "ja": "", "de": "", "en": "", "zh": "", "pt": "", "it": "", "ru": "", "fr": "", "es": "" },
+  "localizedNames": { "ja": "", "de": "", "en": "", "zh": "", "pt": "", "it": "", "ru": "", "fr": "", "es": "" },
+  "author": null,
+  "intentInputTypes": [],
+  "iconImage": null,
+  "version": "2.2.5",
+  "color": "rgba(255, 45, 85, 1.00)",
+  "remoteDefinitionId": null
+}

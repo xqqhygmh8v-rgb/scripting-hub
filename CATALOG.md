@@ -1,16 +1,25 @@
 # 脚本中心目录
 
-最近同步时间：2026-12-31T14:17:45+00:00
+最近同步时间：2026-12-31T23:24:06+00:00
 
-收录 31 个仓库 / 117 个可导入的 Scripting 项目。
+收录 31 个仓库 / 126 个可导入的 Scripting 项目。
 
 > 只收录包含合法 `script.json` 的 Scripting App 项目；说明文字优先取自脚本自带的 description。
 
-### 其他（1）
+### AI 与翻译（10）
 
 | 脚本 | 版本 | 说明 | 仓库 | Star | 来源 |
 |---|---|---|---|---|---|
-| 禁漫天堂 | 2.0.2 | 按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。 | [Guanqi-Li/scripting-18mh](https://github.com/Guanqi-Li/scripting-18mh) | 0 | tree |
+| JMComic | 4.2.9 | JMComic 账号收藏、观看历史、首页推荐、直接搜索与全屏阅读。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| MANGE 漫画 | 1.0.15 | 漫画搜索、书架、导入源与全屏续读。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| Telegram聊天记录筛选 | 2.2.2 | 导出 Telegram 频道聊天记录并按关键词筛选，点行直达原消息。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| 云听 | 1.0.2 | 云听：搜索、在线播放、下载入库、歌词与个人内容，无需登录。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| 放屁网音乐下载 | 2.2.5 | 放屁网：搜索、播放与下载 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| 爱漫画 | 1.10.8 | 全屏阅读漫画，支持本机续读进度和观看历史。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| 禁漫天堂 | 2.0.3 | 按原站布局预览漫画、动漫、短剧、小说和视频，底部六栏、右上角搜索，不带广告。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| 禁漫短剧 | 2.0.2 | 只看短剧：底部四栏为今日热门、最近更新、最多点赞、精彩推荐的完整列表，右上角搜索与设置，不带广告、不带登录。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| 肉视频 | 2.5.2 | 底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
+| 黄果短剧 | 1.8.0 | 黄果短剧：首页、AI短剧、AI漫剧、排行榜与搜索 | [Guanqi-Li/Scripting](https://github.com/Guanqi-Li/Scripting) | 0 | tree |
 
 ### 小组件（116）
 
@@ -21,7 +30,7 @@
 | Icon Library | 26.1226.1 | 管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Itemory | 26.1226.1 | 为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
-| Loon Radar Share 504 | 8.3.18 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 93 | tree |
+| Loon Radar Share 504 | 8.3.19 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 92 | tree |
 | AI 额度看板 | 2.3.8 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | AudioVolume | 2.3.0 | 通过 Core Audio 进程 Tap 和原生音频引擎在 Mac 上调节系统、应用和网页音量。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
@@ -135,4 +144,7 @@
 
 ## 清理记录
 
-本次没有需要清理的内容。
+| 时间 | 类型 | 对象 | 原因 |
+|---|---|---|---|
+| 2026-12-31T23:24:06+00:00 | repo | Guanqi-Li/scripting-18mh | 仓库已删除（404） |
+| 2026-12-31T23:24:06+00:00 | repo | Guanqi-Li/scripting-rou-video | 仓库已删除（404） |

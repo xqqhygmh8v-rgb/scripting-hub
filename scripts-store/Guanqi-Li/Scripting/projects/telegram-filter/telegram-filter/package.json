@@ -1,0 +1,7 @@
+{
+  "name": "telegram-filter-scripting",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/architecture.test.cjs"
+  }
+}

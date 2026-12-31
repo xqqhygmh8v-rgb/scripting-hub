@@ -1,0 +1,148 @@
+# JMComic
+
+用于 Scripting 的私人漫画阅读脚本。当前版本 **4.2.9**。
+
+## 远程导入
+
+在 Scripting 的远程脚本导入中填写：
+
+https://github.com/Guanqi-Li/Scripting/tree/main/jmcomic
+
+此地址直接读取 `jmcomic/` 内的源码。以后在 GitHub 修改该目录并提交到 main，即可在 Scripting 检查更新；不必重新下载压缩包。自动检查可在脚本设置中配置，例如每小时一次，并开启 App 的自动更新开关。
+
+直接修改源码后，源码导入地址立即对应新版本。
+
+## 目录结构（分层）
+
+按职责拆分：UI 只负责 UI，调度只负责调度，模块之间通过 props / 回调 / 返回值约定通信。
+
+```text
+index.tsx                 入口：只负责打开 App、报错
+app/
+  App.tsx                 组装：adapter、打开详情、相关搜索/集合容器
+  use-personal-controller.ts
+                          调度：书架刷新合并、登录、搜索代次、首页推荐、外观
+  use-account-list-controller.ts
+                          调度：收藏/历史分页与重试
+  use-comic-detail-controller.tsx
+                          调度：详情加载代次、收藏/喜欢、打开阅读器
+  use-related-search.ts   调度：相关/标签搜索
+ui/
+  PersonalAppView.tsx     三个 tab 纯渲染 + 回报意图
+  AccountListView.tsx / ComicDetailView.tsx / RelatedListView.tsx / ComicRows.tsx
+services/
+  jm-adapter.ts           组装 JM adapter（API + 账号/搜索回退）
+  image-cache.ts          在线图片缓存文件
+  reader-progress.ts      阅读器进度/历史/账号同步门面
+domain/
+  contracts.ts            详情页 props 约定（服务以回调注入）
+platform/
+  runtime.ts              Scripting 原生呈现/弹窗
+features/reader/          阅读器 feature 边界保持原地（视图、章节流、预加载、目录）
+design-v3/                归 ui：设计组件与 tokens
+```
+
+依赖方向（单向）：`index → app → ui / services`，`app → domain`，
+`services → domain / platform`，`ui → domain`（类型与纯函数）；
+UI 不直接发请求、不读写存储、不碰账号。阅读器 feature 只经
+`services/reader-progress` 门面碰进度存储与账号同步。
+
+既有平铺模块保留原路径（零删除），在 `tests/architecture.test.cjs` 中逐个归类：
+`jm-account` / `jm-request` / `jmcomic` / `jm-image` / `library-storage` /
+`online-storage` / `page-load-queue` / `theme` 归 services；
+`types` / `source-definitions` / `jm-account-parser` / `online-progress` /
+`pica-request` / `pica-reader-pages` / `async-utils` / `comic-ui-utils` /
+`reader-utils` 归 domain；`comic-design-system` / `read-settings-panel` /
+`design-v3/` 归 ui；`jm-personal-app` / `online-comic-detail-view` 是 app 容器
+（调度在 `app/use-*-controller`，渲染在 `ui/*View`）。
+
+改功能时先想清楚属于哪一层：样子排版 → `ui/`；流程（何时加载、重试、
+代次/竞态、选择规则）→ `app/`；请求/存储/图片/账号 → `services/`；
+数据结构与纯规则 → `domain/`。`npm test` 含架构守卫测试，防止代码堆回去。
+
+## 功能
+
+- 书架：账号收藏按收藏时间从新到旧排列；收藏、观看历史各预览 5 项，更多页按网站分页加载。
+- 搜索：独立悬浮搜索框；回车或放大镜搜索；未搜索时展示网站首页推荐。
+- 阅读：连续竖向全屏阅读，图片之间零间距；到达末尾后追加下一章，不跳过末页。轻点显示顶部返回、当前章节序号及名称，底部显示上一章、下一章和目录，无固定顶栏、模式菜单或页码拖动条。图片按需还原，同时最多处理 3 张，复用已解码缓存。
+- 登录：账号密码和 Cookie 存入 Scripting 钥匙串；会话失效后尝试自动登录。网站要求人机验证时打开正常网页，用户完成后返回重试。
+- 按章节保存设备上的阅读进度；目录可跳转章节。不包含本地导入、发现页和来源切换。
+
+## 使用
+
+首次进入设置输入自己的 JMComic 账号密码并登录。账号密码、Cookie、个人收藏列表和调试抓包均不在仓库或安装包内。
+
+建议使用支持 WebView Cookie 管理及 scrollPosition 的最新版 Scripting（3.1.0 或以上）；iOS 18+ 可通过原生可见目标集合识别一屏内的短章节。原生布局和系统全屏效果需要在 iPhone / iPad 上验证。
+
+## 维护
+
+源码在 `JMComic/`。修改后同步提升 `JMComic/script.json` 版本；保留同一远程导入地址。`remoteResource` 和校验 hash 由 Scripting 在导入时管理，不在源码中伪造。
+
+打包：`python tools/build.py`。核心回归：`npm install && npm test`。
+
+脚本基于用户提供的原始阅读脚本改造，保留原有 JM 请求与图片还原实现。网络可用性取决于 JMComic 网站、接口和当前网络。
+
+远程导入与更新行为参见 [Scripting 官方文档](https://scriptingapp.github.io/guide/Script/Script)。
+
+## 4.2.9
+
+- 架构分层重构（行为不变）：入口变薄，调度抽到 `app/use-*-controller`，页面改纯渲染 `ui/*View`，adapter 组装/图片缓存/阅读器进度收敛到 `services/`，详情 props 约定放 `domain/contracts`；既有平铺模块保留原路径并归类，新增架构守卫测试。修复合并目录后测试与 `tools/build.py` 的旧路径。
+
+## 4.2.8
+
+- 页码标识放在原生页面容器上，可见页统一驱动续读进度与预加载。滚动回调没有更新时，通过逐页出现和离开继续追踪，并忽略已离屏页的迟到定位回报。
+
+## 4.2.7
+
+- 滚动时按实际可见页推进预加载。即使滚动位置绑定没有回报新页码，仍会预取后续五页和临近章末时的下一章前三页。
+
+## 4.2.6
+
+- 阅读器直接绑定原生滚动状态。滑动回调只处理进度和预加载，避免把刚报告的页码重新发成定位目标。
+
+## 4.2.5
+
+- 修复损坏或被系统清理的图片缓存无法重试；重试可绕过旧缓存，图片解码或还原失败时不再缓存为成功页面。
+- 防止图片显示失败后仍写入阅读进度；进度保存异常不会阻止返回，异常页码、时间和历史数据会被校正。
+- 详情关闭、切换作品或搜索后丢弃过期响应；收藏状态的旧请求不会覆盖刚完成的操作，书架忙时的刷新会合并补执行。
+- 翻页失败后重试原来失败的页；修复最后一页不足一整页时搜索总页数错误，以及重复章节可能造成的接章循环。
+- 账号切换后丢弃旧会话结果；钥匙串写入失败不覆盖内存账号，过滤失效及异常 Cookie。
+- 后台观看记录同步不再弹出网页验证；用户主动登录和验证仍保留。
+- API 失败后允许重新发现线路；限制宽高比缓存增长，补充异步竞态、缓存、账号、分页及独立 AES/PKCS#7 回归验证。
+
+测试使用模拟网络、存储和原生 UI。真实站点登录、网站验证及 iOS 原生滚动仍需在设备上确认。
+
+## 4.2.4
+
+- 阅读位置改由原生 scrollPosition 追踪；移除延迟重复滚动，显示控制栏和自动接章不再主动改变位置。
+- 自动接章只依据实际滚动位置或原生可见目标，不再依赖懒加载 onAppear；预加载完成不会把进度写到下一章末尾。
+- 重复选择当前章节保留位置；未完成恢复便退出时不会覆盖原有进度。
+- 预取图片首次布局直接使用本地缓存及原始宽高比，未加载图片预留一屏高度，减少布局突变。
+
+## 4.2.3
+
+- 阅读时提前下载并还原后面 5 页；进入章节最后 5 页时预取下一章图片列表及前 3 页。
+- 预加载与可见页面共用缓存和最多 3 张图片的处理队列；可见页面优先，跳转或退出后跳过过期的排队预取。
+- 预取不改变阅读进度，也不提前追加章节；到达章末后仍在原位置接上下一章。
+
+## 4.2.2
+
+- 未读漫画的“开始阅读”从第一章打开，不再误选倒序目录中的最新章。
+- 已读漫画继续最近一次阅读的章节，并恢复已保存的页码。
+
+## 4.2.1
+
+- 顶部返回直接关闭整个阅读页并回到漫画详情；防止重复打开多层阅读页。
+- 轻点同步显示上下控制栏，顶栏随滚动更新章节序号与名称；底部移除退出阅读。
+- 上下控制栏自动收起，图片保持延伸到安全区之外。
+
+## 4.2.0
+
+- 连续滚动使用零间距布局，移除图片之间的黑底间隔。
+- 阅读视图不再嵌入导航栈，移除固定 X / 大小 / 最小化工具栏和设置弹层。
+- 轻点显示上一章、下一章、目录，保留退出入口；控制栏会自动收起。
+- 末页图片完成解码且滚动到末尾后加载下一章，并直接追加，不切走当前末页。
+- 跨章进度分别保存；下一章加载失败时保留当前内容并可重试。
+- 搜索导航栏和页面底色统一为系统分组底色。
+
+原生无缝拼接、系统状态栏和导航栏效果仍需在实际 iOS 设备确认。

@@ -1,0 +1,26 @@
+{
+  "name": "云听",
+  "icon": "music.note.list",
+  "color": "rgba(236, 65, 65, 1.00)",
+  "version": "1.0.2",
+  "runInApp": false,
+  "description": "云听：搜索、播放、下载、歌词与本地库（解析来源，无需登录）",
+  "localizedNames": {
+    "zh": "云听",
+    "en": "YunTing"
+  },
+  "localizedDescriptions": {
+    "zh": "云听：搜索、在线播放、下载入库、歌词与个人内容，无需登录。",
+    "en": "Search, stream, download and lyrics without login."
+  },
+  "author": {
+    "name": "Scripting MeloX",
+    "email": null,
+    "homepage": null
+  },
+  "contributors": [],
+  "intentInputTypes": [],
+  "permissions": null,
+  "iconImage": "",
+  "entry": "index.tsx"
+}
