@@ -6,7 +6,7 @@ import {
 } from "scripting"
 import { ACCENT, PAGE_BACKGROUND, PAGE_PADDING } from "../../design"
 import { TOP_TABS } from "../../domain/catalog"
-import { screenWidth } from "../../platform/runtime"
+import { portraitWidth } from "../../platform/runtime"
 import { Animation } from "../animation"
 import { TabLabel } from "../components/ChipsRow"
 import { tabIndicatorX } from "../layout"
@@ -23,7 +23,7 @@ export type HomeTabViewProps = {
 }
 
 export function HomeTabView(props: HomeTabViewProps) {
-  const width = screenWidth()
+  const width = portraitWidth()
   return <VStack spacing={0}
     frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
     background={PAGE_BACKGROUND}

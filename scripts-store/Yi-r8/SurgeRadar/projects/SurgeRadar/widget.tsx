@@ -1,4 +1,4 @@
-// Surge Radar 小组件（Scripting App）v2.4.2
+// Surge Radar 小组件（Scripting App）v2.5.0
 // 布局复刻 zinhan666/LoonRadar v8.3.6；数据层 data.ts，组件 radar.tsx，交互 app_intents.tsx。
 // 参数：Surge 密钥[;测速组[;样式 map/info/ip]]，另可带 media / classic / tint 关键词（parseParams 解析）。
 import { VStack, HStack, Text, Image, Spacer, Button, Link, Capsule, Widget, Script } from "scripting"
@@ -7,7 +7,7 @@ import {
 } from "./data"
 import { RefreshIntent, LatencyIntent, DownloadIntent, IPIntent, MediaIntent, AIIntent } from "./app_intents"
 import {
-  theme500, ui542, setSkin, surface, PanelHeader, StatisticsBar, Cell, iconPath, siteIndex,
+  theme500, ui542, setSkin, setAppearance, surface, PanelHeader, StatisticsBar, Cell, iconPath, siteIndex,
   platformValue, purityTint, latencyTint, downloadReading, NetworkCard, OverviewCard, SpeedRow, IpFocus,
   PlatformSection, NodePanel, tapURL,
 } from "./radar"
@@ -195,7 +195,7 @@ function LargeView(props: Ctx & { portrait: boolean }) {
   let tileY = short || portrait ? 3 : 3.5
   const edge = 12 // 上下边距=左右12，半径18=外框30-12，内卡弧与外框全程平行
   let statsVertical = short ? 4 : portrait && h >= 590 ? 8 : 7
-  let networkH = short ? 107 : rowGap === 7 ? 118 : 117
+  let networkH = short ? 107 : rowGap === 7 ? 125 : 124
   if (!portrait && ctx.style !== "ip") {
     // 大号撑满实际高度：四边边距统一 12、rowGap6/7 不变，
     // 剩余高度分给地图卡/五卡/平台区，避免上下居中留白（截图 v2.0.5）
@@ -303,7 +303,7 @@ function HintView(p: { setup?: string }) {
   return (
     <VStack spacing={9} padding={12} widgetURL={setup}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-      <Text font={12} fontWeight="bold" foregroundStyle={theme500.ink}>Surge Radar v2.4.2</Text>
+      <Text font={12} fontWeight="bold" foregroundStyle={theme500.ink}>Surge Radar v2.5.0</Text>
       <Image systemName="key.fill" font={20} foregroundStyle={theme500.amber} />
       <Text font={15} fontWeight="semibold" foregroundStyle={theme500.ink}>Surge Radar 未配置</Text>
       <Text font={11} foregroundStyle={theme500.muted}>
@@ -336,6 +336,7 @@ async function main() {
   const params: any = await safe(() => parseParams(), {})
   const settings: any = await safe(() => loadSettings(), {})
   setSkin(settings?.skin)
+  setAppearance(settings)
   const family = String(Widget.family)
   const { width, height, raw } = displaySize(family)
   const setup = setupURL()
@@ -409,7 +410,7 @@ main()
     try {
       await Widget.present(surface(
         <VStack spacing={6} padding={12}>
-          <Text font={13} fontWeight="bold">Surge Radar v2.4.2</Text>
+          <Text font={13} fontWeight="bold">Surge Radar v2.5.0</Text>
           <Text font={12} foregroundStyle={theme500.red}>界面提交异常 · 等待刷新</Text>
         </VStack>
       ), { policy: "after", date: new Date(Date.now() + 1000 * 60 * 5) })

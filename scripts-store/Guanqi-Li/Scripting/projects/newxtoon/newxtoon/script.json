@@ -1,0 +1,22 @@
+{
+  "contributors": [],
+  "permissions": null,
+  "runInApp": false,
+  "localizedNames": {
+    "zh": "New XTOON",
+    "en": "New XTOON"
+  },
+  "localizedDescriptions": {
+    "zh": "New XTOON 漫画：主页近30天人气新作 Top 10、漫画页详细筛选（星期/类型/状态/平台）、搜索、完整目录正序、书架收藏、续读进度与连续阅读接章。",
+    "en": "New XTOON comics: categories, search, full ascending chapter list, favorites, history and reader."
+  },
+  "icon": "books.vertical",
+  "color": "rgba(0, 0, 0, 1.00)",
+  "intentInputTypes": [],
+  "description": "New XTOON 漫画：主页近30天人气新作 Top 10、漫画页详细筛选（星期/类型/状态/平台）、搜索、完整目录正序、书架收藏、续读进度与连续阅读接章。",
+  "iconImage": null,
+  "entry": "index.tsx",
+  "author": null,
+  "name": "New XTOON",
+  "version": "1.4.25"
+}

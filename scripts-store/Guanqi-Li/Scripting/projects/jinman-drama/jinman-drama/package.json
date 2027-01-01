@@ -1,7 +1,0 @@
-{
-  "name": "jinman-drama-scripting",
-  "private": true,
-  "scripts": {
-    "test": "node --test tests/architecture.test.cjs"
-  }
-}

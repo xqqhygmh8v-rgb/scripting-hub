@@ -1,8 +1,13 @@
 // UI only: detail page rendering. Loading, episode selection,
 // and the play flow live in app/use-detail-controller.
+// Widths use portraitWidth (min screen side), never the live
+// screen width: returning from a landscape fullscreen re-renders
+// this page while still landscape, and live-width frames would
+// stay landscape-wide after rotating back (v1.8.4 screenshot).
 
 import {
   Button, HStack, Image, LazyHStack, LazyVGrid, ProgressView,
+  Rectangle,
   ScrollView, Spacer, Text, VStack, ZStack,
 } from "scripting"
 import { ACCENT, GOLD, PAGE_BACKGROUND, PAGE_PADDING, Pill } from "../../design"
@@ -11,9 +16,10 @@ import type {
   DetailData, EpisodeItem, ImageLoader, VideoItem,
 } from "../../domain/types"
 import { RemoteImage } from "../../images"
-import { screenWidth } from "../../platform/runtime"
+import { portraitWidth } from "../../platform/runtime"
 import { animate } from "../animation"
 import { CardGrid } from "../components/Cards"
+import { DetailTopBar } from "../components/DetailTopBar"
 import { Pressable } from "../components/Pressable"
 
 export type DetailViewProps = {
@@ -32,6 +38,7 @@ export type DetailViewProps = {
   onPushPresentedChange: (presented: boolean) => void
   onPush: (push: Push) => void
   onExit: () => void
+  onBack: () => void
   onRetry: () => void
   onPlay: (id: string, episode: EpisodeItem) => void
   onToggleIntro: () => void
@@ -47,29 +54,57 @@ export function DetailView(props: DetailViewProps) {
     tabBarVisibility="hidden"
     navigationTitle=""
     navigationBarTitleDisplayMode="inline"
+    navigationBarVisibility="hidden"
     navigationDestination={{
       isPresented: props.pushPresented,
       onChanged: props.onPushPresentedChange,
       content: props.pushContent,
-    }}
-    toolbar={{
-      primaryAction: <Button buttonStyle="plain"
-        action={props.onExit}>
-        <Text font="subheadline" fontWeight="semibold"
-          foregroundStyle="white"
-          padding={{ horizontal: 14, vertical: 7 }}
-          background="#23232B"
-          clipShape={{ type: "rect", cornerRadius: 999, style: "continuous" }}>
-          退出
-        </Text>
-      </Button>,
     }}>
+    {/* 最底层背景：整张封面铺满宽度、整体模糊，四周尤其
+        下方羽化到纯黑，底部大约到选集区域；页面布局不变。 */}
+    <ZStack alignment="top"
+        ignoresSafeArea={{ regions: "container", edges: "top" }}
+        frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
     <ScrollView scrollIndicator="hidden">
+      {/* 底图在滚动内容里，跟着页面一起滚，不固定。 */}
+      <ZStack alignment="top"
+          frame={{ maxWidth: "infinity", alignment: "top" }}>
+      <ZStack alignment="top"
+          frame={{ width: portraitWidth(), height: 800 }}
+          mask={<Rectangle
+            frame={{ width: portraitWidth(), height: 800 }}
+            fill={{
+              gradient: [
+                { color: "rgba(255,255,255,1)", location: 0 },
+                { color: "rgba(255,255,255,0.95)", location: 0.45 },
+                { color: "rgba(255,255,255,0.62)", location: 0.72 },
+                { color: "rgba(255,255,255,0.28)", location: 0.88 },
+                { color: "rgba(255,255,255,0)", location: 1 },
+              ],
+              startPoint: { x: 0.5, y: 0 },
+              endPoint: { x: 0.5, y: 1 },
+            }} />}>
+        <ZStack blur={30} opacity={0.9}>
+          <RemoteImage url={detail?.cover || initial.cover}
+            width={portraitWidth()} height={800} loader={loader} />
+        </ZStack>
+        <Rectangle frame={{ width: portraitWidth(), height: 800 }}
+          fill={{
+            gradient: [
+              { color: "rgba(0,0,0,0.30)", location: 0 },
+              { color: "rgba(0,0,0,0.52)", location: 0.55 },
+              { color: "rgba(0,0,0,0.92)", location: 0.88 },
+              { color: "rgba(0,0,0,1)", location: 1 },
+            ],
+            startPoint: { x: 0.5, y: 0 },
+            endPoint: { x: 0.5, y: 1 },
+          }} />
+      </ZStack>
       <VStack alignment="leading" spacing={20}
         padding={{ bottom: 40 }}
         frame={{ maxWidth: "infinity", alignment: "leading" }}>
           <VStack alignment="leading" spacing={16}
-            padding={{ horizontal: 16, top: 14 }}
+            padding={{ horizontal: 16, top: 124 }}
             frame={{
               maxWidth: "infinity", maxHeight: "infinity",
               alignment: "topLeading",
@@ -171,7 +206,7 @@ export function DetailView(props: DetailViewProps) {
               return <Pressable
                 action={() => props.onPlay(props.selectedEpisode, selected)}>
                 <HStack spacing={8} alignment="center"
-                  frame={{ width: screenWidth() - 32, height: 52, alignment: "center" }}
+                  frame={{ width: portraitWidth() - 32, height: 52, alignment: "center" }}
                   background={ACCENT}
                   clipShape={{ type: "rect", cornerRadius: 12, style: "continuous" }}
                   contentShape="rect"
@@ -234,7 +269,7 @@ export function DetailView(props: DetailViewProps) {
               return <Pressable key={id}
                 action={() => props.onPlay(id, episode)}>
                 <HStack spacing={4} alignment="center"
-                  frame={{ width: Math.floor((screenWidth() - 32 - 30) / 4),
+                  frame={{ width: Math.floor((portraitWidth() - 32 - 30) / 4),
                     height: 48, alignment: "center" }}
                   background={activeEpisode ? ACCENT : "#1A1A21"}
                   clipShape={{ type: "rect", cornerRadius: 10, style: "continuous" }}
@@ -284,6 +319,9 @@ export function DetailView(props: DetailViewProps) {
             </VStack>
           : null}
       </VStack>
+      </ZStack>
     </ScrollView>
+    <DetailTopBar onBack={props.onBack} onExit={props.onExit} />
+    </ZStack>
   </VStack>
 }

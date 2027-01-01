@@ -4,6 +4,7 @@ import { holidayOn, holidayYears, loadHoliday, recheckHoliday, scriptingHolidayI
 import { DateLabel, lightSVG, nativeDayColor, renderCalendarSVG } from './render'
 import { readShifts, shiftOn } from './shifts'
 import { cinnabar, ink, rest, restWash, secondary, weekendTitle, widgetPaper, work, workWash } from './theme'
+import { holidayLabel } from './holiday-label'
 import { ShiftBadge } from './shift-badge'
 
 async function run() {
@@ -90,6 +91,7 @@ async function run() {
       <SVG code={{ light: lightSVG(code), dark: code }} resizable scaleToFit renderingMode="original" antialiased frame={{ width, height }} />
       {labels.map(l => <Text font={l.size} fontWeight={l.color === '#ffffff' ? 'semibold' : 'medium'} foregroundStyle={nativeDayColor(l.color)} lineLimit={1}
         fixedSize position={{ x: l.x, y: l.y - l.size * .35 }}>{l.text}</Text>)}
+      {labels.map(({ holiday: m }) => m ? holidayLabel(m.layout, m.off, m.left, m.top) : null)}
     </ZStack>
   </VStack>, reload)
 }

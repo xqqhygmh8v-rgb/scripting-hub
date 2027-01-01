@@ -134,6 +134,23 @@ export function aesCbcDecrypt(
   return out
 }
 
+/** 原始字节密钥/IV 的 AES-128-CBC 解密（HLS 分片用）。 */
+export function aesCbcDecryptBytes(
+  data: Uint8Array, key: Uint8Array, iv: Uint8Array,
+): Uint8Array {
+  const roundKeys = expandKey(key)
+  let previous = iv
+  const out = new Uint8Array(data.length)
+  for (let offset = 0; offset + 16 <= data.length; offset += 16) {
+    const block = data.subarray(offset, offset + 16)
+    const plain = decryptBlock(block, roundKeys)
+    for (let i = 0; i < 16; i++) plain[i] ^= previous[i]
+    out.set(plain, offset)
+    previous = new Uint8Array(block)
+  }
+  return out
+}
+
 function isPlainImage(bytes: Uint8Array): boolean {
   if (bytes.length < 4) return false
   const [a, b, c, d] = bytes

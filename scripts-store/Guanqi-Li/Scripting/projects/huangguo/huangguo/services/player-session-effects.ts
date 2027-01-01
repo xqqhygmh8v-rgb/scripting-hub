@@ -222,8 +222,14 @@ export function attachCallbacks(session: PlayerSession, av: AVPlayerLike) {
 
 export function scheduleHide(session: PlayerSession) {
   clearHideTimer(session)
-  if (!session.playing || session.panelOpen) return
+  // 拖进度条时绝不自动收回：控件一收回拖动手势就被取消，
+  // 松手跳转丢了，进度条还卡在拖到的位置（真机反馈）。
+  if (!session.playing || session.panelOpen || session.scrubbing) return
   session.hideTimer = setTimeout(() => {
+    if (session.scrubbing || session.panelOpen) {
+      scheduleHide(session)
+      return
+    }
     session.controls = false
     session.notify()
   }, 3000)

@@ -4,7 +4,7 @@ import {
   Button, LazyHStack, Rectangle, ScrollView, Text, VStack, ZStack,
 } from "scripting"
 import { ACCENT, PAGE_PADDING, Pill } from "../../design"
-import { screenWidth } from "../../platform/runtime"
+import { portraitWidth } from "../../platform/runtime"
 import { Animation, animate } from "../animation"
 import { tabIndicatorX, tabLabelWidth } from "../layout"
 
@@ -30,7 +30,7 @@ export function ChipsRow({ options, value, onPick, capsule }: {
   const totalWidth = labels.reduce(
     (sum, label) => sum + tabLabelWidth(label), 0) + 26 * (labels.length - 1)
   const startX = centered
-    ? (screenWidth() - totalWidth) / 2
+    ? (portraitWidth() - totalWidth) / 2
     : PAGE_PADDING
   const activeIndex = Math.max(0,
     options.findIndex(option => option.value === value))
@@ -40,7 +40,7 @@ export function ChipsRow({ options, value, onPick, capsule }: {
       <LazyHStack spacing={capsule ? 8 : 26}
         padding={{ horizontal: PAGE_PADDING }}
         frame={centered
-          ? { width: screenWidth(), alignment: "center" }
+          ? { width: portraitWidth(), alignment: "center" }
           : undefined}>
         {options.map(option =>
           <Button key={option.value} buttonStyle="plain"

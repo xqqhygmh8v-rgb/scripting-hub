@@ -3,7 +3,7 @@ import { CivilDate, dayInfo, dateKey, layoutDates, weekOrder, WEEKDAY_NAMES, isW
 import { HolidayResult, holidayOn } from './holidays'
 import { ShiftSettings, shiftOn } from './shifts'
 import { shiftLabelFont, shiftPaint } from './shift-style'
-import { CALENDAR_SHIFT_INSET, CALENDAR_TODAY_CORNER } from './calendar-geometry'
+import { CALENDAR_SHIFT_INSET, CALENDAR_TODAY_CORNER, fitMarkedDate, holidayTextLayout } from './calendar-geometry'
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 function text(x: number, y: number, s: string, size: number, color: string = ink.dark, weight = 400, anchor: 'middle' | 'start' | 'end' = 'middle'): string {
   return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(s)}</text>`
@@ -18,18 +18,10 @@ function todayShape(x: number, y: number, radius: number, settings: Appearance):
     ? `<circle data-role="today" cx="${x}" cy="${y}" r="${radius}" fill="${todayRed}"/>`
     : `<rect data-role="today" x="${x - radius}" y="${y - radius}" width="${radius * 2}" height="${radius * 2}" rx="${CALENDAR_TODAY_CORNER}" fill="${todayRed}"/>`
 }
-function badge(d: CivilDate, holidays: HolidayResult[], x: number, y: number, settings: Appearance, current: boolean): string {
-  const day = holidayOn(d, holidays)
-  if (!day) return ''
-  const color = day.isOffDay ? rest.dark : work.dark
-  // 今日底形的右上角可能在角标下方，留一圈不透明的净空，避免蓝橙字直接叠在红底上。
-  const dot = settings.holidayStyle === 'dot'
-  const backing = current ? `<circle cx="${x}" cy="${y - 3}" r="${dot ? 3.6 : 5.2}" fill="${widgetBadgePaper.dark}"/>` : ''
-  return backing + (dot
-    ? `<circle data-role="holiday" cx="${x}" cy="${y - 3}" r="2.5" fill="${color}"/>`
-    : text(x, y, day.isOffDay ? '休' : '班', 7.5, color, 700))
+export type DateLabel = {
+  x: number; y: number; size: number; text: string; color: string
+  holiday?: { layout: ReturnType<typeof holidayTextLayout>; off: boolean; current: boolean; left: number; top: number }
 }
-export type DateLabel = { x: number; y: number; size: number; text: string; color: string }
 export function renderCalendarSVG(today: CivilDate, holidays: HolidayResult[], mode: 'week' | 'month', settings: Appearance, width: number, height: number, dateLabels: DateLabel[], shifts?: ShiftSettings): string {
   const w = Math.max(110, width), h = Math.max(110, height), f = settings.fonts[mode]
   const days = layoutDates(today, mode, settings.weekStart)
@@ -81,17 +73,23 @@ export function renderCalendarSVG(today: CivilDate, holidays: HolidayResult[], m
     days.forEach((d, index) => {
       const info = dayInfo(d), x = col * ((index % 7) + .5)
       const rowTop = gridTop + Math.floor(index / 7) * rowH
-      const y = rowTop + dateYOffset, centerY = rowTop + centerYOffset
+      const centerY = rowTop + centerYOffset
       const current = todayKey === info.key, outside = month && d.month !== today.month
       const color = current ? '#ffffff' : outside ? faded.dark : isWeekend(info.weekday) ? secondary.dark : ink.dark
       const label = current ? info.lunarLabel : info.label
       // 今日农历在两种外观都用白字，不参与周末标题的十六进制颜色映射。
       const labelColor = current ? 'white' : info.festivals.length ? cinnabar.dark : outside ? faded.dark : info.term ? cinnabar.dark : muted.dark
-      if (current) out.push(todayShape(x, centerY, radius, settings))
+      const mark = holidayOn(d, holidays)
+      const badge = mark && settings.holidayStyle === 'text' ? holidayTextLayout(col, size, contentTop - 1.5, mark.isOffDay) : null
+      const fitted = current && badge ? fitMarkedDate(col, centerYOffset, radius, settings.todayShape, badge) : null
+      const scale = fitted?.scale ?? 1, dateX = x - (fitted?.inset ?? (badge && d.day >= 10 ? badge.plainInset : 0))
+      const y = centerY + (dateYOffset - centerYOffset) * scale
+      if (current) out.push(todayShape(dateX, centerY, radius * scale, settings))
       // 由原生Text绘制日期数字，与App首页同字体同字重。
-      dateLabels.push({ x, y, size, text: String(d.day), color })
-      const displayLabelY = rowTop + lunarYOffset
-      out.push(text(x, displayLabelY, label, fit(displayLunarSize, label, current ? Math.min(col - 6, radius * 1.6) : col - 6), labelColor))
+      const dateLabel: DateLabel = { x: dateX, y, size: size * scale, text: String(d.day), color }
+      dateLabels.push(dateLabel)
+      const displayLabelY = centerY + (lunarYOffset - centerYOffset) * scale
+      out.push(text(dateX, displayLabelY, label, fit(displayLunarSize, label, current ? Math.min(col - 6, radius * 1.6) : col - 6) * scale, labelColor))
       const shift = dayShifts[index]
       if (shift) {
         const tagWidth = col - CALENDAR_SHIFT_INSET * 2, tagTop = rowTop + tagTopOffset
@@ -100,12 +98,17 @@ export function renderCalendarSVG(today: CivilDate, holidays: HolidayResult[], m
         out.push(`<g data-role="shift" data-date="${info.key}" data-light-background="${light.background}" data-light-foreground="${light.foreground}"><rect x="${x - tagWidth / 2}" y="${tagTop}" width="${tagWidth}" height="${tagHeight}" rx="3" fill="${dark.background}"/>`)
         out.push(text(x, tagTop + tagHeight / 2 + tagFont * .38, shift.name, tagFont, dark.foreground, 600), '</g>')
       }
-      // 休/班保持在日期右上角；所有日期统一使用今日红底外缘作为休/班定位基准，非今天不绘制红底。
-      const half = 7.5 / 2, gap = 1, corner = (radius + gap) * Math.SQRT1_2
-      const badgeX = Math.min(x + corner + half, x + col / 2 - half)
-      // 休班角标的文字基线至少在本行内 7.5pt，避免上一行班次条碰到下一行的字顶。
-      const badgeY = Math.max(rowTop + 7.5, centerY - corner - 1)
-      out.push(badge(d, holidays, badgeX, badgeY, settings, current))
+      if (!mark) return
+      if (badge) {
+        dateLabel.holiday = { layout: badge, off: mark.isOffDay, current, left: x - col / 2, top: rowTop }
+      } else {
+        // 圆点沿用原有位置与尺寸，不随文字调整。
+        const corner = (radius + 1) * Math.SQRT1_2
+        const cx = Math.min(x + corner + 3.75, x + col / 2 - 3.75)
+        const cy = Math.max(rowTop + 4.5, centerY - corner - 4)
+        if (current) out.push(`<circle cx="${cx}" cy="${cy}" r="3.6" fill="${widgetBadgePaper.dark}"/>`)
+        out.push(`<circle data-role="holiday" cx="${cx}" cy="${cy}" r="2.5" fill="${mark.isOffDay ? rest.dark : work.dark}"/>`)
+      }
     })
   }
   out.push('</g></svg>')

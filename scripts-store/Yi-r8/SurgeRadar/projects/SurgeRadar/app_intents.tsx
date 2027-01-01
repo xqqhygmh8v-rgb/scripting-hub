@@ -1,4 +1,4 @@
-// Surge Radar v2.4.2 app_intents.tsx — 小组件按钮动作
+// Surge Radar v2.5.0 app_intents.tsx — 小组件按钮动作
 // 注册方式照 zinhan666/LoonRadar v8.3.6 原包；perform 调 ./data 对应刷新后 Widget.reloadAll()
 // 密钥从 data.loadKey() 取（本机已存），测速组读应用内设置页保存的组名
 import { AppIntentManager, AppIntentProtocol, Widget } from 'scripting'

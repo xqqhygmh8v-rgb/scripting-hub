@@ -1,11 +1,15 @@
-// Surge Radar v2.4.2 组件库：主题 / 标题行 / 出口地图 / 平台区 / 统计条 / 节点排行
+// Surge Radar v2.5.0 组件库：主题 / 标题行 / 出口地图 / 平台区 / 统计条 / 节点排行
 // 布局数值复刻 zinhan666/LoonRadar v8.3.6（theme500 / ui542 / networkCard / 平台格 / 分色排行）
 // 数据层在 data.ts，交互 intent 在 app_intents.tsx，本文件只负责渲染。
+import * as Runtime from "scripting"
 import {
   VStack, HStack, ZStack, Text, Image, Spacer, Button, Link,
   Capsule, RoundedRectangle, PathShape, Path, Script, Widget,
 } from "scripting"
-import { SITES, fmtBytes, flowBytes, trafficPercent, cityLabel, loadSpeed } from "./data"
+import {
+  SITES, fmtBytes, flowBytes, trafficPercent, cityLabel, loadSpeed,
+  canvasStyle, mixHex, modeInk,
+} from "./data"
 import {
   RefreshIntent, LatencyIntent, DownloadIntent, IPIntent,
   MediaIntent, AIIntent, RangeIntent, BoardIntent,
@@ -29,12 +33,33 @@ let SKIN = "auto"
 export function setSkin(skin?: string) {
   SKIN = skin === "light" || skin === "dark" ? skin : "auto"
 }
+// 外观设置（v2.5.0）：bg 为空时完全保持默认配色
+let APPEARANCE: any = {}
+export function setAppearance(settings?: any) {
+  APPEARANCE = settings && typeof settings === "object" ? settings : {}
+}
 function pick(c: { light: string; dark: string }): any {
   return SKIN === "light" ? c.light : SKIN === "dark" ? c.dark : c
 }
 function T(): Record<string, any> {
   const out: Record<string, any> = {}
   for (const k of Object.keys(theme500)) out[k] = pick((theme500 as any)[k])
+  const bg = APPEARANCE.bg
+  if (typeof bg === "string" && bg) {
+    // 卡片只沾一点背景色、与画布拉开明度差，边框线染深一档，
+    // 否则卡片和画布糊成一片、轮廓看不清（真机薄荷绿实测）
+    const amounts: Record<string, [number, number]> = {
+      card: [0.02, 0.08], tile: [0.06, 0.14], soft: [0.08, 0.16],
+      lavender: [0.08, 0.16], line: [0.35, 0.30],
+    }
+    for (const k of Object.keys(amounts)) {
+      const base = (theme500 as any)[k]
+      out[k] = pick({
+        light: mixHex(base.light, bg, amounts[k][0]),
+        dark: mixHex(base.dark, bg, amounts[k][1]),
+      })
+    }
+  }
   return out
 }
 const flex = { minWidth: 0, maxWidth: "infinity" as const, alignment: "leading" as const }
@@ -55,6 +80,7 @@ function divider(height: number) {
   return <Capsule frame={{ width: 0.5, height }} fill={T().line} />
 }
 function panel() {
+  // 不描边（真机实测描边生硬），轮廓靠卡片与画布的明度差立住
   return <RoundedRectangle cornerRadius={ui542.radius} style="continuous" fill={T().card} />
 }
 export function canvasBackground() {
@@ -63,8 +89,9 @@ export function canvasBackground() {
   const frame = size && valid(size.width) && valid(size.height)
     ? { width: Math.ceil(size.width) + 32, height: Math.ceil(size.height) + 32 }
     : { maxWidth: "infinity" as const, maxHeight: "infinity" as const }
+  const bg = canvasStyle(APPEARANCE.bg ?? null, APPEARANCE.bgEnd ?? null, SKIN)
   return <RoundedRectangle cornerRadius={0} frame={frame} fill="clear"
-    widgetBackground={T().canvas} ignoresSafeArea={true} />
+    widgetBackground={bg ?? T().canvas} ignoresSafeArea={true} />
 }
 export function surface(content: any) {
   return <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
@@ -102,6 +129,10 @@ export function modeLabel(mode: any): string {
 }
 function modeTint(label: string): any {
   const t = T()
+  const custom = label === "全局代理" ? APPEARANCE.modeProxy
+    : label === "全局直连" ? APPEARANCE.modeDirect
+    : label === "规则模式" ? APPEARANCE.modeRule : null
+  if (typeof custom === "string" && custom) return pick(modeInk(custom))
   if (label === "全局代理") return t.purple
   if (label === "全局直连") return t.green
   if (/失败|未运行|异常/.test(label)) return t.red
@@ -231,7 +262,7 @@ export function PanelHeader(p: {
       {p.showVersion === false ? null
         : <Text font={tiny ? 7.5 : 8.5} fontWeight="semibold" lineLimit={1}
             frame={{ width: tiny ? 30 : 36, alignment: "leading" }}
-            foregroundStyle={t.purple}>v2.4.2</Text>}
+            foregroundStyle={t.purple}>v2.5.0</Text>}
     </HStack>
   )
   const snapshot = (
@@ -249,12 +280,24 @@ export function PanelHeader(p: {
       </HStack>
     </Button>
   )
+  // 在线时长走秒（v2.5.0 跟进原版 v8.3.19）：系统计时组件自己走秒，
+  // 不耗刷新次数；组件不可用时退回静态时长。宽度预留防位数变化挤动标题行。
+  const clockFont = tiny ? 8 : narrow ? 8.8 : 9.3
+  const upSec = Number(p.uptimeSec)
+  const TimerLabel: any = (() => { try { return (Runtime as any).DateLabel } catch { return null } })()
+  const startedAt = (Number(p.stamp) || Date.now()) - upSec * 1000
+  const liveClock = duration && TimerLabel && isFinite(upSec) && upSec > 0 && startedAt > 0
   const clock = duration ? (
     <HStack spacing={2}>
       <Image systemName="clock" font={tiny ? 8 : narrow ? 9 : 10}
         frame={{ width: tiny ? 8 : narrow ? 9 : 10, height: 12 }} foregroundStyle={t.green} />
-      <Text font={tiny ? 8 : narrow ? 8.8 : 9.3} fontWeight="semibold" monospacedDigit
-        foregroundStyle={t.green} lineLimit={1} minScaleFactor={0.7}>{duration}</Text>
+      {liveClock
+        ? <TimerLabel date={new Date(startedAt)} style="timer" font={clockFont}
+            fontWeight="semibold" monospacedDigit foregroundStyle={t.green}
+            lineLimit={1} minScaleFactor={0.7}
+            frame={{ width: Math.ceil((upSec >= 36000 ? 8 : 7) * clockFont * 0.62), alignment: "leading" }} />
+        : <Text font={clockFont} fontWeight="semibold" monospacedDigit
+            foregroundStyle={t.green} lineLimit={1} minScaleFactor={0.7}>{duration}</Text>}
     </HStack>
   ) : null
   const modeText = (
@@ -548,10 +591,20 @@ export function GeoMap(p: {
         draw={draw} />
     )
   }
-  // 渐变遮罩融进宿主底色：半图向左融进卡底，全幅上下融进画布
-  const veil = (alpha: number) => focus
-    ? { light: `rgba(241,245,250,${alpha})`, dark: `rgba(13,21,34,${alpha})` }
-    : { light: `rgba(255,255,255,${alpha})`, dark: `rgba(23,34,51,${alpha})` }
+  // 渐变遮罩融进宿主底色：半图向左融进卡底，全幅上下融进画布。
+  // 遮罩色必须跟随外观染色后的卡底/画布，写死白色会在彩色背景上留一道硬边。
+  const rgba = (hex: string, alpha: number) =>
+    `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${alpha})`
+  const bgHex = typeof APPEARANCE.bg === "string" && APPEARANCE.bg ? APPEARANCE.bg : null
+  const hostLight = focus
+    ? (bgHex ? mixHex("#FFFFFF", bgHex, 0.12) : "#F1F5FA")
+    : (bgHex ? mixHex(theme500.card.light, bgHex, 0.02) : theme500.card.light)
+  const hostDark = focus
+    ? (bgHex ? mixHex("#110E1B", bgHex, 0.15) : "#0D1522")
+    : (bgHex ? mixHex(theme500.card.dark, bgHex, 0.08) : theme500.card.dark)
+  const veil = (alpha: number) => ({
+    light: rgba(hostLight, alpha), dark: rgba(hostDark, alpha),
+  })
   const stops = focus
     ? (h > 450
       ? [[0, 1], [0.13, 0.98], [0.24, 0.63], [0.34, 0.04], [0.64, 0.04], [0.79, 0.95], [1, 1]]
@@ -690,13 +743,18 @@ export function NetworkCard(p: {
   const mapW = w / 2
   const leading = narrow ? 7 : 12
   const inner = mapW - leading - (narrow ? 4 : 9)
-  const topH = tight ? 29 : 32, summaryH = tight ? 22 : 24, keyH = tight ? 40 : 44
+  const showSub = h >= 106 && APPEARANCE.placeDetail !== false
+  const topH = showSub ? 28 : tight ? 29 : 32
+  const summaryH = showSub ? 20 : tight ? 22 : 24
+  const keyH = showSub ? 36 : tight ? 40 : 44
   const keyW = (inner - 0.5) / 2
   const tag = smallText ? 8.6 : 9.5
   const place = placeLabel(ip)
   const areaTitle = place.split(" · ")[0]
   const city = place.slice(areaTitle.length + 3)
-  const title = Array.from(place).length <= (narrow || ipStale(ip) ? 7 : 11) ? place : areaTitle
+  // 开了城市行时标题只留国家/地区，城市下沉到第二行（照原版 日本 / 東京都）
+  const title = showSub ? areaTitle
+    : Array.from(place).length <= (narrow || ipStale(ip) ? 7 : 11) ? place : areaTitle
   const stale = ipStale(ip)
   const safe = !stale && ip?.risk === "低风险"
   const badge = safe ? pick({ light: "#E0F5ED", dark: "#173E39" })
@@ -720,6 +778,18 @@ export function NetworkCard(p: {
       </HStack>
     </HStack>
   )
+  // 地区行下方补城市 · ASN（照原版「東京都 · AS199524」），城市与标题重复时用运营商
+  const ispShort = (() => {
+    const m = String(ip?.isp || "").match(/\(([A-Za-z]{2,8})\)/)
+    if (m) return m[1].toUpperCase()
+    const v = shortISP(ip)
+    return v && !/^AS\d+$/.test(v) ? v : ""
+  })()
+  const subPlace = city && city !== areaTitle.replace(/^\S+\s/, "") ? city
+    : ispShort || areaTitle.replace(/^\S+\s/, "")
+  const asnText = ip?.asn && ip.asn !== "--" ? String(ip.asn) : ""
+  const subLine = [subPlace !== "—" && subPlace !== asnText ? subPlace : "", asnText]
+    .filter(Boolean).join(" · ")
   const riskLabel = !ip ? "待检测" : stale ? `历史采样` : ip.risk && ip.risk !== "未知" ? ip.risk : "风险待核"
   const summary = (
     <HStack spacing={3} frame={{ width: inner, height: summaryH }}>
@@ -750,20 +820,32 @@ export function NetworkCard(p: {
     </HStack>
   )
   return (
-    <HStack spacing={0} frame={{ width: w, height: h }} background={backdrop}>
-      <RoundedRectangle cornerRadius={0} frame={{ width: leading, height: 1 }} fill="clear" />
-      <VStack spacing={tight ? 2 : 3} alignment="leading" frame={{ width: inner }}>
-        <Button intent={IPIntent(undefined)} buttonStyle="plain">{ipRow}</Button>
-        {summary}
-        <Capsule frame={{ width: inner, height: 0.6 }} fill={t.line} />
-        <HStack spacing={0} frame={{ width: inner, height: keyH }}>
-          {measurementTile({ download: false, surge: p.surge, span: keyW, hit: keyH, brief: true })}
-          {divider(29)}
-          {measurementTile({ download: true, surge: p.surge, span: keyW, hit: keyH, brief: true })}
-        </HStack>
-      </VStack>
-      <Spacer minLength={0} />
-    </HStack>
+    <ZStack alignment="trailing" frame={{ width: w, height: h }}>
+      <HStack spacing={0} frame={{ width: w, height: h }} background={backdrop}>
+        <RoundedRectangle cornerRadius={0} frame={{ width: leading, height: 1 }} fill="clear" />
+        <VStack spacing={tight ? 2 : 3} alignment="leading" frame={{ width: inner }}>
+          <Button intent={IPIntent(undefined)} buttonStyle="plain">{ipRow}</Button>
+          {showSub && subLine
+            ? <Text font={tag + 0.5} fontWeight="medium" foregroundStyle={t.muted}
+                lineLimit={1} minScaleFactor={0.64}
+                frame={{ width: inner, height: 13, alignment: "leading" }}>{subLine}</Text>
+            : null}
+          {summary}
+          <Capsule frame={{ width: inner, height: 0.6 }} fill={t.line} />
+          <HStack spacing={0} frame={{ width: inner, height: keyH }}>
+            {measurementTile({ download: false, surge: p.surge, span: keyW, hit: keyH, brief: true })}
+            {divider(29)}
+            {measurementTile({ download: true, surge: p.surge, span: keyW, hit: keyH, brief: true })}
+          </HStack>
+        </VStack>
+        <Spacer minLength={0} />
+      </HStack>
+      {/* 点地图直接复查出口 IP（v2.5.0 跟进原版 v8.3.17，省去确认一步） */}
+      <Button intent={IPIntent(undefined)} buttonStyle="plain"
+        frame={{ width: mapW, height: h }}>
+        <RoundedRectangle cornerRadius={0} frame={{ width: mapW, height: h }} fill="clear" />
+      </Button>
+    </ZStack>
   )
 }
 
@@ -938,7 +1020,12 @@ export function IpFocus(p: {
           {validScore(ip) ? String(ip.score) : "—"}
         </Text>
       </HStack>
-      <Spacer minLength={0} />
+      {/* 点地图中部直接复查出口 IP */}
+      <Button intent={IPIntent(undefined)} buttonStyle="plain"
+        frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+        <RoundedRectangle cornerRadius={0} fill="clear"
+          frame={{ maxWidth: "infinity", maxHeight: "infinity" }} />
+      </Button>
       <VStack spacing={tall ? 7 : 4} padding={{ horizontal: 4, vertical: short ? 5 : 7 }}>
         <HStack spacing={5}>
           <Text font={11} fontWeight="semibold" lineLimit={1} minScaleFactor={0.62}

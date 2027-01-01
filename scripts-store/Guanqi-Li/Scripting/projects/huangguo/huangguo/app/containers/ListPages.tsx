@@ -76,13 +76,14 @@ export function GenericListPage(props: {
   path: string
   panel?: string
   tagPath?: boolean
+  onExit: () => void
 }) {
   const pushState = usePushState()
   return <GenericListView
     title={props.title}
     pushPresented={pushState.pushPresented}
     onPushPresentedChange={pushState.onPushPresentedChange}
-    pushContent={<PushContent push={pushState.push} />}
+    pushContent={<PushContent push={pushState.push} onExit={props.onExit} />}
     content={<PagedCards
       active
       resetKey={props.path}
@@ -98,7 +99,9 @@ export function GenericListPage(props: {
   />
 }
 
-export function TopicDetailPage(props: { title: string; path: string }) {
+export function TopicDetailPage(props: {
+  title: string; path: string; onExit: () => void
+}) {
   const pushState = usePushState()
   const state = useTopicDetailController(props.path)
   return <TopicDetailView
@@ -107,7 +110,7 @@ export function TopicDetailPage(props: { title: string; path: string }) {
     loader={imageLoader}
     pushPresented={pushState.pushPresented}
     onPushPresentedChange={pushState.onPushPresentedChange}
-    pushContent={<PushContent push={pushState.push} />}
+    pushContent={<PushContent push={pushState.push} onExit={props.onExit} />}
     onOpen={item => pushState.onPush({ type: "detail", item })}
   />
 }

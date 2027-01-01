@@ -3,8 +3,13 @@
 // 播放链接本身没有宽高，AVAsset 探 HLS 轨道在 iOS 上经常返回
 // 空（rou-video v2.1.0 实测），所以把清单和第一片分片拉回本地，
 // 直接解 TS 里 H.264 SPS 的真实宽高（与 rou-video 同款解析）。
+// 本站分片是 AES-128 加密的（清单带 EXT-X-KEY），拉回来的
+// 分片必须先按清单的密钥/IV 解密才是 TS，否则解析必失败、
+// 横屏永远转不过去（v1.8.3 真机实测根因）。
 // 清单若带 RESOLUTION 直接用；探不到返回 null，上层再退回
 // AVAsset 探测。
+
+import { aesCbcDecryptBytes } from "../aes"
 
 class BitReader {
   private pos = 0
@@ -201,7 +206,14 @@ export function parseTsDimensions(
   }
   return null
 }
-const manifests = new Map<string, ManifestCache>()
+function hexBytes(hex: string): Uint8Array {
+  const clean = hex.replace(/^0x/i, "").padStart(32, "0").slice(-32)
+  const out = new Uint8Array(16)
+  for (let i = 0; i < 16; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16) || 0
+  }
+  return out
+}
 
 /** 拉清单+第一片到本地读真实宽高；探不到返回 null。 */
 export async function probeVideoSize(
@@ -234,10 +246,35 @@ export async function probeVideoSize(
         continue
       }
       const segment = await fetch(next, {
-        headers: { ...headers, Range: "bytes=0-1048575" },
+        headers: { ...headers, Range: "bytes=0-262143" },
       })
       if (!segment.ok && segment.status !== 206) return null
-      const bytes = new Uint8Array(await segment.arrayBuffer())
+      let bytes = new Uint8Array(await segment.arrayBuffer())
+      if (bytes[0] !== 0x47) {
+        // AES-128 加密分片：按清单 EXT-X-KEY 拉密钥解密再解析。
+        const keyMatch = text.match(
+          /#EXT-X-KEY:METHOD=AES-128,URI="([^"]+)"(?:,IV=0x([0-9a-fA-F]+))?/)
+        if (!keyMatch) return null
+        const keyResponse = await fetch(
+          new URL(keyMatch[1], playlistUrl).toString(), { headers })
+        if (!keyResponse.ok) return null
+        const key = new Uint8Array(await keyResponse.arrayBuffer())
+        if (key.length !== 16) return null
+        let iv: Uint8Array
+        if (keyMatch[2]) {
+          iv = hexBytes(keyMatch[2])
+        } else {
+          // 无 IV 时用媒体序号（第一片）作 IV，大端 128 位。
+          const sequence = Number(
+            (text.match(/#EXT-X-MEDIA-SEQUENCE:(\d+)/) || [])[1] || 0)
+          iv = new Uint8Array(16)
+          iv[12] = (sequence >>> 24) & 0xff
+          iv[13] = (sequence >>> 16) & 0xff
+          iv[14] = (sequence >>> 8) & 0xff
+          iv[15] = sequence & 0xff
+        }
+        bytes = aesCbcDecryptBytes(bytes, key, iv)
+      }
       return parseTsDimensions(bytes)
     }
     return null

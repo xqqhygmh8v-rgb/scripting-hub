@@ -425,20 +425,34 @@ function lightView823(p:any,board:any,b:any,map:boolean){
  const tap={family:family471,slot,stamp:p.stamp,frame:run.begin}
  const reading=(icon:string,label:string,time:string,c:typeof T1)=>{
    const when=(time||'—').replace(/(\d\d:\d\d):\d\d$/,'$1')
-   // One two-line reading keeps the sample time centred beneath its value.
+   // Reserve the icon only on line one. Both lines now share the column
+   // centre, including the timestamp when the number changes width.
    const size=image?(narrow?10:11):narrow?10.5:compact?11.5:12
-   return <HStack frame={center} alignment="top" spacing={image?2:3} foregroundStyle={c}>
-     <Image systemName={icon} font={image?size-1.5:size-1}/>
+   const bolt=icon==='bolt.fill'
+   const prefix=bolt?'\u2003':'\u2003\u2004'
+   const measurement=/^(\d+(?:\.\d+)?)\s*(ms|Mbps)$/.exec(label)
+   const first=measurement?[
+     {content:prefix+measurement[1],font:size,fontWeight:'bold' as const},
+     {content:'\u202f'+measurement[2]+'\n',font:size-2,fontWeight:'semibold' as const}
+   ]:[{content:prefix+label+'\n',font:size,fontWeight:'bold' as const}]
+   return <ZStack frame={center} alignment="topLeading" foregroundStyle={c}>
+     <Image systemName={icon} font={size-1.5} offset={{x:0,y:bolt?1.25:.75}}/>
      <Text multilineTextAlignment="center" lineLimit={2} styledText={{content:[
-       {content:(image?label.replace(/ (?=ms$|Mbps$)/,'\u202f'):label)+'\n',font:size,fontWeight:'bold'},
-       {content:when,font:narrow?8:8.5,foregroundColor:'secondaryLabel'}]}}/>
-   </HStack>
+       ...first,{content:when,font:narrow?8:8.5,fontWeight:'medium',foregroundColor:'secondaryLabel'}]}}/>
+   </ZStack>
  }
  const delayColor=!/ms$/.test(p.delay)||p.result?.age>=1?T2:parseInt(p.delay)<=100?GREEN:parseInt(p.delay)<=200?BLUE:parseInt(p.delay)<=400?ORANGE:RED
  const latency=()=>reading('bolt.fill',p.delay,p.result?.time,delayColor)
  const download=()=>reading('arrow.down.circle.fill',(/^(待测速|未测速)$/.test(speed)?'轻测':speed),p.downTest?.time,p.downTest?.old?T2:theme500.down)
  const rule=(height:number)=><Capsule frame={{width:.5,height}} fill={theme500.line}/>
- const keys=<HStack spacing={image?1:2}>
+ const infoGap=tight?3:4, infoInset=image?3:roomy?10:6
+ // Balance both gaps around the speed row. Above a 94 pt map, the
+ // centred column gets half the extra height below it. Split that
+ // space again, rounding to half points. Without a map use actual insets.
+ const speedShift=image
+   ?Math.min(6,Math.max(0,Math.round((mapHeight-94)/2)/2))
+   :(infoInset-infoGap)/2
+ const keys=<HStack spacing={image?1:2} offset={speedShift?{x:0,y:speedShift}:undefined}>
    {tapControl('latency',()=><Button buttonStyle="plain" intent={RefreshIntent(tap)}>{latency()}</Button>,latency)}
    {rule(22)}
    {tapControl('download',()=><Button buttonStyle="plain" intent={DownloadIntent(tap)}>{download()}</Button>,download)}
@@ -477,7 +491,7 @@ function lightView823(p:any,board:any,b:any,map:boolean){
     {controlMode()!==3?<Link url={Script.createRunURLScheme((Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504',{view:'tap',task:'b1'})}>{symbol('gearshape',narrow?12:14,T2)}</Link>:null}
    </HStack>
    <HStack frame={stretch} spacing={0} background={card} clipShape={{type:'rect',cornerRadius:11}}>
-     <VStack frame={leftFrame} alignment="leading" spacing={tight?3:4} padding={{leading:inset,trailing:image?2:inset,vertical:image?3:roomy?10:6}}>
+     <VStack frame={leftFrame} alignment="leading" spacing={infoGap} padding={{leading:inset,trailing:image?2:inset,vertical:infoInset}}>
        <HStack spacing={3}>
          <Text frame={leftFrame} font={image?(narrow?13:16):narrow?14:17} fontWeight="bold" foregroundStyle={T1}>{country}</Text>
          {exitBadge}

@@ -1,17 +1,18 @@
-// Surge Radar v2.4.2 应用内界面（Scripting App）
+// Surge Radar v2.5.0 应用内界面（Scripting App）
 // 复刻 zinhan666/LoonRadar v8.3.6 应用内四页（概览/测速/诊断/设置），数据层换 Surge（./data）
 // 密钥仅存本机（data.saveKey），界面不回显；保存设置后 Widget.reloadAll()
 import * as Runtime from 'scripting'
-import { HStack, Spacer, Navigation, NavigationStack, ScrollView, Script, Widget, VStack, Text, SecureField, Button, useState, RoundedRectangle } from 'scripting'
+import { HStack, Spacer, Navigation, NavigationStack, ScrollView, Script, Widget, VStack, Text, SecureField, Button, useState, RoundedRectangle, ColorPicker } from 'scripting'
 import * as Data from './data'
 
 const {
   parseParams, loadSurge, loadIp, loadPlatforms, SITES, loadDns,
   loadSettings, saveSettings, saveKey, loadKey,
   trafficRange, speedTest, loadSpeed, fmtBytes, flowBytes, trafficPercent,
+  BG_SWATCHES, normHex, canvasStyle,
 } = Data as any
 
-const VERSION = 'v2.4.2'
+const VERSION = 'v2.5.0'
 const GROUP_STORE_KEY = 'surge-radar-group-v2'
 const DEEP_STORE_KEY = 'surge-radar-last-deep-v2'
 const RANGES = ['当前隧道', '今日', '近 24 小时']
@@ -33,7 +34,7 @@ function persistGroup(name: string) {
   try { store?.set(GROUP_STORE_KEY, name) } catch {}
 }
 function defaultSettings(): any {
-  const base = { style: 'map', skin: 'auto', regionOnly: false, masked: false, showVersion: true, showClock: true, classic: false, range: 0, includeDirect: false }
+  const base = { style: 'map', skin: 'auto', regionOnly: false, masked: false, placeDetail: true, showVersion: true, showClock: true, classic: false, range: 0, includeDirect: false, bg: null, bgEnd: null, pageLinked: true, page: null, pageEnd: null, modeRule: null, modeDirect: null, modeProxy: null }
   try { return { ...base, ...(loadSettings?.() || {}) } } catch { return base }
 }
 function fb(n: any): string {
@@ -546,16 +547,76 @@ function Setup() {
       </VStack>)}
     </VStack>
   }
+
+  function swatchRow(key: string, endKey: string) {
+    return <HStack spacing={4}>
+      {(BG_SWATCHES as [string, string][]).map(([label, color]) => {
+        const selected = settings[key] === color && !settings[endKey]
+        return <Button key={label} buttonStyle="plain"
+          action={() => configure({ [key]: color, [endKey]: null })}>
+          <VStack spacing={5} frame={wide}>
+            <Text frame={{ width: 30, height: 30, alignment: 'center' }} font={15}
+              fontWeight="bold" foregroundStyle="#FFFFFF"
+              background={{ style: color, shape: 'circle' }}>{selected ? '✓' : ' '}</Text>
+            <Text font={11} foregroundStyle={selected ? tint : muted}
+              lineLimit={1} minScaleFactor={0.74}>{label}</Text>
+          </VStack>
+        </Button>
+      })}
+    </HStack>
+  }
+  function colorRow(title: string, key: string, fallback: string) {
+    const value = settings[key] || fallback
+    return <HStack spacing={10} padding={{ vertical: 2 }}>
+      <RoundedRectangle cornerRadius={11} frame={{ width: 22, height: 22 }} fill={value} />
+      <ColorPicker title={title} value={value} supportsOpacity={false}
+        onChanged={(color: any) => {
+          const hex = normHex(color)
+          if (hex) configure({ [key]: hex })
+        }} />
+    </HStack>
+  }
+  function paletteCard(key: string, endKey: string) {
+    return <VStack alignment="leading" spacing={10}>
+      {swatchRow(key, endKey)}
+      {colorRow('自定义底色', key, '#8652EE')}
+      {flip('渐变第二色', !!settings[endKey],
+        () => configure({ [endKey]: settings[endKey] ? null : '#EF569C' }))}
+      {settings[endKey] ? colorRow('渐变颜色', endKey, '#EF569C') : null}
+    </VStack>
+  }
+  function appearanceCard() {
+    return card('外观', <VStack alignment="leading" spacing={12}>
+      <Text font={14} fontWeight="semibold">主题</Text>
+      <HStack spacing={5}>{['auto', 'light', 'dark'].map((v, i) =>
+        <Button key={v} buttonStyle="plain" action={() => configure({ skin: v })}>{pill((settings.skin === v ? '✓ ' : '') + ['跟随系统', '浅色', '深色'][i], settings.skin === v)}</Button>)}</HStack>
+      <Text font={14} fontWeight="semibold">小组件背景</Text>
+      {paletteCard('bg', 'bgEnd')}
+      <Text font={14} fontWeight="semibold">设置页背景</Text>
+      {flip('跟随小组件', settings.pageLinked !== false,
+        () => configure({ pageLinked: settings.pageLinked === false }))}
+      {settings.pageLinked === false ? paletteCard('page', 'pageEnd') : null}
+      <Text font={14} fontWeight="semibold">模式颜色</Text>
+      {colorRow('规则模式', 'modeRule', '#1468C5')}
+      {colorRow('全局直连', 'modeDirect', '#097E63')}
+      {colorRow('全局代理', 'modeProxy', '#6752B1')}
+      <Button buttonStyle="plain" action={() => configure({
+        skin: 'auto', bg: null, bgEnd: null, page: null, pageEnd: null,
+        pageLinked: true, modeRule: null, modeDirect: null, modeProxy: null,
+      })}>{pill('恢复默认配色')}</Button>
+      {hint('不选背景就是现在的默认样子。背景只轻染底色，卡片和文字会自动配对比度，深浅色各一份。')}
+    </VStack>)
+  }
   function settingsPage() {
     return <VStack alignment="leading" spacing={14}>
       {setupCard()}
+      {appearanceCard()}
       {card('出口 IP 与地图', <VStack alignment="leading" spacing={9}>
         <HStack spacing={5}>{['map', 'info', 'ip'].map((s, i) =>
           <Button key={s} buttonStyle="plain" action={() => configure({ style: s })}>{pill((settings.style === s ? '✓ ' : '') + ['地图增强', '综合信息', '独立地图'][i], settings.style === s)}</Button>)}</HStack>
-        {hint('默认应用于大号和竖屏。地图增强可点地区行采样 IP、点地图看出口详情；综合信息保留仪表；独立地图隐藏流量和服务区。')}
-        <HStack spacing={5}>{['auto', 'light', 'dark'].map((s, i) =>
-          <Button key={s} buttonStyle="plain" action={() => configure({ skin: s })}>{pill((settings.skin === s ? '✓ ' : '') + ['地图随系统', '浅色', '深色'][i], settings.skin === s)}</Button>)}</HStack>
+        {hint('默认应用于大号和竖屏。地图增强可点地区行或地图直接复查出口 IP；综合信息保留仪表；独立地图隐藏流量和服务区。')}
         {flip('只显示地区示意图', !!settings.regionOnly, () => configure({ regionOnly: !settings.regionOnly }))}
+        {flip('显示城市与 ASN', settings.placeDetail !== false, () => configure({ placeDetail: settings.placeDetail === false }))}
         {flip('脱敏 IP', !!settings.masked, () => configure({ masked: !settings.masked }))}
         {hint('开启脱敏后，组件与本页只显示遮蔽后的 IP。地图不访问外部服务，标记仅表示出口城市或地区的大致位置。')}
         {hint('组件参数格式：密钥;测速组;样式。样式可填 ip（独立地图）/ map（地图增强）/ info（综合信息），再加 media 把底部服务区换成流媒体、加 classic 启用竖屏双行，如「密钥;Global;map media」。参数留空则用已存密钥与本页设置。')}
@@ -585,7 +646,12 @@ function Setup() {
     </VStack>
   }
 
-  return <NavigationStack><ScrollView><VStack alignment="leading" spacing={14} padding={16}>
+  const pageBg = canvasStyle(
+    settings.pageLinked === false ? settings.page : settings.bg,
+    settings.pageLinked === false ? settings.pageEnd : settings.bgEnd,
+    settings.skin || 'auto')
+  return <NavigationStack preferredColorScheme={settings.skin === 'light' || settings.skin === 'dark' ? settings.skin : undefined}>
+    <ScrollView background={pageBg ?? undefined}><VStack alignment="leading" spacing={14} padding={16}>
     <HStack>
       <Text font={21} fontWeight="bold">Surge Radar</Text>
       <Text font={12} foregroundStyle={tint}>{VERSION}</Text>

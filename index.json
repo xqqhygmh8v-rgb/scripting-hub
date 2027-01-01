@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-31T23:24:06+00:00",
+  "updated_at": "2027-01-01T06:25:35+00:00",
   "count": 31,
-  "project_count": 126,
+  "project_count": 125,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -73,7 +73,7 @@
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "8.3.19",
+          "version": "8.3.21",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
@@ -93,7 +93,7 @@
       "projects": [
         {
           "name": "AI 额度看板",
-          "version": "2.3.8",
+          "version": "2.3.9",
           "description": "纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额",
           "dir": "scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard",
           "entry": "index.tsx",
@@ -426,7 +426,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 43,
+      "stars": 57,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -1143,11 +1143,11 @@
       "projects": [
         {
           "name": "日历",
-          "version": "1.9.18",
+          "version": "1.9.21",
           "description": "农历与倒班日历：滑动翻月，查看节气倒计时和法定休班。拖动排序循环排班，实时预览七天班次，支持桌面与锁屏小组件。",
           "dir": "scripts-store/Wangsc1/calendar/projects/calendar",
           "entry": "index.tsx",
-          "files": 30,
+          "files": 31,
           "icon": "calendar.circle.fill",
           "source": "tree"
         }
@@ -1222,6 +1222,16 @@
           "source": "tree"
         },
         {
+          "name": "New XTOON",
+          "version": "1.4.25",
+          "description": "New XTOON 漫画：主页近30天人气新作 Top 10、漫画页详细筛选（星期/类型/状态/平台）、搜索、完整目录正序、书架收藏、续读进度与连续阅读接章。",
+          "dir": "scripts-store/Guanqi-Li/Scripting/projects/newxtoon",
+          "entry": "index.tsx",
+          "files": 22,
+          "icon": "books.vertical",
+          "source": "tree"
+        },
+        {
           "name": "Telegram聊天记录筛选",
           "version": "2.2.2",
           "description": "导出 Telegram 频道聊天记录并按关键词筛选，点行直达原消息。",
@@ -1272,32 +1282,12 @@
           "source": "tree"
         },
         {
-          "name": "禁漫短剧",
-          "version": "2.0.2",
-          "description": "只看短剧：底部四栏为今日热门、最近更新、最多点赞、精彩推荐的完整列表，右上角搜索与设置，不带广告、不带登录。",
-          "dir": "scripts-store/Guanqi-Li/Scripting/projects/jinman-drama",
-          "entry": "index.tsx",
-          "files": 34,
-          "icon": "film.fill",
-          "source": "tree"
-        },
-        {
-          "name": "肉视频",
-          "version": "2.5.2",
-          "description": "底部五栏：首页、视频、剧集、分类、搜索。原生界面、液态玻璃底栏，不带广告、不带登录。",
-          "dir": "scripts-store/Guanqi-Li/Scripting/projects/rou-video",
-          "entry": "index.tsx",
-          "files": 61,
-          "icon": "play.rectangle.fill",
-          "source": "tree"
-        },
-        {
           "name": "黄果短剧",
-          "version": "1.8.0",
+          "version": "1.8.21",
           "description": "黄果短剧：首页、AI短剧、AI漫剧、排行榜与搜索",
           "dir": "scripts-store/Guanqi-Li/Scripting/projects/huangguo",
           "entry": "index.tsx",
-          "files": 65,
+          "files": 68,
           "icon": "play.tv.fill",
           "source": "tree"
         }
@@ -1463,7 +1453,7 @@
       "projects": [
         {
           "name": "scriptgit",
-          "version": "2.103",
+          "version": "2.107",
           "description": "在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。",
           "dir": "scripts-store/Wangsc1/scriptgit/projects/scriptgit",
           "entry": "index.tsx",
@@ -1523,8 +1513,8 @@
       "projects": [
         {
           "name": "Surge Radar",
-          "version": "2.4.2",
-          "description": "Surge 出口核对、四尺寸小组件与应用内概览/测速/诊断/设置。首次运行请保存 Surge 密钥并选择测速组，小组件参数可留空。布局与判定参考 zinhan666/LoonRadar v8.3.6。",
+          "version": "2.5.0",
+          "description": "Surge 出口核对、四尺寸小组件与应用内概览/测速/诊断/设置。首次运行请保存 Surge 密钥并选择测速组，小组件参数可留空。布局与判定参考 zinhan666/LoonRadar v8.3.19。",
           "dir": "scripts-store/Yi-r8/SurgeRadar/projects/SurgeRadar",
           "entry": "index.tsx",
           "files": 10,

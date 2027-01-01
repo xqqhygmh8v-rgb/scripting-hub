@@ -1,4 +1,4 @@
-// Surge Radar v2.4.2 数据层（Scripting App）
+// Surge Radar v2.5.0 数据层（Scripting App）
 // 复刻 zinhan666/LoonRadar v8.3.6 的判定/评分逻辑，数据源换成本机 Surge HTTP API。
 // widget.tsx / index.tsx 只 import 本文件，不直接发请求。
 // Storage 是 Scripting 全局 API（不在 'scripting' 导出里，import 会拿到 undefined）。
@@ -163,13 +163,84 @@ export function parseParams(raw?: string): RadarParams {
 export type Settings = {
   style: RadarStyle; skin: "auto" | "light" | "dark"
   regionOnly: boolean; masked: boolean
+  placeDetail: boolean // 地区行下方城市 · ASN（照原版，默认开）
   showVersion: boolean; showClock: boolean
   includeDirect: boolean // 节点流量计入直连（默认关，照原版）
   classic: boolean; range: number // 0 当前隧道 / 1 今日 / 2 近24h
+  // 外观（v2.5.0 跟进原版 v8.3.12/v8.3.17）：颜色为 #RRGGBB，null=默认配色不动
+  bg: string | null; bgEnd: string | null // 小组件背景底色 / 渐变第二色
+  pageLinked: boolean // 设置页背景跟随小组件
+  page: string | null; pageEnd: string | null // 设置页单独背景
+  modeRule: string | null; modeDirect: string | null; modeProxy: string | null
 }
 export const DEFAULT_SETTINGS: Settings = {
-  style: "map", skin: "auto", regionOnly: false, masked: false,
+  style: "map", skin: "auto", regionOnly: false, masked: false, placeDetail: true,
   showVersion: true, showClock: true, classic: false, range: 0, includeDirect: false,
+  bg: null, bgEnd: null, pageLinked: true, page: null, pageEnd: null,
+  modeRule: null, modeDirect: null, modeProxy: null,
+}
+// 背景预设（照原版 swatches35，冰川为 v8.3.17 新增主题色）
+export const BG_SWATCHES: [string, string][] = [
+  ["冰川", "#5964CC"], ["淡紫", "#B39AEA"], ["暖橙", "#F58B29"], ["天空蓝", "#3585EA"],
+  ["薄荷绿", "#24B78A"], ["葡萄紫", "#8652EE"], ["石墨灰", "#777687"],
+]
+export function normHex(v: any): string | null {
+  if (typeof v !== "string") return null
+  const s = v.trim()
+  if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(s)) return s.slice(0, 7).toUpperCase()
+  if (/^#[0-9a-f]{3}$/i.test(s)) return ("#" + [...s.slice(1)].map((c) => c + c).join("")).toUpperCase()
+  const m = /^rgba?\(\s*([.\d]+)\s*,\s*([.\d]+)\s*,\s*([.\d]+)/i.exec(s)
+  if (m) {
+    const rgb = m.slice(1, 4).map(Number)
+    if (rgb.every((n) => n >= 0 && n <= 255))
+      return "#" + rgb.map((n) => Math.round(n).toString(16).padStart(2, "0")).join("").toUpperCase()
+  }
+  return null
+}
+function channels(hex: string): number[] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+}
+export function mixHex(base: string, accent: string, amount: number): string {
+  const c = channels(accent)
+  return "#" + channels(base).map((v, i) =>
+    Math.round(v + (c[i] - v) * amount).toString(16).padStart(2, "0")).join("").toUpperCase()
+}
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map((x) => {
+    const v = x / 255
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+// 模式文字色：把用户选色压到深浅背景都可读（照原版 modeInk35 思路）
+export function modeInk(hex: string): { light: string; dark: string } {
+  let light = hex, dark = hex
+  for (let n = 0; n < 12 && luminance(light) > 0.112; n++) light = mixHex(light, "#120E1C", 0.12)
+  for (let n = 0; n < 12 && luminance(dark) < 0.365; n++) dark = mixHex(dark, "#FFFFFF", 0.16)
+  return { light, dark }
+}
+// 背景渐变：底色只轻染画布、保证文字对比度（照原版 canvas35 思路）；
+// 冰川预设用原版三色渐变。skin 强制深浅时只回单份。
+export function canvasStyle(
+  first: string | null, last: string | null, skin: string,
+): any {
+  if (!first) return null
+  const end = last || first
+  const grad = (a: string, b: string) =>
+    ({ colors: [a, b], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } })
+  let light: any, dark: any
+  if (first === "#5964CC" && end === first) {
+    light = { colors: ["#D8E5F7", "#D7E9F4", "#D4ECEA"], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }
+    dark = { colors: ["#14233D", "#102030", "#112C31"], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }
+  } else {
+    const lightEnd = mixHex("#FBFBFF", end, 0.17)
+    const darkStart = mixHex("#110E1B", first, 0.25)
+    light = grad(mixHex("#FFFFFF", first, 0.065),
+      luminance(lightEnd) < 0.69 ? mixHex("#FBFBFF", end, 0.13) : lightEnd)
+    dark = grad(luminance(darkStart) > 0.04 ? mixHex("#110E1B", first, 0.155) : darkStart,
+      mixHex("#0D0D13", end, 0.055))
+  }
+  return skin === "dark" ? dark : skin === "light" ? light : { light, dark }
 }
 export function loadSettings(): Settings {
   const v = sget(K_SETTINGS) || {}
@@ -177,12 +248,18 @@ export function loadSettings(): Settings {
     style: ["map", "info", "ip"].includes(v.style) ? v.style : DEFAULT_SETTINGS.style,
     skin: ["auto", "light", "dark"].includes(v.skin) ? v.skin : DEFAULT_SETTINGS.skin,
     regionOnly: v.regionOnly === true,
+    placeDetail: v.placeDetail !== false,
     masked: v.masked === true,
     showVersion: v.showVersion !== false,
     showClock: v.showClock !== false,
     classic: v.classic === true,
     range: [0, 1, 2].includes(v.range) ? v.range : 0,
     includeDirect: v.includeDirect === true,
+    bg: normHex(v.bg), bgEnd: normHex(v.bgEnd),
+    pageLinked: v.pageLinked !== false,
+    page: normHex(v.page), pageEnd: normHex(v.pageEnd),
+    modeRule: normHex(v.modeRule), modeDirect: normHex(v.modeDirect),
+    modeProxy: normHex(v.modeProxy),
   }
 }
 export function saveSettings(patch: Partial<Settings>): Settings {

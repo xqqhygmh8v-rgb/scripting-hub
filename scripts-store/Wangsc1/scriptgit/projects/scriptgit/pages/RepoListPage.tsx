@@ -136,8 +136,15 @@ function RepoRow({
     repo.ownerLogin &&
       (!currentLogin || repo.ownerLogin.toLowerCase() !== currentLogin.toLowerCase())
   )
-  const showOwner = forceFullName || isOtherOwner
+  const owner = forceFullName || isOtherOwner
+    ? repo.ownerLogin || (repo.fullName.includes("/") ? repo.fullName.split("/")[0] : "")
+    : ""
   const updated = safeRelativeUpdated(repo.pushedAt || repo.updatedAt)
+  const updateLabel = updated ? (
+    <Text font={11} foregroundStyle={BRANCH.muted} lineLimit={1} fixedSize>
+      {updated}
+    </Text>
+  ) : null
   const badgeIcon = repo.archived
     ? "archivebox.fill"
     : repo.private
@@ -179,9 +186,18 @@ function RepoRow({
       )}
 
       <VStack alignment="leading" spacing={4} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+        {owner ? (
+          <HStack alignment="center" spacing={6}>
+            <Text font={12} fontWeight="medium" foregroundStyle={BRANCH.muted} lineLimit={1}>
+              {owner}
+            </Text>
+            <Spacer minLength={0} />
+            {updateLabel}
+          </HStack>
+        ) : null}
         <HStack alignment="center" spacing={6}>
-          <Text font={16} fontWeight="bold" foregroundStyle={BRANCH.ink} lineLimit={1}>
-            {showOwner ? repo.fullName : repo.name}
+          <Text font={15} fontWeight="bold" foregroundStyle={BRANCH.ink} lineLimit={1}>
+            {repo.name}
           </Text>
           {repo.fork ? (
             <HStack alignment="center" spacing={3} padding={{ horizontal: 6, vertical: 1 }}
@@ -198,11 +214,7 @@ function RepoRow({
             <Image systemName="star.fill" font={10} foregroundStyle={COLOR_ORANGE} />
           ) : null}
           <Spacer minLength={0} />
-          {updated ? (
-            <Text font={11} foregroundStyle={BRANCH.muted} lineLimit={1} minimumScaleFactor={0.75}>
-              {updated}
-            </Text>
-          ) : null}
+          {!owner ? updateLabel : null}
         </HStack>
 
         {repo.description ? (
@@ -212,7 +224,7 @@ function RepoRow({
         ) : null}
 
         <HStack alignment="center" spacing={10}>
-          {repo.language ? <LanguageDot language={repo.language} fontSize={12} dotSize={8} /> : null}
+          {repo.language ? <LanguageDot language={repo.language} fontSize={12} dotSize={8} fixedSize={false} /> : null}
           <HStack spacing={4} foregroundStyle={BRANCH.muted} fixedSize>
             <Image systemName="star" font={11} />
             <Text font={12}>{formatCompactCount(repo.stargazersCount)}</Text>
@@ -223,7 +235,7 @@ function RepoRow({
               <Text font={12} foregroundStyle={BRANCH.muted}>{formatCompactCount(repo.forksCount)}</Text>
             </HStack>
           ) : null}
-          {repo.archived ? <Text font={11} foregroundStyle={BRANCH.gold}>已归档</Text> : null}
+          {repo.archived ? <Text font={11} foregroundStyle={BRANCH.gold} lineLimit={1}>已归档</Text> : null}
         </HStack>
       </VStack>
     </HStack>

@@ -1,4 +1,7 @@
-// Service: system AirPlay route picker.
+// Service: system AirPlay route picker panel. Superseded in
+// v1.8.6 by the embedded AirPlayRoutePicker in player.tsx
+// (this panel is full-screen white in landscape); kept only
+// because snapshot pushes cannot delete files.
 
 import { runtime } from "../platform/runtime"
 

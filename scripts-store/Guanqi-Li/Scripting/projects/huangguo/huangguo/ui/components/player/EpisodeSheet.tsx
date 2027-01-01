@@ -4,29 +4,40 @@ import {
   Button, HStack, Image, LazyVStack, ScrollView, Spacer, Text,
   VStack, useObservable,
 } from "scripting"
-import { ACCENT, PAGE_BACKGROUND } from "../../../design"
+import { ACCENT } from "../../../design"
 import type { PlayerSessionContract } from "../../../domain/player"
 import { portraitWidth } from "../../../platform/runtime"
 import { useSession } from "./use-session"
 
-export function EpisodeSheet({ session, onClose }: {
+export function EpisodeSheet({ session, onClose, side }: {
   session: PlayerSessionContract; onClose: () => void
+  // side=true：横屏右侧滑出面板（宽 400、全高），不用底部 sheet，
+  // 底部 sheet 在横屏会占满整屏。竖屏仍走 sheet 从下往上推。
+  side?: boolean
 }) {
   useSession(session)
   const notice = useObservable("")
-  const cellWidth = Math.floor((portraitWidth() - 32 - 24) / 4)
+  const cellWidth = side
+    ? Math.floor((376 - 32 - 24) / 4)
+    : Math.floor((portraitWidth() - 32 - 24) / 4)
   return <VStack alignment="leading" spacing={12}
-      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
+      frame={side
+        ? { width: 376, maxHeight: "infinity", alignment: "topLeading" }
+        : { maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
       padding={{ top: 20, leading: 16, trailing: 16, bottom: 24 }}
-      background={PAGE_BACKGROUND}
-      presentationDetents={["medium"]}
-      presentationDragIndicator="visible"
-      presentationBackground={PAGE_BACKGROUND}
+      // 横屏侧边面板背板用系统液态玻璃（和投屏系统菜单同款
+      // 材质），不再叠半透明黑底。
+      // 竖屏底部 sheet 与横屏右侧面板同步：背板都用液态玻璃。
+      background={undefined}
+      glassEffect={{ type: "rect", cornerRadius: 28 }}
+      presentationDetents={side ? undefined : ["medium"]}
+      presentationDragIndicator={side ? undefined : "visible"}
+      presentationBackground={undefined}
       preferredColorScheme="dark">
     <HStack frame={{ maxWidth: "infinity" }}>
       <Text font="title3" fontWeight="bold">选集</Text>
       <Spacer />
-      <Button title="关闭" action={onClose} />
+
     </HStack>
     {notice.value
       ? <Text font="footnote" foregroundStyle="systemRed">{notice.value}</Text>

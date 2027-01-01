@@ -127,7 +127,6 @@ import {
   TopicSearchReposPage,
 } from "./RepoMorePages"
 import { relativeTime } from "../utils/format"
-import { StackArt } from "../components/BranchOverview"
 import { BRANCH, CARD_BORDER, SOFT_BG, languageColor, paperNavigation } from "../constants/theme"
 import {
   COLOR_ACCENT,
@@ -1844,7 +1843,7 @@ export function RepoDetailPage({
         <VStack alignment="leading" spacing={9} padding={{ vertical: 6 }}
           listRowBackground={<RoundedRectangle cornerRadius={25} fill={BRANCH.hero} />}
         >
-          <HStack alignment="center" spacing={11}>
+          <HStack alignment="top" spacing={11}>
             <Button
               buttonStyle="plain"
               action={() => {
@@ -1854,7 +1853,7 @@ export function RepoDetailPage({
             >
               <AvatarView url={repo?.ownerAvatarUrl} size={38} />
             </Button>
-            <VStack alignment="leading" spacing={2}>
+            <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", alignment: "leading" }}>
               <Button
                 buttonStyle="plain"
                 action={() => {
@@ -1878,8 +1877,6 @@ export function RepoDetailPage({
                 {displayTitle}
               </Text>
             </VStack>
-            <Spacer minLength={0} />
-            <StackArt width={104} />
           </HStack>
 
           {repo?.fork && repo.parent?.fullName ? (

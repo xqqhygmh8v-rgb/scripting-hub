@@ -6,26 +6,29 @@
 
 import {
   AVPlayerView, Button, GeometryReader, HStack, Image, Menu,
-  Spacer, Text, VStack, ZStack, useObservable,
+  Rectangle, Spacer, Text, VStack, ZStack, useObservable,
 } from "scripting"
 import type { PlayerSessionContract } from "./domain/player"
+import { AirPlayPanel } from "./ui/components/player/AirPlayPanel"
 import { CenterOverlay } from "./ui/components/player/CenterOverlay"
 import { EpisodeSheet } from "./ui/components/player/EpisodeSheet"
 import { GestureLayer } from "./ui/components/player/GestureLayer"
-import {
-  CenterIconButton, PlayerIconButton,
-} from "./ui/components/player/PlayerButtons"
+import { CenterIconButton } from "./ui/components/player/PlayerButtons"
 import { ProgressRow } from "./ui/components/player/ProgressRow"
+import { animate } from "./ui/animation"
+import { Pressable } from "./ui/components/Pressable"
 import { useSession } from "./ui/components/player/use-session"
 
-export function FullscreenPlayerView({ session, onDismiss, onAirPlay }: {
+export function FullscreenPlayerView({ session, onDismiss }: {
   session: PlayerSessionContract
   onDismiss: () => void
-  onAirPlay: () => void
 }) {
   useSession(session)
   const pipStatus = useObservable()
   const sheetPresented = useObservable(false)
+  const panelPresented = useObservable(false)
+  const airplaySheet = useObservable(false)
+  const airplayPanel = useObservable(false)
   const episode = session.currentEpisode
 
   // 全屏方向按视频本身：拉流/就绪时已从本地读好尺寸并缓存，进全屏
@@ -89,34 +92,57 @@ export function FullscreenPlayerView({ session, onDismiss, onAirPlay }: {
     {session.controls
       ? <VStack spacing={0}
           frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-          <HStack spacing={4} padding={{ leading: topLeading, trailing: topTrailing, top: topPadding, bottom: 8 }}
-              frame={{ maxWidth: "infinity", alignment: "leading" }}>
-            <PlayerIconButton icon="xmark" size={20} hitSize={64}
-              action={onDismiss} />
-            <Spacer />
-            <VStack spacing={2} alignment="center">
-              <Text font="headline" foregroundStyle="white" lineLimit={1}
-                shadow={{ color: "rgba(0,0,0,0.85)", radius: 4, x: 0, y: 1 }}>
-                {session.title}
-              </Text>
-              {episode
-                ? <Text font="caption" foregroundStyle="rgba(255,255,255,0.75)"
-                    shadow={{ color: "rgba(0,0,0,0.85)", radius: 4, x: 0, y: 1 }}>
-                    {"第" + episode.no + "集"}
-                  </Text>
-                : null}
-            </VStack>
-            <Spacer />
-            <Button buttonStyle="plain" action={() => session.refetch()}>
-              <HStack spacing={4} padding={{ horizontal: 14, vertical: 8 }}
-                  background="rgba(20,20,26,0.55)" clipShape="capsule"
-                  contentShape="capsule">
-                <Image systemName="arrow.counterclockwise" font={16}
-                  foregroundStyle="white" />
-                <Text font="subheadline" foregroundStyle="white">重新加载</Text>
-              </HStack>
-            </Button>
-          </HStack>
+          {/* 顶部栏照禁漫天堂的玻璃顶栏：黑色渐变淡出打底，
+              关闭/标题/重新加载都是液态玻璃胶囊。 */}
+          <ZStack alignment="top"
+              frame={{ maxWidth: "infinity" }}>
+            <Rectangle frame={{ maxWidth: "infinity", height: topPadding + 60 }}
+              fill={{
+                gradient: [
+                  { color: "rgba(0,0,0,0.58)", location: 0 },
+                  { color: "rgba(0,0,0,0.50)", location: 0.3 },
+                  { color: "rgba(0,0,0,0.38)", location: 0.52 },
+                  { color: "rgba(0,0,0,0.24)", location: 0.7 },
+                  { color: "rgba(0,0,0,0.11)", location: 0.85 },
+                  { color: "rgba(0,0,0,0.03)", location: 0.95 },
+                  { color: "rgba(0,0,0,0)", location: 1 },
+                ],
+                startPoint: { x: 0.5, y: 0 },
+                endPoint: { x: 0.5, y: 1 },
+              }} />
+            <HStack spacing={4} padding={{ leading: topLeading, trailing: topTrailing, top: topPadding, bottom: 8 }}
+                frame={{ maxWidth: "infinity", alignment: "leading" }}>
+              <Button buttonStyle="plain" action={onDismiss}>
+                <Image systemName="xmark" font={17} foregroundStyle="white"
+                  frame={{ width: 44, height: 44 }}
+                  glassEffect={{ type: "rect", cornerRadius: 22 }}
+                  contentShape="circle" />
+              </Button>
+              <Spacer />
+              <VStack spacing={2} alignment="center"
+                  padding={{ horizontal: 18, vertical: 7 }}
+                  glassEffect>
+                <Text font="headline" foregroundStyle="white" lineLimit={1}>
+                  {session.title}
+                </Text>
+                {episode
+                  ? <Text font="caption" foregroundStyle="rgba(255,255,255,0.75)">
+                      {"第" + episode.no + "集"}
+                    </Text>
+                  : null}
+              </VStack>
+              <Spacer />
+              <Button buttonStyle="plain" action={() => session.refetch()}>
+                <HStack spacing={4} padding={{ horizontal: 14, vertical: 11 }}
+                    glassEffect
+                    contentShape="capsule">
+                  <Image systemName="arrow.counterclockwise" font={16}
+                    foregroundStyle="white" />
+                  <Text font="subheadline" foregroundStyle="white">重新加载</Text>
+                </HStack>
+              </Button>
+            </HStack>
+          </ZStack>
           <Spacer />
           {session.phase === "ready"
             ? <HStack spacing={36}
@@ -133,12 +159,17 @@ export function FullscreenPlayerView({ session, onDismiss, onAirPlay }: {
             : null}
           <Spacer />
           <VStack spacing={14} padding={{ leading: bottomLeading, trailing: bottomTrailing, top: 8, bottom: bottomPadding }}>
-            <ProgressRow session={session} showNext />
             <HStack spacing={10} frame={{ maxWidth: "infinity" }}>
-              <Button buttonStyle="plain"
+              <Pressable cornerRadius={999}
+                  frame={{ maxWidth: "infinity" }}
                   action={() => {
-                    if (session.episodes.length) {
-                      session.setPanelOpen(true)
+                    if (!session.episodes.length) return
+                    session.setPanelOpen(true)
+                    // 竖屏底部 sheet 从下往上推；横屏改右侧面板
+                    // 从右往左推，底部 sheet 在横屏会占满整屏。
+                    if (orientationPortrait === false) {
+                      animate(() => panelPresented.setValue(true))
+                    } else {
                       sheetPresented.setValue(true)
                     }
                   }}
@@ -157,38 +188,105 @@ export function FullscreenPlayerView({ session, onDismiss, onAirPlay }: {
                 <Text font="subheadline" foregroundStyle="white"
                   padding={{ horizontal: 16, vertical: 11 }}
                   frame={{ maxWidth: "infinity", alignment: "center" }}
-                  background="rgba(20,20,26,0.55)" clipShape="capsule"
+                  background="rgba(255,255,255,0.16)" clipShape="capsule"
                   contentShape="capsule"
                   opacity={session.episodes.length ? 1 : 0.35}>选集</Text>
-              </Button>
-              <Menu label={
+              </Pressable>
+              {/* 倍速用苹果原生 Menu 小窗（用户选择）。Menu 没有
+                  打开/关闭回调：点按钮时暂停自动收回，选完恢复
+                  3 秒收；没选就关掉时脚本收不到通知，面板会
+                  留着，点一下视频恢复。 */}
+              <Menu frame={{ maxWidth: "infinity" }} label={
                 <Text font="subheadline" foregroundStyle="white"
                   padding={{ horizontal: 16, vertical: 11 }}
                   frame={{ maxWidth: "infinity", alignment: "center" }}
-                  background="rgba(20,20,26,0.55)" clipShape="capsule"
-                  contentShape="capsule">
+                  background="rgba(255,255,255,0.16)" clipShape="capsule"
+                  contentShape="capsule"
+                  onTapGesture={() => session.setPanelOpen(true)}>
                   {`倍速 ${session.speed}x`}
-                </Text>
-              }>
+                </Text>}>
                 {[0.5, 1, 2, 3].map(value =>
-                  <Button key={value} title={`${value} 倍速`}
-                    systemImage={session.speed === value
-                      ? "checkmark" : undefined}
-                    action={() => session.setSpeed(value)} />)}
+                  <Button key={value} title={value + " 倍速"}
+                    action={() => {
+                      session.setSpeed(value)
+                      session.setPanelOpen(false)
+                      session.showControls()
+                    }} />)}
               </Menu>
-              <Button buttonStyle="plain"
-                  action={onAirPlay}>
-                <HStack spacing={4} padding={{ horizontal: 16, vertical: 9 }}
-                    background="rgba(20,20,26,0.55)" clipShape="capsule"
+              {/* 投屏入口是自己的面板：竖屏底部 sheet 从下往上推，
+                  横屏右侧半框从右往左推；面板里嵌系统 AirPlay
+                  按钮点开设备菜单。系统菜单本身改不了位置。 */}
+              <Pressable cornerRadius={999}
+                  frame={{ maxWidth: "infinity" }}
+                  action={() => {
+                    session.setPanelOpen(true)
+                    if (orientationPortrait === false) {
+                      animate(() => airplayPanel.setValue(true))
+                    } else {
+                      airplaySheet.setValue(true)
+                    }
+                  }}
+                  sheet={{
+                    isPresented: airplaySheet.value,
+                    onChanged: (presented: boolean) => {
+                      airplaySheet.setValue(presented)
+                      if (!presented) {
+                        session.setPanelOpen(false)
+                        session.showControls()
+                      }
+                    },
+                    content: <AirPlayPanel />,
+                  }}>
+                <HStack spacing={4} padding={{ horizontal: 16, vertical: 11 }}
+                    frame={{ maxWidth: "infinity", alignment: "center" }}
+                    background="rgba(255,255,255,0.16)" clipShape="capsule"
                     contentShape="capsule">
                   <Image systemName="airplayvideo" font={15}
                     foregroundStyle="white" />
                   <Text font="subheadline" foregroundStyle="white">投屏</Text>
                 </HStack>
-              </Button>
+              </Pressable>
             </HStack>
+            <ProgressRow session={session} showNext />
           </VStack>
         </VStack>
+      : null}
+    {orientationPortrait === false
+      ? <HStack spacing={0}
+          frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+          {/* 点面板外的视频区域自动缩回，不必点关闭按钮。 */}
+          <ZStack
+              frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+              background={panelPresented.value || airplayPanel.value
+                ? "rgba(0,0,0,0.35)" : "rgba(0,0,0,0)"}
+              contentShape="rect"
+              allowsHitTesting={panelPresented.value || airplayPanel.value}
+              onTapGesture={() => {
+                animate(() => {
+                  panelPresented.setValue(false)
+                  airplayPanel.setValue(false)
+                })
+                session.setPanelOpen(false)
+                session.showControls()
+              }} />
+          <VStack spacing={0}
+              padding={{ top: 12, bottom: 12, trailing: 12 }}
+              frame={{ width: 400, maxHeight: "infinity" }}
+              offset={{
+                // 关时推到 440：400 时液态玻璃边缘在右屏边露一条。
+                x: panelPresented.value || airplayPanel.value ? 0 : 440,
+                y: 0,
+              }}>
+            {airplayPanel.value
+              ? <AirPlayPanel side />
+              : <EpisodeSheet session={session} side
+                  onClose={() => {
+                    animate(() => panelPresented.setValue(false))
+                    session.setPanelOpen(false)
+                    session.showControls()
+                  }} />}
+          </VStack>
+        </HStack>
       : null}
     </ZStack>
   }}</GeometryReader>

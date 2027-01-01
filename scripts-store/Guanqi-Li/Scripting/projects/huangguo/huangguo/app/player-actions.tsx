@@ -1,5 +1,6 @@
 // App layer (调度): fullscreen presentation, orientation locking,
-// AirPlay intent, and the detail-page play flow. Rendering lives
+// and the detail-page play flow. AirPlay uses the embedded
+// system AirPlayRoutePicker in player.tsx. Rendering lives
 // in player.tsx (legacy UI) + ui/components/player/; playback
 // state in services/player-session.ts.
 
@@ -7,7 +8,6 @@ import { Navigation, useEffect, useRef } from "scripting"
 import type { PlayerSessionContract } from "../domain/player"
 import { FullscreenPlayerView } from "../player"
 import { runtime } from "../platform/runtime"
-import { presentAirPlay } from "../services/airplay"
 import { PlayerSession } from "../services/player-session"
 import { useSession } from "../ui/components/player/use-session"
 
@@ -30,24 +30,6 @@ function FullscreenPlayer({ session }: { session: PlayerSessionContract }) {
       }
     } catch { /* ignore */ }
   }, [orientationPortrait])
-  // 投屏：普通按钮调系统隔空播放面板，点了必有反应；打不开给提示。
-  async function handleAirPlay() {
-    try {
-      await presentAirPlay()
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "未知错误"
-      try {
-        if (runtime.Dialog) {
-          await runtime.Dialog.alert({
-            title: "投屏打不开", message, buttonLabel: "知道了",
-          })
-          return
-        }
-      } catch { /* ignore */ }
-      session.error = `投屏打不开：${message}`
-      session.showControls()
-    }
-  }
   useEffect(() => {
     session.showControls()
     return () => {
@@ -68,8 +50,7 @@ function FullscreenPlayer({ session }: { session: PlayerSessionContract }) {
     }
   }, [])
   return <FullscreenPlayerView session={session}
-    onDismiss={() => dismiss()}
-    onAirPlay={() => void handleAirPlay()} />
+    onDismiss={() => dismiss()} />
 }
 
 async function presentFullscreen(session: PlayerSessionContract) {
