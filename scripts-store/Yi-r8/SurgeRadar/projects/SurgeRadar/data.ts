@@ -50,8 +50,28 @@ export function cityLabel(city: string): string {
   if (!/^[A-Z]{2}( |$)/.test(city)) return city
   const code = city.slice(0, 2)
   const flag = Array.from(code).map((c) => String.fromCodePoint(127397 + c.charCodeAt(0))).join("")
-  const names: Record<string, string> = { HK: "香港", SG: "新加坡", TW: "台湾", JP: "日本", US: "美国", KR: "韩国", GB: "英国", DE: "德国", CN: "中国", CA: "加拿大", AU: "澳大利亚", FR: "法国", MO: "澳门" }
-  const location = city.slice(3).trim().replace(/^Tokyo$/i, "东京").replace(/^Osaka$/i, "大阪").replace(/^Taipei$/i, "台北").replace(/^Los Angeles$/i, "洛杉矶")
+  const names: Record<string, string> = { HK: "香港", SG: "新加坡", TW: "台湾", JP: "日本", US: "美国", KR: "韩国", GB: "英国", DE: "德国", CN: "中国", CA: "加拿大", AU: "澳大利亚", FR: "法国", MO: "澳门", NL: "荷兰", MY: "马来西亚", TH: "泰国", VN: "越南", PH: "菲律宾", ID: "印度尼西亚", IN: "印度", CH: "瑞士", SE: "瑞典", ES: "西班牙", IT: "意大利", PL: "波兰", TR: "土耳其", AE: "阿联酋", BR: "巴西", MX: "墨西哥", NZ: "新西兰", IE: "爱尔兰", BE: "比利时", AT: "奥地利", DK: "丹麦", NO: "挪威", FI: "芬兰", CZ: "捷克", RU: "俄罗斯", UA: "乌克兰", IL: "以色列", ZA: "南非", AR: "阿根廷", CL: "智利", CO: "哥伦比亚" }
+  const cities: Record<string, string> = {
+    "tokyo": "东京", "osaka": "大阪", "nagoya": "名古屋", "fukuoka": "福冈", "sapporo": "札幌", "sendai": "仙台", "kyoto": "京都", "kobe": "神户", "yokohama": "横滨",
+    "seoul": "首尔", "busan": "釜山", "incheon": "仁川", "daegu": "大邱",
+    "taipei": "台北", "new taipei": "新北", "taichung": "台中", "kaohsiung": "高雄", "tainan": "台南", "hsinchu": "新竹", "taoyuan": "桃园",
+    "los angeles": "洛杉矶", "san jose": "圣何塞", "san francisco": "旧金山", "seattle": "西雅图", "portland": "波特兰", "phoenix": "凤凰城", "las vegas": "拉斯维加斯", "denver": "丹佛", "dallas": "达拉斯", "houston": "休斯敦", "austin": "奥斯汀", "chicago": "芝加哥", "atlanta": "亚特兰大", "miami": "迈阿密", "new york": "纽约", "ashburn": "阿什本", "washington": "华盛顿", "boston": "波士顿", "detroit": "底特律", "minneapolis": "明尼阿波利斯", "salt lake city": "盐湖城", "sacramento": "萨克拉门托", "fremont": "弗里蒙特", "santa clara": "圣克拉拉", "irvine": "尔湾", "san diego": "圣地亚哥", "kansas city": "堪萨斯城", "charlotte": "夏洛特", "nashville": "纳什维尔", "columbus": "哥伦布", "pittsburgh": "匹兹堡", "philadelphia": "费城", "newark": "纽瓦克", "buffalo": "布法罗", "honolulu": "檀香山", "anchorage": "安克雷奇",
+    "london": "伦敦", "manchester": "曼彻斯特", "edinburgh": "爱丁堡",
+    "frankfurt": "法兰克福", "berlin": "柏林", "munich": "慕尼黑", "hamburg": "汉堡", "dusseldorf": "杜塞尔多夫", "nuremberg": "纽伦堡",
+    "paris": "巴黎", "amsterdam": "阿姆斯特丹", "toronto": "多伦多", "vancouver": "温哥华", "montreal": "蒙特利尔",
+    "sydney": "悉尼", "melbourne": "墨尔本", "brisbane": "布里斯班", "perth": "珀斯", "auckland": "奥克兰",
+    "kuala lumpur": "吉隆坡", "bangkok": "曼谷", "ho chi minh": "胡志明市", "hanoi": "河内", "manila": "马尼拉", "jakarta": "雅加达",
+    "mumbai": "孟买", "delhi": "德里", "new delhi": "新德里", "bangalore": "班加罗尔", "bengaluru": "班加罗尔", "chennai": "金奈", "hyderabad": "海得拉巴",
+    "zurich": "苏黎世", "stockholm": "斯德哥尔摩", "madrid": "马德里", "milan": "米兰", "rome": "罗马", "warsaw": "华沙",
+    "istanbul": "伊斯坦布尔", "dubai": "迪拜", "sao paulo": "圣保罗", "mexico": "墨西哥城",
+    "dublin": "都柏林", "brussels": "布鲁塞尔", "vienna": "维也纳", "copenhagen": "哥本哈根", "oslo": "奥斯陆",
+    "helsinki": "赫尔辛基", "prague": "布拉格", "moscow": "莫斯科", "kyiv": "基辅", "kiev": "基辅",
+    "tel aviv": "特拉维夫", "johannesburg": "约翰内斯堡", "cape town": "开普敦",
+    "buenos aires": "布宜诺斯艾利斯", "santiago": "圣地亚哥", "bogota": "波哥大",
+  }
+  const rawCity = city.slice(3).trim()
+  const cityKey = rawCity.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[.,]/g, "").trim()
+  const location = cities[cityKey] || cities[cityKey.replace(/\s+city$/, "")] || rawCity
   const label = names[code] || code
   return flag + " " + label + (location && location !== label && !/^(Hong Kong|Singapore|Macao)$/i.test(location) ? " · " + location : "")
 }

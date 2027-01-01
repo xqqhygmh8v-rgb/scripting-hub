@@ -1,7 +1,7 @@
 // 前台手动深度检测
 import { policies, read, resolve } from './client'
 import { ipSample, sources } from './exit'
-import { commit, due, enrich, extraURLs, hops, ipIndex, item, live, market, prefs, primaryReady, proxy, ready, report, route, sites, update, youtube, type Context, type Hop } from './platforms'
+import { pendingPair846, commit, due, enrich, extraURLs, hops, ipIndex, item, live, market, prefs, primaryReady, proxy, ready, report, route, sites, update, youtube, type Context, type Hop } from './platforms'
 import { indices, probe, stability, stableURLs, targets } from './probes'
 import { radarVersion, get, hour, put, recent, stamp451 } from './storage'
 
@@ -10,10 +10,12 @@ export async function serviceDetails(){
   const stamp=(ms:number)=>new Date(ms).toLocaleString('zh-CN')
   return sites.map(([name],i)=>{
     const e=entries[i],v=get('site'+i),matched=item(c,'site'+i),last=matched?.lastOK||(matched?.ok?matched.when:0)
-    const why=!primaryReady(c,i)?'策略未确认':!ready(c,i)?'跳转需复核':!v?'首次待测':!item(c,'site'+i)?'线路或规则变化，待补测':due(c,'site'+i)?'已到期':!v.ok?'失败退避中':'有效'
+    const stage=pendingPair846(c,i)
+    const why=stage?'首样本已复核 '+stamp(stage.at)+'，等待第二样本':
+      matched?.stale&&matched.failedState846?'上次'+matched.failedState846+'，保留历史结果':!primaryReady(c,i)?'策略未确认':!ready(c,i)?'跳转需复核':!v?'首次待测':!item(c,'site'+i)?'线路或规则变化，待补测':due(c,'site'+i)?'已到期':!v.ok?'失败退避中':'有效'
     const retry=get('try451.'+i),skip=notes?.[i]
-    const state=why+' · 最近成功检测 '+(last?stamp(last):'暂无')+(retry>Number(v?.when||0)?' · 最近尝试未写入 '+stamp(retry):'')
-    const hint=skip?.at>Number(v?.when||0)&&recent(skip.at,hour)?' · '+skip.note+' '+stamp(skip.at):''
+    const state=why+' · 最近成功检测 '+(last?stamp(last):'暂无')+(!stage&&retry>Number(v?.when||0)?' · 最近尝试未写入 '+stamp(retry):'')
+    const hint=!stage&&skip?.at>Number(v?.when||0)&&recent(skip.at,hour)&&!skip.note?.startsWith('首样本已复核')?' · '+skip.note+' '+stamp(skip.at):''
     if(!e)return name+' · '+state+hint
     return [name+'   '+e.area+'   '+e.state+(e.old?'（旧）':''),
       '地区依据 · '+e.via+'   线路 · '+(c.paths[i]==='DIRECT'?'直连':c.paths[i].startsWith('REJECT')?'拒绝':'代理'),

@@ -171,9 +171,14 @@ export function combine(i:number,parts:Evidence[]){
   return {state,samples:i===0?parts.filter(p=>p.state==='解锁').length:0,attempted:parts.length,cc:conflict?'':countries[0]||'',origin:conflict?'地区冲突':parts.find(p=>p.cc)?.origin||'',
     reason:parts.map((p,j)=>titles[j]+' '+(p.status||'—')+' '+p.reason).join(' · '),retry,wait:Math.max(...parts.map(p=>p.wait))}
 }
-export async function probe(i:number,auto:boolean,follow:(k:number,url:string)=>Promise<boolean>,extra=false,deadline=Infinity,aiZone=false){
-  const parts:Evidence[]=[]
-  for(const k of extra?extraIndices(i):indices(i)){
+// Only automatic, route-verified pairs can resume. The caller keeps the
+// first response separate from all visible service results.
+export type ProbePhase={first?:Evidence,pending?:Evidence}
+export async function probe(i:number,auto:boolean,follow:(k:number,url:string)=>Promise<boolean>,extra=false,deadline=Infinity,aiZone=false,phase?:ProbePhase){
+  const list=extra?extraIndices(i):indices(i)
+  const split=phase&&auto&&!extra&&list.length===2
+  const parts:Evidence[]=split&&phase.first?[phase.first]:[]
+  for(const k of split?[list[parts.length]]:list){
     let url=resource(k)
     for(let hop=0;hop<2;hop++){
       if(Date.now()>=deadline||auto&&deadline-Date.now()<500)throw Error('budget')
@@ -200,6 +205,8 @@ export async function probe(i:number,auto:boolean,follow:(k:number,url:string)=>
     }
     if(['限流','验证','超时','连接失败','异常'].includes(parts[parts.length-1].state))break
   }
+  if(split&&parts.length===1&&!['限流','验证','超时','连接失败','异常'].includes(parts[0].state))
+    phase.pending=parts[0]
   const combined=combine(i,parts)
   if(extra)combined.reason=combined.reason.replace('片名 A','片名 C').replace('片名 B','片名 D').replace('播放器','Premium').replace('入口','地区')
   return combined

@@ -20,7 +20,7 @@
   "permissions": null,
   "icon": "waveform.path.ecg",
   "remoteDefinitionId": null,
-  "version": "2.5.0",
+  "version": "2.5.1",
   "author": null,
   "entry": "index.tsx",
   "contributors": [],

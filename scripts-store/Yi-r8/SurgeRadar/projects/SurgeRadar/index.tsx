@@ -1,4 +1,4 @@
-// Surge Radar v2.5.0 应用内界面（Scripting App）
+// Surge Radar v2.5.1 应用内界面（Scripting App）
 // 复刻 zinhan666/LoonRadar v8.3.6 应用内四页（概览/测速/诊断/设置），数据层换 Surge（./data）
 // 密钥仅存本机（data.saveKey），界面不回显；保存设置后 Widget.reloadAll()
 import * as Runtime from 'scripting'
@@ -12,7 +12,7 @@ const {
   BG_SWATCHES, normHex, canvasStyle,
 } = Data as any
 
-const VERSION = 'v2.5.0'
+const VERSION = 'v2.5.1'
 const GROUP_STORE_KEY = 'surge-radar-group-v2'
 const DEEP_STORE_KEY = 'surge-radar-last-deep-v2'
 const RANGES = ['当前隧道', '今日', '近 24 小时']

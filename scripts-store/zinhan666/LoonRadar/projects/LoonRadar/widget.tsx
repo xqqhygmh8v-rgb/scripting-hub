@@ -314,18 +314,22 @@ function lightView823(p:any,board:any,b:any,map:boolean){
  const colors=nodePalette(shown),info=p.report,raw=info?.ip
  const age=t-info?.ipWhen,old=info?.cached||age>=3600000
  const city=/^([A-Z]{2})(?: |$)/.exec(raw?.city||'')?.[1]
- const ip=raw&&age>=0&&age<7200000&&!info.routeUnverified&&!info.ipError&&info.matched570!==false&&
+ const extended=age>=7200000&&age<21600000&&info.bound780&&info.matched570&&!b?.outage812&&
+   info.ipRechecked>info.ipWhen&&info.ipRechecked<=t&&t-info.ipRechecked<1800000
+ const candidate=raw&&age>=0&&(age<7200000||extended)&&!info.routeUnverified&&!info.ipError&&info.matched570!==false&&
    (!old||info.matched570)&&(!city||!raw.code||city===raw.code)&&info.verification!=='待检测'&&
    !/冲突|分歧/.test((info.verification||'')+(raw.kind||''))?raw:null
  // Only an already bound, locally revalidated sample can show an amber pin.
  // Never fetch, prepare tiles, or extend the sample lifetime from a widget.
- const historical=!!(map&&old&&ip&&info.bound780&&info.matched570&&
+ const historical=!!((map||extended)&&old&&candidate&&info.bound780&&info.matched570&&
    !b?.outage812&&b?.st?.startedAt>0&&info.ipWhen>=b.st.startedAt&&
    !/待检测|出口变化/.test((info.verification||'')+(raw.kind||'')))
  const local=historical?mediumIP558(b):null
  const sameExit=local?.matched570&&!local.ipError&&local.ipWhen===info.ipWhen&&
-   local.ip?.code===ip?.code&&local.ip?.city===ip?.city&&local.ip?.asn===ip?.asn&&
+   local.ip?.code===candidate?.code&&local.ip?.city===candidate?.city&&local.ip?.asn===candidate?.asn&&
    (!info.ipNode780||info.ipNode780===local.ipNode780)
+ const ip=extended&&(!sameExit||local.ipRechecked!==info.ipRechecked)?null:
+   candidate&&age>=3600000&&candidate.score!=null?{...candidate,score:null,risk:'未知'}:candidate
  // Use the previous height budget on every phone, with a 40:60 split inside the card.
  // Cap height-sensitive crops on short, wide displays before the service rows start shrinking.
  const mapLimit=portrait?166:h528<340?133:h528<366?150:Math.min(174,h528-210)

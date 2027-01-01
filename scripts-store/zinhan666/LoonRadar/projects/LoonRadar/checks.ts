@@ -888,7 +888,7 @@ export async function frame(run:Run,large:boolean,onStats?:(s:any,reserve:boolea
   if((run as any).ip808){
     const attempt=get('manual451.ip538')
     if(attempt?.at>=run.begin&&attempt.origin===run.size)
-      (run as any).ip808+=' · '+(attempt.light?'轻查':'完整采样')
+      (run as any).ip808+=' · '+(attempt.basic845?'基础定位':attempt.light?'轻查':'完整采样')
     else (run as any).ip808+=' · 本实例未登记采样'
   }
   log526(run,note526+ipNote)

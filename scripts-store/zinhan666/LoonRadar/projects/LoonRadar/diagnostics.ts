@@ -213,7 +213,8 @@ export function health551(){
  // was saved before the exit probe. Never borrow an unverified older route.
  const base=part||(full&&{...full,complete:!!(full.stats&&full.mm)})
  const exit=base?.st&&Array.isArray(base.rows)?mediumIP558(base):null
- const ip=exit?.ip&&exit.matched570?at(exit.ipWhen)+(exit.cached?' · 历史':''):'暂无'
+ const ip=exit?.ip&&exit.matched570?at(exit.ipWhen)+(exit.cached?
+   ' · 历史'+(exit.ipRechecked?' · 同址核对 '+at(exit.ipRechecked):'')+(exit.ip.score==null?' · 风险待核':''):''):'暂无'
  return ['主统计  '+at(stat),'节点流量  '+at(rank?.at||0)+(rank?.partial?' · 待核对':''),
    '出口  '+ip,details,maintenanceState523()].filter(Boolean).join('\n')
 }

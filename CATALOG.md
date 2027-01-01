@@ -1,6 +1,6 @@
 # 脚本中心目录
 
-最近同步时间：2027-01-01T06:25:35+00:00
+最近同步时间：2027-01-01T19:42:49+00:00
 
 收录 31 个仓库 / 125 个可导入的 Scripting 项目。
 
@@ -29,7 +29,7 @@
 | Icon Library | 26.1226.1 | 管理多个 GitHub 公开图标库，按仓库独立授权、浏览和上传图标。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Itemory | 26.1226.1 | 为每件物品记录购入价格、维修支出和转手收入，查看持有天数与日均成本，在时间线和置物架上回顾自己的物品。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
 | Surge 监控 | 1.1.1 | Surge iOS Prometheus 指标小组件：Medium 聚焦累计流量与核心状态，Large 展开网络接口流量。 | [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting) | 96 | tree |
-| Loon Radar Share 504 | 8.3.21 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 92 | tree |
+| Loon Radar Share 504 | 8.3.23 | 独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP… | [zinhan666/LoonRadar](https://github.com/zinhan666/LoonRadar) | 92 | tree |
 | AI 额度看板 | 2.3.9 | 纯客户端直连查询 78 家 AI 供应商的订阅配额与 API 钱包余额 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | API Manager | — | 管理New API相关的 API 地址与 Key，并检测地址状态和可用模型 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | AudioVolume | 2.3.0 | 通过 Core Audio 进程 Tap 和原生音频引擎在 Mac 上调节系统、应用和网页音量。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
@@ -63,9 +63,9 @@
 | 翻译器 | 3.2.0 | 支持系统翻译、Apple Intelligence、Google 翻译、DeepL 和自定义 AI 接口。 macOS：直接运行可管理翻译引擎和历史记录。翻译浮窗支持跨应用划词、截图识别、手动输入、剪贴板自动翻译（可选）及流式显示译文。 全局快捷键：右键点击脚本卡片，选择「设置全局快捷键」，录制组合键并填写对应的启动参数。保存后点「添加快捷键」配置另一组。 划词翻译（如 Option+D）：{"action":"translate"} 截图翻译（如 Option+S）：{"a… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 自定义闹钟 | 3.1.0 | 创建和管理单次、每日、每周的自定义闹钟。 | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
 | 设备工具箱 | 2.4.4 | 通过 Loopback 连接本机，在首页查看电池健康、存储用量和实时性能。搜索进程，按 CPU 或内存占用排序，查看单个进程的实时曲线。轻点存储卡片即可管理应用、查看存储增长排行。可批量分享 App Store 链接，每行一个，未获取到链接的应用会在末尾列出名称。应用列表分批加载，应用管理与主屏布局共享图标缓存，减少重复读取。支持自动记录充电曲线、筛选系统日志、查看崩溃报告、检查开发者镜像与签名，以及管理 AFC 文件、主屏布局和描述文件。可自定义常用工具，界面默认跟随系统，… | [BlackCCCat/Scripting-Scripts](https://github.com/BlackCCCat/Scripting-Scripts) | 71 | tree |
-| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 57 | tree |
-| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 57 | tree |
-| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 57 | tree |
+| SNTP 订阅面板 | 1.0.0 | 展示 SNTP 订阅套餐、剩余/已用流量、到期时间与状态的小组件，面板链接仅保存在本机钥匙串。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 66 | tree |
+| Stash 网络诊断雷达 | 1.0.5 | 出口 IP / 参考评分 / 延迟 / 网页可达性检测与 Stash 只读状态展示，无需覆写或配套脚本。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 66 | tree |
+| Stash 面板 | 1.1.7 | Stash 原生模式和策略组切换、节点延迟与历史、多机场用量趋势和预测、桌面与锁屏小组件。 | [your98k/Stash-Panel](https://github.com/your98k/Stash-Panel) | 66 | tree |
 | DashBoard-Kit | 1.5.0 | 多组件看板套件：同一后台配置管理，支持方案A桌面参数切换多种看板 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 40 | tree |
 | 今日油价 | 1.5.0 | 实时全国各省市汽柴油价格监控与调价预测桌面小组件，支持系统定位与自定义省份。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 40 | tree |
 | 喝水记录 | 2.0.0 | 轻量饮水 / 饮品记录工具，配套可交互桌面小组件，支持将「水」记录一键同步到 Apple 健康，桌面快捷按钮直接打卡。 | [SylvanRoe/Scripting](https://github.com/SylvanRoe/Scripting) | 40 | tree |
@@ -134,114 +134,13 @@
 | AI 用量 | 2.85 | 在 iPhone 主屏和锁屏查看 Codex、Claude、Antigravity、OpenDesign、OpenCode Go 额度与重置倒计时、DeepSeek 余额和 WorkBuddy 国内／国际个人积分。首页用 CN、INTL 区分账号，进度条显示剩余积分比例。支持官方直连、Parrot、Sub2API、周额度预估、重置卡查询、今日与本月统计、多账号排序、自定义名称和首页隐私模式。 | [Wangsc1/ai-usage](https://github.com/Wangsc1/ai-usage) | 0 | tree |
 | 中国电信 | 1.11.5 | 在桌面和锁屏查看中国电信话费、流量和语音。支持多账号独立展示，桌面区分通用与定向流量，可切换剩余或已用，轻点时间即可刷新。 | [Wangsc1/chinatelecom](https://github.com/Wangsc1/chinatelecom) | 0 | tree |
 | 汇率 | 1.5.84 | 一次换算六种货币，支持算式输入、18 个汇率源和 6 个走势周期。可在小、中、大号桌面小组件上查看走势、互换货币。 | [Wangsc1/exchange](https://github.com/Wangsc1/exchange) | 0 | tree |
-| scriptgit | 2.107 | 在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。 | [Wangsc1/scriptgit](https://github.com/Wangsc1/scriptgit) | 0 | tree |
+| scriptgit | 2.108 | 在 iPhone 的 Scripting 中使用 GitHub，无需克隆仓库。可直接编辑文件、查看 Diff、提交代码和审查 PR，管理 Issues、Actions、Releases 与 Gist，支持消息筛选、iOS 分享菜单及桌面和锁屏小组件。 | [Wangsc1/scriptgit](https://github.com/Wangsc1/scriptgit) | 0 | tree |
 | DeepSeek用量 | 1.2.3 | DeepSeek 鲸鱼小站：按官方设定还原深水小鲸鱼（浅蓝蝴蝶结、大鲸鱼尾、大白饭气泡），突出 Token 与余额续航。 | [xiaoxiangzima/deepseek-usage-widget](https://github.com/xiaoxiangzima/deepseek-usage-widget) | 0 | tree |
 | 健身小组件 Studio | 1.7.0 | 看缩略图选择 27 个系列和 162 款样式。可将同一款搭配不同配色分别收藏，支持小号和中号、浅色和深色。 | [xzzshiyi/FitnessWidgetStudio](https://github.com/xzzshiyi/FitnessWidgetStudio) | 0 | tree |
-| Surge Radar | 2.5.0 | Surge 出口核对、四尺寸小组件与应用内概览/测速/诊断/设置。首次运行请保存 Surge 密钥并选择测速组，小组件参数可留空。布局与判定参考 zinhan666/LoonRadar v8.3.19。 | [Yi-r8/SurgeRadar](https://github.com/Yi-r8/SurgeRadar) | 0 | tree |
+| Surge Radar | 2.5.1 | Surge 出口核对、四尺寸小组件与应用内概览/测速/诊断/设置。首次运行请保存 Surge 密钥并选择测速组，小组件参数可留空。布局与判定参考 zinhan666/LoonRadar v8.3.19。 | [Yi-r8/SurgeRadar](https://github.com/Yi-r8/SurgeRadar) | 0 | tree |
 | DeepSeek 用量 | 1.4.0 | — | [youniube/scripting-deepseek-widget](https://github.com/youniube/scripting-deepseek-widget) | 0 | tree |
 | 阿里云 CDT 监控 | 1.8.0 | 阿里云 CDT 流量、双站点账号、ECS 状态与每日趋势看板（VPS 托管纯只读版）。 | [ZTTYBB/scripting-aliyun-cdt](https://github.com/ZTTYBB/scripting-aliyun-cdt) | 0 | tree |
 
 ## 清理记录
 
-| 时间 | 类型 | 对象 | 原因 |
-|---|---|---|---|
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/components/WidgetQuotaStatusDot.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/components/WidgetQuotaDial.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/index.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/widgets/data_source.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/BlackCCCat/Scripting-Scripts/projects/AI-Dashboard/AI-Dashboard/services/app_intents.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/platform/runtime.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/app/pages.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/app/use-detail-controller.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/app/use-root-controller.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/app/use-search-controller.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/app/App.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/app/use-section-controller.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/domain/types.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/domain/format.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/domain/sections.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/services/drama-api.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/services/search-history.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/services/image-loader.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/services/player.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/components/RemoteImage.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/components/HiddenWebView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/components/DramaGrid.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/components/LoadMoreFooter.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/components/StateView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/components/PlayerBlock.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/pages/SearchView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/pages/DetailView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/pages/SectionTabView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/pages/SectionView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/animation.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/RootView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/ui/theme.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/aes.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/core.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/package.json | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/decryptor.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/script.json | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/index.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/jinman-drama/jinman-drama/README.md | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/platform/runtime.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/TabShell.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/DetailPages.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/CategoryPage.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/ListPages.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/SearchPage.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/HomePage.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/PushContent.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/containers/PagedList.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/navigation.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/App.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/player-actions.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/use-paged-list.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/app/use-player-session.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/domain/navigation.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/domain/types.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/domain/text.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/domain/format.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/domain/player.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/domain/catalog.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/services/player-controls.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/services/player-session.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/services/site-api.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/services/player-probe.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/services/player-cache.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/services/audio-session.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/services/airplay.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/DetailPlayer.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/RefetchCapsule.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/GestureLayer.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/FullscreenPlayer.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/CenterOverlay.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/ProgressRow.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/EpisodePanel.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/use-session.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/player/PlayerButtons.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/ChipsRow.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/RemoteImage.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/TagChips.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/Pressable.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/CatPill.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/StateView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/PagedListView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/WatchingCarousel.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/Cards.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/components/MenuPicker.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/pages/SearchView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/pages/HomeView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/pages/VideoDetailView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/pages/SeriesDetailView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/pages/CategoryView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/pages/ListShellView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/pages/TabShellView.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/animation.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/ui/theme.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/core.ts | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/package.json | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/script.json | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/index.tsx | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/README.md | 已不在任何有效项目中 |
-| 2027-01-01T06:25:35+00:00 | file | scripts-store/Guanqi-Li/Scripting/projects/rou-video/rou-video/proxy.ts | 已不在任何有效项目中 |
+本次没有需要清理的内容。

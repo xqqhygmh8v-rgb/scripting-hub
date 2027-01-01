@@ -448,7 +448,9 @@ function Setup() {
     const ip=get816('manual451.ip538'),window=get816('manual451.exitWindow835')
     const at=(v:number)=>new Date(v).toTimeString().slice(0,8)
     const last=window?.at>(ip?.at||0)?'出口专查 '+at(window.at)+' · 尚无采样记录':
-      ip?.at?(ip.renew835?'出口专查 ':ip.light?'IP 轻查 ':'IP 采样 ')+at(ip.at)+' · '+(ip.state||'待核对'):''
+      ip?.at?(ip.basic845?'基础定位 ':ip.renew835?'出口专查 ':ip.light?'IP 轻查 ':'IP 采样 ')+at(ip.at)+' · '+(ip.state||'待核对')+
+      (ip.basic845?' · 不更新风险评分':'')+
+      (ip.history809?.[0]?.at===ip.at&&Array.isArray(ip.history809[0].items)?' '+ip.history809[0].items.join(' / '):''):''
 
     return <VStack alignment="leading" spacing={13}>
       {card('Loon 环境检查',<VStack alignment="leading" spacing={9}>
@@ -467,7 +469,7 @@ function Setup() {
       {card('小组件布局',<VStack alignment="leading" spacing={9}>
         {hint('大号和竖屏同时显示流媒体与 AI 各六项。竖屏保留七行节点排行。原有 media 参数可保留，p1 至 p4 只区分实例。')}
         <HStack spacing={6}>{['双栏信息','精细地图'].map((label,i)=><Button key={label} buttonStyle="plain" action={()=>choose823(i+1)}>{pill(label,b1===i+1)}</Button>)}</HStack>
-        {hint('地图只读本地底图。线路仍匹配且未满两小时的历史出口用橙点标记。没有可信定位或区域底图时显示无标记世界地图。')}
+        {hint('地图只读本地底图。同线路历史定位用橙点标记。满两小时须近半小时同址复核，最长六小时。风险评分一小时有效。没有可信定位或区域底图时显示无标记世界地图。')}
         {portraitNote?hint(portraitNote):null}
         {hint('竖屏交互 · 默认经典原生。精简原生保留顶部刷新，其余操作进入脚本。全链接会打开脚本，只读关闭交互。')}
         {[0,2].map(k=><HStack key={String(k)} spacing={5}>{[k,k+1].map(i=>{
@@ -513,7 +515,7 @@ function Setup() {
     </VStack>:null}
 
         {fold('检测频率与数据说明',()=><VStack alignment="leading" spacing={9}>{hint(sampleDetails()||'暂无检测样本')}
-              <Text font={13}>基础信息常规请求目标为 10 分钟。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。组件待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。定时维护每轮最多 4 项。慢统计与到期检测可以并行，短窗口两区优先各补 1 项。分区交替，持续无进展时退避至 10 或 15 分钟。点大号或竖屏右上角齿轮，选择「检测流媒体」或「检测 AI 服务」并确认，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。下载仅手动，定时延迟需单独开启。实际时间由 iOS 调度。</Text>
+              <Text font={13}>基础信息常规请求目标为 10 分钟。DNS 和出口轻查约 30 分钟，完整 IP 约 1 小时。全查受阻时轮换单源基础定位，只核对位置，不更新评分。可达、部分或受限约 3 小时，可用及待登录约 6 小时，失败按原因退避。组件待补测超过 8 项时每轮最多检测 4 项，否则最多 3 项。定时维护每轮最多 4 项。慢统计与到期检测可以并行，短窗口两区优先各补 1 项。分区交替，持续无进展时退避至 10 或 15 分钟。点大号或竖屏右上角齿轮，选择「检测流媒体」或「检测 AI 服务」并确认，受限流和线路复核影响可能只完成部分项目，刷新时按需解析域名，最终节点变化只重查相关项。未匹配的服务暂缓自动检测。下载仅手动，定时延迟需单独开启。实际时间由 iOS 调度。</Text>
     <Text font={12}>优先使用 IPQuery 与 IPScope，按线路健康状态选用 ipapi.is、ipwho.is 和 IPinfo。DNS 查询 example.net。服务方可见来源 IP。仅在地址相同且地区、ASN 无冲突时补全缺失属性，评分只取主来源。地址用途未知时，向 PeeringDB 查询公开 ASN，使用网络级分类并标为「ASN 类型」。机构类型和 ASN 类型均不能证明是住宅 IP。</Text>
     <Text font={12}>ipapi.is 按风险标记估算纯净度。IPQuery 以 100 减去其风险分，两者口径不同。ipwho.is 仅在响应含安全字段时参与对应标记核对。网络归属、住宅用途和风险分分别判断。底部时间为 IP 样本时间。大号和竖屏可点地图或 IP 时间标签，进入「复查 IP」确认页。只读模式关闭交互。</Text>
     <Text font={12}>“解锁”仅指样本片名或播放器，“可用”指样本曲目或地区支持。仅“可达”不计入成功。标题统计已测数量，优先提示异常、待核、待补中的前两项。验证、待登录、跳转、部分和未知计入待核，旧记录不计入已测。登录入口可达不代表已登录。匿名检测不验证账号、订阅或实际播放。检测会加载公开页面，建议在 Wi-Fi 下首次运行。≈ 表示同策略取样、同节点样本或节点推断。内容市场单列于详情，不作为出口。IP 检测独立执行，手动测速 6 小时后标为历史，24 小时后显示待测速。</Text>

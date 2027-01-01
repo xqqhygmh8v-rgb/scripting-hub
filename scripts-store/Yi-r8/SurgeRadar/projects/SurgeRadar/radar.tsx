@@ -1,4 +1,4 @@
-// Surge Radar v2.5.0 组件库：主题 / 标题行 / 出口地图 / 平台区 / 统计条 / 节点排行
+// Surge Radar v2.5.1 组件库：主题 / 标题行 / 出口地图 / 平台区 / 统计条 / 节点排行
 // 布局数值复刻 zinhan666/LoonRadar v8.3.6（theme500 / ui542 / networkCard / 平台格 / 分色排行）
 // 数据层在 data.ts，交互 intent 在 app_intents.tsx，本文件只负责渲染。
 import * as Runtime from "scripting"
@@ -33,7 +33,7 @@ let SKIN = "auto"
 export function setSkin(skin?: string) {
   SKIN = skin === "light" || skin === "dark" ? skin : "auto"
 }
-// 外观设置（v2.5.0）：bg 为空时完全保持默认配色
+// 外观设置（v2.5.1）：bg 为空时完全保持默认配色
 let APPEARANCE: any = {}
 export function setAppearance(settings?: any) {
   APPEARANCE = settings && typeof settings === "object" ? settings : {}
@@ -262,7 +262,7 @@ export function PanelHeader(p: {
       {p.showVersion === false ? null
         : <Text font={tiny ? 7.5 : 8.5} fontWeight="semibold" lineLimit={1}
             frame={{ width: tiny ? 30 : 36, alignment: "leading" }}
-            foregroundStyle={t.purple}>v2.5.0</Text>}
+            foregroundStyle={t.purple}>v2.5.1</Text>}
     </HStack>
   )
   const snapshot = (
@@ -280,7 +280,7 @@ export function PanelHeader(p: {
       </HStack>
     </Button>
   )
-  // 在线时长走秒（v2.5.0 跟进原版 v8.3.19）：系统计时组件自己走秒，
+  // 在线时长走秒（v2.5.1 跟进原版 v8.3.19）：系统计时组件自己走秒，
   // 不耗刷新次数；组件不可用时退回静态时长。宽度预留防位数变化挤动标题行。
   const clockFont = tiny ? 8 : narrow ? 8.8 : 9.3
   const upSec = Number(p.uptimeSec)
@@ -840,7 +840,7 @@ export function NetworkCard(p: {
         </VStack>
         <Spacer minLength={0} />
       </HStack>
-      {/* 点地图直接复查出口 IP（v2.5.0 跟进原版 v8.3.17，省去确认一步） */}
+      {/* 点地图直接复查出口 IP（v2.5.1 跟进原版 v8.3.17，省去确认一步） */}
       <Button intent={IPIntent(undefined)} buttonStyle="plain"
         frame={{ width: mapW, height: h }}>
         <RoundedRectangle cornerRadius={0} frame={{ width: mapW, height: h }} fill="clear" />
