@@ -14,7 +14,7 @@ import { fits546, pendingDelivery562, recordDelivery546} from './delivery'
 import { planBoard812, boardStamp, flowBytes, flowLayout, flowScope, includeDirectV53, ranges, historicalBoard8311, selectBoard816, savedBoard, widgetBoard526 } from './traffic'
 import {Base532Intent,Range532Intent,DownloadIntent,IPRefreshIntent,RefreshIntent} from './app_intents'
 import { read, regionCode, groupLabel, measurement, speedReading, hasKey } from './client'
-import { modeTint556, plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, PanelHeader, TunnelClock, statistics558, failedService830, pendingService830, sectionStatus, purityTint558 } from './radar'
+import { freshnessDot47, modeTint556, plate814, pill814, portraitColumn814, cityLabel, resetControls531,controlMode,tapControl, theme500, ui542, PanelHeader, TunnelClock, statistics558, failedService830, pendingService830, sectionStatus, purityTint558 } from './radar'
 import { simulated } from './exit'
 import { success, targets } from './probes'
 import * as Runtime620 from 'scripting'
@@ -114,20 +114,34 @@ function serviceTint39(state:string,historical:boolean,waiting:boolean){
   if(failedService830(state))return RED
   return success(state)||state==='可达'?GREEN:ORANGE
 }
-function mediumDownload558(v:any,hint:string){
-  // Keep a failed attempt distinct from the prior successful measurement.
-  const history=v.old||v.failed||v.age>=3
-  const notice=/超时|权限不足|线路变化|检查连接|存储异常|忙碌|冷却|待核对|未完成/.exec(hint)?.[0]
-  // A new failed tap may keep a valid same-node speed. Label both facts.
-  if(notice&&v.ok){
+// All download cells use the same sample validity rules. Only the medium
+// tile has a separate tap receipt. Never fetch one while drawing a large card.
+function downloadDisplay(v:ReturnType<typeof speedReading>,hint=''){
+  const notice=hint&&/超时|权限不足|线路变化|检查连接|存储异常|忙碌|冷却|待核对|未完成/.exec(hint)?.[0]
+  if(!v?.ok){
+    if(notice){
+      const color=/冷却|忙碌|待核对|线路变化/.test(notice)?T2:notice==='超时'?ORANGE:RED
+      return {value:notice==='线路变化'?'请重测':notice,color}
+    }
+    if(v?.reason==='测速未完成')return {value:'未完成',color:RED}
+    const value=v?.value==='未选组'?'需选组':v?.reason==='线路不符'?'请重测':
+      v?.reason==='结果过期'?'已过期':v?.reason==='线路待核对'?'待核对':'待测速'
+    return {value,color:T2}
+  }
+  const value=v.value+' Mbps'
+  if(notice){
     const reason=notice==='权限不足'?'权限':notice==='线路变化'?'换线':notice==='检查连接'?'连接':
       notice==='存储异常'?'存储':notice==='待核对'?'待核':notice==='未完成'?'失败':notice
-    return {value:v.value+' Mbps',color:T2,label:reason+'·旧值 ›'}
+    return {value,color:T2,label:reason+'·旧值 ›'}
   }
-  if(notice&&!v.ok)return {value:notice,color:/冷却|忙碌|待核对/.test(notice)?T2:ORANGE}
-  if(!v.ok)return {value:v.value==='未选组'?'需选组':v.reason==='线路不符'?'请重测':v.reason==='测速未完成'?'未完成':v.reason==='结果过期'?'已过期':'待测速',color:T2}
-  return {value:v.value+' Mbps',color:history||notice?T2:theme500.down,
-    label:history||notice?'历史下载 ›':v.deep?'深测值 ›':'下载轻测 ›'}
+  const history=v.old||('failed' in v&&v.failed)||v.age>=3
+  return {value,color:history?T2:theme500.down,label:history?'历史下载 ›':v.deep?'深测值 ›':'下载轻测 ›'}
+}
+function latencyTint(value:string,age:number){
+  if(age>=1)return T2
+  if(!/ms$/.test(value))return /超时/.test(value)?ORANGE:/失败/.test(value)?RED:T2
+  const ms=parseInt(value)
+  return ms<=100?GREEN:ms<=200?BLUE:ms<=400?ORANGE:RED
 }
 function mediumPurity558(last:any){
   const ip=last?.ip,n=ip?.score
@@ -363,11 +377,12 @@ function lightView823(p:any,board:any,b:any,map:boolean){
  const center={...stretch,alignment:'center' as const}
  const card=plate814(theme500.exit)
  const line=(s:string,size=10,c=T1)=><Text font={size} foregroundStyle={c}>{s}</Text>
- const colorsByAge=stale?ORANGE:BLUE
+ const colorsByAge=!stat?T2:stale||saved812?ORANGE:BLUE
  const symbol=(name:string,size:number,c:typeof T1)=><Image systemName={name} font={size} foregroundStyle={c}/>
- const speed=p.downTest?.ok?p.downTest.value+' Mbps':p.downTest?.reason||'待测速'
+ const speed=downloadDisplay(p.downTest)
  const base=()=><HStack spacing={narrow?2:3} font={narrow?8.5:10} foregroundStyle={colorsByAge}
-   padding={{horizontal:narrow?4:6,vertical:narrow?3:4}} background={pill814(stale?{light:'#FFF3DE',dark:'#412F20'}:theme500.card)}>
+   padding={{horizontal:narrow?2:3,vertical:narrow?3:4}} background={stale||saved812?pill814(stat?{light:'#FFF3DE',dark:'#412F20'}:theme500.soft):undefined}>
+   {freshnessDot47(colorsByAge===BLUE?GREEN:colorsByAge)}
    <Text>{!stat?'待更新':saved812?'历史':stale?'缓存':'统计'}</Text><Image systemName="arrow.clockwise" font={narrow?9:11}/>
    {stat?<Text fontWeight="semibold">{clock(stat)}</Text>:null}
  </HStack>
@@ -385,14 +400,17 @@ function lightView823(p:any,board:any,b:any,map:boolean){
    const prefix=area&&area!=='—'&&!info.routeUnverified&&!waiting?area+' · ':''
    // A leading typographic em is preserved in widget rich text even when
    // paragraph indents are ignored. Match the dot plus its space (~9 pt).
+   // iOS styled runs need their own size, even when the grid specifies a font.
    const detail=prefix+(state==='限时延后'?'延后检测':state)
    const tint=serviceTint39(state,area==='历史',waiting)
-   return <Text key={'s'+i} frame={portrait?undefined:{width:serviceWidth,alignment:'leading'}} foregroundStyle={tint} styledText={{content:[
+   return <Text key={i} frame={portrait?undefined:{width:serviceWidth,alignment:'leading'}} foregroundStyle={tint} styledText={{content:[
      {content:'● ',font:8,foregroundColor:brand[i]},
      {content:sites[i][0]+'\n',font:serviceSize,fontWeight:'semibold',foregroundColor:'label'},
      {content:'\u2003'+detail,font:narrow?8.5:9}]}}/>
  }
- const risk=ip?.risk&&ip.risk!=='未知'?ip.risk:'风险待核'
+ const risk=ip?(ip.risk&&ip.risk!=='未知'?ip.risk:'风险待核'):
+   info?.routeUnverified?'线路待核':info?.ipError==='出口变化'?'出口变化':
+   info?.ipError==='查询失败'?'查询失败':info?.ipError==='查询超时'?'查询超时':'待核对'
  const group=groupLabel(p.rows),place=ip?cityLabel(ip.city||ip.code||'—'):'待定位'
  const clean=(s:string)=>s.replace(/[^A-Za-z0-9\u4e00-\u9fff]/g,'')
  const [country,...locality]=place.split(' · ')
@@ -404,9 +422,7 @@ function lightView823(p:any,board:any,b:any,map:boolean){
  const results=info&&!info.routeUnverified?info.results||[]:[]
  const panel=(first:number)=>{
    const {done:count,failed:issues}=sectionStatus(results,info?.old,first)
-   const summary=narrow&&issues&&count<6
-     ?count+'/6 待补'+(6-count)+' 异常'+issues
-     :count+'/6'+(count<6?'  待补 '+(6-count):'')+(issues?'  异常 '+issues:'')
+   const summary='已测 '+count+'/6'+(issues?' 异常'+issues:'')
    const title=first?'AI 服务':'流媒体'
    return <VStack frame={servicePanel} alignment="leading" spacing={rowGap}
      padding={panelInset} background={first?aiPlate:mediaPlate}>
@@ -433,7 +449,7 @@ function lightView823(p:any,board:any,b:any,map:boolean){
    // centre, including the timestamp when the number changes width.
    const size=image?(narrow?10:11):narrow?10.5:compact?11.5:12
    const bolt=icon==='bolt.fill'
-   const prefix=bolt?'\u2003':'\u2003\u2004'
+   const prefix=bolt?'\u2003\u2009':'\u2003\u2004\u200a'
    const measurement=/^(\d+(?:\.\d+)?)\s*(ms|Mbps)$/.exec(label)
    const first=measurement?[
      {content:prefix+measurement[1],font:size,fontWeight:'bold' as const},
@@ -445,9 +461,8 @@ function lightView823(p:any,board:any,b:any,map:boolean){
        ...first,{content:when,font:narrow?8:8.5,fontWeight:'medium',foregroundColor:'secondaryLabel'}]}}/>
    </ZStack>
  }
- const delayColor=!/ms$/.test(p.delay)||p.result?.age>=1?T2:parseInt(p.delay)<=100?GREEN:parseInt(p.delay)<=200?BLUE:parseInt(p.delay)<=400?ORANGE:RED
- const latency=()=>reading('bolt.fill',p.delay,p.result?.time,delayColor)
- const download=()=>reading('arrow.down.circle.fill',(/^(待测速|未测速)$/.test(speed)?'轻测':speed),p.downTest?.time,p.downTest?.old?T2:theme500.down)
+ const latency=()=>reading('bolt.fill',p.delay,p.result?.time,latencyTint(p.delay,p.result?.age))
+ const download=()=>reading('arrow.down.circle.fill',speed.value,p.downTest?.time,speed.color)
  const rule=(height:number)=><Capsule frame={{width:.5,height}} fill={theme500.line}/>
  const infoGap=tight?3:4, infoInset=image?3:roomy?10:6
  // Balance both gaps around the speed row. Above a 94 pt map, the
@@ -468,6 +483,8 @@ function lightView823(p:any,board:any,b:any,map:boolean){
  const subtotal=stampBoard.endsWith('小计·总量待核')
  const note=stampBoard.replace(/·?小计·总量待核$/,'').replace(/^部分$/,'部分流量未归属').replace(/\s*·\s*/g,' · ')
  const total=board?flowBytes(board.total):'—'
+ const warning=portrait&&(subtotal||p.oldBoard||/待刷新|历史|待核|复核|变化中/.test(note))
+ const captionNote=portrait&&hasRows?[p.oldBoard&&!note.includes('历史')?'历史':'',note,subtotal?'总量待核':''].filter(Boolean).join('  ·  '):''
  // 24 fixed character cells. Align each heading with the end of its
  // corresponding run (6 + 9 + 9), including spaces between columns.
  const col=sz*14.7/24
@@ -490,7 +507,6 @@ function lightView823(p:any,board:any,b:any,map:boolean){
     <Text foregroundStyle={T1} styledText={{content:[{content:'Loon Radar ',font:brandSize,fontWeight:'bold'},{content:radarLabel,font:narrow?7.5:8.5}]}}/>
     {tapControl('base',()=><Button buttonStyle="plain" intent={Base532Intent({family:family471,slot,stamp:p.stamp,frame:run.begin})}>{base()}</Button>,base)}
     <TunnelClock inlineFont={caption} startedAt={p.startedAt} seconds={p.uptime} stamp={p.tunnelStamp} health={b?.outage812?2:p.tunnelHealth}/>
-    {rule(12)}
     <Text font={caption} fontWeight="medium" foregroundStyle={modeTint556(p.mode||'')}>{p.mode||'—'}</Text>
     {controlMode()!==3?<Link url={Script.createRunURLScheme((Script as any).name||(Script as any).metadata?.name||'Loon Radar Share 504',{view:'tap',task:'b1'})}>{symbol('gearshape',narrow?12:14,T2)}</Link>:null}
    </HStack>
@@ -502,7 +518,7 @@ function lightView823(p:any,board:any,b:any,map:boolean){
        </HStack>
        {line(meta||ip?.kind||'等待出口采样',narrow?8.5:9.5,T2)}
        <HStack spacing={3}>
-         <Text font={caption} foregroundStyle={tint} padding={{horizontal:4,vertical:2}} background={pill814(tint===GREEN?theme500.positive:tint===RED?{light:'#FDEBED',dark:'#47202B'}:tint===ORANGE?{light:'#FEF2DC',dark:'#40301E'}:theme500.tile)}>{ip?risk:'出口待核对'}</Text>
+         <Text font={caption} foregroundStyle={tint} padding={{horizontal:4,vertical:2}} background={pill814(tint===GREEN?theme500.positive:tint===RED?{light:'#FDEBED',dark:'#47202B'}:tint===ORANGE?{light:'#FEF2DC',dark:'#40301E'}:theme500.tile)}>{risk}</Text>
          <Text frame={{...stretch,alignment:'trailing'}} foregroundStyle={tint} styledText={{content:[
            {content:'纯净度 ',font:caption,foregroundColor:'secondaryLabel'},{content:String(ip?.score??'—'),font:narrow?12:14,fontWeight:'bold'}]}}/>
        </HStack>
@@ -519,7 +535,9 @@ function lightView823(p:any,board:any,b:any,map:boolean){
       {hasRows?<Text foregroundStyle={BLUE} frame={{...stretch,alignment:'trailing'}} styledText={{content:[
         {content:subtotal?'小计  ':'',font:9,foregroundColor:'secondaryLabel'},{content:total,font:14.5,fontWeight:'bold'}]}}/>:null}
     </HStack>
-    {hasRows?<Text frame={leftFrame} font={9} foregroundStyle={subtotal||p.oldBoard||/待刷新|历史|待核|复核|变化中/.test(note)?ORANGE:T2}>{[clock(board?.at),p.oldBoard&&!note.includes('历史')?'历史':'',note,subtotal?'总量待核':''].filter(Boolean).join('  ·  ')}</Text>:
+    {hasRows?<Text frame={leftFrame} foregroundStyle={warning?ORANGE:T2} styledText={{content:[
+      {content:clock(board?.at),font:9,foregroundColor:warning?'secondaryLabel':undefined},
+      {content:captionNote?'  ·  '+captionNote:'',font:9}]}}/>:
       <Text frame={{...center,...grow}} font={11} foregroundStyle={T2}>{ranges[flowScope()]+'暂无可用排行'}</Text>}
     {hasRows&&bands.length?<RoundedRectangle cornerRadius={3} frame={{height:5}} fill={bar}/>:null}
     {hasRows?<HStack spacing={0} font={9} foregroundStyle={T2} fontWeight="semibold">
@@ -666,7 +684,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     lightRetry551=!!run.lightRev551&&!(downTest.revision>=run.lightRev551)
     if(lightRetry551)firstDeadline=Math.min(firstDeadline,Date.now()+60000)
     const delay=needsGroup?'—':result.value==='点刷新'?'待测速':result.value
-    const delayTint=!/ms$/.test(delay)||result.age>=1?T2:parseInt(delay)<=100?GREEN:parseInt(delay)<=200?BLUE:parseInt(delay)<=400?ORANGE:RED
+    const delayTint=latencyTint(delay,result.age)
     const memUsed = pick(mm,'usedBytes'), avail = pick(mm,'availableBytes')
     const memRatio = memUsed !== undefined && avail !== undefined && memUsed + avail > 0 ? memUsed / (memUsed + avail) : undefined
     const assemblingV53=(layout:string)=>{
@@ -761,7 +779,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
     const mediumRows=()=>{
       const display={family:family471,slot,stamp,frame:run.begin}
       const hint=lightHint549(family471,slot,downTest)||''
-      const speed=mediumDownload558(downTest,hint)
+      const speed=downloadDisplay(downTest,hint)
       const ipSample=original?.outage812?null:mediumIP558(original)
       ipHistory580=ipSample?.ip&&ipSample.cached&&ipSample.matched570?ipSample.ipWhen:0
       ipSample560=ipSample?.ip&&!ipSample.cached?Number(ipSample.ipWhen)||0:0
@@ -770,7 +788,7 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
       }
       const purity=mediumPurity558(ipSample)
       const speedCell=()=><Cell icon="arrow.down.circle.fill" label={speed.label||'下载轻测 ›'} value={speed.value}
-        color={BLUE} valueColor={speed.color}/>
+        color={speed.color} valueColor={speed.color}/>
       const ipCell=()=><Cell icon="shield.lefthalf.filled" label="IP 纯净度 ›" value={purity.value} color={theme500.purple} valueColor={purity.color}/>
       const statsRow=statistics558(totals(),w528,compact558.strip,3)
       const network=<HStack spacing={compact558.narrow?4:ui542.gap}>
@@ -809,8 +827,8 @@ async function render540(input:Awaited<ReturnType<typeof collect540>>|undefined,
 type Mark39 = `#${string}`
 const brand:Mark39[]=['#D85566','#5882CA','#36916B','#2B8DA0','#D45960','#4187BB',
   '#2B9287','#BB7050','#5B84C8','#637FDA','#7B8397','#279193']
-const tones542:Mark39[]=['#2D8FA5','#6B7FD2','#8F76C8','#C96381','#1C9387','#4987C7','#B3763F']
-const direct542='#2486E3',others542='#7185A0',unknown542='#887F9D',otherKind39='#AC7A31'
+const tones542:Mark39[]=['#388FA2','#6A7FBD','#8973B9','#C46783','#319789','#5382B7','#B67A44']
+const direct542='#2486E3',others542='#75869D',unknown542='#887F9D',otherKind39='#AC7A31'
 void main().catch(async(error)=>{
 
   if(!supported||testing)return

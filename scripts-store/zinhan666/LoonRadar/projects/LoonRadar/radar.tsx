@@ -11,7 +11,7 @@ type Tone811={light:`#${string}`,dark:`#${string}`}
 export const theme500:Record<keyof typeof glacier38|'canvas'|'tile'|'purple'|'lavender'|'down'|'up',Tone811>={
  ...glacier38,canvas:{light:'#D7E9F4',dark:'#102030'},tile:glacier38.soft,
  purple:{light:'#5659AC',dark:'#C0BFFF'},lavender:{light:'#E1E9FA',dark:'#303B58'},
- down:glacier38.blue,up:glacier38.green
+ down:glacier38.green,up:glacier38.amber
 } as const
 export const ui542={brand:11.5,title:11,value:11.5,label:9.5,caption:8.5,radius:11,icon:18,gap:6}
 const {blue,purple,green,amber,ink,muted}=theme500
@@ -36,8 +36,9 @@ function textWidth813(text:string,font:number){
   }
   return units*font
 }
-function divider(height:number) {
-  return <Capsule frame={{width:0.5,height}} fill={theme500.line}/>
+// Use the former header divider's slot for freshness, independent of VPN uptime.
+export function freshnessDot47(tint:Tone811){
+  return <Capsule frame={{width:5,height:5}} fill={tint}/>
 }
 const red=theme500.red
 export const failedService830=(state:string)=>/不可达|未解锁|不支持|受限|不可用|拒绝|超时|失败|异常|限流|分流差异/.test(state)
@@ -91,15 +92,21 @@ export function statistics558(p:{aggregate:boolean,connected:boolean,download:st
    startPoint:'leading' as const,endPoint:'trailing' as const,stops:[
     {location:0,color},{location:ratio??0,color},{location:ratio??0,color:track},{location:1,color:track}]})
  const digits=(x?:number)=>x==null?'—':String(x).replace(/\B(?=(\d{3})+(?!\d))/g,',')
- // All five headings use the system label colour. Override the heading
- // only when its Text supplies a dynamic value tint, including placeholders.
+ // Styled text accepts a single colour per run. In auto mode use
+ // the system secondary label so the headings adapt without a redraw.
  const scheme=scheme35(appearance35())
  const metric=(name:string,value:string,memory=false,tone?:Tone811)=>{
    const parts=/^([\d.,]+)\s*([KMGT]?i?B)$/i.exec(value)
    const accent=parts?tone:undefined
    const tint=value==='—'?muted:scheme?undefined:accent
-   const label={content:name+'\n',font:narrow?8.5:ui542.label,
-     foregroundColor:tint?styledInk813:undefined}
+   // Reuse the two-line Text. A session total has no direction. Keep missing
+   // values neutral and leave room for the percentage on narrow displays.
+   const arrow=accent===theme500.down?'↓':accent===theme500.up?'↑':''
+   const heading={content:name+'\n',foregroundColor:scheme?muted[scheme]:'secondaryLabel' as const}
+   const label=arrow?{font:narrow?8.5:ui542.label,
+     content:[{content:arrow+' ',font:cellWidth<55?7.5:8.5,
+       foregroundColor:scheme?accent?.[scheme]:undefined},heading]}:
+     {...heading,font:narrow?8.5:ui542.label}
    const number={content:parts?parts[1]:value,font:narrow?10.5:ui542.value,
      fontWeight:'bold' as const,foregroundColor:scheme?accent?.[scheme]:undefined}
    return <Text foregroundStyle={tint} frame={{width:cellWidth}} {...(!memory&&ratio!=null?{padding:{bottom:4}}:{})}
@@ -109,11 +116,11 @@ export function statistics558(p:{aggregate:boolean,connected:boolean,download:st
  return <HStack frame={{minWidth:0,maxWidth:'infinity'}} spacing={4} lineLimit={2} minScaleFactor={.7}
     foregroundStyle={styledInk813} fontWeight="medium" monospacedDigit lineSpacing={lineSpacing} multilineTextAlignment="center"
     padding={{horizontal:5,vertical}} background={plate814(theme500.metrics)}>
-   {metric(p.aggregate?'会话流量':'累计下载',p.download,false,p.aggregate?undefined:blue)}
-   {metric('累计上传',p.upload,false,green)}
+   {metric(p.aggregate?'会话流量':'累计下载',p.download,false,p.aggregate?undefined:theme500.down)}
+   {metric('累计上传',p.upload,false,theme500.up)}
    {metric(p.connected?'连接总数':'请求总数',digits(p.count))}
    {metric('活跃请求',digits(p.active))}
-   {ratio==null?mem:<VStack frame={{width:cellWidth}} spacing={2}>{mem}<Capsule frame={{width:Math.round(cellWidth*.74),height:2}} fill={{
+   {ratio==null?mem:<VStack frame={{width:cellWidth}} spacing={1}>{mem}<Capsule frame={{width:Math.round(cellWidth*.74),height:3}} fill={{
      light:rail(tint.light,theme500.track.light),dark:rail(tint.dark,theme500.track.dark)}}/></VStack>}
  </HStack>
 }
@@ -880,7 +887,7 @@ function headerLayout556(small:boolean){
   return {
     small,tiny,micro,narrow,roomy,wide,tight:small||w<334,
     wave:small?w>=135:w>=316,
-    spacing:tiny?2:w<356?3:w<381?4:6,
+    spacing:w<381?2:wide?6:3,
     title:tiny?52:wide?74:w>=324||small?65:60,
     version:tiny?22:wide?33:26,
     mode:small?micro?29:tiny?32:35:tiny?33:narrow?37:wide?45:roomy?40:39,
@@ -905,7 +912,7 @@ export function TunnelClock(p:{inlineFont?:number,evidence813?:{leaf813?:number}
   const {tone,label}=tunnelBadge(p.seconds??(valid?Math.floor((p.stamp-start)/1000):undefined),p.stamp,p.health)
   const consistent=p.seconds==null||Math.abs((p.stamp-start)/1000-p.seconds)<60
   const live=Timer&&valid&&consistent&&tone!=='muted'
-  const color=live&&tone==='new'?blue:muted
+  const color=live?green:muted
   const s=p.layout||headerLayout556(!!p.compact)
   const font=p.inlineFont??(s.tiny?8:s.narrow?8.8:s.wide?11:s.roomy?9.8:9.3)
   const icon=p.inlineFont??(s.tiny?8:s.narrow?9:s.roomy?11:10)
@@ -914,7 +921,11 @@ export function TunnelClock(p:{inlineFont?:number,evidence813?:{leaf813?:number}
   // Record the leaf that was actually assembled, even when an older
   // runtime falls back or a stale tunnel suppresses live time.
   if(p.evidence813)p.evidence813.leaf813=!live?3:p.clock813===1?1:Interval?2:0
-  return <HStack spacing={s.roomy?3:2} frame={p.inlineFont?{maxWidth:"infinity",alignment:"trailing"}:undefined}>
+  // Apply the fill before the expanding frame so it hugs the clock.
+  const inset=s.small?s.tiny?1:2:s.tight?2:s.spacing===2?3:5
+  return <HStack spacing={s.narrow?1:2} padding={{horizontal:inset,vertical:s.small?1:3}}
+    background={pill814(live?theme500.positive:theme500.soft)}
+    frame={p.inlineFont?{maxWidth:"infinity",alignment:"trailing"}:undefined}>
     <Image systemName={live?'clock':'clock.badge.exclamationmark'} font={icon} frame={{width:icon,height:12}} foregroundStyle={color}/>
     {live&&p.clock813===1?<Text font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}>{sampledClock813(start)}</Text>:
      live&&Interval?<Interval from={new Date(start)} to={new Date(Math.max(Date.now()+7*86400000,start+365*86400000))} countsDown={false} showsHours font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.7} frame={{width:s.timer}}/>:
@@ -936,17 +947,19 @@ export function Fresh491(p:any){
   const time=valid?[date.getHours(),date.getMinutes()].map(x=>String(x).padStart(2,'0')).join(':'):'无数据'
   const font=s.tiny?8:s.narrow?9:s.wide?11:s.roomy?10:9.5
   const icon=mini?12:s.narrow?10:s.roomy?12:11
-  const dot=mini&&!button&&showTime
+  const dot=mini&&!button
   const glyph=button?(p.action===2?'arrow.up.right':'arrow.clockwise'):dot?'circle.fill':'clock.arrow.circlepath'
   const symbolSize=button?icon:dot?4:8
   const showIcon=!readOnly&&(button?opt.dot||!showTime||p.action===2:opt.dot)
   const caption=showTime&&valid&&!!p.source&&!s.narrow&&(!moving||s.roomy)&&!readOnly
-  const pad=caption&&moving?3:s.narrow?4:s.roomy&&!moving?6:5
+  const pad=s.narrow||moving?2:s.roomy?4:3
+  const status=color===blue?green:color
   const timerWidth=mini?s.tiny?30:33:s.tight?34:s.narrow?36:s.roomy?38:37
-  return <HStack spacing={dot?1:s.narrow||caption&&moving?2:3} frame={button?(showTime?{height:22}:{width:22,height:22}):undefined} padding={button&&showTime?{horizontal:pad}:undefined} background={button&&!readOnly?(p.compact814?pill814(fill):<Capsule fill={fill}/>):undefined}>
+  return <HStack spacing={dot?1:s.narrow||caption&&moving?2:3} frame={button?(showTime?{height:22}:{width:22,height:22}):undefined} padding={button&&showTime?{horizontal:pad}:undefined} background={button&&!readOnly&&(!showTime||color!==blue)?pill814(fill):undefined}>
+    {button&&!mini&&showTime&&opt.dot?freshnessDot47(status):null}
     {readOnly?<Text font={8} lineLimit={1} foregroundStyle={muted}>只读</Text>:null}
     {caption?<Text font={moving?8:8.5} fontWeight="medium" foregroundStyle={color} lineLimit={1} minScaleFactor={.75}>{p.source}</Text>:null}
-    {showIcon?<Image systemName={glyph} font={symbolSize} foregroundStyle={color} frame={{width:symbolSize,height:button?14:10}}/>:null}
+    {showIcon?<Image systemName={glyph} font={symbolSize} foregroundStyle={dot?status:color} frame={{width:symbolSize,height:button?14:10}}/>:null}
     {!showTime?null:moving?<Relative date={date} style="timer" monospacedDigit font={font} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.65} frame={{width:timerWidth}}/>:
       <Text font={font} fontWeight="semibold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.72}>{time}</Text>}
     {moving&&!s.tight?<Text font={8} foregroundStyle={color} lineLimit={1}>前</Text>:null}
@@ -969,7 +982,7 @@ export function PanelHeader(p:any){
       <Text font={s.tiny?6.5:7.5} fontWeight="semibold" lineLimit={1} minScaleFactor={.76} foregroundStyle={state.color}>{state.warning}</Text>
     </VStack>:version}
   </HStack>
-  const refresh=()=><Fresh491 compact814={p.compact814} action={mode531} layout={s} options={options} state={state} health={health} stamp={shown} source={counters?(p.counterAt680?'统计':'快照'):''}/>
+  const refresh=()=><Fresh491 action={mode531} layout={s} options={options} state={state} health={health} stamp={shown} source={counters?(p.counterAt680?'统计':'快照'):''}/>
   const snapshot=tapControl('base',()=><Button intent={Base532Intent({family:String((Runtime as any).Widget?.family||'systemLarge'),slot:p.slot||'默认',stamp:Number(p.stamp)||0,frame:Number(p.frame532)||0})} buttonStyle="plain">{refresh()}</Button>,refresh)
   const clock=p.preparedClock813??<TunnelClock clock813={p.clock813} layout={s} startedAt={p.startedAt} seconds={p.uptime} stamp={p.tunnelStamp??p.stamp} health={p.tunnelHealth??health}/>
   const modeColor=modeTint556(p.mode)
@@ -978,7 +991,7 @@ export function PanelHeader(p:any){
     const show=options.clock||options.dot
     return <VStack spacing={s.tiny?3:5}>
       <HStack spacing={2}>{brand}<Spacer minLength={0}/>{snapshot}</HStack>
-      <HStack spacing={s.tiny?1:2}>
+      <HStack spacing={1}>
         {label}<Spacer minLength={0}/>{clock}
         {show?<Spacer minLength={0}/>:null}
         {show?<Fresh491 layout={s} options={options} state={state} health={health} stamp={p.stamp}/>:null}
@@ -987,7 +1000,7 @@ export function PanelHeader(p:any){
   }
   return <HStack spacing={counters&&!s.wide?Math.min(s.spacing,3):s.spacing}>
     {brand}{snapshot}<Spacer minLength={0}/>
-    {clock}{divider(12)}
+    {clock}
     {p.locked815||mode531===3?label:<Link url="loon://"><HStack spacing={2} frame={{height:22}}>
       {label}<Image systemName="chevron.right" font={s.narrow?7:8} foregroundStyle={modeColor} frame={{width:s.narrow?5:6,height:10}}/>
     </HStack></Link>}

@@ -1,7 +1,7 @@
 {
-  "updated_at": "2027-01-01T19:42:49+00:00",
-  "count": 31,
-  "project_count": 125,
+  "updated_at": "2027-01-02T05:47:53+00:00",
+  "count": 32,
+  "project_count": 126,
   "repos": [
     {
       "repo": "StarYunLee/Scripting",
@@ -66,14 +66,14 @@
     {
       "repo": "zinhan666/LoonRadar",
       "url": "https://github.com/zinhan666/LoonRadar",
-      "stars": 92,
+      "stars": 93,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
       "projects": [
         {
           "name": "Loon Radar Share 504",
-          "version": "8.3.23",
+          "version": "8.3.26",
           "description": "独立绑定版 · 请将桌面组件的脚本改为「Loon Radar Share 504」。出口核对、四尺寸状态同步，大号和竖屏共用精细地图或双栏出口，竖屏保留七行节点排行，统计范围可切换今日、近 24 小时、当前隧道 · 4 MiB 轻测与 10 秒深测分享版。首次运行请保存自己的本机 MCP Key 并选择测速组。参考 lylywayr 与 ErrBin 的 Egern 版。手动深度诊断，参考 MaYIHEI 的 Paperclip 检测思路，按出口分级刷新，手动测速，隐藏 IP…",
           "dir": "scripts-store/zinhan666/LoonRadar/projects/LoonRadar",
           "entry": "index.tsx",
@@ -426,7 +426,7 @@
     {
       "repo": "your98k/Stash-Panel",
       "url": "https://github.com/your98k/Stash-Panel",
-      "stars": 66,
+      "stars": 68,
       "language": "TypeScript",
       "branch": "main",
       "category": "小组件",
@@ -487,7 +487,7 @@
           "description": "实时全国各省市汽柴油价格监控与调价预测桌面小组件，支持系统定位与自定义省份。",
           "dir": "scripts-store/SylvanRoe/Scripting/projects/今日油价",
           "entry": "index.tsx",
-          "files": 9,
+          "files": 10,
           "icon": "fuelpump.fill",
           "source": "tree"
         },
@@ -497,7 +497,7 @@
           "description": "轻量饮水 / 饮品记录工具，配套可交互桌面小组件，支持将「水」记录一键同步到 Apple 健康，桌面快捷按钮直接打卡。",
           "dir": "scripts-store/SylvanRoe/Scripting/projects/喝水记录",
           "entry": "index.tsx",
-          "files": 9,
+          "files": 10,
           "icon": "drop.fill",
           "source": "tree"
         },
@@ -507,7 +507,7 @@
           "description": "国家电网电量中号小组件，展示年度/月度用电量与电费、阶梯进度、近日用电柱状图。",
           "dir": "scripts-store/SylvanRoe/Scripting/projects/SGCC",
           "entry": "index.tsx",
-          "files": 10,
+          "files": 11,
           "icon": "bolt.fill",
           "source": "tree"
         },
@@ -1319,6 +1319,26 @@
           "entry": "index.tsx",
           "files": 4,
           "icon": "rectangle.3.group.fill",
+          "source": "tree"
+        }
+      ]
+    },
+    {
+      "repo": "rychuan/DayNight",
+      "url": "https://github.com/rychuan/DayNight",
+      "stars": 0,
+      "language": "TypeScript",
+      "branch": "main",
+      "category": "小组件",
+      "projects": [
+        {
+          "name": "昼夜天气 4.7",
+          "version": "",
+          "description": "",
+          "dir": "scripts-store/rychuan/DayNight/projects/DayNight",
+          "entry": "index.tsx",
+          "files": 52,
+          "icon": "cloud.sun.fill",
           "source": "tree"
         }
       ]

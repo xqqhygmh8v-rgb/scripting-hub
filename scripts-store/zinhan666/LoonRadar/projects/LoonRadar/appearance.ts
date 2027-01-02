@@ -6,22 +6,22 @@ type Hex = `#${string}`
 // Semantic fills are shared by all widget sizes and the settings views.
 // Keep the existing preset identifier: saved background and mode colours win.
 export const glacier38={
-  exit:{light:'#E4F3FB',dark:'#19344A'},
-  metrics:{light:'#C6DCF5',dark:'#233F5E'},
+  exit:{light:'#E4F3FA',dark:'#173347'},
+  metrics:{light:'#EAF2FC',dark:'#203D57'},
   track:{light:'#A7C1E1',dark:'#40597A'},
-  card:{light:'#F3F8FD',dark:'#1B3248'},
-  media:{light:'#E7F1FD',dark:'#1B324A'},
-  ai:{light:'#E1F4EF',dark:'#16393C'},
+  card:{light:'#F2F7FB',dark:'#1A3043'},
+  media:{light:'#E8F1FC',dark:'#192F49'},
+  ai:{light:'#E3F5EF',dark:'#123A39'},
   chip:{light:'#CEE3F8',dark:'#254664'},
-  positive:{light:'#C8ECE4',dark:'#164945'},
+  positive:{light:'#D5EFEA',dark:'#194540'},
   soft:{light:'#D9E8FA',dark:'#294261'},
   line:{light:'#C6DAEA',dark:'#33516B'},
-  ink:{light:'#152E49',dark:'#F0F7FF'},
-  muted:{light:'#445F76',dark:'#AFC8DE'},
-  blue:{light:'#3159A5',dark:'#A7CAFF'},
-  green:{light:'#066860',dark:'#69DFC3'},
-  amber:{light:'#894A12',dark:'#FFC390'},
-  red:{light:'#AE283E',dark:'#FF898E'},
+  ink:{light:'#182C43',dark:'#E7F0FA'},
+  muted:{light:'#52677D',dark:'#A7BED2'},
+  blue:{light:'#315D9E',dark:'#A7C9FF'},
+  green:{light:'#0F7167',dark:'#67D5BE'},
+  amber:{light:'#925425',dark:'#F0B77F'},
+  red:{light:'#AE3E50',dark:'#FF97A5'},
   selected:{light:'#3159A5',dark:'#325E96'}
 } as const
 export type Theme35 = {
@@ -101,8 +101,8 @@ export function canvas35(theme:Theme35,page=false,compact=false):DynamicShapeSty
   const dark=gradient(luminance(darkStart)>.04?mix('#110E1B',first,.155):darkStart,mix('#0D0D13',last,compact ? .115 : .055))
   // Keep all saved palettes and explicit two-colour choices independent.
   if(first==='#5964CC'&&last===first){
-    light.colors=['#D8E5F7','#D7E9F4','#D4ECEA']
-    dark.colors=['#14233D','#102030','#112C31']
+    light.colors=['#DCE8F8','#D7E9F4','#DDF2EF']
+    dark.colors=['#102139','#102030','#103136']
   }
   // A widget host may render its background outside the content environment.
   return theme.scheme==='dark'?dark:theme.scheme==='light'?light:{light,dark}
